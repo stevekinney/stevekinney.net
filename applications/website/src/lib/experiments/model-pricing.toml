@@ -29,7 +29,7 @@
 #                        snapshot such as claude-haiku-4-5-20251001 matches the
 #                        undated identifier.
 
-updated = "2026-10-04"
+updated = "2026-11-28"
 
 [[models]]
 name = "GPT-6 Astra"
@@ -186,6 +186,15 @@ input = 0.15
 cachedInput = 0.03
 output = 0.50
 
+# Rates from the OpenRouter Models API.
+[[models]]
+name = "Inkling 2 Small"
+provider = "Thinking Machines Lab"
+input = 0.15
+cachedInput = 0.03
+output = 0.50
+identifiers = ["thinkingmachines/inkling-2-small"]
+
 [[models]]
 name = "GPT-6 Luna"
 provider = "OpenAI"
@@ -200,3 +209,21 @@ provider = "Alibaba Cloud"
 input = 0.113
 cachedInput = 0.014
 output = 0.382
+
+# Rates from the OpenRouter Models API.
+[[models]]
+name = "Inkling 2 Mini"
+provider = "Thinking Machines Lab"
+input = 0.06
+cachedInput = 0.012
+output = 0.24
+identifiers = ["thinkingmachines/inkling-2-mini"]
+
+[[models]]
+name = "Flint"
+variant = "free"
+provider = "Recursive"
+input = 0.00
+cachedInput = 0.00
+output = 0.00
+identifiers = ["recursive/flint-v1.0:free"]
