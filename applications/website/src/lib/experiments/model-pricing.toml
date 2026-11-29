@@ -160,18 +160,6 @@ cachedInput = 0.206
 output = 4.951
 
 [[models]]
-name = "Claude Haiku 5.5"
-variant = "≤100K"
-provider = "Anthropic"
-input = 0.10
-cachedInput = 0.01
-cacheWrite5m = 0.125
-cacheWrite1h = 0.20
-output = 0.50
-maximumPromptTokens = 100_000
-identifiers = ["claude-haiku-5-5"]
-
-[[models]]
 name = "Claude Haiku 4.5"
 provider = "Anthropic"
 input = 1.00
