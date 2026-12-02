@@ -19,9 +19,6 @@ describe('resolveOpenGraphMetadata', () => {
     await expect(resolveOpenGraphMetadata('/projects')).resolves.toMatchObject({
       title: 'Projects',
     });
-    await expect(resolveOpenGraphMetadata('/dashboard')).resolves.toMatchObject({
-      title: 'Dashboard',
-    });
     await expect(resolveOpenGraphMetadata('/experiments/model-calculator')).resolves.toMatchObject({
       title: 'Model Pricing Calculator',
     });
@@ -78,7 +75,6 @@ const staticPages: [string, () => Promise<PageModule>][] = [
   ['/writing', () => import('../../routes/writing/+page.server')],
   ['/courses', () => import('../../routes/courses/+page.server')],
   ['/projects', () => import('../../routes/projects/+page.server')],
-  ['/dashboard', () => import('../../routes/dashboard/+page.server')],
   ['/experiments', () => import('../../routes/experiments/+page.server')],
 ];
 
@@ -89,8 +85,8 @@ const experimentPages = Object.entries(
   importPage,
 ]);
 
-// The page and its social preview used to define these separately, and the
-// dashboard's two copies drifted apart.
+// The page and its social preview used to define these separately, which let
+// the two copies drift apart.
 describe('each static page and its Open Graph image', () => {
   it.each([...staticPages, ...experimentPages])(
     '%s shares one title and description',

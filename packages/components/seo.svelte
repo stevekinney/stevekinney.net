@@ -2,7 +2,6 @@
   import { page } from '$app/state';
   import { dev } from '$app/environment';
   import { env } from '$env/dynamic/public';
-  import { encodeParameters } from '$lib/encode-parameters';
   import { formatPageTitle } from '$lib/format-page-title';
   import { createLlmsAlternatePath } from '$lib/llms-path';
   import { author, language, title as siteTitle, url as siteUrl } from '$lib/metadata';
@@ -20,28 +19,11 @@
     date?: Date | string;
     modified?: Date | string;
     children?: Snippet;
-    imageParams?: Record<string, string>;
     type?: 'website' | 'article';
     twitterCard?: 'summary' | 'summary_large_image';
     twitterCreator?: string;
-    accentColor?: string;
-    secondaryAccentColor?: string;
-    textColor?: string;
-    backgroundColor?: string;
-    hideFooter?: boolean;
     jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   };
-  type ImageConfig = Pick<
-    SEOProps,
-    | 'title'
-    | 'description'
-    | 'accentColor'
-    | 'secondaryAccentColor'
-    | 'textColor'
-    | 'backgroundColor'
-    | 'hideFooter'
-    | 'imageParams'
-  >;
 
   const {
     title,
@@ -49,15 +31,9 @@
     date,
     modified,
     children,
-    imageParams,
     type = 'website',
     twitterCard = 'summary_large_image',
     twitterCreator = '@stevekinney',
-    accentColor,
-    secondaryAccentColor,
-    textColor,
-    backgroundColor,
-    hideFooter,
     jsonLd,
   }: SEOProps = $props();
 
@@ -80,72 +56,11 @@
     return `${baseUrl}${path}?v=${version}`;
   };
 
-  // Create image URL with all provided parameters.
-  const createImageUrl = ({
-    title,
-    description,
-    accentColor,
-    secondaryAccentColor,
-    textColor,
-    backgroundColor,
-    hideFooter,
-    imageParams,
-  }: ImageConfig): string => {
-    const params = {
-      title,
-      description,
-      ...(accentColor ? { accentColor } : {}),
-      ...(secondaryAccentColor ? { secondaryAccentColor } : {}),
-      ...(textColor ? { textColor } : {}),
-      ...(backgroundColor ? { backgroundColor } : {}),
-      ...(hideFooter !== undefined ? { hideFooter: String(hideFooter) } : {}),
-      ...(imageParams ?? {}),
-    };
-    const query = encodeParameters(params);
-    return `${baseUrl}/open-graph?${query}`;
-  };
-
-  const usesCustomImage = $derived(
-    Boolean(
-      imageParams ||
-      accentColor ||
-      secondaryAccentColor ||
-      textColor ||
-      backgroundColor ||
-      hideFooter !== undefined,
-    ),
-  );
-
-  const perRouteHash = $derived(
-    buildOpenGraphHash({
-      title,
-      description,
-      accentColor,
-      secondaryAccentColor,
-      textColor,
-      backgroundColor,
-      hideFooter,
-    }),
-  );
+  const perRouteHash = $derived(buildOpenGraphHash({ title, description }));
 
   const normalizedPath = $derived(normalizeOpenGraphPath(page.url.pathname));
 
-  const perRouteImage = $derived(createPerRouteImage(normalizedPath, perRouteHash));
-
-  const queryImage = $derived(
-    createImageUrl({
-      title,
-      description,
-      accentColor,
-      secondaryAccentColor,
-      textColor,
-      backgroundColor,
-      hideFooter,
-      imageParams,
-    }),
-  );
-
-  const image = $derived(usesCustomImage ? queryImage : perRouteImage);
+  const image = $derived(createPerRouteImage(normalizedPath, perRouteHash));
 
   const dateIso = $derived(date ? new Date(date).toISOString() : undefined);
   const modifiedIso = $derived(modified ? new Date(modified).toISOString() : undefined);

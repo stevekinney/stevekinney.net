@@ -1,4 +1,3 @@
-import { dashboardMetadata } from '$lib/dashboard-metadata';
 import { experiments, experimentsIndex } from '$lib/experiments/registry';
 import metadata from '$lib/metadata';
 import { normalizeOpenGraphPath } from '$lib/og/paths';
@@ -40,7 +39,6 @@ const STATIC_ROUTES = new Map<string, StaticRoute>([
   ['/writing', WRITING_INDEX],
   ['/courses', COURSES_INDEX],
   ['/projects', PROJECTS_INDEX],
-  ['/dashboard', dashboardMetadata],
   ['/experiments', experimentsIndex],
   ...experiments.map(({ path, title, description }): [string, StaticRoute] => [
     path,

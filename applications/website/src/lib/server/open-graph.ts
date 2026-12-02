@@ -2,7 +2,7 @@ import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import resvgWasmUrl from '@resvg/resvg-wasm/index_bg.wasm?url';
 import satori from 'satori';
 
-import { OpenGraphImage } from '../../routes/open-graph/open-graph';
+import { OpenGraphImage } from '$lib/og/open-graph';
 
 import type { RequestEvent } from '@sveltejs/kit';
 
