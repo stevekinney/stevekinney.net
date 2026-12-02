@@ -75,17 +75,11 @@ export const getProjectRoute = (projectSlug: string): ProjectContentRoute | null
   return route?.contentType === 'project' ? route : null;
 };
 
-const shouldIncludeLegacyMarkdownPrerenderEntries = (): boolean => !process.env.VERCEL;
-
-const filterLegacyMarkdownEntries = <T extends Record<string, string>>(entries: T[]): T[] => {
-  if (shouldIncludeLegacyMarkdownPrerenderEntries()) {
-    return entries;
-  }
-
-  return entries.filter((entry) =>
+// Legacy `.md` URLs are not published: production has always answered them with a 404.
+const filterLegacyMarkdownEntries = <T extends Record<string, string>>(entries: T[]): T[] =>
+  entries.filter((entry) =>
     Object.values(entry).every((value) => !value.toLowerCase().endsWith('.md')),
   );
-};
 
 export const getPrerenderEntries = () => ({
   writing: filterLegacyMarkdownEntries(content.prerenderEntries.writing),

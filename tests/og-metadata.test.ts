@@ -57,11 +57,6 @@ const scenarios: Scenario[] = [
   },
 ];
 
-const buildEnvironment: NodeJS.ProcessEnv = { ...process.env };
-delete buildEnvironment.PUBLIC_SITE_URL;
-delete buildEnvironment.VERCEL;
-delete buildEnvironment.VERCEL_PROJECT_PRODUCTION_URL;
-
 type OpenGraphManifest = {
   extension: string;
   routes: Record<string, string>;
@@ -137,7 +132,6 @@ const runBuild = (): void => {
   const result = spawnSync('bun', ['run', 'build'], {
     cwd: repositoryRoot,
     encoding: 'utf8',
-    env: buildEnvironment,
     timeout: 600_000,
   });
 
@@ -155,10 +149,9 @@ const runBuild = (): void => {
 const startPreview = async (): Promise<void> => {
   previewProcess = spawn(
     'bun',
-    ['run', 'preview', '--', '--host', '::1', '--port', String(previewPort), '--strictPort'],
+    ['run', 'preview', '--', '--ip', '::1', '--port', String(previewPort)],
     {
       cwd: websiteDirectory,
-      env: buildEnvironment,
     },
   );
 

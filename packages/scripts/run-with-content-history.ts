@@ -12,18 +12,13 @@ async function git(root: string, argumentsList: string[]): Promise<string> {
   return output.trim();
 }
 
-/** Capture history before Turbo computes cache keys, including Vercel's shallow checkout bootstrap. */
+/** Capture history before Turbo computes cache keys. Content dates need the full history. */
 export async function runContentCommand(command: string[], root = repositoryRoot): Promise<number> {
   if (command.length === 0) throw new Error('Expected a command to run with content history.');
-  if ((await git(root, ['rev-parse', '--is-shallow-repository'])) === 'true') {
-    if (!process.env.VERCEL)
-      throw new Error(
-        'Content dates require full history. Run git fetch --unshallow origin and retry.',
-      );
-    await git(root, ['fetch', '--unshallow', 'origin']);
-    if ((await git(root, ['rev-parse', '--is-shallow-repository'])) === 'true')
-      throw new Error('The content checkout is still shallow after fetching history.');
-  }
+  if ((await git(root, ['rev-parse', '--is-shallow-repository'])) === 'true')
+    throw new Error(
+      'Content dates require full history. Run git fetch --unshallow origin and retry.',
+    );
   const revision = await git(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
   const child = Bun.spawn(command, {
     cwd: root,

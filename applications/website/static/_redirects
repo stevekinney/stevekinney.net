@@ -1,0 +1,6 @@
+/rss /writing/rss 301
+/feed /writing/rss 301
+/rss.xml /writing/rss 301
+/atom.xml /writing/rss 301
+/sitemap.xml.gz /sitemap.xml 301
+/generated/playgrounds/:file.html /generated/playgrounds/:file 200

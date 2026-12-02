@@ -1,0 +1,6 @@
+# Files without an extension get no Content-Type from the host, so name it here.
+/writing/rss
+  Content-Type: application/atom+xml; charset=utf-8
+
+/.well-known/traffic-advice
+  Content-Type: application/json

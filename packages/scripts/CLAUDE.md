@@ -12,7 +12,7 @@ Command-line scripts that produce the website's generated artifacts. Bun-native 
 ## Behaviour to preserve across edits
 
 - `sync-generated-browser-assets.ts` filters the `.build-hash` sidecar with `filter` in `cp`. Without that filter the dotfile ends up in the served build output — harmless but noise.
-- `build-report/inspect-website-output.ts` returns `null` for the HTML output root when neither `build/` nor `.vercel/output/static/` contains an HTML file. The report pipeline surfaces that as `"Unavailable"`; every downstream formatter needs to handle the nulls explicitly.
+- `build-report/inspect-website-output.ts` returns `null` for the HTML output root when `build/` contains no HTML file. The report pipeline surfaces that as `"Unavailable"`; every downstream formatter needs to handle the nulls explicitly.
 - `content-repository/` emits `ContentValidationIssue` records; `validate-content.ts` fails the build when the list is non-empty. Never filter or suppress issues inside the collection layer — surface them, and let the caller decide.
 - `content-build.ts` calls `process.exit(0)` at the end of `main`. Dropping this occasionally leaves the Bun process hanging on CI.
 

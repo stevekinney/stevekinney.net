@@ -165,12 +165,10 @@
         "!build/**",
         "!.svelte-kit/**",
         "!test-results/**",
-        "!playwright-report/**",
-        "!.vercel/**",
-        "../../vercel.json"
+        "!playwright-report/**"
       ],
-      "env": ["VERCEL", "VERCEL_ENV"],
-      "outputs": ["build/**", ".svelte-kit/output/**", ".vercel/output/**"]
+      "env": ["VERCEL_ENV"],
+      "outputs": ["build/**", ".svelte-kit/output/**"]
     },
     "@stevekinney/website#build:stats": {
       "dependsOn": ["@stevekinney/website#build"],
@@ -179,6 +177,11 @@
     "@stevekinney/website#preview": {
       "dependsOn": ["@stevekinney/website#build"],
       "cache": false
+    },
+    "@stevekinney/website#deploy": {
+      "dependsOn": ["@stevekinney/website#build"],
+      "cache": false,
+      "passThroughEnv": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]
     },
     "@stevekinney/website#dev": {
       "dependsOn": [

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { dev } from '$app/environment';
-  import { env } from '$env/dynamic/public';
   import { formatPageTitle } from '$lib/format-page-title';
   import { createLlmsAlternatePath } from '$lib/llms-path';
   import { author, language, title as siteTitle, url as siteUrl } from '$lib/metadata';
@@ -14,7 +13,7 @@
   import { serializeJsonLd } from '$lib/structured-data';
 
   // Keep production social previews canonical while preserving local dev previews.
-  const baseUrl = env.PUBLIC_SITE_URL || (dev ? page.url.origin : siteUrl);
+  const baseUrl = dev ? page.url.origin : siteUrl;
 
   type SEOProps = {
     title: string;

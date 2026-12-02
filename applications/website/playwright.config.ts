@@ -19,7 +19,7 @@ const videoMode = browserChannel ? 'off' : 'retain-on-failure';
 const config: PlaywrightTestConfig = {
   webServer: useWebServer
     ? {
-        command: `bun run preview -- --host ${previewHost} --port ${previewPort} --strictPort`,
+        command: `bun run preview -- --ip ${previewHost} --port ${previewPort}`,
         url: resolvedBaseURL,
         timeout: 240000,
         reuseExistingServer: false,

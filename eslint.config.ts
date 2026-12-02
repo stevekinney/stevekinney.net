@@ -28,6 +28,7 @@ const config: Linter.Config[] = [
       '.vercel',
       '**/.svelte-kit',
       '**/.vercel/**',
+      '**/.wrangler/**',
       '**/.turbo',
       '**/build/**',
       '**/.svelte-kit/**',

@@ -1,5 +1,4 @@
 import staticAdapter from '@sveltejs/adapter-static';
-import vercelAdapter from '@sveltejs/adapter-vercel';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import rehypeObsidianIdentifiers, {
   rehypeValidateObsidianIdentifiers,
@@ -24,21 +23,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { extractAnnotations, injectAnnotations } from './src/lib/code-annotations.ts';
-
-// Determine site URL for prerendering (used in Open Graph meta tags)
-const siteUrl =
-  process.env.PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : 'https://stevekinney.com');
+import { url as siteUrl } from './src/lib/metadata.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const workspaceRoot = join(__dirname, '../..');
 const imageManifestPath = join(__dirname, '../../image-manifest.json');
 const playgroundManifestPath = join(__dirname, '.generated/playgrounds/manifest.json');
-const strictImageManifest =
-  process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL) || Boolean(process.env.CI);
+const strictImageManifest = process.env.NODE_ENV === 'production' || Boolean(process.env.CI);
 
 const parseTitle = (
   metastring: string | null | undefined,
@@ -205,12 +197,14 @@ const config: Config = {
     mdsvex(mdsvexOptions),
   ]),
   kit: {
-    adapter: process.env.VERCEL
-      ? vercelAdapter({ runtime: 'nodejs24.x' })
-      : staticAdapter({
-          strict: false,
-          fallback: '404.html',
-        }),
+    // The site is static files only. `fallback` writes the 404 page the host
+    // serves for unknown URLs; it also makes the adapter skip its own `strict`
+    // check, so the guarantee that every route is prerendered comes from the
+    // root layout's `prerender = true` and `handleUnseenRoutes` below.
+    adapter: staticAdapter({
+      strict: true,
+      fallback: '404.html',
+    }),
 
     alias: {
       '@/*': 'src/*',
@@ -230,10 +224,6 @@ const config: Config = {
         if (status === 404 && path.startsWith('/_app/immutable/assets/') && path.includes(',')) {
           return;
         }
-        // Dynamic endpoints served at runtime but not during prerendering
-        if (status === 404 && path.endsWith('/llms.txt')) {
-          return;
-        }
         // Broken .md cross-references in course content — warn instead of failing
         if (status === 404 && path.endsWith('.md')) {
           console.warn(`[prerender] Broken link: ${path}`);
@@ -246,8 +236,6 @@ const config: Config = {
           `[prerender] Missing id "${id}" on ${path} referenced from ${referrers.join(', ')}`,
         );
       },
-      // Paginated routes may have no entries when post count fits on one page
-      handleUnseenRoutes: 'ignore',
     },
   },
 };

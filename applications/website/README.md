@@ -17,7 +17,8 @@ Everything uses `bunx` rather than hard-coded relative paths to `node_modules/.b
 ```
 bun run dev              # vite dev server on port 4444
 bun run build            # vite build + sync generated browser assets
-bun run preview          # vite preview
+bun run preview          # wrangler dev: serves build/ the way Cloudflare does
+bun run deploy           # wrangler deploy: uploads build/ as static assets
 bun run check            # svelte-kit sync + svelte-check
 bun run lint             # prettier + eslint
 bun run test:integration # playwright

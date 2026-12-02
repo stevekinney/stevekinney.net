@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { env } from '$env/dynamic/public';
   import Date from '$lib/components/date.svelte';
   import ContentEnhancements from '$lib/components/content-enhancements.svelte';
   import OpenInObsidian from '$lib/components/open-in-obsidian.svelte';
@@ -10,8 +9,6 @@
 
   const { data } = $props();
 
-  const baseUrl = env.PUBLIC_SITE_URL || url;
-
   const articleJsonLd = $derived(
     buildArticleSchema({
       title: data.meta.title,
@@ -19,7 +16,7 @@
       datePublished: data.meta.date,
       dateModified: data.meta.modified,
       articleUrl: `${url}/writing/${data.slug}`,
-      imageUrl: `${baseUrl}/writing/${data.slug}/open-graph.jpg`,
+      imageUrl: `${url}/writing/${data.slug}/open-graph.jpg`,
     }),
   );
 </script>

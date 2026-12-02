@@ -20,7 +20,6 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/website#build']?.outputs).toEqual([
       'build/**',
       '.svelte-kit/output/**',
-      '.vercel/output/**',
     ]);
   });
 

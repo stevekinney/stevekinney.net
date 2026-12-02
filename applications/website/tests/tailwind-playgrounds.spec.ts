@@ -315,19 +315,23 @@ test.describe('static Tailwind playground style isolation', () => {
 
     await page.goto(courseRoute(entry.sourcePath));
     const frame = await openPlaygroundFrame(page, entry);
-    const columnMetrics = await frame
-      .getByText('Column width controlled by a CSS variable')
-      .locator('..')
-      .evaluate((element) => {
-        const styles = getComputedStyle(element);
-        return {
-          columnWidth: styles.columnWidth,
-          columnGap: styles.columnGap,
-        };
-      });
+    // The text exists as soon as the frame's markup is parsed, which can be
+    // before its linked stylesheet has loaded, so retry until the styles apply.
+    await expect(async () => {
+      const columnMetrics = await frame
+        .getByText('Column width controlled by a CSS variable')
+        .locator('..')
+        .evaluate((element) => {
+          const styles = getComputedStyle(element);
+          return {
+            columnWidth: styles.columnWidth,
+            columnGap: styles.columnGap,
+          };
+        });
 
-    expect(columnMetrics.columnWidth).toMatch(/^(320px|20rem)$/);
-    expect(columnMetrics.columnGap).not.toBe('normal');
+      expect(columnMetrics.columnWidth).toMatch(/^(320px|20rem)$/);
+      expect(columnMetrics.columnGap).not.toBe('normal');
+    }).toPass({ timeout: 5_000 });
   });
 
   test('keeps default-light examples independent from the site dark preference', async ({

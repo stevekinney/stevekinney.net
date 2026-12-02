@@ -43,7 +43,7 @@ The generator publishes completed assets before atomically replacing `.generated
 
 `content-enhancements-build.ts` verifies its output digests and hashes transitive utility sources, package dependencies, runtime versions, and build recipes. Its metrics and playground compilation metrics are written to `tmp/build-report/`, outside generated task outputs. `bun run build:report` includes playground document counts, configuration counts, raw and gzip CSS sizes, and the last local compiler invocation.
 
-After a successful website build, enhancement delivery verifies its source files, then keeps only the selected adapter output: `build/` for static builds or `.vercel/output/` for Vercel builds. It also updates the SvelteKit client output used by preview. Removing the inactive adapter prevents stale files from entering Turbo cache archives or being mistaken for the current deployment. Preserve a verified adapter output outside these generated directories when comparing adapters locally.
+After a successful website build, enhancement delivery verifies its source files, then copies them into the static adapter output, `build/`, which is the directory that gets deployed. It also updates the SvelteKit client output. A build with no `build/` directory fails instead of syncing into nothing.
 
 ## Subdirectories
 

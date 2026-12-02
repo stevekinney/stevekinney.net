@@ -9,7 +9,6 @@ import {
   generatedContentEnhancementsDirectory,
   websiteBuildRoot,
   websiteSvelteKitClientRoot,
-  websiteVercelStaticRoot,
 } from './content-paths.ts';
 
 const metadataSchema = z.object({
@@ -18,7 +17,7 @@ const metadataSchema = z.object({
 });
 
 type GeneratedAssetTarget = {
-  adapter: 'client' | 'static' | 'vercel';
+  adapter: 'client' | 'static';
   basePath: string;
   targetPath: string;
 };
@@ -33,11 +32,6 @@ const generatedAssetTargets: GeneratedAssetTarget[] = [
     adapter: 'client',
     basePath: websiteSvelteKitClientRoot,
     targetPath: path.resolve(websiteSvelteKitClientRoot, 'generated', 'content-enhancements'),
-  },
-  {
-    adapter: 'vercel',
-    basePath: path.dirname(websiteVercelStaticRoot),
-    targetPath: path.resolve(websiteVercelStaticRoot, 'generated', 'content-enhancements'),
   },
 ];
 
@@ -58,39 +52,19 @@ const readGeneratedEnhancementFiles = async (sourceDirectory: string): Promise<s
   return files;
 };
 
-const removeInactiveAdapterOutputs = async (
+/** The static adapter output is what gets deployed, so a build without it has nothing to sync into. */
+const assertStaticAdapterOutput = async (
   targets: readonly GeneratedAssetTarget[],
-  selectedAdapter: 'static' | 'vercel',
 ): Promise<void> => {
-  const inactiveAdapter = selectedAdapter === 'static' ? 'vercel' : 'static';
-  await Promise.all(
-    targets
-      .filter((target) => target.adapter === inactiveAdapter)
-      .map((target) => rm(target.basePath, { recursive: true, force: true })),
-  );
+  const staticTarget = targets.find((target) => target.adapter === 'static');
+  if (!staticTarget) throw new Error('Missing generated asset target for the static adapter.');
+  if (await directoryExists(staticTarget.basePath)) return;
+  throw new Error(`Static adapter output is missing at ${staticTarget.basePath}.`);
 };
-
-const assertSelectedAdapterOutput = async (
-  targets: readonly GeneratedAssetTarget[],
-  selectedAdapter: 'static' | 'vercel',
-): Promise<void> => {
-  const selectedTarget = targets.find((target) => target.adapter === selectedAdapter);
-  if (!selectedTarget) throw new Error(`Missing generated asset target for ${selectedAdapter}.`);
-  if (await directoryExists(selectedTarget.basePath)) return;
-  throw new Error(
-    `Selected ${selectedAdapter} adapter output is missing at ${selectedTarget.basePath}.`,
-  );
-};
-
-const isActiveTarget = (
-  target: GeneratedAssetTarget,
-  selectedAdapter: 'static' | 'vercel',
-): boolean => target.adapter === 'client' || target.adapter === selectedAdapter;
 
 export const syncGeneratedAssets = async (
   sourceDirectory = generatedContentEnhancementsDirectory,
   targets = generatedAssetTargets,
-  selectedAdapter: 'static' | 'vercel' = process.env.VERCEL ? 'vercel' : 'static',
 ): Promise<void> => {
   const sourceExists = await directoryExists(sourceDirectory);
   if (!sourceExists) {
@@ -98,10 +72,9 @@ export const syncGeneratedAssets = async (
   }
 
   const files = await readGeneratedEnhancementFiles(sourceDirectory);
-  await assertSelectedAdapterOutput(targets, selectedAdapter);
-  await removeInactiveAdapterOutputs(targets, selectedAdapter);
+  await assertStaticAdapterOutput(targets);
 
-  for (const target of targets.filter((target) => isActiveTarget(target, selectedAdapter))) {
+  for (const target of targets) {
     const targetRootExists = await directoryExists(target.basePath);
 
     if (!targetRootExists) {

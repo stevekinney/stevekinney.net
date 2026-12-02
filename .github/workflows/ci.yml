@@ -39,8 +39,6 @@ jobs:
     name: Build
     needs: validation
     runs-on: ubuntu-latest
-    env:
-      VERCEL: '1'
 
     steps:
       - uses: actions/checkout@v7
@@ -63,7 +61,6 @@ jobs:
         env:
           TURBO_TEAM: ${{ vars.TURBO_TEAM }}
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-          PUBLIC_SITE_URL: https://stevekinney.com
         run: bun run test:og-metadata
 
       - name: Check build budget
@@ -94,8 +91,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      VERCEL: '1'
 
     steps:
       - uses: actions/checkout@v7
