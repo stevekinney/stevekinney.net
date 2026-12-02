@@ -143,6 +143,12 @@ test.describe('static Tailwind playground iframes', () => {
     );
     expect(documentResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
     expect(documentResponse.headers()['x-content-type-options']).toBe('nosniff');
+    expect(documentResponse.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(stylesheetResponse.headers()['content-security-policy']).toBeUndefined();
+    expect(stylesheetResponse.headers()['x-frame-options']).toBeUndefined();
+    expect(stylesheetResponse.headers()['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
   });
 
   test('opens the standalone iframe document from the parent link', async ({ page }) => {

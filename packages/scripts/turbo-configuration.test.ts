@@ -76,7 +76,6 @@ describe('turbo generated asset graph', () => {
         'plugins/**/*.ts',
         'tests/**/*.ts',
         'svelte.config.ts',
-        '../../vercel.json',
         '../../packages/utilities/**/*.ts',
         '../../packages/markdown/src/**/*.ts',
       ]),
