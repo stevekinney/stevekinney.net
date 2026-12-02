@@ -12,6 +12,25 @@ const scenarios: Scenario[] = [
   { name: 'course lesson', path: '/courses/testing/the-basics' },
 ];
 
+/** Reads the pixel size from a JPEG's start-of-frame segment. */
+const readJpegDimensions = (image: Buffer): { width: number; height: number } | null => {
+  let offset = 2;
+
+  while (offset + 9 < image.length && image[offset] === 0xff) {
+    const marker = image[offset + 1];
+    const isStartOfFrame =
+      marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+
+    if (isStartOfFrame) {
+      return { height: image.readUInt16BE(offset + 5), width: image.readUInt16BE(offset + 7) };
+    }
+
+    offset += 2 + image.readUInt16BE(offset + 2);
+  }
+
+  return null;
+};
+
 for (const scenario of scenarios) {
   test(`open graph image resolves for ${scenario.name}`, async ({ page }) => {
     await page.goto(scenario.path);
@@ -23,7 +42,7 @@ for (const scenario of scenarios) {
     expect(ogUrl).toContain('/open-graph.jpg?v=');
     await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute(
       'content',
-      'image/png',
+      'image/jpeg',
     );
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute(
       'content',
@@ -41,12 +60,13 @@ for (const scenario of scenarios) {
     expect(response.ok()).toBeTruthy();
 
     const contentType = response.headers()['content-type'] ?? '';
-    expect(contentType).toContain('image/png');
+    expect(contentType).toContain('image/jpeg');
 
+    // The file is served statically, so its bytes have to be what the `.jpg`
+    // extension promises: a JPEG, at the dimensions the meta tags advertise.
     const body = await response.body();
     expect(body.byteLength).toBeGreaterThan(1000);
-    expect([...body.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-    expect(body.readUInt32BE(16)).toBe(1200);
-    expect(body.readUInt32BE(20)).toBe(630);
+    expect([...body.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect(readJpegDimensions(body)).toEqual({ width: 1200, height: 630 });
   });
 }

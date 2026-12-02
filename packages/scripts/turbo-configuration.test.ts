@@ -112,6 +112,34 @@ describe('turbo generated asset graph', () => {
     );
   });
 
+  test('renders Open Graph images before the build and tracks everything that affects them', async () => {
+    const tasks = await readTurboTasks();
+    const openGraphTask = tasks['@stevekinney/scripts#open-graph:build'];
+
+    expect(openGraphTask?.dependsOn).toEqual(['@stevekinney/scripts#content:build']);
+    expect(openGraphTask?.outputs).toEqual(['../../applications/website/.generated/open-graph/**']);
+    expect(openGraphTask?.inputs).toEqual(
+      expect.arrayContaining([
+        '../../bun.lock',
+        'open-graph-build.ts',
+        'open-graph/**/*.ts',
+        '../utilities/open-graph-hash.ts',
+        '../../applications/website/static/fonts/**',
+        '../../applications/website/src/lib/metadata.ts',
+        '../../applications/website/src/lib/index-pages.ts',
+        '../../applications/website/src/lib/pagination.ts',
+        '../../applications/website/src/routes/experiments/*/experiment.ts',
+      ]),
+    );
+    for (const taskName of ['@stevekinney/website#build', '@stevekinney/website#dev']) {
+      expect(tasks[taskName]?.dependsOn).toContain('@stevekinney/scripts#open-graph:build');
+    }
+    // `vite.config.ts` computes the render digest from these to build `?v=` values.
+    expect(tasks['@stevekinney/website#build']?.inputs).toEqual(
+      expect.arrayContaining(['static/**', '../../packages/scripts/open-graph/**/*.ts']),
+    );
+  });
+
   test('does not duplicate generated producer outputs as downstream cache inputs', async () => {
     const tasks = await readTurboTasks();
     expect(tasks['@stevekinney/scripts#content:build']?.outputs ?? []).not.toContain(

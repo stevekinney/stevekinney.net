@@ -6,6 +6,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, searchForWorkspaceRoot, type PluginOption } from 'vite';
 import { ViteToml } from 'vite-plugin-toml';
 
+import { computeOpenGraphRenderDigest } from '../../packages/scripts/open-graph/render-digest.ts';
 import { contentDevelopmentPlugins } from './plugins/vite/content-development-plugins.ts';
 import { workspaceRootDefine } from './plugins/vite/workspace-root.ts';
 
@@ -67,6 +68,13 @@ const generatedPlaygroundsDirectory = path.resolve(
   '.generated',
   'playgrounds',
 );
+const generatedOpenGraphDirectory = path.resolve(
+  workspaceRoot,
+  'applications',
+  'website',
+  '.generated',
+  'open-graph',
+);
 const playgroundManifestPath = path.join(generatedPlaygroundsDirectory, 'manifest.json');
 const contentBuildScriptPath = path.resolve(
   workspaceRoot,
@@ -122,6 +130,9 @@ const sharedBuildDependencyPaths = [
 export default defineConfig({
   define: {
     __CONTENT_ENHANCEMENTS_BUILD_HASH__: JSON.stringify(readContentEnhancementsBuildHash()),
+    // The same digest the image generator hashes with, so `<SEO>` can rebuild
+    // each page's image hash for its `?v=` value without shipping the manifest.
+    __OPEN_GRAPH_RENDER_DIGEST__: JSON.stringify(computeOpenGraphRenderDigest()),
     __VERCEL_ANALYTICS_ENABLED__: JSON.stringify(enableVercelAnalytics),
   },
   plugins: [
@@ -149,6 +160,7 @@ export default defineConfig({
       generatedEnhancementsUrlPrefix: '/generated/content-enhancements/',
       generatedPlaygroundsDirectory,
       playgroundManifestPath,
+      generatedOpenGraphDirectory,
     }),
     ViteToml(),
     tailwindcss(),
@@ -175,13 +187,6 @@ export default defineConfig({
       : []),
   ].filter(Boolean) as PluginOption[],
 
-  oxc: {
-    jsx: {
-      runtime: 'classic',
-      pragma: 'h',
-      pragmaFrag: 'Fragment',
-    },
-  },
   server: {
     fs: {
       allow: [workspaceRoot, ...contentDirectories],

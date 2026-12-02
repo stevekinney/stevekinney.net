@@ -43,7 +43,7 @@ Images are processed once by `bun images:sync`, uploaded to Vercel Blob Storage,
 
 ## Build configuration
 
-- The build script still needs `--max-old-space-size=4096` even though sharp no longer runs at build time — open-graph generation and large-page prerendering can still exhaust the default heap.
+- The build script still needs `--max-old-space-size=4096` even though sharp no longer runs at build time — large-page prerendering can still exhaust the default heap.
 
 ## When modifying image handling
 

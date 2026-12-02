@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { getWritingPageTitle, writingIndex } from '$lib/index-pages';
 import { getPostIndex } from '$lib/server/content';
 import { paginate, POSTS_PER_PAGE } from '$lib/pagination';
 import type { PageServerLoad } from './$types';
@@ -20,9 +21,8 @@ export const load: PageServerLoad = async ({ params }) => {
   }
 
   return {
-    title: `Writing — Page ${page}`,
-    description:
-      "A collection of articles, essays, and other writing that I've done over the years.",
+    title: getWritingPageTitle(page),
+    description: writingIndex.description,
     posts,
     currentPage,
     totalPages,

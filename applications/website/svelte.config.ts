@@ -231,7 +231,7 @@ const config: Config = {
           return;
         }
         // Dynamic endpoints served at runtime but not during prerendering
-        if (status === 404 && (path.endsWith('/llms.txt') || path.endsWith('/open-graph.jpg'))) {
+        if (status === 404 && path.endsWith('/llms.txt')) {
           return;
         }
         // Broken .md cross-references in course content — warn instead of failing

@@ -19,11 +19,7 @@ export type Experiment = ExperimentMetadata & {
 };
 
 /** The title and description of the `/experiments` index page itself. */
-export const experimentsIndex = {
-  title: 'Experiments',
-  description:
-    "Small interactive tools I've built to answer specific questions, mostly about what AI models cost and how coding agents spend their context.",
-};
+export { experimentsIndex } from '$lib/index-pages';
 
 // Discovering experiments by convention means adding one never edits a shared
 // file, so experiments built on separate branches merge without conflicts.

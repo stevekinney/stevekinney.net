@@ -125,6 +125,10 @@
         "content-enhancements-build.ts",
         "content-enhancement-build-hash.ts",
         "sync-generated-browser-assets.ts",
+        "open-graph-build.ts",
+        "open-graph/**/*.ts",
+        "../../applications/website/src/lib/{metadata,index-pages,pagination}.ts",
+        "../../applications/website/src/routes/experiments/*/experiment.ts",
         "../utilities/**/*.ts",
         "content-metadata.ts",
         "check-content-metadata.ts",
@@ -141,7 +145,8 @@
         "@stevekinney/scripts#content:build",
         "@stevekinney/scripts#content:images:check",
         "@stevekinney/scripts#playgrounds:build",
-        "@stevekinney/scripts#content-enhancements:build"
+        "@stevekinney/scripts#content-enhancements:build",
+        "@stevekinney/scripts#open-graph:build"
       ],
       "inputs": [
         "package.json",
@@ -155,6 +160,7 @@
         "../../packages/markdown/src/**/*.ts",
         "../../packages/utilities/**/*.ts",
         "../../packages/scripts/*.ts",
+        "../../packages/scripts/open-graph/**/*.ts",
         "../../image-manifest.json",
         "!build/**",
         "!.svelte-kit/**",
@@ -178,7 +184,8 @@
       "dependsOn": [
         "@stevekinney/scripts#content:build",
         "@stevekinney/scripts#playgrounds:build",
-        "@stevekinney/scripts#content-enhancements:build"
+        "@stevekinney/scripts#content-enhancements:build",
+        "@stevekinney/scripts#open-graph:build"
       ],
       "cache": false,
       "persistent": true
@@ -245,7 +252,9 @@
         "vite.config.*",
         "tsconfig.json",
         "../../packages/utilities/**/*.ts",
-        "../../packages/markdown/src/**/*.ts"
+        "../../packages/markdown/src/**/*.ts",
+        "../../packages/scripts/open-graph/**/*.ts",
+        "static/fonts/**"
       ]
     },
     "@stevekinney/website#test:storybook": {
@@ -299,6 +308,29 @@
         "../utilities/package.json"
       ],
       "outputs": ["../../applications/website/.generated/content-enhancements/**"]
+    },
+    "@stevekinney/scripts#open-graph:build": {
+      "dependsOn": ["@stevekinney/scripts#content:build"],
+      "inputs": [
+        "package.json",
+        "../../bun.lock",
+        "../../.node-version",
+        "open-graph-build.ts",
+        "open-graph/**/*.ts",
+        "!open-graph/**/*.test.ts",
+        "build-artifacts.ts",
+        "content-paths.ts",
+        "run-with-sharp-runtime.ts",
+        "../utilities/package.json",
+        "../utilities/open-graph-hash.ts",
+        "../utilities/content-types.ts",
+        "../../applications/website/static/fonts/**",
+        "../../applications/website/src/lib/metadata.ts",
+        "../../applications/website/src/lib/index-pages.ts",
+        "../../applications/website/src/lib/pagination.ts",
+        "../../applications/website/src/routes/experiments/*/experiment.ts"
+      ],
+      "outputs": ["../../applications/website/.generated/open-graph/**"]
     },
     "@stevekinney/scripts#content:check": {
       "cache": false

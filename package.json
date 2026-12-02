@@ -38,7 +38,8 @@
     "content:check": "bun packages/scripts/check-content-metadata.ts",
     "content:fix": "bun packages/scripts/check-content-metadata.ts --fix",
     "playgrounds:build": "bun packages/scripts/run-with-content-history.ts turbo run playgrounds:build --filter=@stevekinney/scripts",
-    "content-enhancements:build": "bun packages/scripts/run-with-content-history.ts turbo run content-enhancements:build --filter=@stevekinney/scripts"
+    "content-enhancements:build": "bun packages/scripts/run-with-content-history.ts turbo run content-enhancements:build --filter=@stevekinney/scripts",
+    "open-graph:build": "bun packages/scripts/run-with-content-history.ts turbo run open-graph:build --filter=@stevekinney/scripts"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^5.3.1",
@@ -125,7 +126,6 @@
     "@lezer/highlight": "^1.2.5",
     "@lostgradient/skillset": "^0.1.1",
     "@lucide/svelte": "^1.43.0",
-    "@resvg/resvg-wasm": "^2.6.2",
     "acorn": "^8.19.0",
     "class-variance-authority": "^0.7.1",
     "hast-util-to-html": "^9.0.5",

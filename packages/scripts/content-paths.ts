@@ -52,6 +52,7 @@ export const generatedContentEnhancementsDirectory = path.resolve(
   generatedContentDirectory,
   'content-enhancements',
 );
+export const generatedOpenGraphDirectory = path.resolve(generatedContentDirectory, 'open-graph');
 export const resolveRepositoryPath = (repositoryPath: string): string =>
   path.resolve(repositoryRoot, repositoryPath);
 

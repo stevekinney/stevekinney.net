@@ -5,8 +5,11 @@
   import { formatPageTitle } from '$lib/format-page-title';
   import { createLlmsAlternatePath } from '$lib/llms-path';
   import { author, language, title as siteTitle, url as siteUrl } from '$lib/metadata';
-  import { buildOpenGraphHash } from '$lib/og/hash';
   import { normalizeOpenGraphPath } from '$lib/og/paths';
+  import {
+    buildOpenGraphHash,
+    getOpenGraphImagePath,
+  } from '@stevekinney/utilities/open-graph-hash';
   import type { Snippet } from 'svelte';
   import { serializeJsonLd } from '$lib/structured-data';
 
@@ -51,16 +54,18 @@
   // reading page.url.search is forbidden during prerendering (it crashes the prerender of csr=false pages).
   const currentUrl = $derived(`${baseUrl}${page.url.pathname}`);
 
-  const createPerRouteImage = (pathname: string, version: string): string => {
-    const path = pathname === '/' ? '/open-graph.jpg' : `${pathname}/open-graph.jpg`;
-    return `${baseUrl}${path}?v=${version}`;
-  };
+  // Vite injects the digest of the template, fonts, and renderer. Storybook
+  // builds without it, and has no images to point at either.
+  const renderDigest =
+    typeof __OPEN_GRAPH_RENDER_DIGEST__ === 'string' ? __OPEN_GRAPH_RENDER_DIGEST__ : 'development';
 
-  const perRouteHash = $derived(buildOpenGraphHash({ title, description }));
+  // The generator names each image file with this same hash of the same title
+  // and description, so the `?v=` value changes exactly when the image does.
+  const perRouteHash = $derived(buildOpenGraphHash(renderDigest, { title, description }));
 
   const normalizedPath = $derived(normalizeOpenGraphPath(page.url.pathname));
 
-  const image = $derived(createPerRouteImage(normalizedPath, perRouteHash));
+  const image = $derived(`${baseUrl}${getOpenGraphImagePath(normalizedPath)}?v=${perRouteHash}`);
 
   const dateIso = $derived(date ? new Date(date).toISOString() : undefined);
   const modifiedIso = $derived(modified ? new Date(modified).toISOString() : undefined);
@@ -92,7 +97,7 @@
   <meta property="og:site_name" content={siteTitle} />
   <meta property="og:locale" content={language.replace('-', '_')} />
   <meta property="og:image" content={image} />
-  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content={formattedTitle} />

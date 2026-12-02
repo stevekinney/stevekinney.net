@@ -1,3 +1,4 @@
+import { writingIndex } from '$lib/index-pages';
 import { getPostIndex } from '$lib/server/content';
 import { paginate } from '$lib/pagination';
 import type { PageServerLoad } from './$types';
@@ -9,9 +10,8 @@ export const load: PageServerLoad = async () => {
   const { items: posts, currentPage, totalPages } = paginate(allPosts, 1);
 
   return {
-    title: 'Writing',
-    description:
-      "A collection of articles, essays, and other writing that I've done over the years.",
+    title: writingIndex.title,
+    description: writingIndex.description,
     posts,
     currentPage,
     totalPages,

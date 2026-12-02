@@ -1,5 +1,7 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { JSDOM } from 'jsdom';
@@ -25,6 +27,9 @@ type OpenGraphMetadata = {
 
 const repositoryRoot = new URL('../', import.meta.url);
 const websiteDirectory = new URL('applications/website/', repositoryRoot);
+const buildDirectory = fileURLToPath(new URL('build/', websiteDirectory));
+const openGraphManifestPath = new URL('.generated/open-graph/manifest.json', websiteDirectory);
+const jpegMagicBytes = [0xff, 0xd8, 0xff];
 const previewPort = 4400 + (process.pid % 1000);
 const previewOrigin = `http://[::1]:${previewPort}`;
 const canonicalSiteOrigin = new URL(canonicalSiteUrl).origin;
@@ -57,6 +62,12 @@ delete buildEnvironment.PUBLIC_SITE_URL;
 delete buildEnvironment.VERCEL;
 delete buildEnvironment.VERCEL_PROJECT_PRODUCTION_URL;
 
+type OpenGraphManifest = {
+  extension: string;
+  routes: Record<string, string>;
+};
+
+let openGraphManifest: OpenGraphManifest;
 let previewProcess: ChildProcessWithoutNullStreams | undefined;
 let previewOutput = '';
 
@@ -178,14 +189,34 @@ const fetchPreviewHtml = async (path: string): Promise<string> => {
   return response.text();
 };
 
+/** The page an image belongs to: `/writing/open-graph.jpg` is the image for `/writing`. */
+const toRoutePath = (imagePathname: string): string =>
+  imagePathname.replace(/\/open-graph\.jpg$/, '') || '/';
+
 const expectPreviewImageResponse = async (imageUrl: URL): Promise<void> => {
   const response = await fetch(`${previewOrigin}${imageUrl.pathname}${imageUrl.search}`);
   expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toMatch(/^image\//);
+  // A static host derives the type from the extension, so the bytes have to agree with it.
+  expect(response.headers.get('content-type')).toBe('image/jpeg');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  expect([...bytes.subarray(0, 3)]).toEqual(jpegMagicBytes);
+};
+
+const listHtmlFiles = async (directory: string): Promise<string[]> => {
+  const entries = await readdir(directory, { withFileTypes: true, recursive: true });
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))
+    .map((entry) => path.join(entry.parentPath, entry.name));
+};
+
+const readOpenGraphImageUrl = (html: string): URL | null => {
+  const match = /<meta property="og:image" content="([^"]+)"/.exec(html);
+  return match ? new URL(match[1].replaceAll('&amp;', '&')) : null;
 };
 
 beforeAll(async () => {
   runBuild();
+  openGraphManifest = JSON.parse(await readFile(openGraphManifestPath, 'utf8'));
   await startPreview();
 }, 660_000);
 
@@ -207,9 +238,42 @@ describe('Open Graph metadata', () => {
 
       // To regenerate a fixture: serve a production build locally, fetch the page HTML,
       // and replace the fixture file. Run `bun run test:og-metadata` to confirm it passes.
-      expect(previewMetadata).toEqual(fixtureMetadata);
+      //
+      // The image's `?v=` value is left out of the comparison: it follows the
+      // template, fonts, and renderer, so it changes without the page changing.
+      const fixtureImageUrl = new URL(fixtureMetadata.ogImage);
+      expect({ ...previewMetadata, ogImage: previewImageUrl.pathname }).toEqual({
+        ...fixtureMetadata,
+        ogImage: fixtureImageUrl.pathname,
+      });
+      expect(previewImageUrl.searchParams.get('v')).toBe(openGraphManifest.routes[scenario.path]);
 
       await expectPreviewImageResponse(previewImageUrl);
     }, 120_000);
   }
+
+  test('every built page points at a generated JPEG whose version matches the manifest', async () => {
+    const htmlFiles = await listHtmlFiles(buildDirectory);
+    const referencedRoutes = new Set<string>();
+
+    for (const htmlFile of htmlFiles) {
+      const imageUrl = readOpenGraphImageUrl(await readFile(htmlFile, 'utf8'));
+      if (!imageUrl) continue;
+
+      const routePath = toRoutePath(imageUrl.pathname);
+      const page = path.relative(buildDirectory, htmlFile);
+      referencedRoutes.add(routePath);
+
+      expect(imageUrl.pathname, page).toMatch(/\/open-graph\.jpg$/);
+      // The page hashes its own title and description; the generator hashed the
+      // ones it read from the content data. They only agree if both saw the same text.
+      expect(imageUrl.searchParams.get('v'), page).toBe(openGraphManifest.routes[routePath]);
+
+      const image = await readFile(path.join(buildDirectory, imageUrl.pathname));
+      expect([...image.subarray(0, 3)], page).toEqual(jpegMagicBytes);
+    }
+
+    expect(referencedRoutes.size).toBeGreaterThan(900);
+    expect([...referencedRoutes].sort()).toEqual(Object.keys(openGraphManifest.routes).sort());
+  }, 120_000);
 });

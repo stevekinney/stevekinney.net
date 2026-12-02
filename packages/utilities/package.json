@@ -8,6 +8,7 @@
     "./frontmatter": "./frontmatter.ts",
     "./image-discovery": "./image-discovery.ts",
     "./image-manifest": "./image-manifest.ts",
+    "./open-graph-hash": "./open-graph-hash.ts",
     "./routes": "./routes.ts",
     "./tailwind-playground": "./tailwind-playground.ts",
     "./write-formatted-json": "./write-formatted-json.ts",
