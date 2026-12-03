@@ -2,6 +2,23 @@
   "installCommand": "bun install --frozen-lockfile",
   "buildCommand": "LD_LIBRARY_PATH=$PWD/node_modules/@img/sharp-libvips-linux-x64/lib bun run build",
   "ignoreCommand": "if [ -n \"$VERCEL_GIT_PULL_REQUEST_ID\" ] && [ \"$VERCEL_GIT_COMMIT_AUTHOR_LOGIN\" != \"stevekinney\" ]; then echo \"Skipping preview build for fork PR\"; exit 0; fi; exit 1",
+  "redirects": [
+    {
+      "source": "/courses/ai-development-setup",
+      "destination": "/courses/agentic-engineering-playbook",
+      "permanent": true
+    },
+    {
+      "source": "/courses/ai-development-setup.md",
+      "destination": "/courses/agentic-engineering-playbook",
+      "permanent": true
+    },
+    {
+      "source": "/courses/ai-development-setup/:path*",
+      "destination": "/courses/agentic-engineering-playbook/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/writing/rss",
