@@ -16,9 +16,7 @@ async function git(root: string, argumentsList: string[]): Promise<string> {
 export async function runContentCommand(command: string[], root = repositoryRoot): Promise<number> {
   if (command.length === 0) throw new Error('Expected a command to run with content history.');
   if ((await git(root, ['rev-parse', '--is-shallow-repository'])) === 'true')
-    throw new Error(
-      'Content dates require full history. Run git fetch --unshallow origin and retry.',
-    );
+    await git(root, ['fetch', '--unshallow', 'origin']);
   const revision = await git(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
   const child = Bun.spawn(command, {
     cwd: root,
