@@ -81,12 +81,14 @@ function TodoList({ todos }: { todos: Todo[] }) {
 
 Here's what happens when you add an item to the beginning of the list:
 
-**Without keys**: React thinks you modified every existing item and added one at the end. Every `<li>` re-renders unnecessarily.
+**Without keys**: React matches by position, so it thinks you changed the content of every existing item and added one at the end. It rewrites the text of every `<li>` in the DOM, and any state or focus tied to an item stays with the _position_ instead of following the item.
 
-**With keys**: React recognizes the existing items by their keys and only creates the new item. Much more efficient!
+**With keys**: React recognizes the existing items by their keys, leaves their DOM nodes alone, and inserts one new node at the front. Much more efficient!
+
+Either way, the `map` callback runs again for every item—keys don't stop that. What keys change is how much DOM work the commit has to do, and whether state stays attached to the right item.
 
 > [!WARNING]
-> Don't use array indices as keys if your list can change order. When items shift positions, React will see different keys in different positions and think items have changed.
+> Don't use array indices as keys if your list can reorder, or if items can be inserted or removed. The index keys stay exactly where they are while the data moves underneath them, so React thinks each position still holds the same item. Component state, input values, and focus end up stuck to the wrong item.
 
 ### Rule 3: Same Component Type = Reconcile Props and State
 
@@ -112,16 +114,16 @@ function UserProfile({ userId, theme }: { userId: string; theme: 'light' | 'dark
 
 This is why React components can maintain state across re-renders—as long as they stay in the same position with the same type, React preserves the component instance.
 
-## React 19's Reconciliation Improvements
+## Batching and Concurrent Rendering
 
-React 19 introduces several enhancements that make reconciliation even more efficient and predictable.
+Two features shape how often reconciliation runs and whether it can be interrupted. Both arrived in React 18—React 19 didn't introduce them, but it builds on them and you get both by default.
 
 ### Automatic Batching Everywhere
 
-React 19 extends automatic batching to work consistently across all contexts—including setTimeout, promises, and native event handlers.
+Since React 18, automatic batching works consistently across all contexts—including `setTimeout`, promises, and native event handlers. Before that, only updates inside React event handlers were batched.
 
 ```tsx
-// ✅ In React 19, these are automatically batched
+// ✅ These are automatically batched
 function handleClick() {
   setCount(count + 1);
   setName('Alice');
@@ -133,37 +135,40 @@ function handleClick() {
 setTimeout(() => {
   setCount(count + 1);
   setName('Bob');
-  // Still batched in React 19!
+  // Still batched—this was two renders before React 18
 }, 1000);
 ```
 
 This means fewer unnecessary re-renders and better performance out of the box.
 
-### Improved Concurrent Features
+### Concurrent Rendering
 
-React 19's concurrent renderer can interrupt low-priority work to handle high-priority updates (like user input) immediately.
+The concurrent renderer (also from React 18) can pause a low-priority render to handle a high-priority update—like user input—and then pick the work back up. This isn't automatic for every update, though. You opt in by marking an update as non-urgent with `useTransition` or `useDeferredValue`.
 
 ```tsx
-// High-priority update (user typing)
-function SearchInput() {
+function Search({ items }: { items: Item[] }) {
   const [query, setQuery] = useState('');
+  // Lags behind `query` when React is busy
+  const deferredQuery = useDeferredValue(query);
 
   return (
-    <input
-      value={query}
-      onChange={(e) => setQuery(e.target.value)} // High priority
-    />
+    <>
+      {/* Urgent: the input updates immediately */}
+      <input value={query} onChange={(e) => setQuery(e.target.value)} />
+      {/* Non-urgent: this render can be interrupted by the next keystroke */}
+      <SearchResults items={items} query={deferredQuery} />
+    </>
   );
 }
 
-// Low-priority update (expensive search results)
-function SearchResults({ query }: { query: string }) {
-  const [results, setResults] = useState([]);
-
-  useEffect(() => {
-    // This work can be interrupted for high-priority updates
-    searchExpensively(query).then(setResults);
-  }, [query]);
+const SearchResults = React.memo(function SearchResults({
+  items,
+  query,
+}: {
+  items: Item[];
+  query: string;
+}) {
+  const results = items.filter((item) => item.name.includes(query));
 
   return (
     <div>
@@ -172,19 +177,25 @@ function SearchResults({ query }: { query: string }) {
       ))}
     </div>
   );
-}
+});
 ```
 
-React 19 ensures that typing in the search box stays responsive even while expensive search operations are running in the background.
+Typing stays responsive because React renders the input with the new `query` first, then re-renders `SearchResults` with the deferred value in the background. If another keystroke lands mid-render, React throws that work away and starts over. (`React.memo` matters here: it lets the urgent render skip `SearchResults` entirely, since `deferredQuery` hasn't changed yet.)
 
 ## Common Reconciliation Performance Pitfalls
 
-Understanding reconciliation helps you avoid these common performance traps:
+Understanding reconciliation helps you avoid these common performance traps.
+
+One thing to hold onto for the first two: by default, a component re-renders whenever its parent does, regardless of whether its props changed. Prop identity only starts to matter when something is _comparing_ props—a child wrapped in `React.memo`, or a prop used in a `useEffect`, `useMemo`, or `useCallback` dependency array.
 
 ### Pitfall 1: Creating Objects in Render
 
 ```tsx
-// ❌ Creates a new object every render
+const UserAvatar = React.memo(function UserAvatar({ user, style }: UserAvatarProps) {
+  return <img src={user.avatarUrl} alt={user.name} style={style} />;
+});
+
+// ❌ Creates a new object every render, defeating the memo
 function UserCard({ user }: { user: User }) {
   return (
     <UserAvatar
@@ -202,15 +213,42 @@ function UserCard({ user }: { user: User }) {
 }
 ```
 
-The first version creates a new `style` object on every render, causing `UserAvatar` to think its props have changed and re-render unnecessarily.
+`UserAvatar` is memoized, so it should skip rendering when its props are the same. The first version creates a new `style` object on every render, so the shallow comparison fails every time and the memo never pays off. Hoisting the object gives it a stable reference.
+
+If `UserAvatar` _weren't_ memoized, none of this would matter—it would re-render with `UserCard` either way, and the inline object would be perfectly fine.
 
 ### Pitfall 2: Functions as Props
 
+Same story as objects: a new function is a new reference, and that only costs you something when the child is memoized.
+
 ```tsx
-// ❌ New function every render
-function TodoList({ todos }: { todos: Todo[] }) {
+const TodoItem = React.memo(function TodoItem({
+  todo,
+  onToggle,
+}: {
+  todo: Todo;
+  onToggle: (todoId: string) => void;
+}) {
   return (
-    <div>
+    <li>
+      <input type="checkbox" checked={todo.completed} onChange={() => onToggle(todo.id)} />
+      {todo.text}
+    </li>
+  );
+});
+
+// ❌ New function for every item on every render, defeating the memo
+function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
+  const [todos, setTodos] = useState(initialTodos);
+
+  const toggleTodo = (todoId: string) => {
+    setTodos((current) =>
+      current.map((todo) => (todo.id === todoId ? { ...todo, completed: !todo.completed } : todo)),
+    );
+  };
+
+  return (
+    <ul>
       {todos.map((todo) => (
         <TodoItem
           key={todo.id}
@@ -218,54 +256,77 @@ function TodoList({ todos }: { todos: Todo[] }) {
           onToggle={() => toggleTodo(todo.id)} // New function!
         />
       ))}
-    </div>
+    </ul>
   );
 }
 
-// ✅ Stable callback with useCallback
-function TodoList({ todos }: { todos: Todo[] }) {
-  const handleToggle = useCallback((todoId: string) => {
-    toggleTodo(todoId);
+// ✅ One stable callback, passed straight through
+function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
+  const [todos, setTodos] = useState(initialTodos);
+
+  // The updater form means this closes over nothing that changes,
+  // so the empty dependency array is correct.
+  const toggleTodo = useCallback((todoId: string) => {
+    setTodos((current) =>
+      current.map((todo) => (todo.id === todoId ? { ...todo, completed: !todo.completed } : todo)),
+    );
   }, []);
 
   return (
-    <div>
+    <ul>
       {todos.map((todo) => (
-        <TodoItem key={todo.id} todo={todo} onToggle={() => handleToggle(todo.id)} />
+        <TodoItem key={todo.id} todo={todo} onToggle={toggleTodo} />
       ))}
-    </div>
+    </ul>
   );
 }
 ```
 
+Two details make the second version work, and you need both:
+
+1. **`TodoItem` is wrapped in `React.memo`.** Without that, it re-renders whenever `TodoList` does and a stable `onToggle` buys you nothing.
+2. **`toggleTodo` is passed directly**, and `TodoItem` supplies its own `todo.id`. If you write `onToggle={() => toggleTodo(todo.id)}`, you're back to creating a new function per item per render—the `useCallback` is still there, but nothing downstream ever sees its stable reference.
+
+Now when one todo changes, only that `TodoItem` re-renders: the toggled todo gets a new object, every other todo keeps the same reference, and `toggleTodo` never changes. For more on when this is (and isn't) worth it, see [`useMemo` and `useCallback` in React 19](usememo-usecallback-in-react-19.md).
+
 > [!TIP]
-> In React 19, you might not need `useCallback` as much thanks to the React Compiler, which can automatically memoize functions when beneficial.
+> The React Compiler can do this memoization for you automatically. It's a separate, opt-in build tool rather than part of React 19 itself, so you only get it if you've added it to your build.
 
 ### Pitfall 3: Conditional Rendering Position Changes
 
 ```tsx
-// ❌ Component position changes based on condition
+// ❌ MainContent sits in a different place in each branch
 function Dashboard({ showSidebar }: { showSidebar: boolean }) {
-  return (
-    <div>
-      {showSidebar && <Sidebar />}
-      <MainContent />
-    </div>
-  );
+  if (showSidebar) {
+    return (
+      <div className="with-sidebar">
+        <Sidebar />
+        <main>
+          <MainContent />
+        </main>
+      </div>
+    );
+  }
+
+  return <MainContent />;
 }
 
-// ✅ Consistent component positions
+// ✅ MainContent keeps its position; only the sidebar comes and goes
 function Dashboard({ showSidebar }: { showSidebar: boolean }) {
   return (
-    <div>
-      <Sidebar visible={showSidebar} />
-      <MainContent />
+    <div className={showSidebar ? 'with-sidebar' : undefined}>
+      {showSidebar && <Sidebar />}
+      <main>
+        <MainContent />
+      </main>
     </div>
   );
 }
 ```
 
-In the first example, `MainContent`'s position in the tree changes when `showSidebar` toggles, potentially causing unnecessary re-renders. The second approach keeps positions stable.
+In the first example, `MainContent` is the root in one branch and nested inside `div > main` in the other. Per Rule 1, React sees a different element type at the root, tears down the whole subtree, and mounts a brand-new `MainContent`—its state, its DOM, and its effects all start over every time the sidebar toggles.
+
+The second version keeps `MainContent` at the same position, so it survives the toggle. Note that `{showSidebar && <Sidebar />}` is fine here: when the condition is `false`, the `false` still occupies that child slot, so the siblings after it don't shift.
 
 ## Optimizing for Reconciliation
 
