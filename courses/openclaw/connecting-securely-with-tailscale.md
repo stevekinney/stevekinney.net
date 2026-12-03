@@ -123,7 +123,7 @@ Serve obeys your tailnet's access policy. If your policy doesn't allow it, the U
 
 In the admin console, open **Access Controls** and allow your devices to reach the Gateway host on TCP port `443`. With the modern grants format, add an entry to the existing `grants` array:
 
-```json
+```jsonc
 // Tailscale policy files are HuJSON: JSON plus comments and trailing commas
 { "src": ["autogroup:member"], "dst": ["<gateway-host-or-ip>"], "ip": ["tcp:443"] }
 ```
