@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { IMAGE_RENDER_HOST, imageObjectUrl } from '@stevekinney/utilities/image-manifest';
+import { IMAGE_RENDER_HOST } from '@stevekinney/utilities/image-manifest';
 
 /**
  * The R2 bucket behind the image host. Reads go through the public host, which needs no
@@ -126,7 +126,8 @@ const withRateLimitRetry = async <T extends { status: number }>(
 };
 
 /**
- * Whether the public host already serves an object. Any status other than 200 or 404 is an error
+ * Whether the bucket holds an object. Asked of the image host Worker, not the public domain, whose
+ * edge would cache a "not found" for hours and keep serving it after the upload. Any status other than 200 or 404 is an error
  * rather than a guess.
  */
 export const imageObjectExists = async (
@@ -134,7 +135,7 @@ export const imageObjectExists = async (
   fetcher: HeadFetcher = fetch,
   retryDelayMilliseconds = 5000,
 ): Promise<boolean> => {
-  const url = imageObjectUrl(objectKey);
+  const url = `${IMAGE_RENDER_HOST}/${objectKey}`;
   const { status } = await withRateLimitRetry(
     () => fetcher(url, { method: 'HEAD' }),
     retryDelayMilliseconds,
@@ -144,13 +145,13 @@ export const imageObjectExists = async (
   throw new ImageStorageError(`Unexpected status ${status} from HEAD ${url}.`);
 };
 
-/** The bytes the public host serves for an object, or null when it has no such object. */
+/** The bytes the bucket holds for an object, read through the image host Worker, or null when it has none. */
 export const fetchImageObject = async (
   objectKey: string,
   fetcher: ObjectFetcher = fetch,
   retryDelayMilliseconds = 5000,
 ): Promise<Buffer | null> => {
-  const url = imageObjectUrl(objectKey);
+  const url = `${IMAGE_RENDER_HOST}/${objectKey}`;
   const response = await withRateLimitRetry(() => fetcher(url), retryDelayMilliseconds);
   if (response.status === 200) return Buffer.from(await response.arrayBuffer());
   if (response.status === 404) return null;

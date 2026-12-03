@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   IMAGE_HOST,
+  IMAGE_RENDER_HOST,
   avifSourceSet,
   normalizeImageManifest,
   parseImageManifest,
@@ -156,7 +157,7 @@ describe('image storage', () => {
       };
 
     expect(await imageObjectExists('images/abc/original.png', respond(200))).toBe(true);
-    expect(requests).toEqual([`HEAD ${IMAGE_HOST}/images/abc/original.png`]);
+    expect(requests).toEqual([`HEAD ${IMAGE_RENDER_HOST}/images/abc/original.png`]);
     expect(await imageObjectExists('images/abc/original.png', respond(404))).toBe(false);
     expect(await imageObjectExists('images/abc/original.png', respond(429, 429, 200), 0)).toBe(
       true,

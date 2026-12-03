@@ -8,15 +8,17 @@ import { variantObjectKey, type VariantOptions } from './image-variants.ts';
 
 /** Origin of the image host Worker. The only place this host appears in the repository. */
 /**
- * The origin every published image URL points at. Every URL path is a bucket key, so this can be
- * the image host Worker or the bucket's own public domain; the bucket serves the same paths with no
- * Worker running, once the sync has rendered every variant.
+ * The origin every published image URL points at: the image bucket's own public domain. Every URL
+ * path is a bucket key, so the bucket serves it with no Worker running. It cannot render, and
+ * Cloudflare caches its 404s for hours, so nothing may ask it for an object that is not stored yet;
+ * the sync renders every variant before a page links to it.
  */
-export const IMAGE_HOST = 'https://stevekinney-net-images.lostgradient.workers.dev';
+export const IMAGE_HOST = 'https://images.stevekinney.com';
 
 /**
- * The image host Worker, which renders a variant the first time it is asked for. Only the sync and
- * the verify script use it by name; pages use `IMAGE_HOST`.
+ * The image host Worker, which serves the same paths, renders a variant the first time it is asked
+ * for, and never lets a 404 be cached. The sync, verify and pull scripts read and check the bucket
+ * through it; pages use `IMAGE_HOST`.
  */
 export const IMAGE_RENDER_HOST = 'https://stevekinney-net-images.lostgradient.workers.dev';
 

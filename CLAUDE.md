@@ -94,7 +94,8 @@ source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and record
 image host Worker in `applications/image-host` renders a resized copy the first time its key is
 asked for and stores it there; it renders only the widths in `VARIANT_WIDTHS`
 (`packages/utilities/image-variants.ts`). The sync asks for every copy before a page links to it,
-so the bucket's own domain can serve the same URLs with no Worker running.
+and pages load them from the bucket's own domain, `images.stevekinney.com` (`IMAGE_HOST`), where
+no Worker runs.
 The manifest stores no URLs — only a hash, dimensions, AVIF widths, and an LQIP. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the
 image origin is written down, and the helpers beside it derive every published URL. See
 `.claude/rules/r2-images.md`.
