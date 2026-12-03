@@ -238,7 +238,15 @@ const TodoItem = React.memo(function TodoItem({
 });
 
 // ❌ New function for every item on every render, defeating the memo
-function TodoList({ todos }: { todos: Todo[] }) {
+function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
+  const [todos, setTodos] = useState(initialTodos);
+
+  const toggleTodo = (todoId: string) => {
+    setTodos((current) =>
+      current.map((todo) => (todo.id === todoId ? { ...todo, completed: !todo.completed } : todo)),
+    );
+  };
+
   return (
     <ul>
       {todos.map((todo) => (
@@ -253,15 +261,21 @@ function TodoList({ todos }: { todos: Todo[] }) {
 }
 
 // ✅ One stable callback, passed straight through
-function TodoList({ todos }: { todos: Todo[] }) {
-  const handleToggle = useCallback((todoId: string) => {
-    toggleTodo(todoId);
+function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
+  const [todos, setTodos] = useState(initialTodos);
+
+  // The updater form means this closes over nothing that changes,
+  // so the empty dependency array is correct.
+  const toggleTodo = useCallback((todoId: string) => {
+    setTodos((current) =>
+      current.map((todo) => (todo.id === todoId ? { ...todo, completed: !todo.completed } : todo)),
+    );
   }, []);
 
   return (
     <ul>
       {todos.map((todo) => (
-        <TodoItem key={todo.id} todo={todo} onToggle={handleToggle} />
+        <TodoItem key={todo.id} todo={todo} onToggle={toggleTodo} />
       ))}
     </ul>
   );
@@ -271,9 +285,9 @@ function TodoList({ todos }: { todos: Todo[] }) {
 Two details make the second version work, and you need both:
 
 1. **`TodoItem` is wrapped in `React.memo`.** Without that, it re-renders whenever `TodoList` does and a stable `onToggle` buys you nothing.
-2. **`handleToggle` is passed directly**, and `TodoItem` supplies its own `todo.id`. If you write `onToggle={() => handleToggle(todo.id)}`, you're back to creating a new function per item per render—the `useCallback` is still there, but nothing downstream ever sees its stable reference.
+2. **`toggleTodo` is passed directly**, and `TodoItem` supplies its own `todo.id`. If you write `onToggle={() => toggleTodo(todo.id)}`, you're back to creating a new function per item per render—the `useCallback` is still there, but nothing downstream ever sees its stable reference.
 
-Now when one todo changes, only that `TodoItem` re-renders. For more on when this is (and isn't) worth it, see [`useMemo` and `useCallback` in React 19](usememo-usecallback-in-react-19.md).
+Now when one todo changes, only that `TodoItem` re-renders: the toggled todo gets a new object, every other todo keeps the same reference, and `toggleTodo` never changes. For more on when this is (and isn't) worth it, see [`useMemo` and `useCallback` in React 19](usememo-usecallback-in-react-19.md).
 
 > [!TIP]
 > The React Compiler can do this memoization for you automatically. It's a separate, opt-in build tool rather than part of React 19 itself, so you only get it if you've added it to your build.
