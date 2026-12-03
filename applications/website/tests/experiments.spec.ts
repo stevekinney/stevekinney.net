@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { ANALYTICS_SCRIPT_ORIGIN } from '@stevekinney/utilities/response-headers';
+
 import { openExperiment } from './helpers/open-experiment';
 
 // Every experiment folder gets these checks without adding anything here. An
@@ -18,8 +20,18 @@ const slugs = readdirSync(experimentsDirectory, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
-/** Collects console errors and uncaught exceptions for the rest of the test. */
-const watchForErrors = (page: Page): string[] => {
+/**
+ * Collects console errors and uncaught exceptions for the rest of the test.
+ *
+ * A build made with an analytics token carries the Cloudflare beacon, which reports to an origin
+ * that refuses the test host, and the browser logs that refusal as an error. The beacon script is
+ * answered with an empty one so a test run reports nothing and logs nothing.
+ */
+const watchForErrors = async (page: Page): Promise<string[]> => {
+  await page.route(`${ANALYTICS_SCRIPT_ORIGIN}/**`, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: '' }),
+  );
+
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`));
   page.on('console', (message) => {
@@ -68,7 +80,7 @@ for (const slug of slugs) {
         .replace(/\s+/g, ' ');
       expect(title).toBeTruthy();
 
-      const errors = watchForErrors(page);
+      const errors = await watchForErrors(page);
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
       await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
