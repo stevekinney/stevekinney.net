@@ -637,7 +637,12 @@ export function useSelectiveUpdate<T>(path: string, initialValue: T): T {
     [path],
   );
 
-  const value = useSyncExternalStore(subscribe, () => realTimeStore.get(path));
+  const value = useSyncExternalStore(
+    subscribe,
+    () => realTimeStore.get(path),
+    // Server render and hydration: there's no live data yet, so both show initialValue
+    () => undefined,
+  );
 
   return value ?? initialValue;
 }
