@@ -240,35 +240,28 @@ const useINPTracking = (componentName: string) => {
     eventName: string,
     handler: () => void | Promise<void>
   ) => {
-    const startMark = `${componentName}-${eventName}-start`;
-    const endMark = `${componentName}-${eventName}-end`;
-
-    performance.mark(startMark);
+    // A timestamp per call, rather than named marks: two overlapping calls with the same
+    // component and event name would otherwise share (and clear) each other's marks
+    const start = performance.now();
 
     const finish = () => {
-      performance.mark(endMark);
+      const duration = performance.now() - start;
 
-      // measure() returns the entry it just created
-      const measure = performance.measure(eventName, startMark, endMark);
-
-      if (measure.duration > 50) {
+      if (duration > 50) {
         reportComponentINP({
           component: componentName,
           event: eventName,
-          duration: measure.duration
+          duration
         });
       }
-
-      // Clean up so entries don't pile up across interactions
-      performance.clearMarks(startMark);
-      performance.clearMarks(endMark);
-      performance.clearMeasures(eventName);
     };
 
     const result = handler();
 
     if (result instanceof Promise) {
-      result.finally(finish);
+      // then(finish, finish) rather than finally(finish): finally() returns a promise
+      // that rejects when the handler does, and nothing would be listening to it
+      result.then(finish, finish);
     } else {
       finish();
     }

@@ -80,6 +80,13 @@ class WebSocketManager {
   // The constructor has no side effects—nothing opens until connect() is called
   connect(url: string) {
     this.close();
+
+    // Queued messages belong to the endpoint they were written for. Keep them across
+    // reconnects to the same URL, but drop them when the URL changes
+    if (url !== this.url) {
+      this.messageQueue = [];
+    }
+
     this.url = url;
     this.reconnectAttempts = 0;
     this.open();
