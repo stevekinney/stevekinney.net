@@ -15,17 +15,19 @@ import { PLAYGROUND_URL_PREFIX, playgroundResponseHeaders } from './tailwind-pla
  * content asset host is the image host, which `image-manifest.ts` owns.
  */
 export const CONTENT_ASSET_ORIGIN = IMAGE_HOST;
-export const ANALYTICS_ORIGIN = 'https://vitals.vercel-insights.com';
+/** Cloudflare Web Analytics: the beacon loads from one host and reports to another. */
+export const ANALYTICS_SCRIPT_ORIGIN = 'https://static.cloudflareinsights.com';
+export const ANALYTICS_REPORTING_ORIGIN = 'https://cloudflareinsights.com';
 export const NEWSLETTER_ORIGIN = 'https://buttondown.com';
 
 export const SITE_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline' ${ANALYTICS_SCRIPT_ORIGIN}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   `media-src 'self' ${CONTENT_ASSET_ORIGIN}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${ANALYTICS_ORIGIN}`,
+  `connect-src 'self' ${ANALYTICS_REPORTING_ORIGIN}`,
   "frame-src 'self'",
   `form-action 'self' ${NEWSLETTER_ORIGIN}`,
   "base-uri 'self'",

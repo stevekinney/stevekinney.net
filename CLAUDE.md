@@ -13,6 +13,8 @@
 - `bun storybook` - Run Storybook on port 6006
 - `bun run build:report` - Write `tmp/build-report/website-build-report.{json,md}` after a build
 
+Set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` (the Cloudflare Web Analytics site token, which is public) when building to emit the analytics beacon on every page. Unset, the build emits no beacon. Turbo keys the website build on it.
+
 ### Turborepo remote cache
 
 The remote cache credential is **not ambient**. Prefix with the wrapper to get it:

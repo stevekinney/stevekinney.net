@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  ANALYTICS_ORIGIN,
+  ANALYTICS_REPORTING_ORIGIN,
+  ANALYTICS_SCRIPT_ORIGIN,
   CONTENT_ASSET_ORIGIN,
   IMMUTABLE_CACHE_CONTROL,
   MAXIMUM_HEADER_LINE_LENGTH,
@@ -57,7 +58,18 @@ describe('site response headers', () => {
     expect(CONTENT_ASSET_ORIGIN).toBe(IMAGE_HOST);
     expect(SITE_CONTENT_SECURITY_POLICY).toContain(`object-src 'self' ${CONTENT_ASSET_ORIGIN}`);
     expect(SITE_CONTENT_SECURITY_POLICY).toContain(`media-src 'self' ${CONTENT_ASSET_ORIGIN}`);
-    expect(SITE_CONTENT_SECURITY_POLICY).toContain(`connect-src 'self' ${ANALYTICS_ORIGIN}`);
+  });
+
+  it('allows the Cloudflare Web Analytics beacon and its reports, and nothing from Vercel', () => {
+    expect(ANALYTICS_SCRIPT_ORIGIN).toBe('https://static.cloudflareinsights.com');
+    expect(ANALYTICS_REPORTING_ORIGIN).toBe('https://cloudflareinsights.com');
+    expect(SITE_CONTENT_SECURITY_POLICY).toContain(
+      `script-src 'self' 'unsafe-inline' ${ANALYTICS_SCRIPT_ORIGIN};`,
+    );
+    expect(SITE_CONTENT_SECURITY_POLICY).toContain(
+      `connect-src 'self' ${ANALYTICS_REPORTING_ORIGIN};`,
+    );
+    expect(SITE_CONTENT_SECURITY_POLICY).not.toContain('vercel');
   });
 
   it('never lets a browser reuse HTML without revalidating', () => {

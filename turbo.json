@@ -173,7 +173,7 @@
         "!test-results/**",
         "!playwright-report/**"
       ],
-      "env": ["VERCEL_ENV"],
+      "env": ["PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN"],
       "outputs": ["build/**", ".svelte-kit/output/**"]
     },
     "@stevekinney/website#build:stats": {
