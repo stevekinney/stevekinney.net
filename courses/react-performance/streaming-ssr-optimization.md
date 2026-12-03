@@ -307,6 +307,8 @@ The cache has to be created once per request. A module-level `Map` on the server
 
 ```tsx
 // server: called from inside the request handler
+import type { Request } from 'express';
+
 function createStreamingData(req: Request): StreamingData {
   return {
     cache: new Map(), // ✅ A fresh cache for every request

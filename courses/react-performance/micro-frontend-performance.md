@@ -754,7 +754,8 @@ module.exports = {
     // remoteEntry.js) carries its own webpack runtime
     // Don't force node_modules into one "vendors" chunk here: libraries listed in
     // ModuleFederationPlugin's "shared" already get their own chunks, and a catch-all
-    // vendors chunk would ship the fallback copies even when the host provides them
+    // vendors chunk can pull their fallback copies into a chunk that loads even when the
+    // host provides them. Check your build output if you add one.
     splitChunks: {
       chunks: 'async',
       cacheGroups: {
