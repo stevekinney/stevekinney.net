@@ -27,14 +27,15 @@ Key streaming benefits:
 - **Faster TTFB** - Send initial HTML immediately
 - **Progressive loading** - Stream content as data becomes available
 - **Better UX** - Users see content while slower sections load
-- **Improved Core Web Vitals** - Better LCP and FID scores
+- **Improved Core Web Vitals** - Better LCP and INP scores
 
 For detailed streaming implementation patterns, see [Streaming SSR Optimization](./streaming-ssr-optimization.md).
 
 ```tsx
 // Quick streaming example
-const stream = await renderToReadableStream(<App />, {
-  bootstrapScripts: ['/client.js'],
+async function handler(request: Request): Promise<Response> {
+  const stream = await renderToReadableStream(<App />, {
+    bootstrapScripts: ['/client.js'],
     onError(error) {
       console.error('SSR Error:', error);
     },
@@ -75,6 +76,7 @@ function ProductPage({ productId }: { productId: string }) {
   );
 }
 
+// An async Server Component (requires an RSC-enabled framework)
 async function ProductDetails({ productId }: { productId: string }) {
   // This data fetch doesn't block the header/nav from streaming
   const product = await getProduct(productId);
@@ -91,6 +93,9 @@ async function ProductDetails({ productId }: { productId: string }) {
 
 > [!TIP]
 > Place Suspense boundaries at the granularity where you'd naturally show loading states. Too many boundaries create complexity; too few lose streaming benefits.
+
+> [!NOTE]
+> `async` components that `await` during render are a Server Components feature, so the `ProductDetails` above assumes a framework with RSC support. If you're calling `renderToReadableStream` and `hydrateRoot` yourself, the same component also has to render in the browser—there, suspend by reading a cached promise with `use()` instead, and make sure the client can get at the same data.
 
 ## Smart Data Fetching Patterns
 
@@ -127,6 +132,9 @@ export async function handleRequest(request: Request) {
   });
 }
 ```
+
+> [!WARNING]
+> These promises only exist on the server. When `/client.js` hydrates `<App />`, it needs promises that resolve to the same data—RSC frameworks serialize them across the boundary for you. Without one, you have to ship the data yourself (for example, serialized into the HTML) and build the client-side promises from it, or the components reading them will have nothing to hydrate with.
 
 ### Use React's `use()` Hook for Promise Unwrapping
 
@@ -254,35 +262,37 @@ async function streamToString(stream: ReadableStream): Promise<string> {
 
 ### Component-Level Caching
 
-Cache expensive component renders independently of the full page:
+Caching a JSX element doesn't buy you anything—an element is just a cheap description, and React still renders every component in it on every request. What you _can_ cache independently of the full page is the expensive work that feeds a component:
 
 ```tsx
-const componentCache = new Map<string, React.ReactElement>();
+const chartSeriesCache = new Map<string, { series: ChartSeries[]; expiresAt: number }>();
 
-function CachedExpensiveComponent({ data, ttl = 60000 }: { data: ComplexData; ttl?: number }) {
-  const cacheKey = `expensive-${data.id}-${data.version}`;
+function getChartSeries(data: ComplexData, ttl = 60000): ChartSeries[] {
+  const cacheKey = `chart-${data.id}-${data.version}`;
+  const cached = chartSeriesCache.get(cacheKey);
 
-  // Check for cached component
-  if (componentCache.has(cacheKey)) {
-    return componentCache.get(cacheKey)!;
+  // ✅ Reuse the expensive calculation across requests
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.series;
   }
 
-  // Render expensive component
-  const rendered = (
+  const series = buildChartSeries(data.chartData); // The expensive part
+  chartSeriesCache.set(cacheKey, { series, expiresAt: Date.now() + ttl });
+
+  return series;
+}
+
+function ExpensiveComponent({ data }: { data: ComplexData }) {
+  return (
     <div>
-      {/* Expensive calculations/rendering here */}
-      <ComplexChart data={data.chartData} />
+      <ComplexChart series={getChartSeries(data)} />
       <DataVisualization metrics={data.metrics} />
     </div>
   );
-
-  // Cache with TTL cleanup
-  componentCache.set(cacheKey, rendered);
-  setTimeout(() => componentCache.delete(cacheKey), ttl);
-
-  return rendered;
 }
 ```
+
+Because the key includes `version`, a change to the data misses the cache instead of serving stale results. In a long-running server, cap the map's size (an LRU works well) so old entries don't pile up.
 
 ### Data Fetching with Deduplication
 
@@ -316,7 +326,7 @@ export function cachedFetch<T>(url: string, options: RequestInit = {}, ttl = 300
   return promise;
 }
 
-// Usage in components
+// Usage in an async Server Component
 async function ProductDetails({ productId }: { productId: string }) {
   // ✅ Multiple components can call this safely - only one actual fetch occurs
   const product = await cachedFetch<Product>(`/api/products/${productId}`);
@@ -400,7 +410,7 @@ function ProductPage() {
 
 ### Avoid Hydration Mismatches
 
-Server-client mismatches force React to re-render everything from scratch. Common culprits include timestamps, random IDs, and browser-specific APIs:
+Server-client mismatches force React to discard the mismatched server HTML and re-render that part of the tree on the client. Common culprits include timestamps, random IDs, and browser-specific APIs:
 
 ```tsx
 // ❌ Will cause hydration mismatch

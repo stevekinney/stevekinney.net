@@ -185,7 +185,7 @@ const handleSubmit = useCallback(
 return <form onSubmit={handleSubmit}>/* ... */</form>;
 ```
 
-If the form isn't wrapped in `memo`, the callback optimization is pointless.
+A `<form>` is a DOM element—there's no `memo` boundary to protect, so the callback optimization is pointless. `useCallback` only pays off when the function goes to a memoized component or into a dependency array.
 
 ### Memoizing Every Single Prop
 
@@ -262,11 +262,11 @@ function TodoItem({ todo }: { todo: Todo }) {
 }
 ```
 
-## React 19 and Automatic Optimization
+## The React Compiler and Automatic Optimization
 
-For detailed information on how React 19's compiler changes memoization needs, see [React.memo in React 19 and the Compiler Era](./react-memo-react-19-and-compiler-era.md) and [useMemo and useCallback in React 19](./usememo-usecallback-in-react-19.md).
+For detailed information on how the React Compiler changes memoization needs, see [React.memo in React 19 and the Compiler Era](./react-memo-react-19-and-compiler-era.md) and [useMemo and useCallback in React 19](./usememo-usecallback-in-react-19.md).
 
-The key takeaway: The React Compiler will handle many optimizations automatically, making manual memoization less necessary over time.
+The key takeaway: The React Compiler—a separate, opt-in build plugin that works with React 17 and up—handles many of these optimizations automatically, making manual memoization less necessary.
 
 ## Measuring the Impact
 
@@ -274,9 +274,8 @@ Here's a simple way to measure whether your memoization is helping:
 
 ```tsx
 function ExpensiveComponent({ data }: Props) {
-  console.time('expensive-calculation');
-
   const result = useMemo(() => {
+    console.time('expensive-calculation');
     const computed = performExpensiveCalculation(data);
     console.timeEnd('expensive-calculation');
     return computed;
@@ -286,7 +285,7 @@ function ExpensiveComponent({ data }: Props) {
 }
 ```
 
-If the timer consistently shows values under 1-2ms, you probably don't need the memoization. If it's showing 10ms+ on slower devices, keep it.
+The React docs suggest roughly `1ms` or more as the point where memoizing might make sense. If the timer consistently shows less than that, you probably don't need the memoization—and remember to check on slower devices, where the same work takes longer.
 
 ## The Pragmatic Approach
 

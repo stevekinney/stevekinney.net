@@ -71,20 +71,20 @@ The Profiler also shows you the "Ranked" view, which lists components by render 
 
 ### Understanding Why Components Rendered
 
-For each component, the Profiler tells you exactly why it rendered:
+For each component, the Profiler can tell you exactly why it rendered—once you turn on "Record why each component rendered while profiling" in the DevTools settings (it's off by default):
 
-- **Hook changed**: A `useState` or `useReducer` hook updated
+- **Hooks changed**: A `useState` or `useReducer` hook updated
 - **Props changed**: Parent passed new props
-- **Parent rendered**: Component rendered because its parent did
-- **State changed**: Component's own state was updated
+- **The parent component rendered**: Component rendered because its parent did
+- **State changed**: A class component's own state was updated
 
 ```tsx
 // Example: Debugging unnecessary re-renders
-const ProfileButton = ({ user, onEdit }: { user: User; onEdit: () => void }) => {
+const ProfileButton = memo(({ user, onEdit }: { user: User; onEdit: () => void }) => {
   console.log('ProfileButton rendering...', { user, onEdit });
 
   return <button onClick={onEdit}>Edit {user.name}</button>;
-};
+});
 
 // Parent component
 const UserProfile = () => {
@@ -99,7 +99,7 @@ const UserProfile = () => {
 };
 ```
 
-In the Profiler, you'd see `ProfileButton` rendering with "Props changed" as the reason—even though `user` didn't actually change. The culprit? That `handleEdit` function getting recreated every render.
+`ProfileButton` is wrapped in `memo`, so it _should_ skip rendering when its props are the same. But in the Profiler, you'd see it rendering with "Props changed" as the reason—even though `user` didn't actually change. The culprit? That `handleEdit` function getting recreated every render, which hands `memo` a new `onEdit` prop every time.
 
 ## Chrome Performance Tab: The Deep Dive
 
@@ -260,7 +260,7 @@ You might find it's recalculating chart data that hasn't changed.
 
 ### Step 4: Optimize and Verify
 
-Apply optimizations like `React.memo`, `useMemo`, or `useCallback`:
+Apply optimizations like `React.memo` and `useMemo`:
 
 ```tsx
 // ✅ Optimized version
@@ -276,14 +276,9 @@ const Dashboard = () => {
   // ✅ Memoize expensive chart data calculation
   const chartData = useMemo(() => calculateChartData(widgets), [widgets]);
 
-  // ✅ Memoize callback to prevent WidgetList re-renders
-  const handleSelect = useCallback((id: string) => {
-    setSelectedWidget(id);
-  }, []);
-
   return (
     <div className="dashboard">
-      <WidgetList widgets={widgets} selectedWidget={selectedWidget} onSelect={handleSelect} />
+      <WidgetList widgets={widgets} selectedWidget={selectedWidget} onSelect={setSelectedWidget} />
       <WidgetDetails widget={widgets.find((w) => w.id === selectedWidget)} />
       <WidgetChart data={chartData} />
     </div>
@@ -313,20 +308,20 @@ This reveals performance problems that might not be obvious on your development 
 
 ### Profiling in Production
 
-React DevTools Profiler works in production builds, but you need to enable it explicitly:
+Profiling is disabled in React's production build by default. To profile production code, you need React's special profiling build—and the way to get it is to alias `react-dom/client` to `react-dom/profiling` in your bundler (your framework might have a built-in flag for this):
 
 ```tsx
-// Only enable profiling in development or staging
-const shouldProfile =
-  process.env.NODE_ENV !== 'production' || process.env.REACT_APP_ENABLE_PROFILING === 'true';
+// vite.config.ts
+import { defineConfig } from 'vite';
 
-if (shouldProfile) {
-  import('react-dom/profiling').then(({ unstable_trace }) => {
-    unstable_trace('App render', performance.now(), () => {
-      // Your app rendering logic
-    });
-  });
-}
+// Only swap in the profiling build when you explicitly ask for it
+const enableProfiling = process.env.ENABLE_PROFILING === 'true';
+
+export default defineConfig({
+  resolve: {
+    alias: enableProfiling ? { 'react-dom/client': 'react-dom/profiling' } : {},
+  },
+});
 ```
 
 > [!DANGER]
@@ -362,27 +357,29 @@ const LeakyComponent = () => {
 Don't wait for users to report performance regressions. Integrate performance testing into your build process:
 
 ```tsx
-// Performance test using Lighthouse CI
+// Performance test using Lighthouse's Node API
+import lighthouse from 'lighthouse';
+import * as chromeLauncher from 'chrome-launcher';
+
 const performanceTest = async () => {
-  const lighthouse = await import('lighthouse');
-  const puppeteer = await import('puppeteer');
+  const chrome = await chromeLauncher.launch({ chromeFlags: ['--headless'] });
 
-  const browser = await puppeteer.launch();
-  const page = await browser.newPage();
+  try {
+    const runnerResult = await lighthouse('http://localhost:3000', {
+      port: chrome.port,
+      output: 'json',
+      onlyCategories: ['performance'],
+    });
 
-  const runnerResult = await lighthouse('http://localhost:3000', {
-    port: 9222,
-    output: 'json',
-    onlyCategories: ['performance'],
-  });
+    // The category score is 0–1, so scale it to the familiar 0–100
+    const score = runnerResult.lhr.categories.performance.score * 100;
 
-  const score = runnerResult.score;
-
-  if (score < 90) {
-    throw new Error(`Performance score too low: ${score}`);
+    if (score < 90) {
+      throw new Error(`Performance score too low: ${score}`);
+    }
+  } finally {
+    chrome.kill();
   }
-
-  await browser.close();
 };
 ```
 

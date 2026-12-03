@@ -20,7 +20,7 @@ interface RealTimeBottlenecks {
   network: 'WebSocket can handle 1000s msgs/sec';
   parsing: 'JSON parsing blocks main thread';
   stateUpdates: 'Each setState triggers reconciliation';
-  reconciliation: 'React diffs entire tree';
+  reconciliation: 'React re-renders the subtree under the updated component';
   rendering: 'Browser limited to 60fps';
   memory: 'GC pressure from object creation';
 }
@@ -45,7 +45,7 @@ class BackpressureManager {
   private processingRate: number;
   private onDrop?: (message: Message) => void;
 
-  constructor(options: BackpressureOptions) {
+  constructor(private options: BackpressureOptions) {
     this.maxQueueSize = options.maxQueueSize || 1000;
     this.processingRate = options.processingRate || 60; // msgs/sec
     this.onDrop = options.onDrop;
@@ -57,17 +57,18 @@ class BackpressureManager {
       this.dropped++;
       this.onDrop?.(message);
 
-      // Drop oldest message (or implement other strategies)
-      if (options.dropStrategy === 'oldest') {
-        this.queue.shift();
-      } else if (options.dropStrategy === 'newest') {
+      const { dropStrategy = 'oldest', sampleRate = 10 } = this.options;
+
+      if (dropStrategy === 'newest') {
         return false; // Don't add new message
-      } else if (options.dropStrategy === 'sample') {
-        // Keep every Nth message
-        if (this.dropped % options.sampleRate !== 0) {
-          return false;
-        }
       }
+
+      if (dropStrategy === 'sample' && this.dropped % sampleRate !== 0) {
+        return false; // Keep only every Nth message
+      }
+
+      // Make room by dropping the oldest message
+      this.queue.shift();
     }
 
     this.queue.push(message);
@@ -91,16 +92,15 @@ class BackpressureManager {
     this.processing = false;
   }
 
-  private async processBatch(batch: Message[]) {
-    // Process in React-friendly way
-    ReactDOM.unstable_batchedUpdates(() => {
-      batch.forEach((message) => {
-        this.processMessage(message);
-      });
+  protected async processBatch(batch: Message[]) {
+    // React 18+ batches every state update made in the same task automatically,
+    // so a whole batch of messages turns into a single render
+    batch.forEach((message) => {
+      this.processMessage(message);
     });
   }
 
-  private processMessage(message: Message) {
+  protected processMessage(message: Message) {
     // Override in subclass
   }
 
@@ -118,6 +118,11 @@ class BackpressureManager {
       dropped: this.dropped,
       dropRate: this.dropped / (this.dropped + this.queue.length),
     };
+  }
+
+  destroy() {
+    // Emptying the queue ends the processing loop
+    this.queue = [];
   }
 }
 
@@ -141,48 +146,67 @@ interface Message {
 ### React Hook for Backpressure
 
 ```typescript
-const useBackpressure = <T>(
-  options: BackpressureOptions & {
-    onMessage: (messages: T[]) => void;
-  }
-) => {
+const useBackpressure = <T>({
+  onMessage,
+  onDrop,
+  maxQueueSize,
+  processingRate,
+  dropStrategy,
+  sampleRate,
+}: BackpressureOptions & {
+  onMessage: (messages: T[]) => void;
+}) => {
   const [stats, setStats] = useState({
     queueSize: 0,
     dropped: 0,
-    dropRate: 0
+    dropRate: 0,
   });
 
   const managerRef = useRef<BackpressureManager | null>(null);
 
+  // Callers pass inline callbacks (and an inline options object), so read the latest
+  // callbacks through a ref instead of making them effect dependencies
+  const callbacksRef = useRef({ onMessage, onDrop });
+  useEffect(() => {
+    callbacksRef.current = { onMessage, onDrop };
+  });
+
   useEffect(() => {
     class CustomManager extends BackpressureManager {
-      processMessage(message: Message) {
-        // Handled in batch
-      }
-
-      async processBatch(batch: Message[]) {
-        const data = batch.map(m => m.data as T);
-        options.onMessage(data);
+      protected async processBatch(batch: Message[]) {
+        const data = batch.map((m) => m.data as T);
+        callbacksRef.current.onMessage(data);
 
         // Update stats
         setStats(this.getStats());
       }
     }
 
-    managerRef.current = new CustomManager(options);
+    const manager = new CustomManager({
+      maxQueueSize,
+      processingRate,
+      dropStrategy,
+      sampleRate,
+      onDrop: (message) => callbacksRef.current.onDrop?.(message),
+    });
+    managerRef.current = manager;
 
     return () => {
+      manager.destroy();
       managerRef.current = null;
     };
-  }, [options]);
+    // Primitive settings only—one manager per configuration, not one per render
+  }, [maxQueueSize, processingRate, dropStrategy, sampleRate]);
 
   const push = useCallback((data: T) => {
-    return managerRef.current?.push({
-      id: Math.random().toString(36),
-      type: 'data',
-      data,
-      timestamp: Date.now()
-    }) ?? false;
+    return (
+      managerRef.current?.push({
+        id: Math.random().toString(36),
+        type: 'data',
+        data,
+        timestamp: Date.now(),
+      }) ?? false
+    );
   }, []);
 
   return { push, stats };
@@ -288,22 +312,30 @@ class TimeBatcher<T> {
 // React hook for batching
 const useDataBatcher = <T>(
   flushHandler: (batch: T[]) => void,
-  options?: Partial<BatcherOptions>,
+  { maxBatchSize = 100, maxWaitTime = 100, minWaitTime = 16 }: Partial<BatcherOptions> = {},
 ) => {
   const batcherRef = useRef<TimeBatcher<T> | null>(null);
 
+  // Always call the latest handler without rebuilding the batcher when it changes
+  const flushHandlerRef = useRef(flushHandler);
   useEffect(() => {
-    batcherRef.current = new TimeBatcher({
-      maxBatchSize: options?.maxBatchSize || 100,
-      maxWaitTime: options?.maxWaitTime || 100,
-      minWaitTime: options?.minWaitTime || 16,
-      flushHandler,
+    flushHandlerRef.current = flushHandler;
+  });
+
+  useEffect(() => {
+    const batcher = new TimeBatcher<T>({
+      maxBatchSize,
+      maxWaitTime,
+      minWaitTime,
+      flushHandler: (batch) => flushHandlerRef.current(batch),
     });
+    batcherRef.current = batcher;
 
     return () => {
-      batcherRef.current?.destroy();
+      batcher.destroy();
+      batcherRef.current = null;
     };
-  }, [flushHandler, options]);
+  }, [maxBatchSize, maxWaitTime, minWaitTime]);
 
   const add = useCallback((item: T) => {
     batcherRef.current?.add(item);
@@ -414,8 +446,11 @@ interface AggregateValue {
 const useTickAggregator = () => {
   const [ticks, setTicks] = useState<Map<string, Tick>>(new Map());
 
-  const aggregatorRef = useRef(
-    new DataAggregator<Tick>({
+  const aggregatorRef = useRef<DataAggregator<Tick> | null>(null);
+
+  // The constructor starts an interval, so create it in an effect and clean it up there
+  useEffect(() => {
+    const aggregator = new DataAggregator<Tick>({
       keyExtractor: (tick) => tick.symbol,
       aggregator: (existing, incoming) => {
         if (!existing) return incoming;
@@ -432,17 +467,17 @@ const useTickAggregator = () => {
       onFlush: (aggregates) => {
         setTicks(new Map(aggregates));
       },
-    }),
-  );
+    });
+    aggregatorRef.current = aggregator;
 
-  const addTick = useCallback((tick: Tick) => {
-    aggregatorRef.current.add(tick);
+    return () => {
+      aggregator.destroy();
+      aggregatorRef.current = null;
+    };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      aggregatorRef.current.destroy();
-    };
+  const addTick = useCallback((tick: Tick) => {
+    aggregatorRef.current?.add(tick);
   }, []);
 
   return { ticks, addTick };
@@ -528,15 +563,17 @@ const useSnapshotIsolation = <T>(initialState: T) => {
     version: 0
   });
 
-  const isolationRef = useRef(
-    new SnapshotIsolation(initialState, (data, version) => {
-      setState({ data, version });
-    })
+  // Lazy initializer: build the instance once, not on every render
+  const [isolation] = useState(
+    () =>
+      new SnapshotIsolation(initialState, (data, version) => {
+        setState({ data, version });
+      })
   );
 
   const update = useCallback((updater: (state: T) => T) => {
-    isolationRef.current.update(updater);
-  }, []);
+    isolation.update(updater);
+  }, [isolation]);
 
   return [state.data, update] as const;
 };
@@ -594,6 +631,7 @@ class VirtualizedUpdater<T> {
   constructor(
     private options: {
       onVisibleDataChange: (data: T[]) => void;
+      onTotalChange: (total: number) => void;
       updateDelay?: number;
     }
   ) {}
@@ -609,10 +647,14 @@ class VirtualizedUpdater<T> {
   }
 
   appendItems(items: T[]) {
+    const previousLength = this.allData.length;
     this.allData.push(...items);
 
-    // Only update if affects viewport
-    if (this.allData.length <= this.viewport.end) {
+    // The scroll height always grows...
+    this.options.onTotalChange(this.allData.length);
+
+    // ...but the rows only change if the new items land inside the viewport
+    if (previousLength < this.viewport.end) {
       this.updateVisibleData();
     }
   }
@@ -669,35 +711,41 @@ class VirtualizedUpdater<T> {
     }
 
     this.options.onVisibleDataChange([]);
+    this.options.onTotalChange(0);
   }
 }
 
 // React component with virtualized updates
+const ITEM_HEIGHT = 50;
+
 const VirtualizedRealTimeList: React.FC = () => {
   const [visibleData, setVisibleData] = useState<Item[]>([]);
+  const [total, setTotal] = useState(0);
+  const [start, setStart] = useState(0);
   const updaterRef = useRef<VirtualizedUpdater<Item> | null>(null);
 
   useEffect(() => {
-    updaterRef.current = new VirtualizedUpdater({
+    const updater = new VirtualizedUpdater<Item>({
       onVisibleDataChange: setVisibleData,
+      onTotalChange: setTotal,
       updateDelay: 50
     });
+    updaterRef.current = updater;
 
     return () => {
-      updaterRef.current?.clear();
+      updater.clear();
+      updaterRef.current = null;
     };
   }, []);
 
   const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const container = e.currentTarget;
-    const scrollTop = container.scrollTop;
-    const itemHeight = 50;
 
-    const start = Math.floor(scrollTop / itemHeight);
-    const visibleCount = Math.ceil(container.clientHeight / itemHeight);
-    const end = start + visibleCount;
+    const start = Math.floor(container.scrollTop / ITEM_HEIGHT);
+    const visibleCount = Math.ceil(container.clientHeight / ITEM_HEIGHT) + 1;
 
-    updaterRef.current?.setViewport(start, end);
+    setStart(start);
+    updaterRef.current?.setViewport(start, start + visibleCount);
   }, []);
 
   useWebSocket('wss://stream.example.com', {
@@ -713,12 +761,18 @@ const VirtualizedRealTimeList: React.FC = () => {
   });
 
   return (
-    <div className="virtual-list" onScroll={handleScroll}>
-      {visibleData.map((item, index) => (
-        <div key={item.id} className="list-item">
-          {item.content}
+    <div className="virtual-list" style={{ height: 600, overflow: 'auto' }} onScroll={handleScroll}>
+      {/* Spacer as tall as the whole list, so the scrollbar covers every item */}
+      <div style={{ height: total * ITEM_HEIGHT, position: 'relative' }}>
+        {/* Only the visible slice is rendered, offset to where it belongs */}
+        <div style={{ position: 'absolute', top: start * ITEM_HEIGHT, left: 0, right: 0 }}>
+          {visibleData.map((item) => (
+            <div key={item.id} className="list-item" style={{ height: ITEM_HEIGHT }}>
+              {item.content}
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </div>
   );
 };
@@ -807,12 +861,12 @@ class RealTimeMetrics {
 // React hook for monitoring
 const useRealTimeMetrics = () => {
   const [metrics, setMetrics] = useState<any>({});
-  const metricsRef = useRef(new RealTimeMetrics());
+  const [tracker] = useState(() => new RealTimeMetrics());
 
   useEffect(() => {
     const interval = setInterval(() => {
-      const current = metricsRef.current.getMetrics();
-      const health = metricsRef.current.getHealthScore();
+      const current = tracker.getMetrics();
+      const health = tracker.getHealthScore();
 
       setMetrics({ ...current, health });
 
@@ -823,14 +877,14 @@ const useRealTimeMetrics = () => {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [tracker]);
 
   return {
     metrics,
-    recordMessage: (timestamp: number) => metricsRef.current.recordMessage(timestamp),
-    recordProcessed: () => metricsRef.current.recordProcessed(),
-    recordDropped: () => metricsRef.current.recordDropped(),
-    recordRender: () => metricsRef.current.recordRender(),
+    recordMessage: (timestamp: number) => tracker.recordMessage(timestamp),
+    recordProcessed: () => tracker.recordProcessed(),
+    recordDropped: () => tracker.recordDropped(),
+    recordRender: () => tracker.recordRender(),
   };
 };
 ```

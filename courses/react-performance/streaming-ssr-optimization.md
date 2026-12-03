@@ -38,7 +38,7 @@ app.get('/', async (req, res) => {
   `);
 });
 
-// Result: 3+ second wait for TTFB, blank screen for users
+// Result: TTFB waits on the slowest query, blank screen for users
 ```
 
 Streaming SSR breaks this bottleneck by sending HTML incrementally:
@@ -48,141 +48,103 @@ Streaming SSR breaks this bottleneck by sending HTML incrementally:
 import { renderToPipeableStream } from 'react-dom/server';
 
 app.get('/', (req, res) => {
-  // Start streaming immediately
+  let didError = false;
+
+  // Start rendering immediately
   const { pipe } = renderToPipeableStream(<App />, {
     bootstrapScripts: ['/client.js'],
     onShellReady() {
       // Send initial HTML shell immediately
-      res.statusCode = 200;
+      res.statusCode = didError ? 500 : 200;
       res.setHeader('Content-Type', 'text/html');
       pipe(res);
     },
-    onError(error) {
-      console.error('Streaming error:', error);
+    onShellError(error) {
+      // The shell itself failed, so nothing has been sent yet
       res.statusCode = 500;
-      res.end('Server Error');
+      res.setHeader('Content-Type', 'text/html');
+      res.send('<h1>Something went wrong</h1>');
+    },
+    onError(error) {
+      // Fires for every error, including recoverable ones inside Suspense boundaries
+      didError = true;
+      console.error('Streaming error:', error);
     },
   });
 });
 
-// Result: Sub-100ms TTFB, immediate visual feedback
+// Result: the shell goes out as soon as it renders, not after the slowest query
 ```
+
+> [!WARNING]
+> Don't end the response in `onError`. It fires for every server error—including ones inside a `Suspense` boundary that React recovers from by retrying on the client—and by then the shell may already be streaming. Use it for logging and for tracking a status flag. The "nothing rendered at all" case is `onShellError`.
 
 ## Implementing Streaming SSR
 
 ### Basic Streaming Setup
 
 ```tsx
-// server/streaming-ssr.ts
-import { createReadableStream } from 'stream/web';
+// server/streaming-ssr.tsx
 import { renderToPipeableStream } from 'react-dom/server';
-import { Suspense } from 'react';
 
-interface StreamingSSRConfig {
-  bootstrapScripts?: string[];
-  bootstrapModules?: string[];
-  onShellReady?: () => void;
-  onAllReady?: () => void;
-  onError?: (error: Error) => void;
-  timeout?: number;
-}
-
-class StreamingSSRRenderer {
-  constructor(private config: StreamingSSRConfig = {}) {}
-
-  renderToStream(element: React.ReactElement): ReadableStream<Uint8Array> {
-    let controller: ReadableStreamDefaultController<Uint8Array>;
-
-    const stream = new ReadableStream<Uint8Array>({
-      start(c) {
-        controller = c;
-      },
-    });
-
-    const { pipe } = renderToPipeableStream(element, {
-      bootstrapScripts: this.config.bootstrapScripts || ['/build/client.js'],
-      bootstrapModules: this.config.bootstrapModules,
-
-      onShellReady: () => {
-        // Send initial shell - above-the-fold content
-        this.config.onShellReady?.();
-      },
-
-      onAllReady: () => {
-        // All Suspense boundaries resolved
-        this.config.onAllReady?.();
-      },
-
-      onError: (error: Error) => {
-        console.error('Streaming SSR error:', error);
-        this.config.onError?.(error);
-
-        // Send error fallback
-        const errorHTML = `
-          <div style="padding: 20px; border: 1px solid red; background: #ffebee;">
-            <h3>Something went wrong</h3>
-            <p>Please try refreshing the page.</p>
-          </div>
-        `;
-
-        controller.enqueue(new TextEncoder().encode(errorHTML));
-        controller.close();
-      },
-
-      onShellError: (error: Error) => {
-        // Critical shell error - fall back to client rendering
-        console.error('Shell error:', error);
-        controller.close();
-      },
-    });
-
-    // Pipe React's stream to our ReadableStream
-    pipe({
-      write: (chunk) => {
-        controller.enqueue(new TextEncoder().encode(chunk));
-      },
-      end: () => {
-        controller.close();
-      },
-    });
-
-    return stream;
-  }
-}
+const ABORT_DELAY = 10000;
 
 // Express.js integration
 app.get('*', (req, res) => {
-  const renderer = new StreamingSSRRenderer({
-    bootstrapScripts: ['/build/client.js'],
+  let didError = false;
 
-    onShellReady: () => {
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Transfer-Encoding', 'chunked');
+  // A fresh data context for every request (built in "Data Fetching for Streaming")
+  const streamingData = createStreamingData(req);
+
+  const { pipe, abort } = renderToPipeableStream(
+    <StreamingDataContext value={streamingData}>
+      <Html>
+        <Head>
+          <title>Streaming SSR App</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+        </Head>
+        <Body>
+          <App url={req.url} />
+        </Body>
+      </Html>
+    </StreamingDataContext>,
+    {
+      bootstrapScripts: ['/build/client.js'],
+
+      onShellReady() {
+        // Shell (everything outside Suspense boundaries) is ready - start streaming
+        res.statusCode = didError ? 500 : 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        pipe(res);
+      },
+
+      onShellError(error) {
+        // Critical shell error - nothing was sent, so send a fallback document.
+        // This could also be an alternative shell that renders the app on the client only.
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send('<h1>Something went wrong</h1>');
+      },
+
+      onAllReady() {
+        // All Suspense boundaries resolved - a good place to record timing
+      },
+
+      onError(error) {
+        // Log and remember that something failed; React keeps streaming
+        didError = true;
+        console.error('Streaming SSR error:', error);
+      },
     },
-
-    onError: (error) => {
-      res.statusCode = 500;
-    },
-  });
-
-  const stream = renderer.renderToStream(
-    <Html>
-      <Head>
-        <title>Streaming SSR App</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-      </Head>
-      <Body>
-        <App url={req.url} />
-      </Body>
-    </Html>,
   );
 
-  // Convert web stream to Node stream for Express
-  const nodeStream = Readable.fromWeb(stream);
-  nodeStream.pipe(res);
+  // Stop waiting on slow boundaries: React flushes their fallbacks
+  // and renders the rest on the client
+  setTimeout(() => abort(), ABORT_DELAY);
 });
 ```
+
+`pipe` expects a real Node.js `Writable` such as Express's `res`—React subscribes to its stream events (like `drain`), so don't hand it a look-alike object. On runtimes built around Web Streams, use `renderToReadableStream` instead; it resolves to a `ReadableStream` you can pass straight to a `Response`.
 
 ### `Suspense` Boundaries for Streaming
 
@@ -190,7 +152,8 @@ app.get('*', (req, res) => {
 // components/StreamingApp.tsx
 import { Suspense, lazy } from 'react';
 
-// Lazy load components that depend on slow data
+// Code-split below-the-fold components. `lazy` only splits the code—what makes
+// these boundaries stream is each component suspending while its data loads.
 const UserProfile = lazy(() => import('./UserProfile'));
 const ProductRecommendations = lazy(() => import('./ProductRecommendations'));
 const RecentActivity = lazy(() => import('./RecentActivity'));
@@ -274,48 +237,42 @@ export function StreamingApp() {
 ### Data Fetching for Streaming
 
 ```tsx
-// utils/streaming-data.ts
-import { Suspense } from 'react';
+// utils/streaming-data.tsx
+import { createContext, use } from 'react';
 
-// Create a cache for streaming data promises
-const streamingCache = new Map<string, Promise<any>>();
+interface StreamingData {
+  // Promises for this render, keyed by API path
+  cache: Map<string, Promise<unknown>>;
+  // Server: calls the API with this request's cookies. Client: a plain fetch.
+  fetchJson: (path: string) => Promise<unknown>;
+}
+
+export const StreamingDataContext = createContext<StreamingData | null>(null);
 
 /**
  * Suspend component rendering until data is available
  * Integrates with React's streaming SSR
  */
-function suspendUntilData<T>(key: string, fetcher: () => Promise<T>): T {
-  if (!streamingCache.has(key)) {
-    const promise = fetcher().catch((error) => {
-      // Remove failed promise from cache so it can be retried
-      streamingCache.delete(key);
-      throw error;
-    });
+export function useStreamingData<T>(path: string): T {
+  const streamingData = use(StreamingDataContext);
+  if (!streamingData) throw new Error('Missing StreamingDataContext');
 
-    streamingCache.set(key, promise);
+  let promise = streamingData.cache.get(path);
+
+  if (!promise) {
+    promise = streamingData.fetchJson(path);
+    streamingData.cache.set(path, promise);
   }
 
-  const promise = streamingCache.get(key)!;
-
-  // Check if promise is resolved
-  if (promise.status === 'fulfilled') {
-    return promise.value;
-  } else if (promise.status === 'rejected') {
-    throw promise.reason;
-  }
-
-  // Promise is still pending - suspend the component
-  throw promise;
+  // Suspends while pending, returns the value once fulfilled, and throws
+  // to the nearest error boundary if the request failed
+  return use(promise) as T;
 }
 
 // React components that use streaming data
 function UserProfile() {
   // This will suspend until user data is available
-  const user = suspendUntilData('current-user', async () => {
-    const response = await fetch('/api/user/current');
-    if (!response.ok) throw new Error('Failed to fetch user');
-    return response.json();
-  });
+  const user = useStreamingData<User>('/api/user/current');
 
   return (
     <div className="user-profile">
@@ -330,39 +287,79 @@ function UserProfile() {
 }
 
 function ProductRecommendations() {
-  // Suspend until recommendations are loaded
-  const recommendations = suspendUntilData('product-recommendations', async () => {
-    // Simulate slow recommendation algorithm
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-
-    const response = await fetch('/api/recommendations');
-    if (!response.ok) throw new Error('Failed to fetch recommendations');
-    return response.json();
-  });
+  // Suspend until the (slow) recommendations are loaded
+  const recommendations = useStreamingData<Product[]>('/api/recommendations');
 
   return (
     <div className="recommendations">
       <h3>Recommended for you</h3>
       <div className="product-grid">
-        {recommendations.map((product: Product) => (
+        {recommendations.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
       </div>
     </div>
   );
 }
+```
 
+The cache has to be created once per request. A module-level `Map` on the server outlives the request, so the first visitor's `/api/user/current` response would be rendered for everyone who came after:
+
+```tsx
+// server: called from inside the request handler
+import type { Request } from 'express';
+
+function createStreamingData(req: Request): StreamingData {
+  return {
+    cache: new Map(), // ✅ A fresh cache for every request
+    fetchJson: async (path) => {
+      const response = await fetch(new URL(path, API_ORIGIN), {
+        headers: { cookie: req.headers.cookie ?? '' },
+      });
+      if (!response.ok) throw new Error(`Failed to fetch ${path}`);
+      return response.json();
+    },
+  };
+}
+
+const streamingData = createStreamingData(req);
+
+const { pipe } = renderToPipeableStream(
+  <StreamingDataContext value={streamingData}>
+    <Html>
+      <Head>
+        <title>Streaming SSR App</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <Body>
+        <App url={req.url} />
+      </Body>
+    </Html>
+  </StreamingDataContext>,
+  {
+    // ...same options as before
+  },
+);
+```
+
+> [!NOTE]
+> The browser needs the same provider around the tree it hydrates, with its own cache and a `fetchJson` that calls `fetch` directly. As written, that means each boundary requests its data again while hydrating. Frameworks avoid the second round trip by serializing the server's data into the HTML stream.
+
+```tsx
 // Advanced: Streaming with error boundaries
+import { Suspense } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
+
 function StreamingErrorBoundary({
   children,
-  fallback,
+  Fallback,
 }: {
   children: React.ReactNode;
-  fallback: React.ComponentType<{ error: Error }>;
+  Fallback: React.ComponentType<{ error: Error; resetErrorBoundary: () => void }>;
 }) {
   return (
     <ErrorBoundary
-      fallback={({ error }) => <fallback error={error} />}
+      FallbackComponent={Fallback}
       onError={(error, errorInfo) => {
         // Log streaming errors for monitoring
         console.error('Streaming boundary error:', error, errorInfo);
@@ -387,6 +384,8 @@ function StreamingErrorBoundary({
 
 ### Priority-Based Streaming
 
+React doesn't have a per-boundary priority or timeout setting. What you control is what goes in the shell (everything outside a `Suspense` boundary), where the boundaries are, and how long the server waits overall:
+
 ```tsx
 // Priority-based streaming for optimal user experience
 interface StreamingPriority {
@@ -399,56 +398,32 @@ interface StreamingPriority {
 function PriorityStreamingApp({ content }: { content: StreamingPriority }) {
   return (
     <div className="app">
-      {/* Priority 1: Critical path - no Suspense */}
+      {/* Priority 1: Critical path - no Suspense, so it's part of the shell */}
       {content.critical}
 
-      {/* Priority 2: Important content - fast timeout */}
-      <Suspense fallback={<ImportantContentSkeleton />}>
-        <StreamingBoundary timeout={500}>{content.important}</StreamingBoundary>
-      </Suspense>
+      {/* Priority 2: Important content - streams in as soon as its data resolves */}
+      <Suspense fallback={<ImportantContentSkeleton />}>{content.important}</Suspense>
 
-      {/* Priority 3: Nice-to-have - longer timeout */}
-      <Suspense fallback={<NiceContentSkeleton />}>
-        <StreamingBoundary timeout={2000}>{content.nice}</StreamingBoundary>
-      </Suspense>
+      {/* Priority 3: Nice-to-have - its own boundary, so it never holds up the above */}
+      <Suspense fallback={<NiceContentSkeleton />}>{content.nice}</Suspense>
 
-      {/* Priority 4: Background - no timeout, fail silently */}
-      <Suspense fallback={null}>
-        <StreamingBoundary timeout={Infinity}>{content.background}</StreamingBoundary>
-      </Suspense>
+      {/* Priority 4: Background - no visible fallback */}
+      <Suspense fallback={null}>{content.background}</Suspense>
     </div>
   );
 }
 
-// Custom boundary with timeout and error handling
-function StreamingBoundary({
-  children,
-  timeout,
-  fallback = null,
-}: {
-  children: React.ReactNode;
-  timeout: number;
-  fallback?: React.ReactNode;
-}) {
-  const [timedOut, setTimedOut] = useState(false);
+// Server: one time limit for the whole response
+const { pipe, abort } = renderToPipeableStream(<PriorityStreamingApp content={content} />, {
+  // ...same options as before
+});
 
-  useEffect(() => {
-    if (timeout === Infinity) return;
-
-    const timer = setTimeout(() => {
-      setTimedOut(true);
-    }, timeout);
-
-    return () => clearTimeout(timer);
-  }, [timeout]);
-
-  if (timedOut) {
-    return <>{fallback}</>;
-  }
-
-  return <>{children}</>;
-}
+// After 5 seconds, stop waiting. React flushes the fallbacks for any boundaries
+// that are still pending and attempts to render them on the client instead.
+setTimeout(() => abort(), 5000);
 ```
+
+A timer inside a component can't do this job: Effects don't run during server rendering, so a `useEffect`-based timeout never fires on the server.
 
 ### Streaming with Real-Time Updates
 
@@ -475,7 +450,7 @@ function LiveStreamingApp() {
 }
 
 function LiveDataStream() {
-  const initialData = suspendUntilData('live-data', fetchLiveData);
+  const initialData = useStreamingData<LiveData>('/api/live-data');
   const [data, setData] = useState(initialData);
 
   useEffect(() => {
@@ -505,157 +480,74 @@ function LiveDataStream() {
 
 ## Progressive Hydration
 
+Hydration attaches React to the HTML the server already sent, and that's `hydrateRoot`'s job. (`createRoot().render()` would throw the server markup away and render from scratch.) You call it once for the whole document:
+
 ```tsx
-// Progressive hydration for streaming SSR
-class ProgressiveHydrator {
-  private hydrated = new Set<string>();
-  private observers = new Map<string, IntersectionObserver>();
+// client.tsx - progressive hydration for streaming SSR
+import { hydrateRoot } from 'react-dom/client';
 
-  /**
-   * Hydrate component when it becomes visible
-   */
-  hydrateOnVisible(componentId: string, Component: React.ComponentType<any>, props: any) {
-    if (this.hydrated.has(componentId)) return;
+const streamingData: StreamingData = {
+  cache: new Map(),
+  fetchJson: async (path) => {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`Failed to fetch ${path}`);
+    return response.json();
+  },
+};
 
-    const element = document.querySelector(`[data-component-id="${componentId}"]`);
-    if (!element) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            this.performHydration(componentId, Component, props, element as HTMLElement);
-            observer.disconnect();
-            this.observers.delete(componentId);
-          }
-        });
-      },
-      { rootMargin: '50px' }, // Start hydrating 50px before visible
-    );
-
-    observer.observe(element);
-    this.observers.set(componentId, observer);
-  }
-
-  /**
-   * Hydrate component on user interaction
-   */
-  hydrateOnInteraction(
-    componentId: string,
-    Component: React.ComponentType<any>,
-    props: any,
-    events = ['mouseenter', 'click', 'focus', 'touchstart'],
-  ) {
-    if (this.hydrated.has(componentId)) return;
-
-    const element = document.querySelector(`[data-component-id="${componentId}"]`);
-    if (!element) return;
-
-    const hydrate = () => {
-      this.performHydration(componentId, Component, props, element as HTMLElement);
-
-      // Remove event listeners
-      events.forEach((event) => {
-        element.removeEventListener(event, hydrate);
-      });
-    };
-
-    // Add event listeners
-    events.forEach((event) => {
-      element.addEventListener(event, hydrate, { once: true, passive: true });
-    });
-  }
-
-  /**
-   * Hydrate component immediately (high priority)
-   */
-  hydrateImmediately(componentId: string, Component: React.ComponentType<any>, props: any) {
-    if (this.hydrated.has(componentId)) return;
-
-    const element = document.querySelector(`[data-component-id="${componentId}"]`);
-    if (!element) return;
-
-    // Use requestIdleCallback for non-blocking hydration
-    requestIdleCallback(
-      () => {
-        this.performHydration(componentId, Component, props, element as HTMLElement);
-      },
-      { timeout: 1000 }, // Fallback after 1 second
-    );
-  }
-
-  private performHydration(
-    componentId: string,
-    Component: React.ComponentType<any>,
-    props: any,
-    element: HTMLElement,
-  ) {
-    if (this.hydrated.has(componentId)) return;
-
-    try {
-      const startTime = performance.now();
-
-      // Hydrate the component
-      const root = createRoot(element);
-      root.render(<Component {...props} />);
-
-      const endTime = performance.now();
-
-      // Track hydration performance
-      this.trackHydrationMetrics(componentId, endTime - startTime);
-
-      this.hydrated.add(componentId);
-
-      console.log(`✅ Hydrated ${componentId} in ${(endTime - startTime).toFixed(2)}ms`);
-    } catch (error) {
-      console.error(`❌ Failed to hydrate ${componentId}:`, error);
-
-      // Send error to monitoring service
-      this.reportHydrationError(componentId, error);
-    }
-  }
-
-  private trackHydrationMetrics(componentId: string, duration: number) {
-    // Send to analytics
-    if (typeof gtag !== 'undefined') {
-      gtag('event', 'progressive_hydration', {
-        event_category: 'Performance',
-        event_label: componentId,
-        value: Math.round(duration),
-      });
-    }
-  }
-
-  private reportHydrationError(componentId: string, error: any) {
-    // Send to error tracking service
-    if (typeof window !== 'undefined' && window.errorTracker) {
-      window.errorTracker.captureException(error, {
-        context: 'progressive-hydration',
-        componentId,
-      });
-    }
-  }
-}
-
-// Usage in client-side entry point
-const hydrator = new ProgressiveHydrator();
-
-// Critical components hydrate immediately
-hydrator.hydrateImmediately('header', Header, headerProps);
-hydrator.hydrateImmediately('navigation', Navigation, navProps);
-
-// Above-the-fold components hydrate on visibility
-hydrator.hydrateOnVisible('hero', Hero, heroProps);
-hydrator.hydrateOnVisible('product-list', ProductList, productListProps);
-
-// Interactive components hydrate on interaction
-hydrator.hydrateOnInteraction('search', SearchComponent, searchProps);
-hydrator.hydrateOnInteraction('cart', ShoppingCart, cartProps);
-
-// Below-the-fold components hydrate on visibility
-hydrator.hydrateOnVisible('recommendations', Recommendations, recommendationsProps);
-hydrator.hydrateOnVisible('footer', Footer, footerProps);
+hydrateRoot(
+  document,
+  <StreamingDataContext value={streamingData}>
+    <Html>
+      <Head>
+        <title>Streaming SSR App</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <Body>
+        <App url={window.location.pathname + window.location.search} />
+      </Body>
+    </Html>
+  </StreamingDataContext>,
+  {
+    onRecoverableError(error, errorInfo) {
+      // Hydration mismatches and server errors React recovered from end up here
+      console.error('Recovered during hydration:', error, errorInfo.componentStack);
+    },
+  },
+);
 ```
+
+The progressive part comes from the same `Suspense` boundaries you used for streaming—you don't need a hand-rolled hydration scheduler:
+
+- **The shell hydrates first.** Everything outside a `Suspense` boundary hydrates as soon as the client bundle runs.
+- **Each boundary hydrates on its own.** React works through them in tree order, with small gaps between them so the browser can handle events.
+- **Code-split boundaries don't block the rest.** A boundary whose content is behind `lazy()` hydrates when its chunk arrives; everything else carries on without it.
+- **Interaction jumps the queue.** If someone clicks inside a boundary that hasn't hydrated yet, React hydrates that boundary first.
+
+```tsx
+const Recommendations = lazy(() => import('./Recommendations'));
+
+function App({ url }: { url: string }) {
+  return (
+    <>
+      {/* Shell - hydrates first */}
+      <Header />
+      <Navigation url={url} />
+
+      {/* Hydrates independently, once its code has loaded */}
+      <Suspense fallback={<ProductRecommendationsSkeleton />}>
+        <Recommendations />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <Footer />
+      </Suspense>
+    </>
+  );
+}
+```
+
+See [Selective Hydration](./selective-hydration-react-19.md) for more on how React orders this work.
 
 ## Performance Optimization
 
@@ -685,8 +577,10 @@ class StreamingPerformanceMonitor {
         'navigation',
       )[0] as PerformanceNavigationTiming;
 
-      this.metrics.ttfb = navigation.responseStart - navigation.requestStart;
-      this.metrics.fullPageTime = navigation.loadEventEnd - navigation.requestStart;
+      // TTFB is measured from the start of the navigation, so it includes
+      // redirects, DNS, and connection setup—not just the request itself
+      this.metrics.ttfb = navigation.responseStart;
+      this.metrics.fullPageTime = navigation.loadEventStart;
 
       this.reportMetrics();
     });
@@ -800,6 +694,13 @@ class StreamingCache {
   }
 
   /**
+   * Remove a single entry
+   */
+  delete(key: string) {
+    this.cache.delete(key);
+  }
+
+  /**
    * Get cached data if still valid
    */
   get(key: string): any | null {
@@ -843,49 +744,31 @@ class StreamingCache {
   }
 }
 
-const streamingCache = new StreamingCache();
+// This cache is shared by every request, so only put data in it that is
+// the same for every user. Per-user data belongs in the per-request cache.
+const sharedCache = new StreamingCache();
 
 // Enhanced data fetching with caching
-function suspendUntilCachedData<T>(
-  key: string,
-  fetcher: () => Promise<T>,
-  ttlMs: number = 300000,
-): T {
-  // Check cache first
-  const cached = streamingCache.get(key);
-  if (cached) {
-    return cached;
+function useCachedData<T>(key: string, fetcher: () => Promise<T>, ttlMs: number = 300000): T {
+  // Cache the promise itself, so concurrent renders share one request
+  let promise: Promise<T> | null = sharedCache.get(key);
+
+  if (!promise) {
+    promise = fetcher();
+    sharedCache.set(key, promise, ttlMs);
+
+    // Keep a failed request briefly so the error reaches the error boundary.
+    // Deleting it here would make every retry start a new request and suspend again.
+    promise.catch(() => sharedCache.set(key, promise, 5000));
   }
 
-  // Check if promise is already in flight
-  if (!streamingCache.has(`${key}:promise`)) {
-    const promise = fetcher()
-      .then((data) => {
-        // Cache the result
-        streamingCache.set(key, data, ttlMs);
-        streamingCache.set(`${key}:promise`, null, 0); // Clear promise
-        return data;
-      })
-      .catch((error) => {
-        streamingCache.set(`${key}:promise`, null, 0); // Clear promise on error
-        throw error;
-      });
-
-    streamingCache.set(`${key}:promise`, promise, 60000); // Cache promise for 1 minute
-  }
-
-  const promise = streamingCache.get(`${key}:promise`);
-  if (promise) {
-    throw promise; // Suspend until promise resolves
-  }
-
-  // This shouldn't happen, but fallback to fetching
-  throw fetcher();
+  // Suspend until the promise resolves
+  return use(promise);
 }
 
 // Cleanup cache periodically
 setInterval(() => {
-  streamingCache.cleanup();
+  sharedCache.cleanup();
 }, 60000); // Every minute
 ```
 
@@ -893,93 +776,11 @@ setInterval(() => {
 
 ### Streaming Error Recovery
 
-```tsx
-// Robust error handling for streaming SSR
-class StreamingErrorHandler {
-  private errorCount = 0;
-  private maxErrors = 5;
-  private fallbackHTML = `
-    <div class="streaming-error-fallback">
-      <h2>Content temporarily unavailable</h2>
-      <p>Please refresh the page to try again.</p>
-      <button onclick="window.location.reload()">Refresh</button>
-    </div>
-  `;
+You don't write error HTML into the stream yourself. Once `pipe(res)` has been called, React owns the response, and anything you `res.write()` lands in the middle of its markup. There are three cases, and the handlers in "Basic Streaming Setup" already cover them:
 
-  handleStreamingError(error: Error, componentName: string, res: Response): boolean {
-    this.errorCount++;
-
-    console.error(`Streaming error in ${componentName}:`, error);
-
-    // Log error for monitoring
-    this.logError(error, componentName);
-
-    // If too many errors, fall back to client rendering
-    if (this.errorCount >= this.maxErrors) {
-      this.sendFallbackResponse(res);
-      return false;
-    }
-
-    // Send error boundary HTML
-    this.sendErrorBoundary(res, componentName, error);
-    return true;
-  }
-
-  private sendErrorBoundary(res: Response, componentName: string, error: Error) {
-    const errorHTML = `
-      <div class="streaming-error-boundary" data-component="${componentName}">
-        ${this.fallbackHTML}
-        <!-- Error details for debugging -->
-        ${
-          process.env.NODE_ENV === 'development'
-            ? `
-          <details>
-            <summary>Error Details (Development Only)</summary>
-            <pre>${error.stack}</pre>
-          </details>
-        `
-            : ''
-        }
-      </div>
-    `;
-
-    res.write(errorHTML);
-  }
-
-  private sendFallbackResponse(res: Response) {
-    const fallbackPage = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Loading...</title>
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-        </head>
-        <body>
-          <div id="root">Loading...</div>
-          <script>
-            // Force client-side rendering
-            window.__FORCE_CLIENT_RENDER__ = true;
-          </script>
-          <script src="/build/client.js"></script>
-        </body>
-      </html>
-    `;
-
-    res.end(fallbackPage);
-  }
-
-  private logError(error: Error, componentName: string) {
-    // Send to error tracking service
-    if (process.env.NODE_ENV === 'production') {
-      // Example: Sentry error tracking
-      // Sentry.captureException(error, {
-      //   context: 'streaming-ssr',
-      //   component: componentName,
-      // });
-    }
-  }
-}
-```
+- **The shell fails.** `onShellError` fires and nothing has been sent yet, so send a fallback document with a 500 status.
+- **A component inside a `Suspense` boundary fails.** React emits that boundary's fallback, gives up on it on the server, and retries it in the browser. If the retry also throws, the nearest error boundary (`StreamingErrorBoundary` above) renders. `onError` on the server and `onRecoverableError` on the client both fire, so do your logging there.
+- **A boundary is too slow.** `abort()` flushes the remaining fallbacks and leaves those boundaries to render on the client.
 
 ## Testing Streaming SSR
 
@@ -991,12 +792,10 @@ class StreamingSSRTester {
     firstChunk: number;
     totalTime: number;
     chunkCount: number;
-    errors: string[];
   }> {
     const startTime = performance.now();
     let firstChunkTime = 0;
     let chunkCount = 0;
-    const errors: string[] = [];
 
     return new Promise((resolve, reject) => {
       fetch(url)
@@ -1008,7 +807,6 @@ class StreamingSSRTester {
           }
 
           const reader = response.body.getReader();
-          const decoder = new TextDecoder();
 
           function readChunk(): Promise<void> {
             return reader.read().then(({ done, value }) => {
@@ -1020,7 +818,6 @@ class StreamingSSRTester {
                   firstChunk: firstChunkTime,
                   totalTime,
                   chunkCount,
-                  errors,
                 });
 
                 return;
@@ -1030,12 +827,6 @@ class StreamingSSRTester {
 
               if (chunkCount === 1) {
                 firstChunkTime = performance.now() - startTime;
-              }
-
-              // Check for error indicators in the chunk
-              const chunkText = decoder.decode(value, { stream: true });
-              if (chunkText.includes('streaming-error-boundary')) {
-                errors.push('Error boundary detected in chunk');
               }
 
               return readChunk();
@@ -1066,7 +857,6 @@ class StreamingSSRTester {
         'First Chunk': `${r.firstChunk.toFixed(2)}ms`,
         'Total Time': `${r.totalTime.toFixed(2)}ms`,
         Chunks: r.chunkCount,
-        Errors: r.errors.length,
       })),
     );
 
@@ -1083,7 +873,6 @@ describe('Streaming SSR', () => {
 
     expect(results.ttfb).toBeLessThan(200); // Under 200ms TTFB
     expect(results.firstChunk).toBeLessThan(500); // First chunk within 500ms
-    expect(results.errors).toHaveLength(0); // No errors
   });
 
   it('should stream content progressively', async () => {

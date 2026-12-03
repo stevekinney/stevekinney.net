@@ -5,7 +5,7 @@ description: >-
   optimistic updates, and efficient subscription management strategies.
 ---
 
-Apollo Client provides powerful tools for GraphQL performance optimization, but they require careful configuration to achieve optimal results. This guide covers advanced Apollo Client techniques for caching, batching, optimistic updates, and subscription management that can dramatically improve your React application's performance.
+Apollo Client provides powerful tools for GraphQL performance optimization, but they require careful configuration to achieve optimal results. This guide covers advanced Apollo Client techniques for caching, batching, optimistic updates, and subscription management that can dramatically improve your React application's performance. The examples work with Apollo Client 3.8+ and 4; in Apollo Client 4, import the React hooks (`useQuery`, `useMutation`, `useSubscription`) from `@apollo/client/react`.
 
 ## Optimizing Apollo Client Cache
 
@@ -39,9 +39,6 @@ const cache = new InMemoryCache({
     },
 
     User: {
-      // Custom cache key
-      keyFields: ['uuid'],
-
       fields: {
         // Computed field
         fullName: {
@@ -99,18 +96,6 @@ const cache = new InMemoryCache({
     Node: ['User', 'Post', 'Comment'],
     SearchResult: ['User', 'Post'],
   },
-
-  // Data ID from object
-  dataIdFromObject(object: any) {
-    switch (object.__typename) {
-      case 'User':
-        return `User:${object.uuid}`;
-      case 'Post':
-        return `Post:${object.id}`;
-      default:
-        return defaultDataIdFromObject(object);
-    }
-  },
 });
 
 // Cache persistence for performance
@@ -148,36 +133,9 @@ const batchLink = new BatchHttpLink({
   },
 });
 
-// Query deduplication
-const dedupLink = new ApolloLink((operation, forward) => {
-  // Track in-flight queries
-  const key = `${operation.operationName}:${JSON.stringify(operation.variables)}`;
-
-  if (inFlightQueries.has(key)) {
-    // Return existing promise
-    return inFlightQueries.get(key);
-  }
-
-  const observable = forward(operation);
-  const promise = new Observable((observer) => {
-    const subscription = observable.subscribe({
-      next: observer.next.bind(observer),
-      error: (error) => {
-        inFlightQueries.delete(key);
-        observer.error(error);
-      },
-      complete: () => {
-        inFlightQueries.delete(key);
-        observer.complete();
-      },
-    });
-
-    return () => subscription.unsubscribe();
-  });
-
-  inFlightQueries.set(key, promise);
-  return promise;
-});
+// No custom deduplication link needed: Apollo Client already deduplicates identical
+// in-flight queries (same query, variables, and operation name). That's the
+// `queryDeduplication` client option, and it defaults to `true`.
 
 // DataLoader for N+1 prevention
 import DataLoader from 'dataloader';
@@ -241,10 +199,6 @@ const ADD_COMMENT = gql`
         name
         avatar
       }
-      post {
-        id
-        commentCount
-      }
     }
   }
 `;
@@ -296,6 +250,8 @@ function CommentForm({ postId }: { postId: string }) {
 
               return [...existingComments, newCommentRef];
             },
+            // `update` runs twice—once with the optimistic result, once with the real
+            // one—but the optimistic layer is discarded first, so this only lands once
             commentCount(existingCount) {
               return existingCount + 1;
             },
@@ -378,64 +334,72 @@ Implement efficient real-time updates:
 
 ```tsx
 // WebSocket subscriptions with performance considerations
-import { WebSocketLink } from '@apollo/client/link/ws';
-import { getMainDefinition } from '@apollo/client/utilities';
+import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
+import { createClient } from 'graphql-ws';
 
-const wsLink = new WebSocketLink({
-  uri: 'wss://api.example.com/graphql',
-  options: {
-    reconnect: true,
-    reconnectionAttempts: 5,
+const wsLink = new GraphQLWsLink(
+  createClient({
+    url: 'wss://api.example.com/graphql',
+    retryAttempts: 5,
     connectionParams: () => ({
       authToken: getAuthToken(),
     }),
     // Lazy connection - only connect when needed
     lazy: true,
-    // Keep alive
+    // Ping the server every 10 seconds to keep the connection alive
     keepAlive: 10000,
-    // Connection timeout
-    timeout: 30000,
-  },
-});
+  }),
+);
 
 // Smart subscription management
-function useSmartSubscription<T>(subscription: DocumentNode, options?: SubscriptionOptions<T>) {
+function useSmartSubscription<T>(
+  subscription: DocumentNode,
+  elementRef: RefObject<Element | null>,
+  variables?: Record<string, unknown>,
+) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const subscriptionRef = useRef<any>(null);
+
+  // Callers usually pass a fresh `variables` object on every render. Depend on its
+  // serialized form so each incoming message doesn't restart the subscription.
+  const variablesKey = JSON.stringify(variables ?? {});
 
   useEffect(() => {
+    const element = elementRef.current;
+    if (!element) return;
+
+    let active: { unsubscribe: () => void } | null = null;
+
     // Only subscribe when component is visible
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !subscriptionRef.current) {
+        if (entry.isIntersecting && !active) {
           // Start subscription
-          subscriptionRef.current = client
-            .subscribe({
+          active = client
+            .subscribe<T>({
               query: subscription,
-              variables: options?.variables,
+              variables: JSON.parse(variablesKey),
             })
             .subscribe({
-              next: ({ data }) => setData(data),
+              next: ({ data }) => setData(data ?? null),
               error: setError,
             });
-        } else if (!entry.isIntersecting && subscriptionRef.current) {
+        } else if (!entry.isIntersecting && active) {
           // Pause subscription when not visible
-          subscriptionRef.current.unsubscribe();
-          subscriptionRef.current = null;
+          active.unsubscribe();
+          active = null;
         }
       },
       { threshold: 0.1 },
     );
 
-    const element = document.getElementById(options?.elementId || 'root');
-    if (element) observer.observe(element);
+    observer.observe(element);
 
     return () => {
       observer.disconnect();
-      subscriptionRef.current?.unsubscribe();
+      active?.unsubscribe();
     };
-  }, [subscription, options]);
+  }, [subscription, elementRef, variablesKey]);
 
   return { data, error };
 }
@@ -460,11 +424,11 @@ function MessageList({ channelId }: { channelId: string }) {
     variables: { channelId },
   });
 
-  const { data: subData } = useSubscription(MESSAGE_SUBSCRIPTION, {
+  useSubscription(MESSAGE_SUBSCRIPTION, {
     variables: { channelId },
     // Prevent duplicate messages
-    onSubscriptionData: ({ client, subscriptionData }) => {
-      const newMessage = subscriptionData.data?.messageAdded;
+    onData: ({ client, data }) => {
+      const newMessage = data.data?.messageAdded;
       if (!newMessage) return;
 
       const existing = client.readQuery({

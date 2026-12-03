@@ -5,7 +5,7 @@ description: >-
   redundant, and how to write fair areEqual checks.
 ---
 
-React 19 brings the React Compiler to general availability, promising to automatically optimize your components for performance. But does that mean `React.memo` is obsolete? Not quite. While the compiler handles many scenarios that previously required manual memoization, understanding when and how to use `React.memo` effectively remains crucial for building performant React applications. Let's explore where `React.memo` still shines, when modern React makes it redundant, and how to write proper equality comparisons when you need them.
+The React Compiler—a separate build-time plugin that's been stable since October 2025 and works with React 17 and up—promises to automatically memoize your components for performance. But does that mean `React.memo` is obsolete? Not quite. While the compiler handles many scenarios that previously required manual memoization, understanding when and how to use `React.memo` effectively remains crucial for building performant React applications. Let's explore where `React.memo` still shines, when modern React makes it redundant, and how to write proper equality comparisons when you need them.
 
 ## What is `React.memo`?
 
@@ -27,7 +27,7 @@ const ExpensiveComponent = React.memo(({ data, onUpdate }) => {
 
 When a parent re-renders, React will skip re-rendering `ExpensiveComponent` if its props haven't changed. Simple enough, right?
 
-## The React 19 Compiler Changes Everything
+## The React Compiler Changes Everything
 
 The React Compiler (formerly known as React Forget) automatically identifies opportunities for memoization and applies them behind the scenes. It analyzes your component's dependency graph and inserts the appropriate optimizations at build time.
 
@@ -51,17 +51,13 @@ const UserCard = ({ user, theme }) => {
     </div>
   );
 };
-// Compiler output includes automatic memoization where beneficial
+// Compiler output includes the automatic memoization
 ```
 
-The compiler is smart about when to apply these optimizations. It won't memoize components that:
-
-- Are cheap to render
-- Have props that change frequently
-- Would benefit more from other optimizations
+The compiler doesn't weigh how expensive a component is or how often its props change—it applies the equivalent of `memo` to every component it compiles. What it _won't_ touch is code that breaks the Rules of React or a function you've opted out with the `'use no memo'` directive.
 
 > [!NOTE]
-> The React Compiler is opt-in for React 19. You'll need to enable it in your build configuration to take advantage of automatic optimizations.
+> The React Compiler is opt-in. It isn't part of React 19 itself—you add it to your build configuration (it supports React 17 and up) to take advantage of automatic optimizations.
 
 ## When `React.memo` Still Matters
 
@@ -69,7 +65,7 @@ Even with the compiler, there are scenarios where manual `React.memo` usage rema
 
 ### Complex Equality Comparisons
 
-The compiler uses shallow equality by default, but sometimes you need custom comparison logic:
+The compiler gives you the equivalent of a plain `React.memo`, but sometimes you need custom comparison logic:
 
 ```tsx
 interface ProductCardProps {
@@ -237,8 +233,9 @@ const SimpleComponent = React.memo(
   },
 );
 
-// If functions might be recreated but are functionally equivalent, you might skip them
-const FlexibleComponent = React.memo(
+// Don't skip function props, even when the data is the same—a skipped handler
+// keeps seeing the props and state from an older render
+const FormComponent = React.memo(
   ({ data, onSubmit }) => {
     return (
       <form onSubmit={onSubmit}>
@@ -247,10 +244,18 @@ const FlexibleComponent = React.memo(
     );
   },
   (prevProps, nextProps) => {
-    // Skip function comparison if the data is the same
-    return prevProps.data.value === nextProps.data.value;
+    return (
+      prevProps.data.value === nextProps.data.value && prevProps.onSubmit === nextProps.onSubmit
+    );
   },
 );
+
+// Instead, keep the function stable in the parent
+function FormContainer({ data, onSave }) {
+  const handleSubmit = useCallback(() => onSave(data.value), [onSave, data.value]);
+
+  return <FormComponent data={data} onSubmit={handleSubmit} />;
+}
 ```
 
 ## When NOT to Use `React.memo`
@@ -260,14 +265,14 @@ const FlexibleComponent = React.memo(
 If your component's props change on every parent render, memoization adds overhead without benefit:
 
 ```tsx
-// ❌ Bad: Timestamp changes every render
-const Clock = React.memo(() => {
-  return <div>{new Date().toLocaleTimeString()}</div>;
+// ❌ Bad: The parent passes a new `now` on every render, so the comparison never passes
+const Clock = React.memo(({ now }: { now: number }) => {
+  return <div>{new Date(now).toLocaleTimeString()}</div>;
 });
 
 // ✅ Better: Just let it re-render
-const Clock = () => {
-  return <div>{new Date().toLocaleTimeString()}</div>;
+const Clock = ({ now }: { now: number }) => {
+  return <div>{new Date(now).toLocaleTimeString()}</div>;
 };
 ```
 
@@ -289,7 +294,7 @@ const SimpleLabel = ({ text, className }) => {
 
 ### When You Have Compiler Optimization
 
-If the React Compiler is handling your component, adding manual `React.memo` might interfere with its optimizations or create redundant work.
+If the React Compiler is handling your component, a manual `React.memo` is typically redundant—the compiler already prevents the same re-renders, so you can leave it off new components.
 
 ## Debugging Memoization Issues
 
@@ -336,25 +341,17 @@ interface TodoListProps {
   onDelete: (id: string) => void;
 }
 
-const TodoList = React.memo(
-  ({ todos, onToggle, onDelete }: TodoListProps) => {
-    return (
-      <ul>
-        {todos.map((todo) => (
-          <TodoItem key={todo.id} todo={todo} onToggle={onToggle} onDelete={onDelete} />
-        ))}
-      </ul>
-    );
-  },
-  (prevProps, nextProps) => {
-    // List components benefit from checking array reference equality
-    return (
-      prevProps.todos === nextProps.todos &&
-      prevProps.onToggle === nextProps.onToggle &&
-      prevProps.onDelete === nextProps.onDelete
-    );
-  },
-);
+// No custom comparator needed: the default already compares the todos array
+// and both callbacks by reference
+const TodoList = React.memo(({ todos, onToggle, onDelete }: TodoListProps) => {
+  return (
+    <ul>
+      {todos.map((todo) => (
+        <TodoItem key={todo.id} todo={todo} onToggle={onToggle} onDelete={onDelete} />
+      ))}
+    </ul>
+  );
+});
 ```
 
 ### Configuration-Heavy Components
@@ -366,20 +363,11 @@ interface ChartProps {
   theme: ThemeConfig;
 }
 
-const Chart = React.memo(
-  ({ data, options, theme }: ChartProps) => {
-    return <ExpensiveChart data={data} options={options} theme={theme} />;
-  },
-  (prevProps, nextProps) => {
-    // For config-heavy components, focus on reference equality
-    // assuming parent properly memoizes these objects
-    return (
-      prevProps.data === nextProps.data &&
-      prevProps.options === nextProps.options &&
-      prevProps.theme === nextProps.theme
-    );
-  },
-);
+// For config-heavy components, the default reference comparison is enough—
+// as long as the parent keeps these objects stable (useMemo or the compiler)
+const Chart = React.memo(({ data, options, theme }: ChartProps) => {
+  return <ExpensiveChart data={data} options={options} theme={theme} />;
+});
 ```
 
 ## The Future of Memoization
@@ -395,7 +383,7 @@ The key is understanding when the compiler has your back and when you need to st
 
 ## Best Practices Summary
 
-1. **Default to letting the compiler handle it** if you're using React 19 with the compiler enabled
+1. **Default to letting the compiler handle it** if you have the React Compiler enabled
 2. **Use `React.memo` for custom equality logic** when shallow comparison isn't sufficient
 3. **Keep `areEqual` functions fast and focused** on rendering-relevant properties
 4. **Profile before optimizing** to ensure you're solving real performance problems

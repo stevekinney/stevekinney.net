@@ -14,11 +14,12 @@ Let's build a comprehensive INP monitoring system that captures every interactio
 ### Core INP Collection
 
 ```typescript
-import { onINP, INPMetric, INPAttribution } from 'web-vitals';
+// The attribution build adds `metric.attribution`—the standard build doesn't include it
+import { onINP, type INPMetricWithAttribution } from 'web-vitals/attribution';
 
 class INPCollector {
-  private metrics: INPMetric[] = [];
-  private attributions = new Map<string, INPAttribution>();
+  private metrics: INPMetricWithAttribution[] = [];
+  private slowEvents = new Map<number, SlowEventAnalysis>();
   private userContext: UserContext;
   private sessionId: string;
 
@@ -29,23 +30,20 @@ class INPCollector {
   }
 
   private startCollection() {
-    // Collect INP with attribution
-    onINP(
-      (metric) => {
-        this.processMetric(metric);
-      },
-      {
-        reportAllChanges: true, // Get continuous updates
-        durationThreshold: 40, // Report all interactions > 40ms
-      },
-    );
+    // Collect INP with attribution. This fires when the page's INP is ready to
+    // report (typically when the page is hidden)—not once per interaction.
+    onINP((metric) => {
+      this.processMetric(metric);
+    });
 
-    // Also collect raw event timing
+    // Also collect raw event timing to see every slow interaction
     this.collectEventTiming();
   }
 
-  private processMetric(metric: INPMetric) {
-    // Enrich with context
+  private processMetric(metric: INPMetricWithAttribution) {
+    // Enrich with context. `metric.attribution` already says which element was
+    // interacted with and how the time split across input delay, processing,
+    // and presentation delay.
     const enrichedMetric = {
       ...metric,
       sessionId: this.sessionId,
@@ -89,7 +87,10 @@ class INPCollector {
   }
 
   private analyzeSlowEvent(event: PerformanceEventTiming) {
-    const analysis = {
+    // Only events that belong to a user interaction have a non-zero interactionId
+    if (!event.interactionId) return;
+
+    const analysis: SlowEventAnalysis = {
       type: event.name,
       duration: event.duration,
       processingStart: event.processingStart,
@@ -100,7 +101,7 @@ class INPCollector {
       target: this.getTargetSelector(event.target),
     };
 
-    this.attributions.set(event.interactionId || '', analysis);
+    this.slowEvents.set(event.interactionId, analysis);
   }
 
   private getTargetSelector(target: EventTarget | null): string {
@@ -156,10 +157,21 @@ interface UserContext {
 
 interface PerformanceEventTiming extends PerformanceEntry {
   duration: number;
-  interactionId?: string;
+  interactionId?: number; // 0 for events that aren't part of an interaction
   processingStart: number;
   processingEnd: number;
   target?: EventTarget | null;
+}
+
+interface SlowEventAnalysis {
+  type: string;
+  duration: number;
+  processingStart: number;
+  processingEnd: number;
+  inputDelay: number;
+  processingTime: number;
+  presentationTime: number;
+  target: string;
 }
 ```
 
@@ -228,39 +240,30 @@ const useINPTracking = (componentName: string) => {
     eventName: string,
     handler: () => void | Promise<void>
   ) => {
-    const startMark = `${componentName}-${eventName}-start`;
-    const endMark = `${componentName}-${eventName}-end`;
+    // A timestamp per call, rather than named marks: two overlapping calls with the same
+    // component and event name would otherwise share (and clear) each other's marks
+    const start = performance.now();
 
-    performance.mark(startMark);
+    const finish = () => {
+      const duration = performance.now() - start;
+
+      if (duration > 50) {
+        reportComponentINP({
+          component: componentName,
+          event: eventName,
+          duration
+        });
+      }
+    };
 
     const result = handler();
 
     if (result instanceof Promise) {
-      result.finally(() => {
-        performance.mark(endMark);
-        performance.measure(eventName, startMark, endMark);
-
-        const measure = performance.getEntriesByName(eventName)[0];
-        if (measure && measure.duration > 50) {
-          reportComponentINP({
-            component: componentName,
-            event: eventName,
-            duration: measure.duration
-          });
-        }
-      });
+      // then(finish, finish) rather than finally(finish): finally() returns a promise
+      // that rejects when the handler does, and nothing would be listening to it
+      result.then(finish, finish);
     } else {
-      performance.mark(endMark);
-      performance.measure(eventName, startMark, endMark);
-
-      const measure = performance.getEntriesByName(eventName)[0];
-      if (measure && measure.duration > 50) {
-        reportComponentINP({
-          component: componentName,
-          event: eventName,
-          duration: measure.duration
-        });
-      }
+      finish();
     }
 
     return result;
@@ -292,7 +295,8 @@ const useRouteINPTracking = () => {
 
 class RouteINPMetrics {
   private route: string;
-  private interactions: InteractionMetric[] = [];
+  // The slowest event for each interaction, keyed by interactionId
+  private interactions = new Map<number, InteractionMetric>();
   private observer: PerformanceObserver | null = null;
 
   constructor(route: string) {
@@ -306,16 +310,25 @@ class RouteINPMetrics {
       for (const entry of list.getEntries()) {
         const event = entry as PerformanceEventTiming;
 
-        this.interactions.push({
-          type: event.name,
-          duration: event.duration,
-          timestamp: event.startTime,
-          route: this.route,
-        });
+        // Skip events that aren't part of a user interaction
+        if (!event.interactionId) continue;
+
+        // One interaction fires several events (pointerdown, pointerup, click)—keep the slowest
+        const existing = this.interactions.get(event.interactionId);
+
+        if (!existing || event.duration > existing.duration) {
+          this.interactions.set(event.interactionId, {
+            type: event.name,
+            duration: event.duration,
+            timestamp: event.startTime,
+            route: this.route,
+          });
+        }
       }
     });
 
-    this.observer.observe({ type: 'event', buffered: false });
+    // Without durationThreshold you'd only see events of 104ms or more; 16ms is the minimum
+    this.observer.observe({ type: 'event', buffered: false, durationThreshold: 16 });
   }
 
   stop() {
@@ -324,19 +337,16 @@ class RouteINPMetrics {
   }
 
   private analyze() {
-    if (this.interactions.length === 0) return;
-
-    const p75 = this.calculatePercentile(75);
-    const p95 = this.calculatePercentile(95);
-    const p99 = this.calculatePercentile(99);
+    const interactions = [...this.interactions.values()];
+    if (interactions.length === 0) return;
 
     const analysis = {
       route: this.route,
-      interactionCount: this.interactions.length,
-      p75INP: p75,
-      p95INP: p95,
-      p99INP: p99,
-      slowInteractions: this.interactions.filter((i) => i.duration > 200),
+      interactionCount: interactions.length,
+      // One INP value for this visit to the route. Percentiles like p75 are
+      // calculated across many visits on the backend.
+      inp: this.calculateINP(interactions),
+      slowInteractions: interactions.filter((i) => i.duration > 200),
       timestamp: Date.now(),
     };
 
@@ -344,10 +354,11 @@ class RouteINPMetrics {
     this.report(analysis);
   }
 
-  private calculatePercentile(percentile: number): number {
-    const sorted = [...this.interactions].sort((a, b) => a.duration - b.duration);
-    const index = Math.ceil((percentile / 100) * sorted.length) - 1;
-    return sorted[index]?.duration || 0;
+  private calculateINP(interactions: InteractionMetric[]): number {
+    // Slowest first, skipping one outlier for every 50 interactions
+    const sorted = interactions.map((i) => i.duration).sort((a, b) => b - a);
+    const index = Math.min(sorted.length - 1, Math.floor(sorted.length / 50));
+    return sorted[index];
   }
 
   private report(analysis: any) {
@@ -371,31 +382,44 @@ interface InteractionMetric {
 class ActionAttributionSystem {
   private actionStack: UserAction[] = [];
   private actionMap = new Map<string, ActionMetrics>();
+  private observer: PerformanceObserver | null = null;
+
+  constructor() {
+    if (!PerformanceObserver.supportedEntryTypes.includes('event')) return;
+
+    // Event timing entries can't be read with performance.getEntriesByType().
+    // They only arrive through an observer, once the interaction has finished.
+    this.observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        this.correlateWithActions(entry as PerformanceEventTiming);
+      }
+    });
+
+    this.observer.observe({ type: 'event', durationThreshold: 16 });
+  }
 
   trackAction(action: UserAction) {
     this.actionStack.push(action);
-
-    // Link to performance entries
-    this.correlateWithPerformance(action);
 
     // Clean old actions
     this.cleanOldActions();
   }
 
-  private correlateWithPerformance(action: UserAction) {
-    // Get recent performance entries
-    const entries = performance.getEntriesByType('event') as PerformanceEventTiming[];
+  stop() {
+    this.observer?.disconnect();
+  }
 
-    const relevantEntries = entries.filter((entry) => {
-      return Math.abs(entry.startTime - action.timestamp) < 100;
+  private correlateWithActions(entry: PerformanceEventTiming) {
+    if (!entry.interactionId) return;
+
+    // Actions are tracked from inside event handlers, so look for the ones
+    // recorded while this event's handlers were running
+    const relevantActions = this.actionStack.filter((action) => {
+      return action.timestamp >= entry.processingStart && action.timestamp <= entry.processingEnd;
     });
 
-    if (relevantEntries.length > 0) {
-      const slowest = relevantEntries.reduce((prev, curr) =>
-        curr.duration > prev.duration ? curr : prev,
-      );
-
-      this.updateActionMetrics(action, slowest);
+    for (const action of relevantActions) {
+      this.updateActionMetrics(action, entry);
     }
   }
 
@@ -435,7 +459,7 @@ class ActionAttributionSystem {
       inputDelay: timing.processingStart - timing.startTime,
       processingTime: timing.processingEnd - timing.processingStart,
       context: action.context,
-      timestamp: action.timestamp,
+      timestamp: Date.now(),
     };
 
     // Send immediately for slow interactions
@@ -451,7 +475,7 @@ class ActionAttributionSystem {
   }
 
   private cleanOldActions() {
-    const cutoff = Date.now() - 60000; // Keep last minute
+    const cutoff = performance.now() - 60000; // Keep last minute
     this.actionStack = this.actionStack.filter((a) => a.timestamp > cutoff);
   }
 }
@@ -460,7 +484,7 @@ interface UserAction {
   type: string;
   target: string;
   component?: string;
-  timestamp: number;
+  timestamp: number; // performance.now()—the same clock event timing entries use
   context?: Record<string, any>;
 }
 
@@ -486,7 +510,7 @@ const useActionTracking = () => {
         type,
         target,
         component: getComponentName(),
-        timestamp: Date.now(),
+        timestamp: performance.now(),
         context,
       });
     },

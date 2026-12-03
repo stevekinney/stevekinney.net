@@ -95,11 +95,14 @@ const serveImmutableAssets = (app: Express) => {
     next();
   });
 
-  // HTML files - never cache
-  app.use('*.html', (req, res, next) => {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+  // HTML documents - always revalidate before reuse. Every non-static route
+  // serves the app shell, so match on the path rather than a `.html` extension.
+  // Use `no-cache`, not `no-store`: `no-store` keeps the page out of bfcache.
+  app.use((req, res, next) => {
+    if (!req.path.startsWith('/static')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+
     next();
   });
 };

@@ -32,23 +32,22 @@ The scheduler can interrupt lower-priority work when higher-priority work arrive
 
 ## Understanding Transitions
 
-The most practical way to leverage React's scheduler is through **transitions**. A transition marks an update as non-urgent, allowing React to interrupt it for more important work.
+The most practical way to leverage React's scheduler is through **transitions**. A transition marks a state update as non-urgent, allowing React to interrupt the render it causes for more important work.
 
 ```ts
-import { useTransition, useState } from 'react';
+import { memo, useTransition, useState } from 'react';
 
 function SearchResults() {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
 
-  const handleSearch = (searchQuery: string) => {
-    setQuery(searchQuery); // Urgent: update input immediately
+  const handleSearch = (nextQuery: string) => {
+    setQuery(nextQuery); // Urgent: update input immediately
 
     startTransition(() => {
-      // Non-urgent: expensive filtering can be interrupted
-      const filtered = expensiveSearch(searchQuery);
-      setResults(filtered);
+      // Non-urgent: only a cheap state update goes in here
+      setSearchQuery(nextQuery);
     });
   };
 
@@ -60,13 +59,29 @@ function SearchResults() {
         placeholder="Search..."
       />
       {isPending && <div>Searching...</div>}
-      <ResultsList results={results} />
+      <ResultsList query={searchQuery} />
     </div>
   );
 }
+
+// The expensive work happens while this component renders
+const ResultsList = memo(function ResultsList({ query }: { query: string }) {
+  const results = expensiveSearch(query);
+
+  return (
+    <ul>
+      {results.map(result => (
+        <ResultItem key={result.id} result={result} />
+      ))}
+    </ul>
+  );
+});
 ```
 
-This pattern keeps the input responsive—users see their typing immediately—while the expensive search operation happens in the background and can be interrupted if they keep typing.
+This pattern keeps the input responsive—users see their typing immediately. The urgent render skips `ResultsList` entirely (it's wrapped in `memo` and its `query` prop hasn't changed yet), and the expensive render happens in the background, where React can abandon it and start over if they keep typing. React can only step away _between_ components, though—a single long function call like `expensiveSearch` still has to run to completion once it starts, so spread heavy work across many small components (or chunk it, as we'll see below) when you can.
+
+> [!WARNING]
+> React calls the function you pass to `startTransition` immediately and synchronously. Only the state updates inside it are marked as non-urgent—any expensive work you do _in the callback itself_ still blocks the event handler. Put a cheap `set` call in the transition and do the heavy lifting during render.
 
 ## Deferred Values for Expensive Computations
 
@@ -103,27 +118,28 @@ When `data` changes rapidly, `deferredData` will lag behind, preventing expensiv
 
 ### Don't Wrap Everything in Transitions
 
-Transitions are for non-urgent updates that can be interrupted. Don't wrap urgent interactions like button clicks or form submissions:
+Transitions are for updates whose result can wait. Don't put the update that gives an interaction its immediate feedback—the pressed state of a toggle, the text in an input—inside one. Wrapping the _work_ a click or submit kicks off is fine: that's what React 19 Actions and `<form action>` do, and the `useOptimistic` example below does exactly that.
 
 ```ts
-// ❌ Bad: Makes button feel unresponsive
-function Button({ onClick }: { onClick: () => void }) {
+// ❌ Bad: the toggle's own feedback waits behind lower-priority work
+function Toggle() {
+  const [on, setOn] = useState(false);
   const [, startTransition] = useTransition();
 
   return (
-    <button
-      onClick={() => startTransition(onClick)}
-    >
-      Submit
+    <button aria-pressed={on} onClick={() => startTransition(() => setOn(!on))}>
+      {on ? 'On' : 'Off'}
     </button>
   );
 }
 
-// ✅ Good: Button responds immediately
-function Button({ onClick }: { onClick: () => void }) {
+// ✅ Good: the feedback itself is urgent
+function Toggle() {
+  const [on, setOn] = useState(false);
+
   return (
-    <button onClick={onClick}>
-      Submit
+    <button aria-pressed={on} onClick={() => setOn(!on)}>
+      {on ? 'On' : 'Off'}
     </button>
   );
 }
@@ -131,7 +147,7 @@ function Button({ onClick }: { onClick: () => void }) {
 
 ### Be Mindful of Transition Boundaries
 
-Transitions only affect the updates inside the `startTransition` callback. Updates outside remain urgent:
+Transitions only affect the state updates scheduled inside the `startTransition` callback. The callback itself runs right away, so expensive work inside it isn't deferred:
 
 ```ts
 // ❌ This won't work as expected
@@ -141,25 +157,27 @@ function SearchComponent() {
   const [, startTransition] = useTransition();
 
   const handleSearch = (newQuery: string) => {
-    setQuery(newQuery); // Still urgent!
+    setQuery(newQuery);
 
     startTransition(() => {
-      const filtered = expensiveFilter(newQuery);
-      setResults(filtered); // Only this is in the transition
+      const filtered = expensiveFilter(newQuery); // Runs synchronously, blocking the keystroke
+      setResults(filtered); // Only this update is non-urgent
     });
   };
 }
 ```
 
-If you want both updates to be part of the transition, include them both:
+It's tempting to "fix" this by moving `setQuery` into the transition too, but `query` drives a controlled input and transition updates can't be used to control text inputs. Keep the input's state urgent, put a cheap update in the transition, and let a memoized child do the filtering while it renders:
 
 ```ts
-// ✅ Both updates are now non-urgent
+// ✅ The input updates urgently; the expensive render is non-urgent
+// Replace the results state with: const [searchQuery, setSearchQuery] = useState('');
+// then render <ResultsList query={searchQuery} /> (the memoized component from earlier)
 const handleSearch = (newQuery: string) => {
+  setQuery(newQuery); // Urgent: drives the <input>
+
   startTransition(() => {
-    setQuery(newQuery);
-    const filtered = expensiveFilter(newQuery);
-    setResults(filtered);
+    setSearchQuery(newQuery); // Non-urgent: drives the memoized results list
   });
 };
 ```
@@ -177,13 +195,26 @@ function UserProfile({ userId }: { userId: string }) {
   const [, startTransition] = useTransition();
 
   useEffect(() => {
+    let ignore = false;
+
     // Urgent: Load user data immediately
-    fetchUser(userId).then(setUser);
+    fetchUser(userId).then((data) => {
+      if (!ignore) setUser(data);
+    });
 
     // Non-urgent: Recommendations can wait
-    startTransition(() => {
-      fetchRecommendations(userId).then(setRecommendations);
+    fetchRecommendations(userId).then((data) => {
+      if (ignore) return;
+
+      // Wrap the update itself—it happens after the async work finishes
+      startTransition(() => {
+        setRecommendations(data);
+      });
     });
+
+    return () => {
+      ignore = true;
+    };
   }, [userId]);
 
   return (
@@ -204,33 +235,41 @@ function UserProfile({ userId }: { userId: string }) {
 
 ### Optimistic Updates with Fallback
 
-Combine transitions with optimistic updates for smooth interactions:
+Combine transitions with `useOptimistic` for smooth interactions:
 
 ```ts
-function TodoItem({ todo, onToggle }: { todo: Todo; onToggle: (id: string) => void }) {
-  const [isOptimistic, setIsOptimistic] = useState(false);
-  const [, startTransition] = useTransition();
+import { useOptimistic, useTransition } from 'react';
+
+function TodoItem({
+  todo,
+  toggleAction,
+}: {
+  todo: Todo;
+  toggleAction: (id: string) => Promise<void>;
+}) {
+  const [optimisticCompleted, setOptimisticCompleted] = useOptimistic(todo.completed);
+  const [isPending, startTransition] = useTransition();
 
   const handleToggle = () => {
-    setIsOptimistic(true); // Immediate visual feedback
-
-    startTransition(() => {
-      onToggle(todo.id); // The actual update can be deferred
-      setIsOptimistic(false);
+    startTransition(async () => {
+      setOptimisticCompleted(!optimisticCompleted); // Immediate visual feedback
+      await toggleAction(todo.id); // The real update happens in the background
     });
   };
 
   return (
     <div
-      className={`todo-item ${isOptimistic ? 'updating' : ''}`}
+      className={`todo-item ${isPending ? 'updating' : ''}`}
       onClick={handleToggle}
     >
-      <Checkbox checked={todo.completed} />
+      <Checkbox checked={optimisticCompleted} />
       <span>{todo.text}</span>
     </div>
   );
 }
 ```
+
+The optimistic value only lasts as long as the transition is pending. Once `toggleAction` settles, the checkbox goes back to showing `todo.completed`—the new value if the toggle went through, the original if it didn't. (If `toggleAction` throws, the error goes to the nearest error boundary.)
 
 ## Working with External Libraries
 
@@ -253,14 +292,25 @@ function DataGrid({ data }: { data: any[] }) {
   const [processedData, setProcessedData] = useState([]);
 
   useEffect(() => {
+    let cancelled = false;
+
     // Process data in chunks with yielding
-    processDataInChunks(deferredData, setProcessedData);
+    processDataInChunks(deferredData, setProcessedData, () => cancelled);
+
+    // Stop the old run when the data changes
+    return () => {
+      cancelled = true;
+    };
   }, [deferredData]);
 
   return <Grid data={processedData} />;
 }
 
-async function processDataInChunks(data: any[], setResult: (data: any[]) => void) {
+async function processDataInChunks(
+  data: any[],
+  setResult: (data: any[]) => void,
+  isCancelled: () => boolean,
+) {
   const chunks = chunkArray(data, 100);
   const results = [];
 
@@ -270,6 +320,8 @@ async function processDataInChunks(data: any[], setResult: (data: any[]) => void
 
     // Yield control back to the browser
     await new Promise(resolve => setTimeout(resolve, 0));
+    if (isCancelled()) return;
+
     setResult([...results]);
   }
 }
@@ -277,42 +329,30 @@ async function processDataInChunks(data: any[], setResult: (data: any[]) => void
 
 ## Performance Monitoring and Debugging
 
-React DevTools Profiler helps you understand how your transitions behave:
+React DevTools Profiler helps you understand how your transitions behave. To collect the same timings in code, wrap the slow part of the tree in a `<Profiler>`:
 
 ```ts
-// Add labels to make transitions easier to identify in DevTools
-function SearchResults() {
-  const [, startTransition] = useTransition();
+import { Profiler } from 'react';
 
-  const handleSearch = (query: string) => {
-    startTransition(() => {
-      // This label appears in React DevTools
-      React.unstable_trace('search-filtering', () => {
-        const results = expensiveSearch(query);
-        setResults(results);
-      });
-    });
-  };
+function onRender(id: string, phase: string, actualDuration: number) {
+  // Log timing data to your analytics
+  analytics.track('render-performance', { id, phase, actualDuration });
+}
+
+function SearchPage({ searchQuery }: { searchQuery: string }) {
+  return (
+    // The id identifies this part of the tree in your measurements
+    <Profiler id="search-results" onRender={onRender}>
+      <ResultsList query={searchQuery} />
+    </Profiler>
+  );
 }
 ```
 
-You can also measure transition performance in production:
+`actualDuration` is the time spent rendering the profiled subtree for that update—exactly the number you want to watch shrink as you move work out of urgent renders.
 
-```ts
-import { unstable_trace } from 'react';
-
-function trackTransitionPerformance(name: string, fn: () => void) {
-  const start = performance.now();
-
-  unstable_trace(name, () => {
-    fn();
-
-    // Log timing data to your analytics
-    const duration = performance.now() - start;
-    analytics.track('transition-performance', { name, duration });
-  });
-}
-```
+> [!NOTE]
+> Profiling adds overhead, so it's disabled in production builds by default. You'll need React's profiling build if you want these measurements from real users.
 
 ## When Not to Use Concurrent Features
 
@@ -323,39 +363,40 @@ Concurrent features aren't always the answer. Avoid them when:
 - **External timing requirements**: Some operations need precise timing control
 
 ```ts
-// ❌ Don't defer critical validation
+// ❌ Don't defer critical validation feedback
 function PaymentForm() {
+  const [errors, setErrors] = useState<string[]>([]);
   const [, startTransition] = useTransition();
 
   const handleSubmit = (data: PaymentData) => {
     startTransition(() => {
-      validatePayment(data); // This should be immediate!
-      submitPayment(data);
+      setErrors(validatePayment(data)); // This should be immediate!
     });
   };
 }
 
-// ✅ Keep validation urgent, defer non-critical work
+// ✅ Keep validation feedback urgent
 function PaymentForm() {
-  const [, startTransition] = useTransition();
+  const [errors, setErrors] = useState<string[]>([]);
 
   const handleSubmit = async (data: PaymentData) => {
-    const isValid = await validatePayment(data); // Urgent
-    if (!isValid) return;
+    const validationErrors = validatePayment(data);
+    setErrors(validationErrors); // Urgent
+    if (validationErrors.length > 0) return;
 
     await submitPayment(data); // Also urgent
 
-    // Non-urgent: Analytics and cleanup can wait
-    startTransition(() => {
-      trackPaymentSuccess(data);
-      clearFormCache();
-    });
+    // Not state updates—there's nothing here for a transition to defer
+    trackPaymentSuccess(data);
+    clearFormCache();
   };
 }
 ```
 
+Transitions only change the priority of React state updates. Wrapping analytics calls or cleanup in `startTransition` doesn't move them to the background—they run immediately, right where you call them.
+
 ## Next Steps
 
-React's concurrent features give you fine-grained control over when work happens, but they're tools that require thoughtful application. Start by identifying the expensive operations in your app—data processing, complex renders, or heavy computations—and experiment with wrapping them in transitions.
+React's concurrent features give you fine-grained control over when work happens, but they're tools that require thoughtful application. Start by identifying the expensive operations in your app—data processing, complex renders, or heavy computations—and experiment with moving the state updates that trigger them into transitions.
 
 The goal isn't to make everything concurrent, but to ensure user interactions always feel responsive while non-critical work happens in the background. Your users will notice the difference, even if they can't quite put their finger on why your app feels more polished than the competition.

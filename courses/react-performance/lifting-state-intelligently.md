@@ -92,7 +92,7 @@ function Widget1() {
 Now when `Widget1` loads data, only `Widget1` re-renders. The other widgets remain blissfully unaware, and your dashboard stays snappy.
 
 > [!NOTE]
-> This is React's default behavior working in your favor. Components only re-render when their own state changes or their parent passes different props.
+> This is React's default behavior working in your favor. Components re-render when their own state changes, a context they read changes, or their parent re-renders. `Dashboard` has no state now, so nothing above the widgets re-renders.
 
 ## When to Actually Lift State
 
@@ -245,7 +245,6 @@ Here's how you might structure state in a realistic application:
 function App() {
   // Global app state - truly shared across the app
   const [user, setUser] = useState<User | null>(null);
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   return (
     <UserContext.Provider value={{ user, setUser }}>
@@ -257,7 +256,7 @@ function App() {
             <Route path="/profile" element={<ProfilePage />} />
           </Routes>
         </main>
-        <ConnectionStatus isOnline={isOnline} />
+        <ConnectionStatus /> {/* Tracks online/offline status on its own */}
       </Router>
     </UserContext.Provider>
   );
@@ -303,7 +302,7 @@ const MetricsGrid = memo(function MetricsGrid({ dateRange }: { dateRange: string
 Just because you want to avoid props drilling doesn't mean you should lift state to the top level. Consider Context or a state management library instead:
 
 ```tsx
-// ❌ Lifting state too high to avoid props drilling
+// ❌ Prop drilling through every layer
 function App() {
   const [theme, setTheme] = useState('light');
 

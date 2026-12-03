@@ -37,25 +37,46 @@ if (document.startViewTransition) {
 
 ## React Integration Patterns
 
+There are two ways to get view transitions in a React app, and you pick one—they don't mix. You can let React drive the transition for you, or you can call `document.startViewTransition` yourself.
+
 ### Basic React Router Integration
 
+As of React 19.3, the `<ViewTransition>` component is stable. You wrap the part of the tree that should animate, and React calls `startViewTransition` for you whenever an update inside it comes from a Transition (`startTransition`, `useDeferredValue`, or a `<Suspense>` reveal). React Router wraps navigations in `startTransition` by default, so a `<ViewTransition>` around the outlet in a shared layout route is usually all it takes. Two caveats: don't set `useTransitions={false}` on the router, and browser Back/Forward navigations may not animate, because React skips view transitions for synchronous `popstate` updates:
+
+```tsx
+import { ViewTransition } from 'react';
+import { Link, Outlet } from 'react-router';
+
+export default function PageLayout() {
+  return (
+    <>
+      <nav>
+        <Link to="/">Home</Link>
+        <Link to="/about">About</Link>
+      </nav>
+      <ViewTransition>
+        <main>
+          <Outlet />
+        </main>
+      </ViewTransition>
+    </>
+  );
+}
+```
+
+> [!WARNING] Don't mix the two approaches
+> When you use `<ViewTransition>`, React calls `startViewTransition` itself—don't call it yourself as well. React will interrupt any other view transition running on the page, and a `flushSync` in the middle of React's sequence makes it skip the animation.
+
+If you're on an older version of React, React Router has its own `viewTransition` option that wraps the navigation in `document.startViewTransition` for you. It's deprecated in favor of `<ViewTransition>`, but it still works. It's only available in Framework and Data modes (a router created with `createBrowserRouter` and `RouterProvider`), not with a plain `<BrowserRouter>`:
+
 ```typescript
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 const useViewTransition = () => {
   const navigate = useNavigate();
 
   const navigateWithTransition = useCallback((to: string) => {
-    if (!document.startViewTransition) {
-      navigate(to);
-      return;
-    }
-
-    document.startViewTransition(async () => {
-      navigate(to);
-      // Wait for React to render
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
+    navigate(to, { viewTransition: true });
   }, [navigate]);
 
   return { navigateWithTransition };
@@ -78,6 +99,8 @@ const NavigationLink: React.FC<{ to: string; children: React.ReactNode }> = ({
 
 ### Advanced Transition Manager
 
+The rest of this lesson uses the low-level API directly, which is worth understanding even if React ends up calling it for you. One rule matters more than the others: the browser captures the "after" state once your callback has returned—or, if it returns a promise, once that promise fulfills (a rejection abandons the transition). A plain `setState` only _schedules_ a render, so React state updates inside the callback need `flushSync` from `react-dom` to make sure the DOM has actually changed by then.
+
 ```typescript
 class ViewTransitionManager {
   private currentTransition: ViewTransition | null = null;
@@ -93,44 +116,45 @@ class ViewTransitionManager {
       return;
     }
 
-    // Cancel current transition if exists
-    if (this.currentTransition) {
-      this.currentTransition.skipTransition();
-    }
-
     // Apply transition class names
     if (options?.className) {
       document.documentElement.classList.add(options.className);
     }
 
-    try {
-      this.currentTransition = document.startViewTransition(async () => {
-        await updateDOM();
-      });
+    // No need to cancel a running transition first—starting a new one
+    // makes the browser skip the old one to its end.
+    const transition = document.startViewTransition(async () => {
+      await updateDOM();
+    });
+    this.currentTransition = transition;
 
+    try {
       // Wait for transition to be ready
-      await this.currentTransition.ready;
+      await transition.ready;
 
       // Apply custom animations if provided
-      if (options?.onReady) {
-        options.onReady(this.currentTransition);
-      }
-
-      // Wait for transition to complete
-      await this.currentTransition.finished;
+      options?.onReady?.(transition);
     } catch (error) {
-      console.error('View transition failed:', error);
-      // Ensure DOM is updated even if transition fails
-      await updateDOM();
+      // `ready` rejects when the transition can't begin. The update callback
+      // still runs either way, so don't call updateDOM() again here.
+      console.warn('View transition did not start:', error);
+    }
+
+    try {
+      // Wait for transition to complete
+      await transition.finished;
     } finally {
       // Cleanup
       if (options?.className) {
         document.documentElement.classList.remove(options.className);
       }
-      this.currentTransition = null;
 
-      // Process next transition in queue
-      this.processQueue();
+      if (this.currentTransition === transition) {
+        this.currentTransition = null;
+
+        // Process next transition in queue
+        this.processQueue();
+      }
     }
   }
 
@@ -169,12 +193,15 @@ const useTransitionManager = () => {
 // Mark elements for shared transitions
 const SharedElement: React.FC<{
   id: string;
+  transitionClass?: string;
   children: React.ReactNode;
-}> = ({ id, children }) => {
+}> = ({ id, transitionClass, children }) => {
   return (
     <div
       style={{
-        viewTransitionName: id
+        // Names must be unique on the page; the class is a shared styling hook
+        viewTransitionName: id,
+        viewTransitionClass: transitionClass
       } as React.CSSProperties}
     >
       {children}
@@ -194,7 +221,7 @@ const ProductGrid: React.FC = () => {
           key={product.id}
           onClick={() => navigateWithTransition(`/product/${product.id}`)}
         >
-          <SharedElement id={`product-image-${product.id}`}>
+          <SharedElement id={`product-image-${product.id}`} transitionClass="product-image">
             <img src={product.image} alt={product.name} />
           </SharedElement>
           <SharedElement id={`product-title-${product.id}`}>
@@ -212,7 +239,7 @@ const ProductDetail: React.FC<{ id: string }> = ({ id }) => {
 
   return (
     <div className="detail">
-      <SharedElement id={`product-image-${id}`}>
+      <SharedElement id={`product-image-${id}`} transitionClass="product-image">
         <img src={product.image} alt={product.name} />
       </SharedElement>
       <SharedElement id={`product-title-${id}`}>
@@ -295,8 +322,9 @@ const MorphingCard: React.FC<{ id: string; expanded: boolean }> = ({
   animation: slide-in-left 0.3s ease-out;
 }
 
-/* Shared element transitions */
-::view-transition-group(product-image) {
+/* Shared element transitions: every image has its own name (product-image-1,
+   product-image-2, …), so target them through their view-transition-class */
+::view-transition-group(.product-image) {
   animation-duration: 0.4s;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -311,7 +339,7 @@ const MorphingCard: React.FC<{ id: string; expanded: boolean }> = ({
   }
 }
 
-::view-transition-image-pair(hero-image) {
+::view-transition-image-pair(.product-image) {
   animation: morph 0.4s;
 }
 
@@ -342,30 +370,24 @@ const useAnimatedTransition = () => {
 
     const transition = document.startViewTransition(updateDOM);
 
-    await transition.ready;
-
-    // Get all transition pseudo-elements
-    const oldElement = document.documentElement.querySelector(
-      '::view-transition-old(root)'
-    );
-    const newElement = document.documentElement.querySelector(
-      '::view-transition-new(root)'
-    );
-
-    // Apply custom animations using Web Animations API
-    if (oldElement) {
-      oldElement.animate(
-        animation.old.keyframes,
-        animation.old.options
-      );
+    try {
+      await transition.ready;
+    } catch {
+      // The transition couldn't start; the DOM update still happened
+      return;
     }
 
-    if (newElement) {
-      newElement.animate(
-        animation.new.keyframes,
-        animation.new.options
-      );
-    }
+    // The pseudo-elements aren't in the DOM, so querySelector can't find them.
+    // Animate them through the root element with the pseudoElement option.
+    document.documentElement.animate(animation.old.keyframes, {
+      ...animation.old.options,
+      pseudoElement: '::view-transition-old(root)'
+    });
+
+    document.documentElement.animate(animation.new.keyframes, {
+      ...animation.new.options,
+      pseudoElement: '::view-transition-new(root)'
+    });
 
     await transition.finished;
   }, []);
@@ -385,13 +407,16 @@ interface AnimationConfig {
 }
 
 // Usage example
+import { flushSync } from 'react-dom';
+
 const CustomTransition: React.FC = () => {
   const { applyTransition } = useAnimatedTransition();
   const [state, setState] = useState('initial');
 
   const handleTransition = () => {
     applyTransition(
-      () => setState('updated'),
+      // flushSync makes React commit before the browser takes the new snapshot
+      () => flushSync(() => setState('updated')),
       {
         old: {
           keyframes: [
@@ -421,6 +446,8 @@ const CustomTransition: React.FC = () => {
 
 ```typescript
 const OptimizedTransition: React.FC = () => {
+  const [page, setPage] = useState('home');
+
   const prepareForTransition = useCallback(() => {
     // Reduce paint complexity before transition
     document.body.classList.add('transitioning');
@@ -429,9 +456,6 @@ const OptimizedTransition: React.FC = () => {
     document.querySelectorAll('.animation-heavy').forEach(el => {
       (el as HTMLElement).style.animation = 'none';
     });
-
-    // Use will-change for optimization hints
-    document.documentElement.style.willChange = 'transform, opacity';
   }, []);
 
   const cleanupAfterTransition = useCallback(() => {
@@ -441,28 +465,33 @@ const OptimizedTransition: React.FC = () => {
     document.querySelectorAll('.animation-heavy').forEach(el => {
       (el as HTMLElement).style.animation = '';
     });
-
-    // Clear will-change
-    document.documentElement.style.willChange = 'auto';
   }, []);
 
   const optimizedNavigate = useCallback(async (to: string) => {
+    if (!document.startViewTransition) {
+      setPage(to);
+      return;
+    }
+
     prepareForTransition();
 
-    if (document.startViewTransition) {
+    try {
       const transition = document.startViewTransition(() => {
-        navigate(to);
+        flushSync(() => setPage(to));
       });
 
       await transition.finished;
-    } else {
-      navigate(to);
+    } finally {
+      cleanupAfterTransition();
     }
-
-    cleanupAfterTransition();
   }, [prepareForTransition, cleanupAfterTransition]);
 
-  return <NavigationMenu onNavigate={optimizedNavigate} />;
+  return (
+    <>
+      <NavigationMenu onNavigate={optimizedNavigate} />
+      <Page name={page} />
+    </>
+  );
 };
 ```
 
@@ -509,22 +538,30 @@ const useAdaptiveTransitions = () => {
     };
   }, []);
 
-  const navigate = useCallback(
-    (to: string) => {
+  // `update` is whatever changes the view—a setState call, a store dispatch, etc.
+  const runTransition = useCallback(
+    (update: () => void) => {
       if (transitionsEnabled && document.startViewTransition) {
-        document.startViewTransition(() => {
-          window.location.href = to;
-        });
+        document.startViewTransition(() => flushSync(update));
       } else {
-        window.location.href = to;
+        update();
       }
     },
     [transitionsEnabled],
   );
 
-  return { navigate, transitionsEnabled };
+  return { runTransition, transitionsEnabled };
 };
 ```
+
+> [!NOTE] Full page navigations are different
+> `document.startViewTransition` only animates updates within the current document. Setting `window.location.href` inside the callback just unloads the page—nothing animates. For navigations between real pages on the same origin, both documents opt in from CSS instead:
+>
+> ```css
+> @view-transition {
+>   navigation: auto;
+> }
+> ```
 
 ## Fallback Strategies
 
@@ -552,6 +589,7 @@ class TransitionFallback {
     return 'none';
   }
 
+  // For React state, pass an update that's wrapped in flushSync
   async transition(updateDOM: () => void, options?: TransitionOptions) {
     switch (this.fallbackStrategy) {
       case 'none':
@@ -646,7 +684,8 @@ const useReduxTransition = () => {
     }
 
     const transition = document.startViewTransition(() => {
-      dispatch(action);
+      // Flush the resulting re-render before the browser snapshots the new state
+      flushSync(() => dispatch(action));
     });
 
     try {

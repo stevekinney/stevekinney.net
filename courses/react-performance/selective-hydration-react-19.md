@@ -1,13 +1,13 @@
 ---
 title: Selective Hydration in Modern React Apps
 description: >-
-  Hydrate what matters first. Prioritize above‑the‑fold work so pages feel
-  interactive even while the rest continues to load.
+  Hydrate in pieces instead of all at once. Suspense boundaries let React make
+  the part someone is using interactive while the rest continues to load.
 ---
 
-Your users don't care about the footer interactive when they're trying to click "Add to Cart." Selective hydration in React 18+ lets you prioritize what gets hydrated first, making your server-rendered apps feel snappy where it matters most—even while the rest of your page is still waking up in the background.
+Your users don't care about the footer interactive when they're trying to click "Add to Cart." Selective hydration in React 18+ breaks hydration into independent pieces and lets React jump to the piece someone is actually trying to use, making your server-rendered apps feel snappy where it matters most—even while the rest of your page is still waking up in the background.
 
-Think of hydration like filling a swimming pool: instead of waiting for the entire pool to fill before anyone can swim, selective hydration lets people jump into the shallow end while the deep end is still filling up. Your critical components become interactive immediately while less important ones hydrate at their own pace.
+Think of hydration like filling a swimming pool: instead of waiting for the entire pool to fill before anyone can swim, selective hydration lets people jump into the shallow end while the deep end is still filling up. The parts of the page outside your `Suspense` boundaries become interactive first while the boundaries hydrate at their own pace.
 
 ## What is Selective Hydration?
 
@@ -15,12 +15,12 @@ Traditional hydration is all-or-nothing. Your entire React app needs to hydrate 
 
 Selective hydration changes this. It allows React to:
 
-1. **Start hydrating high-priority components immediately**
-2. **Delay hydration of lower-priority sections**
-3. **Respond to user interactions by prioritizing those components**
+1. **Start hydrating before all of the HTML and code has arrived**
+2. **Hydrate each `Suspense` boundary independently, yielding to the browser in between**
+3. **Respond to user interactions by hydrating the boundary they touched first**
 4. **Stream in components as they become ready**
 
-The key insight? Not all parts of your UI are equally important when the page first loads.
+The key insight? Not all parts of your UI are equally important when the page first loads. You don't assign priorities yourself, though—there's no per-boundary priority setting. You decide where the boundaries go; React hydrates them in tree order and reprioritizes based on what the user does.
 
 ## How Selective Hydration Works Under the Hood
 
@@ -31,15 +31,15 @@ React 18 introduced concurrent features that enable selective hydration through 
 function App() {
   return (
     <div>
-      <Header /> {/* Always hydrates first */}
+      <Header /> {/* Outside any boundary - hydrates first */}
       <Suspense fallback={<ShoppingCartSkeleton />}>
-        <ShoppingCart /> {/* High priority - hydrates early */}
+        <ShoppingCart /> {/* First boundary in the tree - hydrates next */}
       </Suspense>
       <Suspense fallback={<ProductListSkeleton />}>
-        <ProductList /> {/* Medium priority */}
+        <ProductList /> {/* Then this one */}
       </Suspense>
       <Suspense fallback={<FooterSkeleton />}>
-        <Footer /> {/* Low priority - hydrates last */}
+        <Footer /> {/* Last - unless the user clicks it sooner */}
       </Suspense>
     </div>
   );
@@ -50,7 +50,7 @@ When a user tries to interact with a component that hasn't hydrated yet, React a
 
 ## Setting Up Selective Hydration
 
-Let's build a realistic example. Imagine an e-commerce product page with several distinct sections that have different priorities.
+Let's build a realistic example. Imagine an e-commerce product page with several distinct sections that matter to different degrees.
 
 ### Basic Setup with `Suspense` Boundaries
 
@@ -66,26 +66,26 @@ const Footer = lazy(() => import('./Footer'));
 function ProductPage({ productId }: { productId: string }) {
   return (
     <div>
-      {/* Critical above-the-fold content - always hydrates first */}
+      {/* Critical above-the-fold content - no boundary, so it hydrates first */}
       <ProductHeader productId={productId} />
       <ProductImages productId={productId} />
       <AddToCartButton productId={productId} />
 
-      {/* Medium priority - user might scroll to quickly */}
+      {/* Its own boundary - user might scroll to it quickly */}
       <Suspense fallback={<div className="h-32 animate-pulse bg-gray-100" />}>
         <ErrorBoundary fallback={<div>Product details unavailable</div>}>
           <ProductDetails productId={productId} />
         </ErrorBoundary>
       </Suspense>
 
-      {/* Lower priority - typically below the fold */}
+      {/* Typically below the fold - code-split, hydrates when its chunk arrives */}
       <Suspense fallback={<div className="h-64 animate-pulse bg-gray-50" />}>
         <ErrorBoundary fallback={<div>Reviews temporarily unavailable</div>}>
           <Reviews productId={productId} />
         </ErrorBoundary>
       </Suspense>
 
-      {/* Lowest priority - auxiliary content */}
+      {/* Auxiliary content */}
       <Suspense fallback={<div className="h-48 animate-pulse bg-gray-50" />}>
         <RecommendedProducts productId={productId} />
       </Suspense>
@@ -100,7 +100,7 @@ function ProductPage({ productId }: { productId: string }) {
 
 ### Smart Priority with User Interactions
 
-Here's where selective hydration really shines. When users interact with components, React automatically bumps their hydration priority:
+Here's where selective hydration really shines. When users interact with a boundary that hasn't hydrated yet, React automatically hydrates it ahead of the others. You don't wire anything up for this—no special props or handlers—it's triggered by the click or keypress itself:
 
 ```tsx
 function ProductPage({ productId }: { productId: string }) {
@@ -108,25 +108,16 @@ function ProductPage({ productId }: { productId: string }) {
     <div>
       <ProductHeader productId={productId} />
 
-      {/* If user clicks on reviews tab, this gets priority */}
+      {/* If the user clicks anywhere in the reviews, this boundary hydrates first */}
       <Suspense fallback={<ReviewsSkeleton />}>
-        <Reviews
-          productId={productId}
-          onTabClick={() => {
-            // React automatically prioritizes this component's hydration
-            // when user interaction is detected
-          }}
-        />
+        <Reviews productId={productId} />
       </Suspense>
 
-      {/* Same for recommended products carousel */}
+      {/* Same for the recommended products carousel */}
       <Suspense fallback={<CarouselSkeleton />}>
         <RecommendedProducts
           productId={productId}
-          onProductClick={(id) => {
-            // User interaction triggers priority hydration
-            navigate(`/products/${id}`);
-          }}
+          onProductClick={(id) => navigate(`/products/${id}`)}
         />
       </Suspense>
     </div>
@@ -175,7 +166,7 @@ function SearchBar() {
 
 ### Data-Dependent Selective Hydration
 
-Sometimes hydration priority depends on the data itself:
+Sometimes where you put the boundaries depends on the data itself. Here, important widgets hydrate with the rest of the page, while the others get their own code-split boundary:
 
 ```tsx
 function DashboardWidget({
@@ -185,24 +176,24 @@ function DashboardWidget({
   widget: Widget;
   priority: 'high' | 'medium' | 'low';
 }) {
-  // High priority widgets load immediately
+  // High priority widgets are in the main bundle and hydrate with the page
   if (priority === 'high') {
     return <InteractiveWidget data={widget} />;
   }
 
-  // Lower priority widgets use Suspense
+  // Everything else gets its own boundary and hydrates independently
   return (
     <Suspense fallback={<WidgetSkeleton title={widget.title} height={widget.height} />}>
-      <LazyInteractiveWidget data={widget} priority={priority} />
+      <LazyInteractiveWidget data={widget} />
     </Suspense>
   );
 }
 
 function Dashboard({ widgets }: { widgets: Widget[] }) {
-  // Sort widgets by priority for hydration order
+  // Boundaries hydrate in tree order, so put the important widgets first
   const prioritizedWidgets = useMemo(
     () =>
-      widgets.sort((a, b) => {
+      [...widgets].sort((a, b) => {
         const priorityOrder = { high: 0, medium: 1, low: 2 };
         return priorityOrder[a.priority] - priorityOrder[b.priority];
       }),
@@ -305,7 +296,7 @@ Selective hydration can dramatically improve perceived performance:
 - **Faster time to interactive** for critical components
 - **Better user experience** during hydration
 - **Reduced main thread blocking** during initial load
-- **Automatic priority management** based on user interactions
+- **Automatic prioritization** based on user interactions
 
 ### The Considerations
 
@@ -350,7 +341,7 @@ function measureHydrationPerformance() {
     }
   });
 
-  observer.observe({ entryTypes: ['measure'] });
+  observer.observe({ type: 'mark', buffered: true });
 }
 
 // Mark critical hydration completion
@@ -365,8 +356,7 @@ function CriticalComponent() {
 
 Focus on:
 
-- **Time to Interactive (TTI)** for critical components
-- **First Input Delay (FID)** improvements
+- **Interaction to Next Paint (INP)** during and just after load
 - **User interaction success rates** during hydration
 - **Cumulative Layout Shift (CLS)** from skeleton transitions
 

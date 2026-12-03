@@ -3,7 +3,7 @@ title: Useactionstate Performance
 description: 'Use React 19 useActionState to centralize form mutation state (pending, success, error) and replace scattered loading/error handlers with one lifecycle flow.'
 ---
 
-Forms and mutations are where React apps traditionally become sluggish and confusing. React 19's `useActionState` hook elegantly solves the coordination problem of managing pending, success, and error states while keeping your components performant. Instead of scattered `useState` calls and manual loading flags, you get a single hook that handles the entire mutation lifecycle—with built-in optimizations that prevent unnecessary renders and provide clear UX feedback.
+Forms and mutations are where React apps traditionally become sluggish and confusing. React 19's `useActionState` hook elegantly solves the coordination problem of managing pending, success, and error states while keeping your components performant. Instead of scattered `useState` calls and manual loading flags, you get a single hook that handles the entire mutation lifecycle—the result, the pending flag, and the order in which submissions run.
 
 `useActionState` is React 19's answer to the common pattern of wrapping async operations in loading states, error handling, and optimistic updates. It replaces the verbose dance of multiple `useState` hooks with a streamlined API that coordinates server actions, form submissions, and async mutations. Think of it as `useState` with superpowers specifically designed for actions that change data.
 
@@ -44,7 +44,7 @@ function UserForm() {
 
 This approach has several problems:
 
-1. **Multiple state updates**: Each mutation triggers 3-4 separate renders
+1. **Scattered state**: Three pieces of state that you have to keep in sync by hand
 2. **Boilerplate everywhere**: The same loading/error pattern repeated across components
 3. **Race conditions**: Fast users can trigger multiple submissions
 4. **Inconsistent UX**: Different loading states across your app
@@ -54,11 +54,11 @@ This approach has several problems:
 `useActionState` consolidates this entire pattern into a single hook that manages the complete action lifecycle:
 
 ```tsx
-// ✅ The new way: clean and performant
+// ✅ The new way: one hook for the whole lifecycle
 import { useActionState } from 'react';
 
 function UserForm() {
-  const [state, formAction] = useActionState(createUserAction, {
+  const [state, formAction, isPending] = useActionState(createUserAction, {
     user: null,
     error: null,
   });
@@ -70,7 +70,7 @@ function UserForm() {
 
       {state.error && <div className="error">{state.error}</div>}
 
-      <button disabled={state.pending}>{state.pending ? 'Creating...' : 'Create User'}</button>
+      <button disabled={isPending}>{isPending ? 'Creating...' : 'Create User'}</button>
 
       {state.user && <div>Welcome, {state.user.name}!</div>}
     </form>
@@ -78,7 +78,7 @@ function UserForm() {
 }
 ```
 
-The magic happens in the action function itself:
+`useActionState` returns three things: the current state (whatever your action last returned), a function to pass to the form, and an `isPending` flag. The magic happens in the action function itself:
 
 ```tsx
 async function createUserAction(
@@ -99,33 +99,30 @@ async function createUserAction(
 
 ## Performance Benefits
 
-### Fewer Renders, Better UX
+### Less State to Coordinate
 
-The traditional approach triggers multiple renders for each mutation:
+Don't expect a dramatic drop in render counts. With automatic batching, the traditional approach already renders about twice per mutation—once when the loading flag flips on, and once when the result arrives. `useActionState` does much the same: one render with `isPending` set to `true`, and one with the new state.
 
-1. Set loading to `true`
-2. Clear previous errors
-3. Update with success/error
-4. Set loading to `false`
+The real win is that there's nothing left to get out of sync. The pending flag and the result come from the same place, so you can't forget to reset a loading flag in an error path or show a stale error next to fresh data.
 
-`useActionState` batches these updates into a single render cycle. React knows that `state.pending` is automatically managed, so it can optimize when and how often to re-render your component.
+### Predictable Ordering
 
-### Built-in Race Condition Prevention
-
-When users rapidly click submit buttons (because we've all been there), `useActionState` automatically prevents concurrent executions of the same action. No more defensive coding or custom debouncing:
+When users rapidly click submit buttons (because we've all been there), React queues each call to the action and runs them one at a time, in order. Each run receives the state returned by the one before it, so results can't arrive out of order:
 
 ```tsx
-// This just works—no extra race condition handling needed
-const [state, formAction] = useActionState(slowNetworkAction, initialState);
+const [state, formAction, isPending] = useActionState(slowNetworkAction, initialState);
 ```
 
-### Automatic Accessibility
+> [!WARNING]
+> Queuing isn't deduplication. Three rapid clicks run the action three times—one after another. If a duplicate submission would be a problem, disable the submit button while `isPending` is `true`.
 
-The hook provides built-in accessibility features through the `pending` state. Screen readers can announce loading states, and form controls automatically get appropriate `aria-*` attributes:
+### One Flag for Accessible Feedback
+
+React doesn't add any `aria-*` attributes for you, but `isPending` gives you a single, reliable value to drive them:
 
 ```tsx
-<button disabled={state.pending} aria-busy={state.pending}>
-  {state.pending ? 'Saving...' : 'Save Changes'}
+<button disabled={isPending} aria-busy={isPending}>
+  {isPending ? 'Saving...' : 'Save Changes'}
 </button>
 ```
 
@@ -170,7 +167,7 @@ async function updateProfileAction(
 
 // Client Component
 function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
-  const [state, formAction] = useActionState(updateProfileAction, {
+  const [state, formAction, isPending] = useActionState(updateProfileAction, {
     profile: initialProfile,
     error: null,
     success: null,
@@ -184,7 +181,7 @@ function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
       {state.error && <ErrorMessage>{state.error}</ErrorMessage>}
       {state.success && <SuccessMessage>{state.success}</SuccessMessage>}
 
-      <button disabled={state.pending}>{state.pending ? 'Updating...' : 'Update Profile'}</button>
+      <button disabled={isPending}>{isPending ? 'Updating...' : 'Update Profile'}</button>
     </form>
   );
 }
@@ -195,28 +192,22 @@ function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
 
 ### Optimistic Updates
 
-For actions that are likely to succeed (like toggling a favorite or incrementing a counter), you can implement optimistic updates by immediately updating your local state:
+For actions that are likely to succeed (like toggling a favorite or incrementing a counter), you can show the result before the server responds. The state from `useActionState` only changes once the action _finishes_, so pair it with `useOptimistic` for the immediate feedback:
 
 ```tsx
+import { useActionState, useOptimistic } from 'react';
+
 async function toggleFavoriteAction(
   prevState: FavoriteState,
   formData: FormData,
 ): Promise<FavoriteState> {
   const postId = formData.get('postId') as string;
-  const currentlyFavorited = prevState.favorited;
-
-  // Optimistic update - assume success
-  const optimisticState = {
-    ...prevState,
-    favorited: !currentlyFavorited,
-    error: null,
-  };
 
   try {
     await toggleFavorite(postId);
-    return optimisticState;
+    return { favorited: !prevState.favorited, error: null };
   } catch (error) {
-    // Revert on failure
+    // Keep the previous value—React drops the optimistic one for us
     return {
       ...prevState,
       error: 'Failed to update favorite',
@@ -225,23 +216,31 @@ async function toggleFavoriteAction(
 }
 
 function FavoriteButton({ postId, initialFavorited }: FavoriteProps) {
-  const [state, formAction] = useActionState(toggleFavoriteAction, {
+  const [state, dispatchAction, isPending] = useActionState(toggleFavoriteAction, {
     favorited: initialFavorited,
     error: null,
   });
+  const [optimisticFavorited, setOptimisticFavorited] = useOptimistic(state.favorited);
+
+  async function formAction(formData: FormData) {
+    setOptimisticFavorited((favorited) => !favorited); // Shown immediately
+    return dispatchAction(formData);
+  }
 
   return (
     <form action={formAction}>
       <input type="hidden" name="postId" value={postId} />
-      <button disabled={state.pending} className={state.favorited ? 'favorited' : 'not-favorited'}>
-        {state.favorited ? '❤️' : '🤍'}
-        {state.pending && ' (updating...)'}
+      <button className={optimisticFavorited ? 'favorited' : 'not-favorited'}>
+        {optimisticFavorited ? '❤️' : '🤍'}
+        {isPending && ' (saving...)'}
       </button>
       {state.error && <span className="error">{state.error}</span>}
     </form>
   );
 }
 ```
+
+The optimistic value only lives while the action is pending. When it settles, the button shows `state.favorited` again—flipped on success, unchanged (with an error message) on failure.
 
 ### Complex State Transitions
 
@@ -314,28 +313,29 @@ async function createUserAction(prevState: ActionState, formData: FormData): Pro
 }
 ```
 
-### Combining with `useTransition`
+### Dispatching Outside a Form with `startTransition`
 
-For actions that don't involve forms, combine `useActionState` with `useTransition` for even more control:
+For actions that don't involve forms, call the dispatch function yourself—inside `startTransition`, so React treats it as part of an Action and `isPending` updates correctly:
 
 ```tsx
+import { startTransition, useActionState } from 'react';
+
 function UserList() {
-  const [state, dispatch] = useActionState(fetchUsersAction, {
+  const [state, dispatchAction, isPending] = useActionState(fetchUsersAction, {
     users: [],
     error: null,
   });
-  const [isPending, startTransition] = useTransition();
 
   const refreshUsers = () => {
     startTransition(() => {
-      dispatch(new FormData()); // Trigger the action
+      dispatchAction(); // Trigger the action
     });
   };
 
   return (
     <div>
-      <button onClick={refreshUsers} disabled={isPending || state.pending}>
-        {isPending || state.pending ? 'Refreshing...' : 'Refresh Users'}
+      <button onClick={refreshUsers} disabled={isPending}>
+        {isPending ? 'Refreshing...' : 'Refresh Users'}
       </button>
 
       {state.error && <ErrorMessage>{state.error}</ErrorMessage>}
@@ -354,10 +354,15 @@ Testing `useActionState` is straightforward since actions are just async functio
 
 ```tsx
 import { describe, it, expect, vi } from 'vitest';
+import { createUser } from './api';
+import { createUserAction } from './actions';
+
+// Replace the real API module with a mock
+vi.mock('./api', () => ({ createUser: vi.fn() }));
 
 describe('createUserAction', () => {
   it('should return success state on valid input', async () => {
-    const mockCreateUser = vi.fn().mockResolvedValue({ id: '1', name: 'John' });
+    vi.mocked(createUser).mockResolvedValue({ id: '1', name: 'John' });
 
     const formData = new FormData();
     formData.set('name', 'John');
@@ -370,7 +375,7 @@ describe('createUserAction', () => {
   });
 
   it('should return error state on failure', async () => {
-    const mockCreateUser = vi.fn().mockRejectedValue(new Error('Network error'));
+    vi.mocked(createUser).mockRejectedValue(new Error('Network error'));
 
     const formData = new FormData();
     formData.set('name', 'John');
@@ -436,7 +441,7 @@ const [error, setError] = useState(null);
 const [user, setUser] = useState(null);
 
 // After
-const [state, formAction] = useActionState(createUserAction, {
+const [state, formAction, isPending] = useActionState(createUserAction, {
   user: null,
   error: null,
 });
@@ -463,4 +468,4 @@ Keep using `useState` for:
 
 ### Memory and Bundle Size
 
-`useActionState` adds minimal overhead—it's essentially a specialized `useReducer` with built-in async handling. The performance benefits from reduced renders typically outweigh the small bundle size increase.
+`useActionState` adds minimal overhead—it's essentially a specialized `useReducer` whose reducer can be async and perform side effects. It ships as part of React, so there's no extra dependency to install.

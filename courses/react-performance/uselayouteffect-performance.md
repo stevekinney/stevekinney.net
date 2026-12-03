@@ -78,36 +78,36 @@ function AutoResizingTextarea() {
 }
 ```
 
-### Preventing Layout Thrashing
+### Positioning Elements Before Paint
 
-When you need to read and immediately write layout properties:
+When where you render something depends on its measured size—a tooltip that flips below its target when it doesn't fit above, for example—you need to measure and re-render before the user sees anything:
 
 ```tsx
-function ScrollSyncedHeader() {
-  const headerRef = useRef<HTMLElement>(null);
-  const [scrollY, setScrollY] = useState(0);
+function Tooltip({ targetRect, children }: { targetRect: DOMRect; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tooltipHeight, setTooltipHeight] = useState(0); // Real height isn't known yet
 
+  // ✅ Measure, then re-render in the right spot before the browser paints
   useLayoutEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
+    if (!ref.current) return;
 
-    // Read and write in the same frame to prevent thrashing
-    const opacity = Math.max(0, 1 - scrollY / 100);
-    header.style.opacity = opacity.toString();
-
-    // Position sticky header based on scroll
-    header.style.transform = `translateY(${Math.max(0, scrollY - 50)}px)`;
-  }, [scrollY]);
-
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    const { height } = ref.current.getBoundingClientRect();
+    setTooltipHeight(height);
   }, []);
 
-  return <header ref={headerRef}>Scroll-synced header</header>;
+  // Flip below the target if the tooltip doesn't fit above it
+  const fitsAbove = targetRect.top - tooltipHeight >= 0;
+  const top = fitsAbove ? targetRect.top - tooltipHeight : targetRect.bottom;
+
+  return (
+    <div ref={ref} style={{ position: 'fixed', left: targetRect.left, top }}>
+      {children}
+    </div>
+  );
 }
 ```
+
+With `useEffect`, the tooltip could paint in the wrong position first and then visibly jump.
 
 ## Performance Characteristics and Costs
 
@@ -145,7 +145,7 @@ function ExpensiveLayoutEffect() {
 
 ### Impact on Concurrent Features
 
-`useLayoutEffect` runs synchronously even in React's Concurrent Mode, which can interfere with features like time slicing:
+`useLayoutEffect` runs synchronously even with concurrent rendering. React can pause and resume _rendering_, but once it commits, your layout effects run synchronously and block the browser from repainting until they finish:
 
 ```tsx
 function ConcurrentUnfriendly() {
@@ -197,32 +197,31 @@ function MeasuredLayoutEffect() {
 
 ### Batch DOM Operations
 
-When you must use `useLayoutEffect`, batch your DOM operations to minimize layout thrashing:
+When you must use `useLayoutEffect`, batch your DOM reads and writes to avoid layout thrashing. Writing a style only marks layout as dirty—the expensive part is _reading_ a layout property afterwards, which forces the browser to recalculate layout right then:
 
 ```tsx
 function BatchedLayoutOperations() {
   const [items, setItems] = useState<Item[]>([]);
 
   useLayoutEffect(() => {
-    // ❌ Bad - causes multiple layout recalculations
-    items.forEach((item) => {
-      const el = document.querySelector(`[data-id="${item.id}"]`);
+    const elements = items.map((item) =>
+      document.querySelector<HTMLElement>(`[data-id="${item.id}"]`),
+    );
+
+    // ❌ Bad - read, write, read, write: every read forces a fresh layout
+    elements.forEach((el) => {
       if (el) {
-        el.style.height = `${item.height}px`; // Layout recalc
-        el.style.width = `${item.width}px`; // Layout recalc
+        const width = el.offsetWidth; // Read (forces layout after the previous write)
+        el.style.height = `${width / 2}px`; // Write (invalidates layout again)
       }
     });
 
-    // ✅ Better - batch style changes
-    const updates = items.map((item) => ({
-      element: document.querySelector(`[data-id="${item.id}"]`),
-      styles: { height: `${item.height}px`, width: `${item.width}px` },
-    }));
+    // ✅ Better - do all of the reads first, then all of the writes
+    const widths = elements.map((el) => el?.offsetWidth ?? 0);
 
-    // Apply all changes together
-    updates.forEach(({ element, styles }) => {
-      if (element) {
-        Object.assign(element.style, styles);
+    elements.forEach((el, index) => {
+      if (el) {
+        el.style.height = `${widths[index] / 2}px`;
       }
     });
   }, [items]);
@@ -301,12 +300,12 @@ function OverEngineeredComponent() {
 }
 ```
 
-## React 19 Considerations
+## Concurrent Rendering Considerations
 
-React 19's Concurrent Features make `useLayoutEffect` even more important to use judiciously. The new rendering model makes blocking synchronous work more visible to users.
+Concurrent rendering (React 18 and later) makes `useLayoutEffect` even more important to use judiciously. A transition can keep an expensive render from blocking the page, but any layout effects that render triggers still run synchronously when it commits.
 
 ```tsx
-function React19Aware() {
+function ConcurrentAware() {
   const [items, setItems] = useState<Item[]>([]);
 
   // Consider if you can use startTransition to make updates non-blocking

@@ -45,7 +45,7 @@ One of the most common legitimate uses is managing focus after DOM changes:
 function SearchableList({ items }: { items: string[] }) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(-1);
-  const listRef = useRef<HTMLUListElement>(null);
+  const selectedItemRef = useRef<HTMLLIElement>(null);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
@@ -54,11 +54,8 @@ function SearchableList({ items }: { items: string[] }) {
         setSelectedIndex((prev) => Math.min(prev + 1, filteredItems.length - 1));
       });
 
-      // Now we can safely focus the newly selected item
-      const selectedItem = listRef.current?.querySelector(
-        `[data-index="${selectedIndex}"]`,
-      ) as HTMLElement;
-      selectedItem?.focus();
+      // Now the ref points at the newly selected item
+      selectedItemRef.current?.focus();
     }
   };
 
@@ -73,11 +70,11 @@ function SearchableList({ items }: { items: string[] }) {
         onKeyDown={handleKeyDown}
         placeholder="Search items..."
       />
-      <ul ref={listRef}>
+      <ul>
         {filteredItems.map((item, index) => (
           <li
             key={item}
-            data-index={index}
+            ref={index === selectedIndex ? selectedItemRef : null}
             tabIndex={-1}
             style={{
               backgroundColor: index === selectedIndex ? '#e0e0e0' : 'white',
@@ -92,99 +89,77 @@ function SearchableList({ items }: { items: string[] }) {
 }
 ```
 
-Without `flushSync`, the focus call might happen before React has updated the DOM, leading to focusing the wrong element or no element at all.
+Without `flushSync`, the focus call would run before React has re-rendered, while the ref still points at the previously selected item (or at nothing at all). Notice that the handler reads the ref _after_ the flush rather than the `selectedIndex` variable—`flushSync` updates the DOM, but the handler's closure still holds the old state value.
 
 ### Measuring DOM Elements After Updates
 
 Sometimes you need to measure elements immediately after a state change:
 
 ```tsx
-function CollapsiblePanel({ children }: { children: React.ReactNode }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [height, setHeight] = useState<number | undefined>();
-  const contentRef = useRef<HTMLDivElement>(null);
+function MessageList({ initialMessages }: { initialMessages: Message[] }) {
+  const [messages, setMessages] = useState(initialMessages);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  const handleToggle = () => {
-    if (!isExpanded) {
-      // Expand first, then measure
-      flushSync(() => {
-        setIsExpanded(true);
-      });
+  const handleSend = (message: Message) => {
+    // Add the message first, then measure
+    flushSync(() => {
+      setMessages((prev) => [...prev, message]);
+    });
 
-      // Now we can measure the actual height
-      if (contentRef.current) {
-        setHeight(contentRef.current.scrollHeight);
-      }
-    } else {
-      setIsExpanded(false);
-      setHeight(undefined);
+    // Now scrollHeight includes the new message
+    const list = listRef.current;
+    if (list) {
+      list.scrollTop = list.scrollHeight;
     }
   };
 
   return (
     <div>
-      <button onClick={handleToggle}>{isExpanded ? 'Collapse' : 'Expand'}</button>
-      <div
-        ref={contentRef}
-        style={{
-          height: isExpanded ? height : 0,
-          overflow: 'hidden',
-          transition: 'height 0.3s ease',
-        }}
-      >
-        {children}
-      </div>
+      <ul ref={listRef} style={{ height: 300, overflowY: 'auto' }}>
+        {messages.map((message) => (
+          <li key={message.id}>{message.text}</li>
+        ))}
+      </ul>
+      <MessageComposer onSend={handleSend} />
     </div>
   );
 }
 ```
 
-Here, we need the content to be rendered (expanded) before we can measure its natural height for the animation.
+Here, we need the new message to be rendered before we can measure the list's full height. Without `flushSync`, the list would scroll to where the bottom _used_ to be and always lag one message behind.
 
-### Third-Party Library Integration
+### Browser API Integration
 
-When integrating with libraries that expect immediate DOM updates:
+When integrating with browser APIs (or third-party libraries) that expect the DOM to be up to date by the time a callback returns:
 
 ```tsx
-function ChartComponent({ data }: { data: ChartData[] }) {
-  const [chartType, setChartType] = useState<'bar' | 'line'>('bar');
-  const chartRef = useRef<HTMLDivElement>(null);
-  const chartInstanceRef = useRef<Chart | null>(null);
+function PrintableReport({ data }: { data: ReportData }) {
+  const [isPrinting, setIsPrinting] = useState(false);
 
-  const handleChartTypeChange = (newType: 'bar' | 'line') => {
-    // Update the state and flush immediately
-    flushSync(() => {
-      setChartType(newType);
-    });
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      // The print dialog opens right after this callback returns
+      flushSync(() => {
+        setIsPrinting(true);
+      });
+    };
 
-    // Now the DOM is updated, we can safely recreate the chart
-    if (chartInstanceRef.current) {
-      chartInstanceRef.current.destroy();
-    }
+    const handleAfterPrint = () => setIsPrinting(false);
 
-    chartInstanceRef.current = new Chart(chartRef.current!, {
-      type: newType,
-      data: data,
-      // ... chart options
-    });
-  };
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
 
-  return (
-    <div>
-      <select
-        value={chartType}
-        onChange={(e) => handleChartTypeChange(e.target.value as 'bar' | 'line')}
-      >
-        <option value="bar">Bar Chart</option>
-        <option value="line">Line Chart</option>
-      </select>
-      <div ref={chartRef} />
-    </div>
-  );
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, []);
+
+  return isPrinting ? <PrintLayout data={data} /> : <InteractiveReport data={data} />;
 }
 ```
 
-The chart library needs the DOM to reflect the current state before it can properly initialize.
+The print dialog opens as soon as the `beforeprint` handler finishes, so the print layout has to be in the DOM before then.
 
 ## The Performance Cost
 
@@ -281,7 +256,8 @@ Only reach for `flushSync` when you have a specific coordination requirement:
 
 ```tsx
 // ✅ Good: Clear coordination need
-function Modal({ isOpen, onClose }: ModalProps) {
+function ModalLauncher() {
+  const [isOpen, setIsOpen] = useState(false);
   const firstButtonRef = useRef<HTMLButtonElement>(null);
 
   const handleOpen = () => {
@@ -289,7 +265,7 @@ function Modal({ isOpen, onClose }: ModalProps) {
       setIsOpen(true);
     });
 
-    // Focus management requires immediate DOM update
+    // The modal's button only exists once the DOM has been updated
     firstButtonRef.current?.focus();
   };
 }
@@ -364,7 +340,7 @@ With React 18's concurrent features, `flushSync` has some additional considerati
 ```tsx
 function SearchResults() {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Result[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
 
   const handleSearch = (newQuery: string) => {
@@ -372,7 +348,7 @@ function SearchResults() {
 
     // This transition might be interrupted by flushSync elsewhere
     startTransition(() => {
-      setResults(performSearch(newQuery));
+      setSearchQuery(newQuery);
     });
   };
 
@@ -387,7 +363,7 @@ function SearchResults() {
 
 ### Working with `Suspense`
 
-`flushSync` doesn't play nicely with Suspense boundaries:
+`flushSync` doesn't play nicely with Suspense boundaries—it can force a pending boundary to show its fallback:
 
 ```tsx
 // ❌ Problematic: flushSync with Suspense
@@ -395,7 +371,7 @@ function ProblematicComponent() {
   const [showSuspenseful, setShowSuspenseful] = useState(false);
 
   const handleShow = () => {
-    // This might cause issues with Suspense
+    // A synchronous update can't wait, so the fallback shows immediately
     flushSync(() => {
       setShowSuspenseful(true);
     });
@@ -411,20 +387,7 @@ When things go wrong with `flushSync`, here are common debugging approaches:
 
 ### React DevTools Profiler
 
-The React DevTools Profiler can show you the performance impact:
-
-```tsx
-// Add labels to make profiling clearer
-function ProfiledComponent() {
-  const handleUpdate = () => {
-    React.unstable_trace('urgent-update', performance.now(), () => {
-      flushSync(() => {
-        setUrgentState(newValue);
-      });
-    });
-  };
-}
-```
+Record the interaction in the React DevTools Profiler to see how long the render forced by `flushSync` takes, and which components it re-rendered.
 
 ### Console Timing
 
@@ -514,7 +477,7 @@ function BadDataFetching() {
 
 ## Real-World Example: Modal Focus Management
 
-Here's a complete example showing proper `flushSync` usage for modal focus management:
+It's tempting to reach for `flushSync` here, too. But here's a complete modal with focus management that doesn't need it. By the time an effect runs, React has already put the modal in the DOM—and calling `flushSync` inside an effect doesn't work anyway (React logs a warning and skips the flush). The `ModalLauncher` above needed the flush because the _opener_ moved focus from its own click handler; moving that focus call into the modal's effect removes the need:
 
 ```tsx
 interface ModalProps {
@@ -534,13 +497,8 @@ function Modal({ isOpen, onClose, children, title }: ModalProps) {
       // Store previous focus
       previousFocusRef.current = document.activeElement as HTMLElement;
 
-      // We need flushSync here because we need the modal
-      // to be in the DOM before we can focus it
-      flushSync(() => {
-        // Modal is now rendered
-      });
-
-      // Focus the close button
+      // The effect runs after the modal is in the DOM,
+      // so we can focus the close button right away
       closeButtonRef.current?.focus();
     } else {
       // Restore previous focus
@@ -603,8 +561,8 @@ function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const openModal = () => {
-    // The flushSync happens inside the Modal component
-    // when the DOM needs to be updated for focus management
+    // A regular state update is all we need.
+    // The Modal's effect handles focus once it has rendered.
     setIsModalOpen(true);
   };
 
@@ -613,7 +571,7 @@ function App() {
       <button onClick={openModal}>Open Modal</button>
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Example Modal">
-        <p>This modal properly manages focus using flushSync where needed.</p>
+        <p>This modal manages focus in an effect—no flushSync required.</p>
         <button onClick={() => setIsModalOpen(false)}>Close from inside</button>
       </Modal>
     </div>

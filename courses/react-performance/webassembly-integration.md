@@ -32,12 +32,12 @@ interface WASMPerformance {
     bundleSize: 'WASM modules can be large';
   };
 
-  // Performance comparison
+  // Rough expectations—the real ratios depend on the engine and the workload,
+  // so measure your own code (see compareWithJS below)
   comparison: {
-    fibonacci: { js: 1; wasm: 0.3 }; // WASM 3x faster
-    sorting: { js: 1; wasm: 0.5 }; // WASM 2x faster
-    domManipulation: { js: 1; wasm: 10 }; // JS 10x faster
-    simpleCalculation: { js: 1; wasm: 1.2 }; // JS slightly faster
+    tightNumericLoops: 'Often faster in WASM, though optimized JS can come close';
+    domManipulation: 'JS wins: WASM has to call back into JS for every DOM operation';
+    simpleCalculation: 'JS wins: crossing the boundary costs more than the work itself';
   };
 }
 
@@ -99,15 +99,9 @@ export class WASMLoader {
   }
 
   async load(wasmPath: string): Promise<void> {
-    // Fetch and compile WASM module
-    const response = await fetch(wasmPath);
-    const bytes = await response.arrayBuffer();
-
-    // Compile module (cached by browser)
-    this.wasmModule = await WebAssembly.compile(bytes);
-
-    // Instantiate with imports
-    this.wasmInstance = await WebAssembly.instantiate(this.wasmModule, {
+    // Compile and instantiate straight from the network stream—no need to buffer
+    // the whole file first. The server must send it as application/wasm.
+    const { module, instance } = await WebAssembly.instantiateStreaming(fetch(wasmPath), {
       env: {
         memory: this.memory,
         abort: this.abort.bind(this),
@@ -117,6 +111,9 @@ export class WASMLoader {
         mem: this.memory,
       },
     });
+
+    this.wasmModule = module;
+    this.wasmInstance = instance;
   }
 
   private abort(msg: number, file: number, line: number, column: number): void {
@@ -321,17 +318,32 @@ React component using WASM image processor:
 
 ```tsx
 // ImageEditor.tsx
+// wasm-bindgen (--target web) generates this JS glue next to image_processor_bg.wasm.
+// You import from the glue, never from the .wasm file directly.
+import init, { ImageProcessor } from '../wasm/image_processor.js';
+
 function ImageEditor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [processor, setProcessor] = useState<any>(null);
+  const processorRef = useRef<ImageProcessor | null>(null);
+  const [isReady, setIsReady] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
-    // Load WASM module
-    import('../wasm/image_processor_bg.wasm').then(async (module) => {
-      const wasm = await module.default();
-      setProcessor(wasm);
+    let cancelled = false;
+
+    // init() fetches and instantiates the .wasm file. Once it resolves,
+    // the classes exported from the glue module are safe to construct.
+    init().then(() => {
+      if (!cancelled) setIsReady(true);
     });
+
+    return () => {
+      cancelled = true;
+
+      // Rust-side memory isn't garbage collected—free it explicitly
+      processorRef.current?.free();
+      processorRef.current = null;
+    };
   }, []);
 
   const loadImage = (file: File) => {
@@ -352,12 +364,15 @@ function ImageEditor() {
         const imageData = ctx.getImageData(0, 0, img.width, img.height);
 
         // Initialize WASM processor
-        if (processor) {
-          const imgProcessor = new processor.ImageProcessor(img.width, img.height);
+        if (isReady) {
+          // Release the previous image's processor before replacing it
+          processorRef.current?.free();
+
+          const imgProcessor = new ImageProcessor(img.width, img.height);
           imgProcessor.load_image(imageData.data);
 
           // Store processor instance
-          canvasRef.current.wasmProcessor = imgProcessor;
+          processorRef.current = imgProcessor;
         }
       };
 
@@ -368,14 +383,21 @@ function ImageEditor() {
   };
 
   const applyFilter = async (filterType: string) => {
-    if (!canvasRef.current?.wasmProcessor) return;
+    const processor = processorRef.current;
+    if (!processor) return;
 
     setProcessing(true);
 
-    // Use requestAnimationFrame for smooth UI
-    requestAnimationFrame(() => {
+    // Wait until the "Processing..." state has actually been painted. The filter
+    // below still runs synchronously and blocks the main thread until it's done—
+    // for anything slow, run it in a worker (see "WASM with Web Workers" below).
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+    try {
+      // The image may have been replaced (and its processor freed) while we waited
+      if (processorRef.current !== processor) return;
+
       const startTime = performance.now();
-      const processor = canvasRef.current.wasmProcessor;
 
       switch (filterType) {
         case 'blur':
@@ -399,9 +421,9 @@ function ImageEditor() {
 
       const processingTime = performance.now() - startTime;
       console.log(`Filter applied in ${processingTime.toFixed(2)}ms`);
-
+    } finally {
       setProcessing(false);
-    });
+    }
   };
 
   return (
@@ -599,15 +621,13 @@ let wasmModule: any = null;
 
 // Initialize WASM in worker
 async function initWASM() {
-  const response = await fetch('/wasm/processor.wasm');
-  const bytes = await response.arrayBuffer();
-  const module = await WebAssembly.compile(bytes);
-
-  wasmModule = await WebAssembly.instantiate(module, {
+  const { instance } = await WebAssembly.instantiateStreaming(fetch('/wasm/processor.wasm'), {
     env: {
       memory: new WebAssembly.Memory({ initial: 256 }),
     },
   });
+
+  wasmModule = instance;
 }
 
 ctx.addEventListener('message', async (event) => {
@@ -799,14 +819,23 @@ Track WASM performance:
 export class WASMPerformanceMonitor {
   private metrics: Map<string, PerformanceMetric[]> = new Map();
 
+  // Pass the module's linear memory so growth can be tracked. Don't reach for
+  // performance.memory here: it's deprecated, Chromium-only, and reports JS heap
+  // sizes, which won't show you what a WASM module's linear memory is doing.
+  constructor(private memory?: WebAssembly.Memory) {}
+
+  private linearMemoryBytes(): number {
+    return this.memory?.buffer.byteLength ?? 0;
+  }
+
   measure<T>(name: string, fn: () => T): T {
-    const startMemory = performance.memory?.usedJSHeapSize || 0;
+    const startMemory = this.linearMemoryBytes();
     const startTime = performance.now();
 
     const result = fn();
 
     const duration = performance.now() - startTime;
-    const memoryDelta = (performance.memory?.usedJSHeapSize || 0) - startMemory;
+    const memoryDelta = this.linearMemoryBytes() - startMemory;
 
     this.recordMetric(name, {
       duration,
@@ -818,13 +847,13 @@ export class WASMPerformanceMonitor {
   }
 
   async measureAsync<T>(name: string, fn: () => Promise<T>): Promise<T> {
-    const startMemory = performance.memory?.usedJSHeapSize || 0;
+    const startMemory = this.linearMemoryBytes();
     const startTime = performance.now();
 
     const result = await fn();
 
     const duration = performance.now() - startTime;
-    const memoryDelta = (performance.memory?.usedJSHeapSize || 0) - startMemory;
+    const memoryDelta = this.linearMemoryBytes() - startMemory;
 
     this.recordMetric(name, {
       duration,

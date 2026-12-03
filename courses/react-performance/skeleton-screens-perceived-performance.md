@@ -5,9 +5,9 @@ description: >-
   progressive enhancement, and psychological performance tricks.
 ---
 
-Your React app takes 2 seconds to load data. You can't make it faster—the API is slow, the computation is complex, or the user's on a weak connection. But here's the secret: users don't actually care about real performance metrics. They care about _perceived_ performance. A 2-second wait with a skeleton screen feels faster than a 1-second wait with a spinner. It's not magic, it's psychology, and it's one of the most powerful performance optimizations you can make without touching a single algorithm.
+Your React app takes 2 seconds to load data. You can't make it faster—the API is slow, the computation is complex, or the user's on a weak connection. But here's the secret: users don't actually care about real performance metrics. They care about _perceived_ performance. A wait that shows the shape of what's coming can feel shorter than the same wait spent staring at a spinner. It's not magic, it's psychology, and it's one of the most powerful performance optimizations you can make without touching a single algorithm.
 
-Skeleton screens are the art of showing users what's coming before it arrives. Instead of spinners that scream "something's wrong," skeletons whisper "here's exactly what you're about to see." They maintain layout stability, prevent content jumps, and most importantly, they hack the user's perception of time. This guide shows you how to implement skeleton screens that make your React app feel blazingly fast, even when it's not.
+Skeleton screens are the art of showing users what's coming before it arrives. Instead of spinners that scream "something's wrong," skeletons whisper "here's exactly what you're about to see." They maintain layout stability, prevent content jumps, and most importantly, they shape the user's perception of time. This guide shows you how to implement skeleton screens that make your React app feel blazingly fast, even when it's not.
 
 ## The Psychology of Perceived Performance
 
@@ -28,15 +28,15 @@ interface PerceptualPerformance {
   factors: {
     actualTime: number; // Real loading time
     perceivedTime: number; // How long it feels
-    uncertaintyPenalty: 1.5; // Uncertain waits feel 50% longer
-    progressBonus: 0.7; // Progress indicators feel 30% shorter
+    uncertainty: 'Waits with no sense of progress tend to feel longer';
+    progress: 'Visible progress tends to make a wait feel shorter';
   };
 
-  // User experience impact
+  // User experience impact (measure the effect in your own product)
   impact: {
-    bounceRate: '32% reduction with skeletons vs spinners';
-    engagement: '47% more likely to wait for content';
-    satisfaction: 'Higher perceived performance scores';
+    layoutStability: 'Content replaces placeholders without shifting the page';
+    expectation: 'Users see the structure of the page before the data arrives';
+    satisfaction: 'Loading reads as intentional rather than broken';
   };
 }
 
@@ -55,9 +55,9 @@ function PerformanceComparison() {
     <div>
       {isLoading ? (
         loadingType === 'spinner' ? (
-          <Spinner /> // Feels like: 3 seconds
+          <Spinner /> // Tells the user nothing about what's coming
         ) : (
-          <SkeletonCard /> // Feels like: 1.4 seconds
+          <SkeletonCard /> // Same wait, but the layout is already there
         )
       ) : (
         <ContentCard />
@@ -208,7 +208,7 @@ Implement intelligent loading strategies:
 ```tsx
 // Progressive skeleton loading
 function useProgressiveSkeleton<T>(
-  fetcher: () => Promise<T>,
+  fetcher: () => Promise<T>, // Must be stable (useCallback)—a new function refetches
   options?: {
     delay?: number; // Delay before showing skeleton
     minimumDuration?: number; // Minimum skeleton display time
@@ -226,6 +226,7 @@ function useProgressiveSkeleton<T>(
     let minimumTimer: NodeJS.Timeout;
     let timeoutTimer: NodeJS.Timeout;
     let skeletonShownAt: number;
+    let cancelled = false; // Set on cleanup and on timeout so stale results are ignored
 
     // Don't show skeleton immediately for fast requests
     delayTimer = setTimeout(() => {
@@ -235,6 +236,8 @@ function useProgressiveSkeleton<T>(
 
     // Timeout for very slow requests
     timeoutTimer = setTimeout(() => {
+      cancelled = true;
+      clearTimeout(delayTimer);
       setError(new Error('Request timeout'));
       setShowSkeleton(false);
     }, timeout);
@@ -242,6 +245,7 @@ function useProgressiveSkeleton<T>(
     // Fetch data
     fetcher()
       .then(async (result) => {
+        if (cancelled) return;
         clearTimeout(timeoutTimer);
 
         // Ensure minimum skeleton duration for consistency
@@ -256,10 +260,13 @@ function useProgressiveSkeleton<T>(
           }
         }
 
+        if (cancelled) return;
         setData(result);
         setShowSkeleton(false);
       })
       .catch((err) => {
+        if (cancelled) return;
+        clearTimeout(timeoutTimer);
         setError(err);
         setShowSkeleton(false);
       })
@@ -268,6 +275,7 @@ function useProgressiveSkeleton<T>(
       });
 
     return () => {
+      cancelled = true;
       clearTimeout(delayTimer);
       clearTimeout(minimumTimer);
       clearTimeout(timeoutTimer);
@@ -785,7 +793,7 @@ function VirtualizedSkeleton({ itemCount, itemHeight }: VirtualizedSkeletonProps
       className="virtualized-skeleton"
       style={{ height: 400, overflow: 'auto' }}
     >
-      <div style={{ height: itemCount * itemHeight }}>
+      <div style={{ position: 'relative', height: itemCount * itemHeight }}>
         {visibleItems.map((index) => (
           <div
             key={index}
