@@ -21,17 +21,20 @@ const slugs = readdirSync(experimentsDirectory, { withFileTypes: true })
   .sort();
 
 /**
- * Collects console errors and uncaught exceptions for the rest of the test.
- *
  * A build made with an analytics token carries the Cloudflare beacon, which reports to an origin
  * that refuses the test host, and the browser logs that refusal as an error. The beacon script is
- * answered with an empty one so a test run reports nothing and logs nothing.
+ * answered with an empty one, so a test run reports nothing and logs nothing. This is set up
+ * before a test opens any page: a beacon loaded by an earlier page reports when that page is left,
+ * and the refusal would be logged against the page that follows.
  */
-const watchForErrors = async (page: Page): Promise<string[]> => {
+test.beforeEach(async ({ page }) => {
   await page.route(`${ANALYTICS_SCRIPT_ORIGIN}/**`, (route) =>
     route.fulfill({ contentType: 'text/javascript', body: '' }),
   );
+});
 
+/** Collects console errors and uncaught exceptions for the rest of the test. */
+const watchForErrors = (page: Page): string[] => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`));
   page.on('console', (message) => {
@@ -80,7 +83,7 @@ for (const slug of slugs) {
         .replace(/\s+/g, ' ');
       expect(title).toBeTruthy();
 
-      const errors = await watchForErrors(page);
+      const errors = watchForErrors(page);
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
       await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
