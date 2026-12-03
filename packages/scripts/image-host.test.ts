@@ -4,18 +4,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
-  avifSourceSet,
+  IMAGE_HOST,
+  IMAGE_RENDER_HOST,
+  SELF_PORTRAIT,
+  linkedVariantKeys,
   parseImageManifest,
   publishedImageUrl,
+  avifSourceSet,
   resizedImageUrl,
 } from '@stevekinney/utilities/image-manifest';
 import {
   VARIANT_WIDTHS,
-  parseImageVariant,
+  parseVariantKey,
   variantObjectKey,
-  variantQuery,
 } from '@stevekinney/utilities/image-variants';
 
+import { ensureImageVariant } from './image-storage.ts';
 import {
   handleRequest,
   type Environment,
@@ -37,7 +41,6 @@ const createEnvironment = (objects: Record<string, Stored>) => {
   type Outcome = { response: () => Response; contentType: () => string };
   /** Set to make the next transforms fail the way the function describes. */
   const failure: { current: (() => Outcome) | null } = { current: null };
-  const pending: Promise<unknown>[] = [];
 
   const environment: Environment = {
     BUCKET: {
@@ -83,61 +86,53 @@ const createEnvironment = (objects: Record<string, Stored>) => {
     },
   };
 
-  const request = async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await handleRequest(new Request(`${HOST}/${path}`, init), environment, {
-      waitUntil: (promise) => void pending.push(promise),
-    });
-    await Promise.all(pending);
-    return response;
-  };
+  const request = (path: string, init?: RequestInit): Promise<Response> =>
+    handleRequest(new Request(`${HOST}/${path}`, init), environment);
 
-  return { request, reads, writes, transforms, failure };
+  return { request, reads, writes, transforms, failure, environment };
 };
 
 const png = (): Record<string, Stored> => ({
   [SOURCE_KEY]: { bytes: new TextEncoder().encode('source bytes'), contentType: 'image/png' },
 });
 
-describe('image variants', () => {
-  test('have one spelling each, and the host reads exactly those', () => {
-    expect(variantQuery({ width: 960 })).toBe('?w=960');
-    expect(variantQuery({ width: 960, format: 'webp' })).toBe('?w=960');
-    expect(variantQuery({ width: 960, format: 'avif' })).toBe('?w=960&format=avif');
-    expect(() => variantQuery({ width: 640 })).toThrow('does not render 640px');
+const AVIF_KEY = `variants/${SOURCE_KEY}/w960-q85.avif`;
+const IMMUTABLE = 'public, max-age=31536000, immutable';
 
-    expect(parseImageVariant('')).toBeNull();
-    for (const width of VARIANT_WIDTHS) {
-      expect(parseImageVariant(variantQuery({ width }))).toEqual({ width, format: 'webp' });
-      expect(parseImageVariant(variantQuery({ width, format: 'avif' }))).toEqual({
-        width,
-        format: 'avif',
-      });
-    }
-    expect(variantObjectKey(SOURCE_KEY, { width: 960, format: 'avif' })).toBe(
-      `variants/${SOURCE_KEY}/w960-q85.avif`,
+describe('image variants', () => {
+  test('are named by one key each, which is also the URL path', () => {
+    expect(variantObjectKey(SOURCE_KEY, { width: 960, format: 'avif' })).toBe(AVIF_KEY);
+    expect(variantObjectKey(SOURCE_KEY, { width: 1600 })).toBe(
+      `variants/${SOURCE_KEY}/w1600-q85.webp`,
     );
+    expect(() => variantObjectKey(SOURCE_KEY, { width: 640 })).toThrow('no 640px image variant');
+
+    for (const width of VARIANT_WIDTHS) {
+      for (const format of ['webp', 'avif'] as const) {
+        expect(parseVariantKey(variantObjectKey(SOURCE_KEY, { width, format }))).toEqual({
+          sourceKey: SOURCE_KEY,
+          variant: { width, format },
+        });
+      }
+    }
   });
 
-  test('refuse every other query, including other spellings of a listed variant', () => {
-    for (const search of [
-      '?w=641&h=77&fit=cover&q=33&format=png',
-      '?w=640',
-      '?w=961',
-      '?w=960&format=png',
-      '?w=960&format=webp',
-      '?format=avif&w=960',
-      '?width=960',
-      '?w=960&q=85',
-      '?w=960&h=600',
-      '?w=960&fit=cover',
-      '?w=960&v=1',
-      '?w=960&',
-      '?w=0960',
-      '?format=avif',
-      '?',
-      '?anything',
+  test('do not exist under any other key', () => {
+    for (const key of [
+      `variants/${SOURCE_KEY}/w640-q85.avif`,
+      `variants/${SOURCE_KEY}/w961-q85.avif`,
+      `variants/${SOURCE_KEY}/w960-q85.png`,
+      `variants/${SOURCE_KEY}/w960-q85.jpeg`,
+      `variants/${SOURCE_KEY}/w960-q35.avif`,
+      `variants/${SOURCE_KEY}/w0960-q85.avif`,
+      `variants/${SOURCE_KEY}/w960-h128-cover-q85.avif`,
+      `variants/${SOURCE_KEY}/w800-h128-cover-q35.png`,
+      `variants/${SOURCE_KEY}/w960-q85.avif/`,
+      `variants/${SOURCE_KEY}/`,
+      `variants/w960-q85.avif`,
+      SOURCE_KEY,
     ]) {
-      expect(parseImageVariant(search)).toBeUndefined();
+      expect(parseVariantKey(key)).toBeNull();
     }
   });
 
@@ -145,20 +140,31 @@ describe('image variants', () => {
     const manifestPath = path.resolve(import.meta.dir, '..', '..', 'image-manifest.json');
     const manifest = parseImageManifest(JSON.parse(readFileSync(manifestPath, 'utf8')));
     expect(manifest).not.toBeNull();
-    const portrait = { hash: '889e826f59de6854', avif: [480, 800] };
-    const urls = [
-      resizedImageUrl('self-portrait.jpg', portrait, { width: 800 }),
-      ...avifSourceSet('self-portrait.jpg', portrait).split(', '),
+
+    const linked = [
+      resizedImageUrl(SELF_PORTRAIT.sourcePath, SELF_PORTRAIT, {
+        width: SELF_PORTRAIT.fallbackWidth,
+      }),
+      ...avifSourceSet(SELF_PORTRAIT.sourcePath, SELF_PORTRAIT).split(', '),
     ];
-    for (const [sourcePath, entry] of Object.entries(manifest!.images)) {
-      urls.push(publishedImageUrl(sourcePath, entry));
-      if (entry.avif.length > 0) urls.push(...avifSourceSet(sourcePath, entry).split(', '));
-    }
-    expect(urls.length).toBeGreaterThan(1000);
-    const refused = urls.filter(
-      (url) => parseImageVariant(new URL(url.split(' ')[0]).search) === undefined,
+    const rendered = linkedVariantKeys(
+      SELF_PORTRAIT.sourcePath,
+      SELF_PORTRAIT,
+      SELF_PORTRAIT.fallbackWidth,
     );
-    expect(refused).toEqual([]);
+    for (const [sourcePath, entry] of Object.entries(manifest!.images)) {
+      if (entry.avif.length === 0) continue;
+      linked.push(publishedImageUrl(sourcePath, entry));
+      linked.push(...avifSourceSet(sourcePath, entry).split(', '));
+      rendered.push(...linkedVariantKeys(sourcePath, entry));
+    }
+    expect(linked.length).toBeGreaterThan(1000);
+
+    // Every URL a page links to names a variant the host renders, and the sync renders exactly
+    // the keys those URLs point at.
+    const linkedKeys = linked.map((url) => url.split(' ')[0].slice(IMAGE_HOST.length + 1));
+    expect(linkedKeys.filter((key) => parseVariantKey(key) === null)).toEqual([]);
+    expect(linkedKeys.sort()).toEqual(rendered.sort());
   });
 });
 
@@ -169,7 +175,7 @@ describe('image host', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('source bytes');
     expect(response.headers.get('Content-Type')).toBe('image/png');
-    expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(response.headers.get('Cache-Control')).toBe(IMMUTABLE);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
 
     const etag = response.headers.get('ETag') as string;
@@ -181,44 +187,83 @@ describe('image host', () => {
     expect(await head.text()).toBe('');
   });
 
-  test('renders a variant once, stores it, and reads the stored copy afterwards', async () => {
+  test('renders a variant once, stores it under its own path, and reads it afterwards', async () => {
     const { request, writes, transforms } = createEnvironment(png());
-    const variantKey = `variants/${SOURCE_KEY}/w960-q85.avif`;
 
-    const first = await request(`${SOURCE_KEY}?w=960&format=avif`);
+    const first = await request(AVIF_KEY);
     expect(first.status).toBe(200);
     expect(await first.text()).toBe('resized to 960');
     expect(first.headers.get('Content-Type')).toBe('image/avif');
-    expect(first.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(first.headers.get('Cache-Control')).toBe(IMMUTABLE);
     expect(transforms).toEqual([{ width: 960, fit: 'scale-down', format: 'image/avif' }]);
-    expect(writes).toEqual([
-      {
-        key: variantKey,
-        contentType: 'image/avif',
-        cacheControl: 'public, max-age=31536000, immutable',
-      },
-    ]);
+    // The object is stored at the path that was requested, before the answer is sent.
+    expect(writes).toEqual([{ key: AVIF_KEY, contentType: 'image/avif', cacheControl: IMMUTABLE }]);
 
-    const second = await request(`${SOURCE_KEY}?w=960&format=avif`);
+    const second = await request(AVIF_KEY);
     expect(await second.text()).toBe('resized to 960');
+    expect(second.headers.get('Cache-Control')).toBe(IMMUTABLE);
     expect(transforms).toHaveLength(1);
     expect(writes).toHaveLength(1);
   });
 
-  test('refuses a variant the website does not use, without rendering or storing', async () => {
+  test('does not call a variant stored when storing it failed', async () => {
+    const { request, environment, transforms } = createEnvironment(png());
+    const put = environment.BUCKET.put;
+    environment.BUCKET.put = async () => {
+      throw new Error('R2 is unavailable');
+    };
+    const unstored = await request(AVIF_KEY);
+    expect(await unstored.text()).toBe('resized to 960');
+    expect(unstored.headers.get('Cache-Control')).toBe('public, max-age=300');
+
+    environment.BUCKET.put = put;
+    expect((await request(AVIF_KEY)).headers.get('Cache-Control')).toBe(IMMUTABLE);
+    expect(transforms).toHaveLength(2);
+  });
+
+  test('refuses anything that is not a source or a listed variant, without rendering', async () => {
     const { request, reads, writes, transforms } = createEnvironment(png());
-    for (const query of [
-      '?w=641&h=77&fit=cover&q=33&format=png',
-      '?w=640',
-      '?w=960&format=png',
-      '?format=avif&w=960',
-      '?w=960&cachebuster=1',
+    for (const key of [
+      `variants/${SOURCE_KEY}/w640-q85.avif`,
+      `variants/${SOURCE_KEY}/w960-q85.png`,
+      `variants/${SOURCE_KEY}/w800-h128-cover-q35.png`,
+      'variants/other/0123456789abcdef/source.png/w960-q85.avif',
+      'images/%E0%A4%A',
+      '',
     ]) {
-      const response = await request(`${SOURCE_KEY}${query}`);
-      expect(response.status).toBe(400);
+      const response = await request(key);
+      expect(response.status).toBe(404);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
     }
-    expect(reads).toEqual([]);
+    for (const query of ['?w=960', '?w=641&h=77&fit=cover&q=33&format=png', '?v=1', '?']) {
+      for (const key of [SOURCE_KEY, AVIF_KEY]) {
+        const response = await request(`${key}${query}`);
+        expect(response.status).toBe(query === '?' ? 200 : 400);
+        if (query !== '?') expect(response.headers.get('Cache-Control')).toBe('no-store');
+      }
+    }
+    expect(transforms).toHaveLength(1);
+    expect(writes.map((write) => write.key)).toEqual([AVIF_KEY]);
+    expect(reads.filter((key) => !key.includes(SOURCE_KEY))).toEqual([]);
+
+    expect((await request('images/ffffffffffffffff/source.png')).status).toBe(404);
+    expect(
+      (await request('variants/images/ffffffffffffffff/source.png/w960-q85.avif')).status,
+    ).toBe(404);
+
+    const post = await request(SOURCE_KEY, { method: 'POST' });
+    expect(post.status).toBe(405);
+    expect(post.headers.get('Allow')).toBe('GET, HEAD');
+    expect(post.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  test('has no variants of a file it cannot resize', async () => {
+    const key = 'images/0123456789abcdef/source.mp4';
+    const { request, writes, transforms } = createEnvironment({
+      [key]: { bytes: new TextEncoder().encode('video'), contentType: 'video/mp4' },
+    });
+    expect(await (await request(key)).text()).toBe('video');
+    expect((await request(`variants/${key}/w960-q85.webp`)).status).toBe(404);
     expect(transforms).toEqual([]);
     expect(writes).toEqual([]);
   });
@@ -246,7 +291,7 @@ describe('image host', () => {
       const { request, writes, transforms, failure } = createEnvironment(png());
       failure.current = fail;
 
-      const fallback = await request(`${SOURCE_KEY}?w=960&format=avif`);
+      const fallback = await request(AVIF_KEY);
       expect(fallback.status).toBe(200);
       expect(await fallback.text()).toBe('source bytes');
       expect(fallback.headers.get('Content-Type')).toBe('image/png');
@@ -255,42 +300,37 @@ describe('image host', () => {
 
       // Nothing was stored, so the next request renders, and that one is kept.
       failure.current = null;
-      const recovered = await request(`${SOURCE_KEY}?w=960&format=avif`);
+      const recovered = await request(AVIF_KEY);
       expect(await recovered.text()).toBe('resized to 960');
-      expect(recovered.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+      expect(recovered.headers.get('Cache-Control')).toBe(IMMUTABLE);
       expect(transforms).toHaveLength(2);
-      expect(writes.map((write) => write.key)).toEqual([`variants/${SOURCE_KEY}/w960-q85.avif`]);
+      expect(writes.map((write) => write.key)).toEqual([AVIF_KEY]);
     });
   }
+});
 
-  test('serves files it cannot resize as stored', async () => {
-    const key = 'images/0123456789abcdef/source.mp4';
-    const { request, writes, transforms } = createEnvironment({
-      [key]: { bytes: new TextEncoder().encode('video'), contentType: 'video/mp4' },
-    });
-    const response = await request(`${key}?w=960`);
-    expect(await response.text()).toBe('video');
-    expect(response.headers.get('Content-Type')).toBe('video/mp4');
-    expect(transforms).toEqual([]);
-    expect(writes).toEqual([]);
+describe('ensureImageVariant', () => {
+  const answer = (status: number, cacheControl: string | null) => async (url: string) => ({
+    url,
+    status,
+    headers: { get: () => cacheControl },
+    arrayBuffer: async () => new ArrayBuffer(0),
   });
 
-  test('refuses everything that is not a read of a published image', async () => {
-    const { request, reads } = createEnvironment(png());
-    expect((await request('images/ffffffffffffffff/source.png')).status).toBe(404);
-    expect((await request('images/ffffffffffffffff/source.png?w=960')).status).toBe(404);
-    reads.length = 0;
+  test('asks the image host for the variant and trusts only an immutable answer', async () => {
+    const urls: string[] = [];
+    const stored = answer(200, IMMUTABLE);
+    expect(
+      await ensureImageVariant(AVIF_KEY, async (url) => {
+        urls.push(url);
+        return stored(url);
+      }),
+    ).toBe(true);
+    expect(urls).toEqual([`${IMAGE_RENDER_HOST}/${AVIF_KEY}`]);
 
-    expect((await request('')).status).toBe(404);
-    const hidden = await request(`variants/${SOURCE_KEY}/w960-q85.webp`);
-    expect(hidden.status).toBe(404);
-    expect(hidden.headers.get('Cache-Control')).toBe('no-store');
-    expect((await request('images/%E0%A4%A')).status).toBe(404);
-    expect(reads).toEqual([]);
-
-    const post = await request(SOURCE_KEY, { method: 'POST' });
-    expect(post.status).toBe(405);
-    expect(post.headers.get('Allow')).toBe('GET, HEAD');
-    expect(post.headers.get('Cache-Control')).toBe('no-store');
+    // The source served in place of a failed transform, and every error, mean "not stored".
+    expect(await ensureImageVariant(AVIF_KEY, answer(200, 'public, max-age=300'))).toBe(false);
+    expect(await ensureImageVariant(AVIF_KEY, answer(404, 'no-store'))).toBe(false);
+    expect(await ensureImageVariant(AVIF_KEY, answer(500, null))).toBe(false);
   });
 });

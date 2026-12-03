@@ -89,10 +89,12 @@ alone. `bun images:pull` downloads the files to their manifest paths (no credent
 run it in a new checkout or worktree before editing images or moving Markdown. The pre-commit
 hook runs the sync when a referenced file on disk is new or changed. `bun images:sync` uploads each image's
 source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
-`image-manifest.json`. The image host Worker in `applications/image-host` serves the bucket
-and renders smaller sizes on request (`?w=960&format=avif`), storing each one the first time.
-It renders only the widths in `VARIANT_WIDTHS` (`packages/utilities/image-variants.ts`) and refuses
-every other query; its responses are cached at the edge by Workers Caching.
+`image-manifest.json`. Every image URL path is a bucket key: a source is
+`images/<hash>/source.<ext>` and a resized copy is `variants/<source key>/w960-q85.avif`. The
+image host Worker in `applications/image-host` renders a resized copy the first time its key is
+asked for and stores it there; it renders only the widths in `VARIANT_WIDTHS`
+(`packages/utilities/image-variants.ts`). The sync asks for every copy before a page links to it,
+so the bucket's own domain can serve the same URLs with no Worker running.
 The manifest stores no URLs — only a hash, dimensions, AVIF widths, and an LQIP. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the
 image origin is written down, and the helpers beside it derive every published URL. See
 `.claude/rules/r2-images.md`.

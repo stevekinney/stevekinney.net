@@ -1,12 +1,12 @@
 /**
- * Resized copies of an image, made on request by the image host. A variant is named by a query
- * string on the image's own URL; the host renders it once and stores it in the bucket. This module
- * is shared by the host, which reads the query, and the website, which writes it. Keep it free of
- * `node:` imports.
+ * Resized copies of an image. A variant is its own object in the bucket, and its URL path is that
+ * object's key, so a stored variant can be served straight from the bucket with no code running.
+ * The image host Worker renders a variant the first time it is asked for and stores it; the sync
+ * asks for every variant before a page links to it. This module is shared by the host, which reads
+ * the key, and the website, which writes it. Keep it free of `node:` imports.
  *
  * The URLs are public, and every new variant costs an image transformation and a stored object.
- * So the host renders only the variants listed here, which are the ones the website links to, and
- * accepts only the one spelling of each that `variantQuery` writes.
+ * So only the variants listed here exist, which are the ones the website links to.
  */
 
 /** Every width the website asks for: the `srcset` widths, the published width, and the portrait. */
@@ -39,39 +39,39 @@ export type VariantOptions = { width: number; format?: VariantFormat };
 export const isVariantWidth = (width: number): width is VariantWidth =>
   (VARIANT_WIDTHS as readonly number[]).includes(width);
 
+const isVariantFormat = (format: string): format is VariantFormat =>
+  Object.hasOwn(VARIANT_FORMATS, format);
+
 /**
- * The query string, with its `?`, that asks the host for a variant. It is the only spelling the
- * host accepts, so every variant has one URL and one cache entry. Throws for a width the host
- * does not render: a URL built from one would be refused.
+ * Bucket key, and URL path, of a variant of the object at `objectKey`. Throws for a width that is
+ * not listed: no such variant can exist, so a URL built from one would be a 404.
  */
-export const variantQuery = ({
-  width,
-  format = DEFAULT_VARIANT_FORMAT,
-}: VariantOptions): string => {
+export const variantObjectKey = (
+  objectKey: string,
+  { width, format = DEFAULT_VARIANT_FORMAT }: VariantOptions,
+): string => {
   if (!isVariantWidth(width)) {
     throw new Error(
-      `The image host does not render ${width}px; add it to VARIANT_WIDTHS or use one of ${VARIANT_WIDTHS.join(', ')}.`,
+      `There is no ${width}px image variant; add it to VARIANT_WIDTHS or use one of ${VARIANT_WIDTHS.join(', ')}.`,
     );
   }
-  return format === DEFAULT_VARIANT_FORMAT ? `?w=${width}` : `?w=${width}&format=${format}`;
+  return `variants/${objectKey}/w${width}-q${VARIANT_QUALITY}.${format}`;
 };
 
-const VARIANTS_BY_QUERY: ReadonlyMap<string, ImageVariant> = new Map(
-  VARIANT_WIDTHS.flatMap((width) =>
-    (Object.keys(VARIANT_FORMATS) as VariantFormat[]).map((format): [string, ImageVariant] => [
-      variantQuery({ width, format }),
-      { width, format },
-    ]),
-  ),
-);
+const VARIANT_KEY = /^variants\/(.+)\/w(\d+)-q\d+\.([a-z]+)$/;
 
 /**
- * What a URL's query string (`url.search`) asks for: `null` for the image as stored, a variant for
- * one of the listed queries, and `undefined` for anything else, which the host refuses.
+ * The source key and variant a bucket key names, or null when it is not the key of a listed
+ * variant. Only the exact key `variantObjectKey` writes is accepted, so each variant has one URL.
  */
-export const parseImageVariant = (search: string): ImageVariant | null | undefined =>
-  search === '' ? null : VARIANTS_BY_QUERY.get(search);
-
-/** Bucket key of a stored variant. */
-export const variantObjectKey = (objectKey: string, variant: ImageVariant): string =>
-  `variants/${objectKey}/w${variant.width}-q${VARIANT_QUALITY}.${variant.format}`;
+export const parseVariantKey = (
+  key: string,
+): { sourceKey: string; variant: ImageVariant } | null => {
+  const match = VARIANT_KEY.exec(key);
+  if (!match) return null;
+  const [, sourceKey, width, format] = match;
+  const numericWidth = Number(width);
+  if (!isVariantWidth(numericWidth) || !isVariantFormat(format)) return null;
+  const variant = { width: numericWidth, format };
+  return variantObjectKey(sourceKey, variant) === key ? { sourceKey, variant } : null;
+};

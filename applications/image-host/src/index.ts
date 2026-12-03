@@ -1,9 +1,12 @@
 /**
- * The image host: a Worker in front of the image bucket. It serves each object at its key, and
- * resizes an image when the URL carries one of the variant queries the website writes
- * (`?w=960&format=avif`). A variant is rendered once with the Images binding and written back to
- * the bucket, so later requests for the same size are a plain read. Any other query is refused:
- * the URLs are public, and each new variant costs a transformation and a stored object.
+ * The image host: a Worker in front of the image bucket. Every URL path is a bucket key. It serves
+ * a stored object at its key, and when the key names a variant the website links to
+ * (`variants/images/<hash>/source.png/w960-q85.avif`) that is not stored yet, it renders it with
+ * the Images binding and stores it under that key. Any other key is a 404 and any query string a
+ * 400: the URLs are public, and each new variant costs a transformation and a stored object.
+ *
+ * Because paths are keys, the bucket's own public domain can serve the same URLs with no Worker
+ * running, as long as every variant has been rendered; the sync asks this Worker for each one.
  *
  * Object keys are content-addressed, so every successful response is immutable. Workers Caching
  * (`cache` in `wrangler.jsonc`) stores those responses at the edge and answers repeat requests
@@ -13,8 +16,7 @@ import {
   TRANSFORMABLE_CONTENT_TYPES,
   VARIANT_FORMATS,
   VARIANT_QUALITY,
-  parseImageVariant,
-  variantObjectKey,
+  parseVariantKey,
   type ImageVariant,
 } from '@stevekinney/utilities/image-variants';
 
@@ -53,11 +55,10 @@ export type ImageTransformer = {
 };
 
 export type Environment = { BUCKET: ImageBucket; IMAGES: ImageTransformer };
-export type ExecutionContext = { waitUntil: (promise: Promise<unknown>) => void };
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
-/** Only published images are served; stored variants are reached through their parameters. */
-const SERVED_PREFIX = 'images/';
+/** Sources live under this prefix; the only other keys served are the variants of one. */
+const SOURCE_PREFIX = 'images/';
 
 /**
  * For the source served in place of a variant that could not be rendered. Short and not immutable,
@@ -98,21 +99,25 @@ const respond = (object: StoredObject, request: Request, cacheControl = IMMUTABL
 };
 
 const serveVariant = async (
-  key: string,
+  variantKey: string,
+  sourceKey: string,
   variant: ImageVariant,
   request: Request,
   environment: Environment,
-  context: ExecutionContext,
 ): Promise<Response> => {
-  const variantKey = variantObjectKey(key, variant);
-  const stored = await environment.BUCKET.get(variantKey, { onlyIf: request.headers });
+  const stored = await environment.BUCKET.get(variantKey, {
+    onlyIf: request.headers,
+    range: request.headers,
+  });
   if (stored) return respond(stored, request);
 
-  const original = await environment.BUCKET.get(key);
-  if (!original?.body) return notFound();
-  // Videos, PDFs and SVGs ignore the parameters and are served as stored.
-  if (!TRANSFORMABLE_CONTENT_TYPES.has(original.httpMetadata?.contentType ?? '')) {
-    return respond(original, request);
+  const original = await environment.BUCKET.get(sourceKey);
+  // A video, PDF or SVG has no variants, so the key names nothing.
+  if (
+    !original?.body ||
+    !TRANSFORMABLE_CONTENT_TYPES.has(original.httpMetadata?.contentType ?? '')
+  ) {
+    return notFound();
   }
 
   const rendered = await render(original.body, variant, environment);
@@ -120,24 +125,30 @@ const serveVariant = async (
     // The transform failed or the account's allowance is spent. The reader still gets the image:
     // the source, read again because the transform consumed the first stream. Nothing is stored,
     // so the next request tries the transform again.
-    const source = await environment.BUCKET.get(key, {
+    const source = await environment.BUCKET.get(sourceKey, {
       onlyIf: request.headers,
       range: request.headers,
     });
     return source ? respond(source, request, FALLBACK) : notFound();
   }
 
-  context.waitUntil(
-    environment.BUCKET.put(variantKey, rendered.bytes, {
+  // Stored before answering, so an immutable answer always means the object is in the bucket.
+  // The sync relies on that when it renders variants ahead of the pages that link to them.
+  let cacheControl = IMMUTABLE;
+  try {
+    await environment.BUCKET.put(variantKey, rendered.bytes, {
       httpMetadata: { contentType: rendered.contentType, cacheControl: IMMUTABLE },
-    }),
-  );
+    });
+  } catch (error) {
+    console.error('Storing a rendered variant failed', error);
+    cacheControl = FALLBACK;
+  }
 
   return new Response(request.method === 'HEAD' ? null : rendered.bytes, {
     headers: {
       'Content-Type': rendered.contentType,
       'Content-Length': String(rendered.bytes.byteLength),
-      'Cache-Control': IMMUTABLE,
+      'Cache-Control': cacheControl,
       'Access-Control-Allow-Origin': '*',
     },
   });
@@ -170,8 +181,7 @@ const render = async (
 
 const objectKeyOf = (url: URL): string | null => {
   try {
-    const key = decodeURIComponent(url.pathname.slice(1));
-    return key.startsWith(SERVED_PREFIX) ? key : null;
+    return decodeURIComponent(url.pathname.slice(1));
   } catch {
     return null;
   }
@@ -180,7 +190,6 @@ const objectKeyOf = (url: URL): string | null => {
 export const handleRequest = async (
   request: Request,
   environment: Environment,
-  context: ExecutionContext,
 ): Promise<Response> => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed', {
@@ -190,20 +199,25 @@ export const handleRequest = async (
   }
 
   const url = new URL(request.url);
+  // A path is a key and names one object. A query string could only multiply the URLs of it.
+  if (url.search !== '') {
+    return new Response('Query strings are not supported', { status: 400, headers: UNCACHED });
+  }
+
   const key = objectKeyOf(url);
   if (!key) return notFound();
 
-  const variant = parseImageVariant(url.search);
-  if (variant === undefined) {
-    return new Response('Unsupported image variant', { status: 400, headers: UNCACHED });
+  if (key.startsWith(SOURCE_PREFIX)) {
+    const object = await environment.BUCKET.get(key, {
+      onlyIf: request.headers,
+      range: request.headers,
+    });
+    return object ? respond(object, request) : notFound();
   }
-  if (variant) return serveVariant(key, variant, request, environment, context);
 
-  const object = await environment.BUCKET.get(key, {
-    onlyIf: request.headers,
-    range: request.headers,
-  });
-  return object ? respond(object, request) : notFound();
+  const parsed = parseVariantKey(key);
+  if (!parsed?.sourceKey.startsWith(SOURCE_PREFIX)) return notFound();
+  return serveVariant(key, parsed.sourceKey, parsed.variant, request, environment);
 };
 
 export default { fetch: handleRequest };

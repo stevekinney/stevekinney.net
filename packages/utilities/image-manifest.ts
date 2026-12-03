@@ -4,10 +4,21 @@
  * smaller size from it on request. The host below is the only place the image origin is written
  * down. This module is imported by browser code; keep it free of `node:` imports.
  */
-import { variantQuery, type VariantOptions } from './image-variants.ts';
+import { variantObjectKey, type VariantOptions } from './image-variants.ts';
 
 /** Origin of the image host Worker. The only place this host appears in the repository. */
+/**
+ * The origin every published image URL points at. Every URL path is a bucket key, so this can be
+ * the image host Worker or the bucket's own public domain; the bucket serves the same paths with no
+ * Worker running, once the sync has rendered every variant.
+ */
 export const IMAGE_HOST = 'https://stevekinney-net-images.lostgradient.workers.dev';
+
+/**
+ * The image host Worker, which renders a variant the first time it is asked for. Only the sync and
+ * the verify script use it by name; pages use `IMAGE_HOST`.
+ */
+export const IMAGE_RENDER_HOST = 'https://stevekinney-net-images.lostgradient.workers.dev';
 
 /** The widest copy of an image the site links to. Wider sources are scaled down to it. */
 export const PUBLISHED_WIDTH = 1600;
@@ -73,13 +84,13 @@ export const sourceImageUrl = (sourcePath: string, entry: Addressed): string =>
 
 /**
  * Public URL of a resized copy of an entry. Throws for a width outside `VARIANT_WIDTHS`, the only
- * sizes the image host renders.
+ * sizes that exist.
  */
 export const resizedImageUrl = (
   sourcePath: string,
   entry: Addressed,
   options: VariantOptions,
-): string => `${sourceImageUrl(sourcePath, entry)}${variantQuery(options)}`;
+): string => imageObjectUrl(variantObjectKey(sourceObjectKey(sourcePath, entry.hash), options));
 
 /**
  * The URL to link or embed an entry by when the reader's screen is unknown: the published-width
@@ -95,6 +106,34 @@ export const avifSourceSet = (sourcePath: string, entry: Sized): string =>
   entry.avif
     .map((width) => `${resizedImageUrl(sourcePath, entry, { width, format: 'avif' })} ${width}w`)
     .join(', ');
+
+/**
+ * Bucket keys of every variant the helpers above link to for an entry: its `fallbackWidth` copy and
+ * each AVIF width. The sync renders these before a page can link to them.
+ */
+export const linkedVariantKeys = (
+  sourcePath: string,
+  entry: Sized,
+  fallbackWidth: number = PUBLISHED_WIDTH,
+): string[] => {
+  if (entry.avif.length === 0) return [];
+  const sourceKey = sourceObjectKey(sourcePath, entry.hash);
+  return [
+    variantObjectKey(sourceKey, { width: fallbackWidth }),
+    ...entry.avif.map((width) => variantObjectKey(sourceKey, { width, format: 'avif' })),
+  ];
+};
+
+/**
+ * The home page portrait. It is the one resized image that is not in the manifest: its file lives
+ * in the website's own assets and its source is in the bucket under this hash.
+ */
+export const SELF_PORTRAIT = {
+  sourcePath: 'self-portrait.jpg',
+  hash: '889e826f59de6854',
+  avif: [480, 800],
+  fallbackWidth: 800,
+};
 
 // ---------------------------------------------------------------------------
 // Parsing and serialization

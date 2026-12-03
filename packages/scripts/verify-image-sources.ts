@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ALL_ASSET_EXTENSIONS } from '@stevekinney/utilities/image-discovery';
+import { SELF_PORTRAIT, linkedVariantKeys } from '@stevekinney/utilities/image-manifest';
 
 import {
   mapWithConcurrency,
@@ -17,7 +18,7 @@ import {
   readImageManifest,
   verifySource,
 } from './image-sources.ts';
-import { ImageStorageError, fetchImageObject } from './image-storage.ts';
+import { ImageStorageError, ensureImageVariant, fetchImageObject } from './image-storage.ts';
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MANIFEST_PATH = path.resolve(REPOSITORY_ROOT, 'image-manifest.json');
@@ -69,6 +70,18 @@ const main = async (): Promise<void> => {
     }
   });
 
+  // Every variant a page links to must be in the bucket, because the bucket's own domain cannot
+  // render one. Asking the image host for a variant renders and stores it when it is missing.
+  const variantKeys = [
+    ...linkedVariantKeys(SELF_PORTRAIT.sourcePath, SELF_PORTRAIT, SELF_PORTRAIT.fallbackWidth),
+    ...entries.flatMap(([sourcePath, entry]) => linkedVariantKeys(sourcePath, entry)),
+  ];
+  console.log(`Checking ${variantKeys.length} image variants...`);
+  const unrendered: string[] = [];
+  await mapWithConcurrency(variantKeys, CONCURRENCY, async (variantKey) => {
+    if (!(await ensureImageVariant(variantKey))) unrendered.push(variantKey);
+  });
+
   const uncovered = trackedMediaFiles().filter((file) => !(file in manifest.images));
 
   if (problems.length > 0) {
@@ -82,10 +95,15 @@ const main = async (): Promise<void> => {
     );
     for (const file of uncovered) console.error(`  - ${file}`);
   }
-  if (problems.length > 0 || uncovered.length > 0) process.exit(1);
+  if (unrendered.length > 0) {
+    console.error(`\n${unrendered.length} image variant(s) are not in the bucket:`);
+    for (const variantKey of unrendered.sort()) console.error(`  - ${variantKey}`);
+    console.error('\nRun `bun images:sync --backfill-variants` to render them.');
+  }
+  if (problems.length > 0 || uncovered.length > 0 || unrendered.length > 0) process.exit(1);
 
   console.log(
-    `Verified ${entries.length} sources; ${comparedWithLocalFile} matched a local file byte for byte.`,
+    `Verified ${entries.length} sources (${comparedWithLocalFile} matched a local file byte for byte) and ${variantKeys.length} variants.`,
   );
 };
 

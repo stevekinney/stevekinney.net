@@ -72,7 +72,7 @@ After adding or changing an image, run:
 bun images:sync
 ```
 
-It uploads each image's source file with `wrangler` (the image host Worker in `applications/image-host` renders every smaller size on request) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change. Nothing deletes an object from the bucket.
+It uploads each image's source file with `wrangler` (then asks the image host Worker in `applications/image-host` to render and store each smaller size the site links to) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change. Nothing deletes an object from the bucket.
 
 The pre-commit hook does this for you. Image files are never staged, so on every commit it compares the images the Markdown references with the manifest; when a file on disk is new or changed it runs the sync and stages `image-manifest.json`. A reference to an image that is neither on disk nor in the manifest fails the commit. A file nothing references is never uploaded and exists only on your machine.
 

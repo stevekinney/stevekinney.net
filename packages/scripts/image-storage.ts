@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { imageObjectUrl } from '@stevekinney/utilities/image-manifest';
+import { IMAGE_RENDER_HOST, imageObjectUrl } from '@stevekinney/utilities/image-manifest';
 
 /**
  * The R2 bucket behind the image host. Reads go through the public host, which needs no
@@ -155,4 +155,31 @@ export const fetchImageObject = async (
   if (response.status === 200) return Buffer.from(await response.arrayBuffer());
   if (response.status === 404) return null;
   throw new ImageStorageError(`Unexpected status ${response.status} from GET ${url}.`);
+};
+
+type VariantFetcher = (url: string) => Promise<{
+  status: number;
+  headers: { get: (name: string) => string | null };
+  arrayBuffer: () => Promise<ArrayBuffer>;
+}>;
+
+/**
+ * Makes sure a variant is stored in the bucket, by asking the image host Worker for it: the Worker
+ * serves a stored variant and renders and stores a missing one. Its answer is immutable only when
+ * the object is in the bucket, so anything else (the short-lived source it falls back to when a
+ * transform fails, or an error) means the variant does not exist yet. Returns whether it does.
+ */
+export const ensureImageVariant = async (
+  variantKey: string,
+  fetcher: VariantFetcher = fetch,
+  retryDelayMilliseconds = 5000,
+): Promise<boolean> => {
+  const response = await withRateLimitRetry(
+    () => fetcher(`${IMAGE_RENDER_HOST}/${variantKey}`),
+    retryDelayMilliseconds,
+  );
+  await response.arrayBuffer();
+  return (
+    response.status === 200 && (response.headers.get('Cache-Control') ?? '').includes('immutable')
+  );
 };

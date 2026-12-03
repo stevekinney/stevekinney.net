@@ -214,6 +214,7 @@ describe('rehypeEnhanceImages', () => {
       [`${manifestKey(markdownFile)}/video.mp4`]: manifestEntry({ videoMimeType: 'video/mp4' }),
     });
     const base = `${IMAGE_HOST}/images/0123456789abcdef`;
+    const variants = `${IMAGE_HOST}/variants/images/0123456789abcdef/source.jpg`;
 
     const picture = await transform(manifestPath, {
       type: 'element',
@@ -225,10 +226,10 @@ describe('rehypeEnhanceImages', () => {
       {
         tagName: 'source',
         properties: {
-          srcSet: `${base}/source.jpg?w=480&format=avif 480w, ${base}/source.jpg?w=960&format=avif 960w`,
+          srcSet: `${variants}/w480-q85.avif 480w, ${variants}/w960-q85.avif 960w`,
         },
       },
-      { tagName: 'img', properties: { src: `${base}/source.jpg?w=1600` } },
+      { tagName: 'img', properties: { src: `${variants}/w1600-q85.webp` } },
     ]);
 
     const video = await transform(manifestPath, {

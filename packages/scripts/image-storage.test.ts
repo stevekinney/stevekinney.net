@@ -38,21 +38,22 @@ describe('image manifest URLs', () => {
 
   test('derives every URL from the hash, the source extension, and the one host', () => {
     const source = `${IMAGE_HOST}/images/0123456789abcdef/source.jpg`;
+    const variants = `${IMAGE_HOST}/variants/images/0123456789abcdef/source.jpg`;
     expect(sourceImageUrl('writing/assets/Photo.final.JPG', entry)).toBe(source);
     expect(resizedImageUrl('writing/assets/Photo.final.JPG', entry, { width: 800 })).toBe(
-      `${source}?w=800`,
+      `${variants}/w800-q85.webp`,
     );
     expect(() => resizedImageUrl('writing/assets/Photo.final.JPG', entry, { width: 640 })).toThrow(
-      'does not render 640px',
+      'no 640px image variant',
     );
     expect(avifSourceSet('writing/assets/Photo.final.JPG', entry)).toBe(
-      `${source}?w=480&format=avif 480w, ${source}?w=960&format=avif 960w`,
+      `${variants}/w480-q85.avif 480w, ${variants}/w960-q85.avif 960w`,
     );
   });
 
   test('links a resized image at the published width and everything else as stored', () => {
     expect(publishedImageUrl('writing/assets/photo.png', entry)).toBe(
-      `${IMAGE_HOST}/images/0123456789abcdef/source.png?w=1600`,
+      `${IMAGE_HOST}/variants/images/0123456789abcdef/source.png/w1600-q85.webp`,
     );
     expect(publishedImageUrl('courses/a.b/assets/diagram.svg', { ...entry, avif: [] })).toBe(
       `${IMAGE_HOST}/images/0123456789abcdef/source.svg`,

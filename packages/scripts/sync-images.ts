@@ -12,7 +12,9 @@ import {
 } from '@stevekinney/utilities/image-discovery';
 import {
   PUBLISHED_WIDTH,
+  SELF_PORTRAIT,
   createEmptyImageManifest,
+  linkedVariantKeys,
   normalizeImageManifest,
   parseImageManifest,
   sourceObjectKey,
@@ -24,6 +26,7 @@ import { mapWithConcurrency } from './image-sources.ts';
 import {
   ImageStorageError,
   assertImageStorageAccess,
+  ensureImageVariant,
   imageObjectExists,
   putImageObject,
 } from './image-storage.ts';
@@ -40,6 +43,8 @@ const TARGET_WIDTHS = [480, 960, PUBLISHED_WIDTH];
 const MAXIMUM_SOURCE_WIDTH = 5120;
 // Every upload is a wrangler process, so this stays well below the sharp-only limit it replaced.
 const CONCURRENCY = 4;
+// Each new variant is an image transformation on the host; a few at a time is enough.
+const VARIANT_CONCURRENCY = 4;
 
 const RASTERIZABLE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg']);
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
@@ -76,6 +81,8 @@ const dryRun = args.includes('--dry-run');
 // Unchanged images are skipped without a request, so sources uploaded before the source object
 // existed need one deliberate pass that checks every entry.
 const backfillSources = args.includes('--backfill-sources');
+// Variants are rendered for new and changed images only; this renders every entry's.
+const backfillVariants = args.includes('--backfill-variants');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -315,6 +322,38 @@ const main = async (): Promise<void> => {
     }
   }
 
+  // Every published URL is a bucket key, and the bucket's own domain serves a key only when the
+  // object exists. So each variant a page will link to is rendered now, before the manifest that
+  // makes pages link to it is written.
+  const variantKeys = backfillVariants
+    ? [
+        ...linkedVariantKeys(SELF_PORTRAIT.sourcePath, SELF_PORTRAIT, SELF_PORTRAIT.fallbackWidth),
+        ...Object.entries(newManifest.images).flatMap(([key, entry]) =>
+          linkedVariantKeys(key, entry),
+        ),
+      ]
+    : results
+        .filter((result) => !result.skipped)
+        .flatMap((result) => linkedVariantKeys(result.key, result.entry));
+  const unrendered: string[] = [];
+  if (variantKeys.length > 0 && !dryRun) {
+    console.log(`\nRendering ${variantKeys.length} image variant(s) through the image host...`);
+    await mapWithConcurrency(variantKeys, VARIANT_CONCURRENCY, async (variantKey) => {
+      if (!(await ensureImageVariant(variantKey))) unrendered.push(variantKey);
+    });
+  }
+  if (unrendered.length > 0) {
+    console.error(
+      `\n${unrendered.length} image variant(s) could not be rendered, so the manifest was not written:`,
+    );
+    for (const variantKey of unrendered.sort()) console.error(`  - ${variantKey}`);
+    console.error(
+      '\nThe image host could not transform these (the monthly Images allowance may be spent). Run `bun images:sync` again later.',
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   // Write manifest
   if (dryRun) {
     console.log(
@@ -331,6 +370,9 @@ const main = async (): Promise<void> => {
   console.log('\n--- Summary ---');
   console.log(`  Processed: ${totalProcessed}`);
   console.log(`  Uploaded:  ${totalUploaded} objects`);
+  console.log(
+    `  Variants:  ${dryRun ? `${variantKeys.length} to render` : `${variantKeys.length} rendered or already stored`}`,
+  );
   console.log(`  Skipped:   ${totalSkipped} (unchanged)`);
   console.log(`  Kept:      ${keptWithoutFile} (published, file not on disk)`);
   console.log(`  Pruned:    ${staleKeys.length} stale entries`);
