@@ -5,9 +5,9 @@ description: >-
   stabilize identities where it truly pays off.
 ---
 
-React's `useMemo` and `useCallback` are performance optimization hooks—emphasis on _optimization_. They're not magic bullets that make your app fast, but surgical tools for addressing specific performance bottlenecks. With React 19's compiler optimizations and better default behavior, understanding when and how to use these hooks becomes even more crucial (and thankfully, less frequent).
+React's `useMemo` and `useCallback` are performance optimization hooks—emphasis on _optimization_. They're not magic bullets that make your app fast, but surgical tools for addressing specific performance bottlenecks. With the React Compiler—a separate build-time plugin that works with React 17 and up—handling much of this for you, understanding when and how to use these hooks becomes even more crucial (and thankfully, less frequent).
 
-In this guide, we'll explore when memoization actually helps, when it hurts, and how React 19 changes the game. By the end, you'll know exactly when to reach for these hooks and when to let React's built-in optimizations do the heavy lifting.
+In this guide, we'll explore when memoization actually helps, when it hurts, and how the React Compiler changes the game. By the end, you'll know exactly when to reach for these hooks and when to let the compiler do the heavy lifting.
 
 ## What Memoization Actually Solves
 
@@ -201,7 +201,7 @@ function Counter({ count }: { count: number }) {
 function TodoList({ todos }: { todos: Todo[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // ✅ Function reference stays stable unless editingId changes
+  // ✅ Stable for the component's lifetime: the updater form removes the dependency on editingId
   const handleToggleEdit = useCallback((id: string) => {
     setEditingId((current) => (current === id ? null : id));
   }, []);
@@ -343,16 +343,16 @@ function BadCounter() {
 }
 ```
 
-## React 19: The Game Changer
+## The React Compiler: The Game Changer
 
-React 19 introduces significant changes that affect when you need these hooks:
+React 19 on its own doesn't change when you need these hooks. The React Compiler does—and it's a separate, opt-in build plugin (stable since October 2025) that works with React 17 and up:
 
 ### React Compiler Optimizations
 
-The React Compiler in React 19 can automatically optimize many cases where you'd previously need manual memoization:
+With the React Compiler enabled, many cases where you'd previously need manual memoization are handled automatically:
 
 ```tsx
-// React 19 can optimize this automatically
+// With the React Compiler enabled, this is optimized automatically
 function AutoOptimized({ items, filter }: Props) {
   // The compiler may automatically memoize this transformation
   const filteredItems = items
@@ -376,27 +376,35 @@ function AutoOptimized({ items, filter }: Props) {
 
 ### When to Still Use Manual Memoization
 
-Even with React 19's improvements, manual memoization is still valuable in specific cases:
+Even with the compiler enabled, `useMemo` and `useCallback` still work—the React team describes them as an escape hatch for when you need precise control over what gets memoized:
 
-**1. Cross-component boundaries the compiler can't see**
+**1. Values that must stay stable as effect dependencies (when you can't just depend on the primitives)**
 
 ```tsx
-// ✅ Still valuable: External API calls or complex integrations
-function WeatherWidget({ location }: { location: string }) {
-  const weatherData = useMemo(() => {
-    // Complex weather calculation that the compiler can't optimize
-    return calculateWeatherMetrics(location);
-  }, [location]);
+function ChatRoom({ roomId, serverUrl }: Props) {
+  // ✅ Still valuable: You're stating outright that this identity only changes
+  // with roomId or serverUrl, because an effect depends on it
+  const options = useMemo(() => ({ roomId, serverUrl }), [roomId, serverUrl]);
 
-  return <div>{/* weather display */}</div>;
+  useEffect(() => {
+    const connection = createConnection(options);
+    connection.connect();
+    return () => connection.disconnect();
+  }, [options]);
+
+  return <div>{/* chat UI */}</div>;
 }
 ```
 
-**2. Expensive third-party library integrations**
+**2. Code the compiler doesn't compile**
+
+The compiler only memoizes components and hooks, and it skips any component that breaks the Rules of React, uses a library its lint rules flag as incompatible, or opts out with `'use no memo'`. In those components—and in any project that hasn't turned the compiler on—manual memoization works exactly as it always has:
 
 ```tsx
 function ChartComponent({ data }: { data: ChartData }) {
-  // ✅ Still needed: Third-party library optimizations
+  'use no memo'; // Opted out, so nothing here is memoized for you
+
+  // ✅ Still needed: This component isn't compiled
   const chartOptions = useMemo(() => {
     return expensiveChartLibrary.generateConfig(data);
   }, [data]);
@@ -405,16 +413,18 @@ function ChartComponent({ data }: { data: ChartData }) {
 }
 ```
 
+> [!NOTE]
+> The compiler's memoization lives inside each component or hook. If the same expensive function runs in many components, a per-component `useMemo` won't share the result either—cache it outside of React instead.
+
 ## Measuring Performance Impact
 
 Before adding memoization, measure the performance impact. React DevTools Profiler is your best friend here:
 
 ```tsx
 function ProfiledComponent({ data }: Props) {
-  // Add console.time to measure expensive operations
-  console.time('data-processing');
-
   const processedData = useMemo(() => {
+    // Time the expensive operation itself—this only logs when it actually runs
+    console.time('data-processing');
     const result = expensiveDataProcessing(data);
     console.timeEnd('data-processing');
     return result;
@@ -425,13 +435,13 @@ function ProfiledComponent({ data }: Props) {
 ```
 
 > [!TIP]
-> Use React DevTools Profiler to record component render times before and after adding memoization. If the improvement is negligible (< 16ms for 60fps), skip the memoization.
+> Use React DevTools Profiler to record component render times before and after adding memoization. If you can't measure an improvement, skip the memoization.
 
 ## Best Practices and Guidelines
 
 ### The Memoization Decision Tree
 
-1. **Is the computation actually expensive?** (> 5ms consistently)
+1. **Is the computation actually expensive?** (The React docs suggest `1ms` or more as a rough bar)
    - If no: Don't memoize
    - If yes: Continue
 
@@ -491,10 +501,11 @@ function TrickyComponent({ config }: { config: Config }) {
     return processData(config);
   }, [config]);
 
-  // ✅ Better: Depend on specific properties
+  // ✅ Better: Pull out the specific properties and use only those
+  const { apiUrl, timeout, retries } = config;
   const processedData = useMemo(() => {
-    return processData(config);
-  }, [config.apiUrl, config.timeout, config.retries]);
+    return processData({ apiUrl, timeout, retries });
+  }, [apiUrl, timeout, retries]);
 }
 ```
 
@@ -530,7 +541,7 @@ describe('MemoizedComponent', () => {
 
 ## When Not to Worry About Memoization
 
-React 19's improvements mean you can often skip manual optimization in these cases:
+You can often skip manual optimization entirely in these cases:
 
 - Simple components with minimal computation
 - Components that re-render infrequently
@@ -539,5 +550,3 @@ React 19's improvements mean you can often skip manual optimization in these cas
 - Apps without performance issues
 
 Remember: **premature optimization is the root of all evil**. Start with clean, readable code. Add memoization when you have actual performance problems, not imaginary ones.
-
-## Wrapping Up

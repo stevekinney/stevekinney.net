@@ -89,7 +89,7 @@ href = "component-granularity-splitting.md"
 title = "Modern React Features"
 
 [[section.item]]
-title = "React 19 Compiler"
+title = "The React Compiler"
 href = "react-19-compiler-guide.md"
 
 [[section.item]]

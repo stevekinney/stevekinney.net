@@ -1,7 +1,7 @@
 ---
 title: React Compiler Migration Guide
 description: >-
-  Complete guide to adopting React 19's compiler. Migrate from manual
+  Complete guide to adopting the React Compiler. Migrate from manual
   optimizations, handle edge cases, and measure improvements.
 ---
 
@@ -55,10 +55,10 @@ function ProductCard({ product, onAddToCart }: ProductCardProps) {
 }
 ```
 
-The compiler applies these optimizations intelligently—it won't memoize expensive computations that change on every render, and it understands when memoization would actually hurt performance.
+The compiler memoizes values and JSX based on the inputs they read. It works from static analysis of your code—it doesn't profile your app or weigh how often a value changes.
 
 > [!TIP]
-> The React Compiler is opt-in for React 19. You need to explicitly enable it in your build configuration. It's designed to be incrementally adoptable—you can enable it for specific components or entire directories.
+> The React Compiler is opt-in. It's a separate build plugin—not part of React 19 itself—that works with React 17 and up, and you need to explicitly enable it in your build configuration. It's designed to be incrementally adoptable—you can enable it for specific components or entire directories.
 
 ## Pre-Migration Assessment
 
@@ -67,14 +67,14 @@ Before enabling the compiler, assess your current codebase to understand what op
 ### Audit Existing Optimizations
 
 ```bash
-# Find all manual memoization in your codebase
-rg "useMemo|useCallback|React\.memo" --type tsx --type ts -n
+# Find all manual memoization in your codebase (ripgrep's `ts` type covers .ts and .tsx)
+rg "useMemo|useCallback|React\.memo" --type ts -n
 
 # Find components with optimization patterns
-rg "memo\(|React\.memo|React\.forwardRef" --type tsx --type ts -A 5 -B 5
+rg "memo\(|React\.memo|React\.forwardRef" --type ts -A 5 -B 5
 
 # Look for potential compiler conflicts
-rg "useEffect.*\[\]|useState.*function" --type tsx --type ts
+rg "useEffect.*\[\]|useState.*function" --type ts
 ```
 
 ```tsx
@@ -264,14 +264,20 @@ fs.writeFileSync('optimization-audit.md', report);
 ### Installing the React Compiler
 
 ```bash
-# Install the React Compiler (React 19+)
-npm install react-compiler-runtime
-npm install --save-dev babel-plugin-react-compiler
+# Install the React Compiler, pinned to an exact version
+npm install --save-dev --save-exact babel-plugin-react-compiler@latest
 
 # Or with yarn
-yarn add react-compiler-runtime
-yarn add --dev babel-plugin-react-compiler
+yarn add --dev --exact babel-plugin-react-compiler@latest
 ```
+
+On React 19, that's all you need. On React 17 or 18, also install the runtime package as a regular dependency and tell the compiler which version you're on with the `target` option:
+
+```bash
+npm install react-compiler-runtime@latest
+```
+
+The compiler's diagnostics also ship as lint rules in `eslint-plugin-react-hooks@latest`. They don't need the compiler installed, so turn them on first—a violation means the compiler will skip that component.
 
 ### Babel Configuration
 
@@ -280,118 +286,73 @@ yarn add --dev babel-plugin-react-compiler
 module.exports = {
   presets: ['@babel/preset-env', '@babel/preset-react', '@babel/preset-typescript'],
   plugins: [
+    // The compiler must run first in the plugin pipeline
     [
-      'react-compiler',
+      'babel-plugin-react-compiler',
       {
-        // Start with opt-in mode for safer migration
-        mode: 'opt-in',
+        // Start with annotation mode for a safer migration:
+        // only functions marked with 'use memo' get compiled
+        compilationMode: 'annotation',
 
-        // Specify which components/files to compile
-        include: ['src/components/**', 'src/pages/**'],
-
-        // Exclude problematic files
-        exclude: ['src/legacy/**', 'src/external/**'],
-
-        // Compiler options
-        options: {
-          // Validate hooks rules more strictly
-          strictMode: true,
-
-          // Generate source maps for debugging
-          sourceMaps: true,
-
-          // Optimization level
-          optimizationLevel: 'standard', // 'conservative' | 'standard' | 'aggressive'
-        },
+        // Only needed below React 19
+        // target: '18',
       },
     ],
+    // ... other plugins
+  ],
+};
+```
+
+Leave the options off entirely and you get the default `infer` mode, which compiles every component and hook it recognizes.
+
+To roll out by directory instead, use Babel's own `overrides` to apply the plugin to part of your codebase:
+
+```javascript
+// babel.config.js
+module.exports = {
+  presets: ['@babel/preset-env', '@babel/preset-react', '@babel/preset-typescript'],
+  overrides: [
+    {
+      // Compile these directories; everything else is left alone
+      test: ['./src/components/**', './src/pages/**'],
+      plugins: ['babel-plugin-react-compiler'],
+    },
   ],
 };
 ```
 
 ### Webpack Configuration
 
+If webpack already runs Babel through `babel-loader`, the `babel.config.js` above is all you need. If it doesn't (say you transpile with SWC), there's a community loader, `react-compiler-webpack`, that the React docs point to:
+
 ```javascript
 // webpack.config.js
-const ReactCompilerWebpackPlugin = require('react-compiler-webpack-plugin');
+const { defineReactCompilerLoaderOption, reactCompilerLoader } = require('react-compiler-webpack');
 
 module.exports = {
-  plugins: [
-    new ReactCompilerWebpackPlugin({
-      // Enable compiler for development builds too
-      enabled: process.env.NODE_ENV === 'production' || process.env.ENABLE_COMPILER === 'true',
-
-      // Compiler options
-      options: {
-        mode: 'opt-in',
-        include: ['src/**/*.{ts,tsx,js,jsx}'],
-        exclude: ['**/*.test.*', '**/*.spec.*'],
+  module: {
+    rules: [
+      {
+        test: /\.[mc]?[jt]sx?$/i,
+        exclude: /node_modules/,
+        use: [
+          // Your existing JSX/TypeScript loader goes first in this array
+          { loader: 'swc-loader' },
+          {
+            loader: reactCompilerLoader,
+            options: defineReactCompilerLoaderOption({
+              // React Compiler options go here
+              compilationMode: 'annotation',
+            }),
+          },
+        ],
       },
-    }),
-  ],
-
-  // Enhanced development experience
-  devServer: {
-    // Enable hot reloading with compiler
-    hot: true,
-
-    // Show compiler warnings/errors
-    client: {
-      overlay: {
-        errors: true,
-        warnings: false,
-        runtimeErrors: true,
-      },
-    },
+    ],
   },
 
   // Source maps for debugging compiled code
   devtool: process.env.NODE_ENV === 'development' ? 'eval-source-map' : 'source-map',
 };
-```
-
-### TypeScript Configuration
-
-```json
-// tsconfig.json
-{
-  "compilerOptions": {
-    // ... other options
-
-    // Support for React Compiler runtime
-    "types": ["react-compiler-runtime"],
-
-    // Preserve JSX for React Compiler
-    "jsx": "preserve",
-
-    // Enable advanced optimizations
-    "target": "ES2020",
-    "module": "ESNext",
-    "moduleResolution": "node"
-  },
-
-  "include": ["src/**/*", "react-compiler.d.ts"]
-}
-```
-
-```tsx
-// react-compiler.d.ts - Type definitions for compiler annotations
-declare namespace ReactCompiler {
-  /**
-   * Opt a component into React Compiler optimization
-   */
-  function useOptimize<T>(component: T): T;
-
-  /**
-   * Exclude a component from React Compiler optimization
-   */
-  function useNoOptimize<T>(component: T): T;
-
-  /**
-   * Provide hints to the compiler about expensive operations
-   */
-  function useExpensive<T>(computation: () => T, deps: React.DependencyList): T;
-}
 ```
 
 ## Incremental Migration Strategy
@@ -403,7 +364,7 @@ Start with simple, leaf components that don't have complex dependencies:
 ```tsx
 // ✅ Good candidates for early migration
 // Simple components with clear props
-'use optimize'; // Compiler directive
+'use memo'; // Opts every function in this file into compilation (annotation mode)
 
 function Button({ children, variant, onClick }: ButtonProps) {
   return (
@@ -445,7 +406,7 @@ After validating the compiler works with leaf components, move to container comp
 
 ```tsx
 // Container component with state management
-'use optimize';
+'use memo';
 
 function UserList({ users, onUserSelect }: UserListProps) {
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
@@ -487,7 +448,7 @@ Finally, migrate complex components with effects, refs, and advanced patterns:
 
 ```tsx
 // Complex component with effects and refs
-'use optimize';
+'use memo';
 
 function DataTable({ data, columns, onSort, onFilter }: DataTableProps) {
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
@@ -615,14 +576,19 @@ function ProblematicComponent({ config }: { config: Config }) {
   return <div>{config.name}</div>;
 }
 
-// ✅ Solution: Create new objects for mutations
-function FixedComponent({ config }: { config: Config }) {
-  const updatedConfig = {
-    ...config,
-    lastAccessed: Date.now(),
-  };
+// ✅ Solution: Leave props alone and record the access in an effect
+function FixedComponent({
+  config,
+  onAccess,
+}: {
+  config: Config;
+  onAccess: (accessedAt: number) => void;
+}) {
+  useEffect(() => {
+    onAccess(Date.now());
+  }, [onAccess]);
 
-  return <div>{updatedConfig.name}</div>;
+  return <div>{config.name}</div>;
 }
 
 // ❌ Issue: Side effects in render
@@ -653,13 +619,13 @@ Sometimes you need to disable the compiler for specific components:
 
 ```tsx
 // Disable compiler for specific component
-'use no-optimize';
-
 function LegacyComponent({ data }: LegacyProps) {
-  // This component won't be optimized by the compiler
-  // Useful for components with complex imperative logic
-  // or third-party library integration issues
+  'use no memo'; // TODO: Remove once the legacy library integration is fixed
 
+  // This component won't be optimized by the compiler
+  // Useful as a temporary fence around a component that misbehaves when compiled
+
+  const containerRef = useRef<HTMLDivElement>(null);
   const legacyLibRef = useRef<LegacyLibAPI | null>(null);
 
   useEffect(() => {
@@ -679,10 +645,11 @@ function LegacyComponent({ data }: LegacyProps) {
   return <div ref={containerRef} />;
 }
 
-// Selective optimization with compiler hints
+// Explicit control with useMemo
 function ComplexComponent({ data }: ComplexProps) {
-  // This expensive calculation should always be memoized
-  const expensiveResult = ReactCompiler.useExpensive(() => {
+  // useMemo and useCallback still work alongside the compiler—they're the
+  // escape hatch when you want to spell out exactly what gets memoized
+  const expensiveResult = useMemo(() => {
     return performHeavyComputation(data);
   }, [data]);
 
@@ -724,14 +691,6 @@ interface ComplexAPIDesign {
   };
 }
 
-// ✅ Stable function references
-const useStableCallbacks = (onSave: (data: any) => void) => {
-  // Wrap external callbacks to make them stable
-  const stableOnSave = useCallback(onSave, [onSave]);
-
-  return { onSave: stableOnSave };
-};
-
 // ✅ Compiler-friendly custom hooks
 function useOptimizedSearch(items: Item[], searchTerm: string) {
   // Simple dependencies that the compiler can track
@@ -750,14 +709,14 @@ function useOptimizedSearch(items: Item[], searchTerm: string) {
 ### Before/After Comparison
 
 ```tsx
-// performance-comparison.ts - Script to measure compiler impact
-import { performance } from 'perf_hooks';
+// performance-comparison.tsx - Script to measure compiler impact
+import { Profiler } from 'react';
+import { render } from '@testing-library/react';
 
 interface PerformanceMetrics {
   renderTime: number;
   bundleSize: number;
   memoryUsage: number;
-  reRenderCount: number;
 }
 
 class CompilerPerformanceValidator {
@@ -767,39 +726,32 @@ class CompilerPerformanceValidator {
     iterations: number = 100,
   ): Promise<PerformanceMetrics> {
     const renderTimes: number[] = [];
-    let reRenderCount = 0;
 
-    const TestWrapper = () => {
-      const [, forceUpdate] = useState({});
-
-      useEffect(() => {
-        // Measure multiple renders
-        for (let i = 0; i < iterations; i++) {
-          const startTime = performance.now();
-
-          forceUpdate({}); // Force re-render
-
-          requestAnimationFrame(() => {
-            const endTime = performance.now();
-            renderTimes.push(endTime - startTime);
-            reRenderCount++;
-          });
-        }
-      }, []);
-
-      return <Component {...props} />;
+    // React reports how long each committed render of this subtree took.
+    // (Profiler is disabled in production builds by default.)
+    const handleRender = (id: string, phase: string, actualDuration: number) => {
+      if (phase === 'update') renderTimes.push(actualDuration);
     };
 
-    render(<TestWrapper />);
+    const tree = () => (
+      <Profiler id="measured" onRender={handleRender}>
+        <Component {...props} />
+      </Profiler>
+    );
 
-    // Wait for all renders to complete
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const { rerender, unmount } = render(tree());
+
+    // Each rerender is its own committed update with the same props
+    for (let i = 0; i < iterations; i++) {
+      rerender(tree());
+    }
+
+    unmount();
 
     return {
       renderTime: renderTimes.reduce((sum, time) => sum + time, 0) / renderTimes.length,
       bundleSize: await this.getBundleSize(),
       memoryUsage: this.getMemoryUsage(),
-      reRenderCount,
     };
   }
 
@@ -825,7 +777,6 @@ class CompilerPerformanceValidator {
         ((originalMetrics.memoryUsage - optimizedMetrics.memoryUsage) /
           originalMetrics.memoryUsage) *
         100,
-      reRenderCount: originalMetrics.reRenderCount - optimizedMetrics.reRenderCount,
     };
 
     return {
@@ -848,13 +799,11 @@ class CompilerPerformanceValidator {
 | Render Time | ${original.renderTime.toFixed(2)}ms | ${optimized.renderTime.toFixed(2)}ms | ${improvement.renderTime.toFixed(1)}% |
 | Bundle Size | ${(original.bundleSize / 1024).toFixed(1)}KB | ${(optimized.bundleSize / 1024).toFixed(1)}KB | ${improvement.bundleSize.toFixed(1)}% |
 | Memory Usage | ${(original.memoryUsage / 1024 / 1024).toFixed(1)}MB | ${(optimized.memoryUsage / 1024 / 1024).toFixed(1)}MB | ${improvement.memoryUsage.toFixed(1)}% |
-| Re-renders | ${original.reRenderCount} | ${optimized.reRenderCount} | ${improvement.reRenderCount} fewer |
 
 ## Key Insights
 
 ${improvement.renderTime > 10 ? '✅ Significant render time improvement' : '⚠️ Minimal render time impact'}
 ${improvement.bundleSize > 0 ? '✅ Bundle size reduced' : '⚠️ Bundle size increased (compiler overhead)'}
-${improvement.reRenderCount > 0 ? '✅ Reduced unnecessary re-renders' : '⚠️ No re-render optimization'}
 
 ## Recommendations
 
@@ -879,10 +828,6 @@ ${this.generateRecommendations(improvement)}
       );
     }
 
-    if (improvement.reRenderCount === 0) {
-      recommendations.push('🔄 No re-render optimization - component may already be optimal');
-    }
-
     return recommendations.join('\n');
   }
 }
@@ -891,6 +836,9 @@ ${this.generateRecommendations(improvement)}
 ## Gradual Optimization Removal
 
 ### Strategy for Removing Manual Optimizations
+
+> [!WARNING]
+> You don't have to remove anything. For existing code, the React team recommends either leaving your manual memoization in place or testing carefully before you remove it—removing it can change what the compiler produces.
 
 ```tsx
 // migration-helper.ts - Tools to help remove manual optimizations
@@ -910,7 +858,7 @@ class OptimizationRemovalHelper {
 
     // Remove unnecessary useCallback for simple functions
     result = result.replace(
-      /const\s+(\w+)\s*=\s*useCallback\(\s*\([^)]*\)\s*=>\s*\{([^}]+)\},\s*\[([^\]]*)\]\s*\)/g,
+      /const\s+(\w+)\s*=\s*useCallback\(\s*\(([^)]*)\)\s*=>\s*\{([^}]+)\},\s*\[[^\]]*\]\s*\)/g,
       'const $1 = ($2) => {$3}',
     );
 
@@ -1005,68 +953,44 @@ function createOptimizationRemovalCodemod() {
 
 ## Advanced Compiler Configuration
 
-### Custom Optimization Profiles
+### Options by Environment
+
+The compiler has a small set of options, and most apps don't need any of them. These are the ones worth knowing about:
 
 ```javascript
-// Advanced compiler configuration for different environments
-const compilerConfigs = {
-  development: {
-    mode: 'opt-in',
-    optimizationLevel: 'conservative',
-    sourceMaps: true,
-    include: ['src/components/**'], // Limited scope for faster builds
-    options: {
-      // More forgiving in development
-      strictMode: false,
+// babel.config.js
+const isDevelopment = process.env.NODE_ENV === 'development';
 
-      // Keep original function names for debugging
-      keepFunctionNames: true,
+const ReactCompilerConfig = {
+  // Which functions get compiled: 'infer' (default), 'annotation', 'syntax', or 'all'
+  compilationMode: 'infer',
 
-      // Generate detailed optimization reports
-      verbose: true,
-    },
-  },
+  // Your React major version: '19' (default), '18', or '17'.
+  // 17 and 18 also need the react-compiler-runtime package.
+  target: '19',
 
-  production: {
-    mode: 'opt-out', // Optimize everything by default
-    optimizationLevel: 'aggressive',
-    sourceMaps: false,
-    exclude: ['src/legacy/**', 'src/vendor/**', '**/*.test.*'],
-    options: {
-      // Strict optimizations for production
-      strictMode: true,
+  // 'none' (default) skips anything the compiler can't handle and keeps building.
+  // Stricter values fail the build, which is only useful while debugging.
+  panicThreshold: isDevelopment ? 'critical_errors' : 'none',
 
-      // Advanced optimizations
-      deadCodeElimination: true,
-      inlineConstants: true,
+  // Report what was skipped, and why, while you're developing
+  logger: isDevelopment
+    ? {
+        logEvent(filename, event) {
+          if (event.kind === 'CompileError') {
+            console.error(`Skipped ${filename}: ${event.detail.reason}`);
+          }
+        },
+      }
+    : null,
 
-      // Minimal runtime overhead
-      minimalRuntime: true,
-    },
-  },
-
-  testing: {
-    mode: 'opt-in',
-    optimizationLevel: 'standard',
-    sourceMaps: true,
-    include: ['src/**'],
-    exclude: ['**/*.test.*', '**/*.spec.*'],
-    options: {
-      // Predictable behavior for tests
-      strictMode: true,
-
-      // Preserve function names for better error messages
-      keepFunctionNames: true,
-
-      // Disable optimizations that might interfere with testing
-      disableHoisting: true,
-    },
-  },
+  // Optional: ship both versions of each function behind a runtime feature flag.
+  // The named module must export a function that returns a boolean.
+  // gating: { source: './src/utils/feature-flags', importSpecifierName: 'shouldUseCompiler' },
 };
 
-// Dynamic configuration based on environment
 module.exports = {
-  plugins: [['react-compiler', compilerConfigs[process.env.NODE_ENV || 'development']]],
+  plugins: [['babel-plugin-react-compiler', ReactCompilerConfig]],
 };
 ```
 
@@ -1074,30 +998,16 @@ module.exports = {
 
 ### Debugging Compiled Components
 
+To see what the compiler actually optimized, look for the "Memo ✨" badge next to a component in React DevTools, or use the `logger` option above. These helpers cover what those don't:
+
 ```tsx
-// Development utilities for debugging compiler output
+// Development utilities for debugging compiled components
 function createCompilerDebugTools() {
   if (process.env.NODE_ENV !== 'development') {
     return {};
   }
 
   return {
-    // Log when compiler optimizations are applied
-    logOptimizations: (componentName: string) => {
-      console.group(`🔧 ${componentName} Compiler Optimizations`);
-
-      const originalRender = React.createElement;
-      React.createElement = function (...args) {
-        console.log('Creating element:', args[0], args[1]);
-        return originalRender.apply(this, args);
-      };
-
-      return () => {
-        React.createElement = originalRender;
-        console.groupEnd();
-      };
-    },
-
     // Detect when memoization breaks
     detectMemoizationBreaks: (componentName: string) => {
       let renderCount = 0;
@@ -1134,11 +1044,6 @@ function createCompilerDebugTools() {
           'Before (ms)': results.original.renderTime.toFixed(2),
           'After (ms)': results.optimized.renderTime.toFixed(2),
           Improvement: `${results.improvement.renderTime.toFixed(1)}%`,
-        },
-        'Re-renders': {
-          Before: results.original.reRenderCount,
-          After: results.optimized.reRenderCount,
-          Improvement: results.improvement.reRenderCount,
         },
       });
     },

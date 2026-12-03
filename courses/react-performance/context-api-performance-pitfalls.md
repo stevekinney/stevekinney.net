@@ -30,11 +30,11 @@ function App() {
 }
 
 // Understanding Context's re-render behavior
-function ContextRenderFlow() {
-  console.log('Parent renders');
+function CountAndThemeProvider({ children }: { children: ReactNode }) {
+  console.log('Provider renders');
 
   const [count, setCount] = useState(0);
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState<Theme>('light');
 
   return (
     <CountContext.Provider value={count}>
@@ -45,16 +45,27 @@ function ContextRenderFlow() {
         <button onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}>
           Toggle theme (all theme consumers re-render)
         </button>
-        <NonConsumer /> {/* Doesn't re-render on context change */}
-        <CountConsumer /> {/* Re-renders on count change */}
-        <ThemeConsumer /> {/* Re-renders on theme change */}
-        <BothConsumer /> {/* Re-renders on either change */}
+        {children}
       </ThemeContext.Provider>
     </CountContext.Provider>
   );
 }
 
-// Key insight: Only components that useContext re-render
+// The state lives in the provider, so this component never re-renders on a click—
+// and the elements it passes down as children keep the same identity
+function ContextRenderFlow() {
+  return (
+    <CountAndThemeProvider>
+      <NonConsumer /> {/* Doesn't re-render on context change */}
+      <CountConsumer /> {/* Re-renders on count change */}
+      <ThemeConsumer /> {/* Re-renders on theme change */}
+      <BothConsumer /> {/* Re-renders on either change */}
+    </CountAndThemeProvider>
+  );
+}
+
+// Key insight: A context change re-renders its consumers.
+// Everything else re-renders only if its parent does.
 function NonConsumer() {
   console.log('NonConsumer renders');
   return <div>I don't re-render on context changes</div>;
@@ -211,8 +222,11 @@ function SplitProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Memoized so consumers only re-render when count changes
+  const state = useMemo(() => ({ count }), [count]);
+
   return (
-    <StateContext.Provider value={{ count }}>
+    <StateContext.Provider value={state}>
       <DispatchContext.Provider value={actions}>{children}</DispatchContext.Provider>
     </StateContext.Provider>
   );
@@ -314,11 +328,23 @@ function createSelectableContext<T>() {
     const store = useContext(StoreContext);
     if (!store) throw new Error('Missing provider');
 
-    return useSyncExternalStore(
-      store.subscribe,
-      () => selector(store.getState()),
-      () => selector(store.getState()),
-    );
+    // getSnapshot has to return the same value until the selection really changes,
+    // so cache the last selection and reuse it while equalityFn says it's equal
+    const getSelection = useMemo(() => {
+      let hasSelection = false;
+      let selection: Selected;
+
+      return () => {
+        const next = selector(store.getState());
+        if (hasSelection && equalityFn(selection, next)) return selection;
+
+        hasSelection = true;
+        selection = next;
+        return next;
+      };
+    }, [store, selector, equalityFn]);
+
+    return useSyncExternalStore(store.subscribe, getSelection, getSelection);
   }
 
   function useDispatch() {
@@ -606,18 +632,18 @@ function ContextPerformanceMonitor<T>({
     }
   });
 
-  // Measure render time
-  const startTime = performance.now();
+  // Measure how long the provider's subtree takes to render
+  const handleRender = (id: string, phase: string, actualDuration: number) => {
+    if (actualDuration > 16) {
+      console.warn(`Slow context render: ${id} took ${actualDuration.toFixed(2)}ms (${phase})`);
+    }
+  };
 
-  const content = <Context.Provider value={value}>{children}</Context.Provider>;
-
-  const renderTime = performance.now() - startTime;
-
-  if (renderTime > 16) {
-    console.warn(`Slow context render: ${name} took ${renderTime.toFixed(2)}ms`);
-  }
-
-  return content;
+  return (
+    <Profiler id={name} onRender={handleRender}>
+      <Context.Provider value={value}>{children}</Context.Provider>
+    </Profiler>
+  );
 }
 
 function findChanges(prev: any, next: any): string[] {
