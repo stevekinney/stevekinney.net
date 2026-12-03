@@ -111,16 +111,8 @@ const getManifestFiles = (manifestPath: string): Set<string> => {
   }
 };
 
-const playgroundHeaders = (relativeFilePath: string): Record<string, string> => {
-  const headers = playgroundResponseHeaders(false);
-  if (!relativeFilePath.endsWith('.css')) return headers;
-
-  return {
-    'X-Content-Type-Options': headers['X-Content-Type-Options'],
-    'Referrer-Policy': headers['Referrer-Policy'],
-    'Cache-Control': headers['Cache-Control'],
-  };
-};
+/** Documents and stylesheets alike, as the production `_headers` rule sends them. */
+const playgroundHeaders = (): Record<string, string> => playgroundResponseHeaders(false);
 
 const emitReachablePlaygroundAssets = (
   playgroundManifestPath: string,

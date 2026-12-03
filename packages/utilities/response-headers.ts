@@ -70,13 +70,20 @@ export type ResponseHeaderRule = {
   set?: Readonly<Record<string, string>>;
 };
 
-/** The sandbox and framing policy describe a document, so the stylesheet must not carry them. */
-const playgroundDocumentOnlyHeaders = ['Content-Security-Policy', 'X-Frame-Options'] as const;
-
 /**
- * One `:file` placeholder covers both URLs of a playground document: the `.html` URL pages embed
- * and the extensionless path `_redirects` rewrites it to. It cannot say "64 hex characters", so
- * it also covers any other single path segment in the directory, including one that is a 404.
+ * Cloudflare matches a rule on the path alone, never the status, so every rule here also dresses
+ * the 404 page served at a matching path. That page is the whole application, so no rule may
+ * leave a path without a Content-Security-Policy and a framing policy.
+ *
+ * `/_app/immutable/*` accepts the other half of that trade: a missing chunk answers 404 with the
+ * year-long immutable lifetime. The exposure is a browser asking for a chunk in the moments a
+ * deployment is still reaching every location; the alternative is revalidating every chunk on
+ * every visit. Playground files make the opposite choice (see `PLAYGROUND_CACHE_CONTROL`).
+ *
+ * One `:file` placeholder covers a playground stylesheet and both URLs of a playground document:
+ * the `.html` URL pages embed and the extensionless path `_redirects` rewrites it to. It cannot
+ * say "64 hex characters", so it also covers any other single path segment in the directory,
+ * including one that is a 404.
  */
 export const responseHeaderRules: readonly ResponseHeaderRule[] = [
   { pattern: '/*', set: siteResponseHeaders },
@@ -93,7 +100,6 @@ export const responseHeaderRules: readonly ResponseHeaderRule[] = [
     detach: Object.keys(siteResponseHeaders),
     set: playgroundResponseHeaders(true),
   },
-  { pattern: `${PLAYGROUND_URL_PREFIX}:file.css`, detach: playgroundDocumentOnlyHeaders },
 ];
 
 /** Cloudflare rejects a `_headers` file past either limit. */

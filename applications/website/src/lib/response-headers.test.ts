@@ -17,6 +17,7 @@ import {
 } from '@stevekinney/utilities/response-headers';
 import { IMAGE_HOST } from '@stevekinney/utilities/image-manifest';
 import {
+  PLAYGROUND_CACHE_CONTROL,
   PLAYGROUND_CONTENT_SECURITY_POLICY,
   playgroundResponseHeaders,
 } from '@stevekinney/utilities/tailwind-playground-policy';
@@ -132,7 +133,7 @@ describe('playground response headers', () => {
       expect(headers).toEqual(lowercaseKeys(playgroundResponseHeaders(true)));
       expect(headers['content-security-policy']).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
       expect(headers['x-frame-options']).toBe('SAMEORIGIN');
-      expect(headers['cache-control']).toBe(IMMUTABLE_CACHE_CONTROL);
+      expect(headers['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
     }
   });
 
@@ -146,12 +147,27 @@ describe('playground response headers', () => {
     }
   });
 
-  it('does not put document sandbox policy on playground CSS assets', () => {
-    expect(resolveResponseHeaders(playgroundStylesheetPath)).toEqual({
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'strict-origin-when-cross-origin',
-      'cache-control': IMMUTABLE_CACHE_CONTROL,
-    });
+  // The host sends a path's headers with its 404 too, and that 404 is the whole application. A
+  // rule lifting the document policy from `*.css` would serve the application unsandboxed and
+  // frameable at every missing stylesheet URL.
+  it('sends playground stylesheets the same policy as the documents', () => {
+    expect(resolveResponseHeaders(playgroundStylesheetPath)).toEqual(
+      lowercaseKeys(playgroundResponseHeaders(true)),
+    );
+  });
+
+  // A hashed URL that is a 404 now can be published by the next deployment.
+  it('never lets a browser keep a playground response without revalidating', () => {
+    expect(PLAYGROUND_CACHE_CONTROL).toBe('public, max-age=0, must-revalidate');
+    for (const pathname of [
+      ...playgroundDocumentPaths,
+      playgroundStylesheetPath,
+      '/generated/playgrounds/missing.css',
+      '/generated/playgrounds/missing.html',
+      '/generated/playgrounds/manifest.json',
+    ]) {
+      expect(resolveResponseHeaders(pathname)['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    }
   });
 
   it('keeps the playground policy to files directly inside the playground directory', () => {
@@ -170,11 +186,36 @@ describe('playground response headers', () => {
   it('fails closed to the sandbox policy for any other name in the playground directory', () => {
     for (const pathname of [
       '/generated/playgrounds/other.html',
+      '/generated/playgrounds/other.css',
+      '/generated/playgrounds/manifest.json',
       `/generated/playgrounds/${documentHash}xhtml`,
     ]) {
       expect(resolveResponseHeaders(pathname)['content-security-policy']).toBe(
         PLAYGROUND_CONTENT_SECURITY_POLICY,
       );
+    }
+  });
+});
+
+// Any path can answer with the 404 page, which is the application itself.
+describe('every response', () => {
+  it('carries a content security policy and a framing policy', () => {
+    for (const pathname of [
+      ...sitePaths,
+      ...playgroundDocumentPaths,
+      playgroundStylesheetPath,
+      '/generated/playgrounds/missing.css',
+      '/generated/playgrounds/missing.html',
+      '/generated/playgrounds/nested/missing.css',
+      '/_app/immutable/chunks/missing.js',
+      '/_app/immutable/assets/missing.css',
+      '/llms.txt',
+      ...Object.keys(extensionlessContentTypes),
+    ]) {
+      const headers = resolveResponseHeaders(pathname);
+
+      expect(headers['content-security-policy'], pathname).toBeTruthy();
+      expect(headers['x-frame-options'], pathname).toMatch(/^(DENY|SAMEORIGIN)$/);
     }
   });
 });
@@ -252,12 +293,16 @@ describe('rendered _headers file', () => {
         '  X-Frame-Options: SAMEORIGIN',
       ].join('\n'),
     );
-    expect(file).toContain(
-      [
-        '/generated/playgrounds/:file.css',
-        '  ! Content-Security-Policy',
-        '  ! X-Frame-Options',
-      ].join('\n'),
-    );
+  });
+
+  // A detach applies to the 404 page at a matching path as well, so a header may only be dropped
+  // by the rule that sets it again.
+  it('never detaches a security header without setting it again', () => {
+    for (const rule of responseHeaderRules) {
+      for (const name of rule.detach ?? []) {
+        expect(Object.keys(rule.set ?? {}), `${rule.pattern} drops ${name}`).toContain(name);
+      }
+    }
+    expect(file).not.toContain('/generated/playgrounds/:file.css');
   });
 });

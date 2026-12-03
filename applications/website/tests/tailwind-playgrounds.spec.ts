@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import {
+  PLAYGROUND_CACHE_CONTROL,
   PLAYGROUND_CONTENT_SECURITY_POLICY,
   PLAYGROUND_URL_PREFIX,
 } from '@stevekinney/utilities/tailwind-playground-policy';
@@ -62,9 +63,22 @@ const iframeSelector = (entry: PlaygroundManifestEntry): string => `iframe[src="
 const playgroundFrame = (page: Page, entry: PlaygroundManifestEntry) =>
   page.frameLocator(iframeSelector(entry));
 
+/**
+ * Resolves once the example's stylesheet has been applied. Playground files revalidate instead of
+ * being reused from cache, so each iframe waits on the network for its stylesheet and the markup
+ * is in the document, unstyled, before it arrives.
+ */
 const openPlaygroundFrame = async (page: Page, entry: PlaygroundManifestEntry) => {
   await page.locator(iframeSelector(entry)).scrollIntoViewIfNeeded();
-  return playgroundFrame(page, entry);
+  const frame = playgroundFrame(page, entry);
+  await expect
+    .poll(() =>
+      frame
+        .locator('link[rel="stylesheet"]')
+        .evaluate((link: HTMLLinkElement) => link.sheet !== null),
+    )
+    .toBe(true);
+  return frame;
 };
 
 const normalizedColor = async (page: Page, value: string): Promise<string> =>
@@ -160,12 +174,29 @@ test.describe('static Tailwind playground iframes', () => {
     );
     expect(documentResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
     expect(documentResponse.headers()['x-content-type-options']).toBe('nosniff');
-    expect(documentResponse.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
-    expect(stylesheetResponse.headers()['content-security-policy']).toBeUndefined();
-    expect(stylesheetResponse.headers()['x-frame-options']).toBeUndefined();
-    expect(stylesheetResponse.headers()['cache-control']).toBe(
-      'public, max-age=31536000, immutable',
+    expect(documentResponse.headers()['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    expect(stylesheetResponse.headers()['content-security-policy']).toBe(
+      PLAYGROUND_CONTENT_SECURITY_POLICY,
     );
+    expect(stylesheetResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
+    expect(stylesheetResponse.headers()['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+  });
+
+  // The host dresses a 404 in the headers of the path it was asked for, and its 404 page is the
+  // whole application: a missing playground file must stay sandboxed and must not be kept.
+  test('serves a missing playground file with the playground policy and no long lifetime', async ({
+    request,
+  }) => {
+    for (const name of ['missing.css', 'missing.html', 'manifest.json']) {
+      const response = await request.get(`${PLAYGROUND_URL_PREFIX}${name}`);
+
+      expect(response.status()).toBe(404);
+      expect(response.headers()['content-security-policy']).toBe(
+        PLAYGROUND_CONTENT_SECURITY_POLICY,
+      );
+      expect(response.headers()['x-frame-options']).toBe('SAMEORIGIN');
+      expect(response.headers()['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    }
   });
 
   test('opens the standalone iframe document from the parent link', async ({ page }) => {

@@ -484,8 +484,8 @@ describe('contentDevelopmentPlugins', () => {
     );
 
     expect(headers.get('Content-Type')).toBe('text/css; charset=utf-8');
-    expect(headers.has('Content-Security-Policy')).toBe(false);
-    expect(headers.has('X-Frame-Options')).toBe(false);
+    expect(headers.get('Content-Security-Policy')).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
+    expect(headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
     expect(headers.get('Cache-Control')).toBe('no-cache');
   });
 
