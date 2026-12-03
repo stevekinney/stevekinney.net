@@ -91,6 +91,23 @@ const measurePlayground = async (
   });
 };
 
+/**
+ * Resolves once every stylesheet the page links has been applied. `domcontentloaded` does not
+ * wait for stylesheets when nothing after them needs their result, and nothing is painted until
+ * they arrive, so layout read before this point is the browser's default styling (an iframe's
+ * `height` attribute plus a 2px inset border in a content box) rather than anything a reader sees.
+ */
+const waitForStylesheets = async (page: Page): Promise<void> => {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
+        return links.length > 0 && links.every((link) => link.sheet !== null);
+      }),
+    )
+    .toBe(true);
+};
+
 test.describe('static Tailwind playground iframes', () => {
   test('render with static iframe links, authored loading strategy, and locked sandboxing', async ({
     page,
@@ -213,6 +230,7 @@ test.describe('static Tailwind playground native behavior without JavaScript', (
 
     await page.goto(courseRoute(entry.sourcePath), { waitUntil: 'domcontentloaded' });
     await expect(page.locator(iframeSelector(entry))).toBeVisible();
+    await waitForStylesheets(page);
 
     const before = await measurePlayground(page, entry);
     expect(Math.round(before.iframeHeight)).toBe(entry.height);

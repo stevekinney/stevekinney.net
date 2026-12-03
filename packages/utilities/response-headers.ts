@@ -54,6 +54,14 @@ export const extensionlessContentTypes: Record<string, string> = {
   '/.well-known/traffic-advice': 'application/json',
 };
 
+/**
+ * Cloudflare serves `.txt` as bare `text/plain`. With no charset a browser decodes it as
+ * Windows-1252, and the `llms.txt` files are UTF-8 with punctuation outside ASCII. HTML and XML
+ * declare their own encoding and JSON is UTF-8 by definition, so only plain text needs the header.
+ * Unlike the security headers, a Content-Type set here replaces the one the extension implies.
+ */
+export const PLAIN_TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
+
 export type ResponseHeaderRule = {
   /** A path with at most one `*` splat, or `:name` placeholders that stop at a slash. */
   pattern: string;
@@ -79,6 +87,7 @@ export const responseHeaderRules: readonly ResponseHeaderRule[] = [
       set: { 'Content-Type': contentType },
     }),
   ),
+  { pattern: '/*.txt', set: { 'Content-Type': PLAIN_TEXT_CONTENT_TYPE } },
   {
     pattern: `${PLAYGROUND_URL_PREFIX}:file`,
     detach: Object.keys(siteResponseHeaders),

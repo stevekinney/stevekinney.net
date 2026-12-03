@@ -7,6 +7,7 @@ import {
   IMMUTABLE_CACHE_CONTROL,
   MAXIMUM_HEADER_LINE_LENGTH,
   MAXIMUM_HEADER_RULES,
+  PLAIN_TEXT_CONTENT_TYPE,
   SITE_CONTENT_SECURITY_POLICY,
   extensionlessContentTypes,
   renderHeadersFile,
@@ -100,6 +101,25 @@ describe('site response headers', () => {
         ...lowercaseKeys(siteResponseHeaders),
         'content-type': contentType,
       });
+    }
+  });
+
+  it('declares UTF-8 for plain text at any depth, and leaves other types to their extension', () => {
+    for (const pathname of [
+      '/llms.txt',
+      '/llms-full.txt',
+      '/robots.txt',
+      '/.well-known/security.txt',
+      '/writing/agent-loops/llms.txt',
+      '/courses/tailwind/building-a-button/llms.txt',
+    ]) {
+      expect(resolveResponseHeaders(pathname)).toEqual({
+        ...lowercaseKeys(siteResponseHeaders),
+        'content-type': PLAIN_TEXT_CONTENT_TYPE,
+      });
+    }
+    for (const pathname of ['/', '/sitemap.xml', '/manifest.json', '/writing/txt']) {
+      expect(resolveResponseHeaders(pathname)).not.toHaveProperty('content-type');
     }
   });
 });

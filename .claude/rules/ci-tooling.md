@@ -13,7 +13,7 @@ paths:
 
 - Commit only `bun.lock` (the text-format lockfile). `bun.lockb` is the legacy binary format; it is gitignored and should not be committed. Bun 1.3+ treats `bun.lock` as authoritative and will regenerate `bun.lockb` locally if needed.
 - When mapping course lessons in `scripts/validate-content.ts`, use the first path segment as the course slug and the last segment as the lesson slug. Guard against files directly under `content/courses/`.
-- When `PLAYWRIGHT_BASE_URL` omits a port, build a resolved URL with the preview port and reuse it for both `webServer.url` and `use.baseURL`.
+- When a local `PLAYWRIGHT_BASE_URL` (`localhost`, `127.0.0.1`, `[::1]`) omits a port, build a resolved URL with the preview port and reuse it for both `webServer.url` and `use.baseURL`. Any other host is a deployed site and keeps its scheme's port: `PLAYWRIGHT_BASE_URL=https://… PLAYWRIGHT_WEB_SERVER=0` runs the specs against it.
 - Keep Node requirements consistent across `.node-version`, `CONTRIBUTING.md`, and `package.json` `engines.node`.
 - If Rollup plugin types conflict with Vite types, cast the plugin to Vite's `Plugin` in `vite.config.ts`.
 - `svelte.config.ts` runs through SvelteKit's own TS resolution, so there's no need to drop back to `.js` for the config itself. The rest of the CLI surface (svelte-check, vitest, rehype plugins invoked via Vite, and any worker-thread preprocessor) still requires `NODE_OPTIONS="--import tsx"` on the command that starts the process.
