@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PublicationIndex } from '@stevekinney/markdown/obsidian-types';
 
-vi.mock('$app/server', () => ({ read: vi.fn() }));
 vi.mock('$lib/server/content', () => ({
   getCourseRoute: vi.fn(),
   getLessonRoute: vi.fn(),

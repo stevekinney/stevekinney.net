@@ -30,14 +30,14 @@ test('normalized Obsidian content supports keyboard folding, media, and math in 
     [
       '/sample.mp4',
       {
-        body: await readFile('../../courses/figma/assets/figma-add-interaction.mp4'),
+        body: await readFile('tests/fixtures/sample.mp4'),
         contentType: 'video/mp4',
       },
     ],
     [
       '/sample.pdf',
       {
-        body: await readFile('../../courses/enterprise-ui/assets/enterprise-ui-slides.pdf'),
+        body: await readFile('tests/fixtures/sample.pdf'),
         contentType: 'application/pdf',
       },
     ],

@@ -183,6 +183,8 @@ for (const pagePath of [
     );
     const exported = await request.get(`${pagePath}/llms.txt`);
     expect(exported.ok()).toBe(true);
+    // The export is UTF-8; without the charset a browser shows its punctuation as mojibake.
+    expect(exported.headers()['content-type']).toBe('text/plain; charset=utf-8');
     const text = await exported.text();
     expect(text).toContain(`Description: ${route.description}`);
     expect(text).toContain(`Canonical: https://stevekinney.com${pagePath}`);

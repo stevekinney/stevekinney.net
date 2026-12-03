@@ -14,7 +14,7 @@ When using DOMPurify for HTML sanitization:
 
 - **Form elements need comprehensive coverage**: Include `select`, `option`, and `textarea` in ALLOWED_TAGS. Add form-related attributes: `name`, `disabled`, `checked`, `selected`, `rows`, `cols`, `readonly`, `required`, `multiple`.
 
-- **Serverless/Edge incompatibility**: `isomorphic-dompurify` uses `jsdom` on the server, which causes 500 errors in Vercel serverless functions. Move sanitization to build time (e.g., in remark/rehype plugins) instead of runtime.
+- **Serverless/Edge incompatibility**: `isomorphic-dompurify` uses `jsdom` on the server, which fails in serverless and edge runtimes. The site is fully static and has no runtime to run it in anyway. Keep sanitization at build time (e.g., in remark/rehype plugins) instead of runtime.
 
 - **Don't forget inline formatting**: Include `em`, `strong`, `b`, `i`, `u`, `small`, `mark`, `del`, `ins`, `sub`, `sup`, `br`, `hr` in ALLOWED_TAGS.
 

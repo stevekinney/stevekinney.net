@@ -11,8 +11,12 @@
     "validate-image-compatibility": "./validate-image-compatibility.ts",
     "sync-images": "./sync-images.ts",
     "check-image-manifest": "./check-image-manifest.ts",
+    "verify-image-sources": "./verify-image-sources.ts",
+    "pull-images": "./pull-images.ts",
     "check-build-budget": "./build-report/check-build-budget.ts",
-    "check-content-metadata": "./check-content-metadata.ts"
+    "check-content-metadata": "./check-content-metadata.ts",
+    "open-graph-build": "./open-graph-build.ts",
+    "response-headers-build": "./response-headers-build.ts"
   },
   "scripts": {
     "content:build": "bun content-build.ts",
@@ -22,16 +26,18 @@
     "content:images:check": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" bunx run-with-sharp-runtime node validate-image-compatibility.ts",
     "images:sync": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" bunx run-with-sharp-runtime node --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local sync-images.ts",
     "images:check": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" node check-image-manifest.ts",
+    "images:verify": "bun verify-image-sources.ts",
+    "images:pull": "bun pull-images.ts",
     "content:check": "bun check-content-metadata.ts",
     "content:fix": "bun check-content-metadata.ts --fix",
     "playgrounds:build": "bun playgrounds-build.ts",
     "content-enhancements:build": "bun content-enhancements-build.ts",
+    "open-graph:build": "bunx run-with-sharp-runtime bun open-graph-build.ts",
     "test:cold-collection": "bun test --timeout 30000 ./content-workflow.integration.ts"
   },
   "dependencies": {
     "@stevekinney/markdown": "workspace:*",
     "@stevekinney/utilities": "workspace:*",
-    "@vercel/blob": "^2.6.1",
     "tailwindcss": "4.3.3",
     "@tailwindcss/cli": "4.3.3"
   }

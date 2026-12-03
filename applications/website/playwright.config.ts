@@ -6,9 +6,12 @@ const port = Number(process.env.PLAYWRIGHT_PORT ?? defaultPort);
 const rawBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://${defaultHost}:${port}`;
 const previewUrl = new URL(rawBaseURL);
 const previewHost = previewUrl.hostname || defaultHost;
+// A local URL without a port means the preview server's port. A deployed site is reached on its
+// scheme's own port, so appending the preview port there would point every test at a closed one.
+const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(previewHost);
 const previewPort = Number(previewUrl.port || port);
 previewUrl.hostname = previewHost;
-if (!previewUrl.port) {
+if (!previewUrl.port && isLocalHost) {
   previewUrl.port = String(previewPort);
 }
 const resolvedBaseURL = previewUrl.toString();
@@ -19,7 +22,7 @@ const videoMode = browserChannel ? 'off' : 'retain-on-failure';
 const config: PlaywrightTestConfig = {
   webServer: useWebServer
     ? {
-        command: `bun run preview -- --host ${previewHost} --port ${previewPort} --strictPort`,
+        command: `bun run preview -- --ip ${previewHost} --port ${previewPort}`,
         url: resolvedBaseURL,
         timeout: 240000,
         reuseExistingServer: false,

@@ -61,7 +61,21 @@ type ContentDevelopmentPluginsOptions = {
   generatedEnhancementsUrlPrefix: string;
   generatedPlaygroundsDirectory: string;
   playgroundManifestPath: string;
+  /** Holds `manifest.json` and one `<hash>.<extension>` image per distinct Open Graph card. */
+  generatedOpenGraphDirectory: string;
 };
+
+type OpenGraphManifest = {
+  extension: string;
+  routes: Record<string, string>;
+};
+
+const OPEN_GRAPH_IMAGE_MIME_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+};
+
+const openGraphHashPattern = /^[a-f0-9]{16}$/;
 
 const playgroundFilePattern = /^[a-f0-9]{64}\.(?:css|html)$/;
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -97,16 +111,8 @@ const getManifestFiles = (manifestPath: string): Set<string> => {
   }
 };
 
-const playgroundHeaders = (relativeFilePath: string): Record<string, string> => {
-  const headers = playgroundResponseHeaders(false);
-  if (!relativeFilePath.endsWith('.css')) return headers;
-
-  return {
-    'X-Content-Type-Options': headers['X-Content-Type-Options'],
-    'Referrer-Policy': headers['Referrer-Policy'],
-    'Cache-Control': headers['Cache-Control'],
-  };
-};
+/** Documents and stylesheets alike, as the production `_headers` rule sends them. */
+const playgroundHeaders = (): Record<string, string> => playgroundResponseHeaders(false);
 
 const emitReachablePlaygroundAssets = (
   playgroundManifestPath: string,
@@ -136,6 +142,66 @@ const emitReachablePlaygroundAssets = (
     );
   },
 });
+
+const readOpenGraphManifest = (generatedOpenGraphDirectory: string): OpenGraphManifest =>
+  JSON.parse(
+    readFileSync(path.join(generatedOpenGraphDirectory, 'manifest.json'), 'utf8'),
+  ) as OpenGraphManifest;
+
+const getOpenGraphImageFilename = (manifest: OpenGraphManifest, routePath: string): string => {
+  const hash = manifest.routes[routePath];
+  if (!hash || !openGraphHashPattern.test(hash)) {
+    throw new Error(`Invalid Open Graph manifest entry for ${routePath}.`);
+  }
+  return `${hash}.${manifest.extension}`;
+};
+
+/**
+ * Publishes each page's Open Graph image at `<page path>/open-graph.<extension>`.
+ * They are emitted with the client bundle, rather than copied in afterwards,
+ * because prerendering follows every page's `og:image` and has to find the file.
+ */
+const emitOpenGraphImages = (generatedOpenGraphDirectory: string): PluginOption => ({
+  name: 'emit-generated-open-graph-images',
+  apply: (_config, environment) => environment.command === 'build' && !environment.isSsrBuild,
+  async generateBundle() {
+    const manifest = readOpenGraphManifest(generatedOpenGraphDirectory);
+
+    await Promise.all(
+      Object.keys(manifest.routes).map(async (routePath) => {
+        const source = await readFile(
+          path.join(generatedOpenGraphDirectory, getOpenGraphImageFilename(manifest, routePath)),
+        );
+        const directory = routePath === '/' ? '' : `${routePath.slice(1)}/`;
+        this.emitFile({
+          type: 'asset',
+          fileName: `${directory}open-graph.${manifest.extension}`,
+          source,
+        });
+      }),
+    );
+  },
+});
+
+/**
+ * Maps `<page path>/open-graph.<extension>` to its cached image in dev, where
+ * nothing has been emitted. A page with no image falls through to SvelteKit.
+ */
+const matchOpenGraphImageRequest = (
+  generatedOpenGraphDirectory: string,
+  pathname: string,
+): string | null => {
+  const match = /^(.*)\/open-graph\.[a-z]+$/.exec(pathname);
+  if (!match) return null;
+
+  try {
+    const manifest = readOpenGraphManifest(generatedOpenGraphDirectory);
+    if (!pathname.endsWith(`.${manifest.extension}`)) return null;
+    return getOpenGraphImageFilename(manifest, match[1] || '/');
+  } catch {
+    return null;
+  }
+};
 
 const createPlaygroundMiddleware = (
   options: ContentDevelopmentPluginsOptions,
@@ -188,6 +254,20 @@ export function contentDevelopmentPlugins(
       options.playgroundManifestPath,
       options.generatedPlaygroundsDirectory,
     ),
+    emitOpenGraphImages(options.generatedOpenGraphDirectory),
+    {
+      name: 'serve-generated-open-graph-images',
+      configureServer(server) {
+        server.middlewares.use(
+          serveStaticDirectory({
+            rootDirectory: options.generatedOpenGraphDirectory,
+            mimeTypes: OPEN_GRAPH_IMAGE_MIME_TYPES,
+            matchRequest: (pathname) =>
+              matchOpenGraphImageRequest(options.generatedOpenGraphDirectory, pathname),
+          }),
+        );
+      },
+    },
     {
       name: 'serve-generated-content-enhancements',
       configureServer(server) {

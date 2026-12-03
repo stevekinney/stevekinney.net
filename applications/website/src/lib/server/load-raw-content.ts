@@ -1,6 +1,9 @@
-import { read } from '$app/server';
-import publishedContentAsset from '../../../.generated/obsidian-content.json?url';
-import type { GeneratedObsidianContent } from '@stevekinney/markdown/obsidian-preprocessor';
+import path from 'node:path';
+
+import {
+  readGeneratedObsidianContentAsync,
+  type GeneratedObsidianContent,
+} from '@stevekinney/markdown/obsidian-preprocessor';
 import type { PublicationIndex } from '@stevekinney/markdown/obsidian-types';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -12,6 +15,11 @@ import {
   getProjectRoute,
   getWritingRoute,
 } from '$lib/server/content';
+
+// Read from disk while prerendering. Importing it (even with `?url`) would make
+// Vite publish this build-only artifact, tens of megabytes, as a public asset.
+// Vite, Vitest and SvelteKit's prerenderer all run from the website directory.
+const publishedContentPath = path.resolve(process.cwd(), '.generated', 'obsidian-content.json');
 
 let publishedContent: Promise<GeneratedObsidianContent> | undefined;
 const markdownParser = unified().use(remarkParse);
@@ -154,9 +162,7 @@ export const rewritePublishedAttachments = (
 };
 
 const loadPublishedContent = (): Promise<GeneratedObsidianContent> => {
-  publishedContent ??= read(publishedContentAsset)
-    .text()
-    .then((source) => JSON.parse(source) as GeneratedObsidianContent);
+  publishedContent ??= readGeneratedObsidianContentAsync(publishedContentPath);
   return publishedContent;
 };
 

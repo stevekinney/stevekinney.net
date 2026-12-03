@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { ANALYTICS_SCRIPT_ORIGIN } from '@stevekinney/utilities/response-headers';
+
 import { openExperiment } from './helpers/open-experiment';
 
 // Every experiment folder gets these checks without adding anything here. An
@@ -17,6 +19,19 @@ const slugs = readdirSync(experimentsDirectory, { withFileTypes: true })
   )
   .map((entry) => entry.name)
   .sort();
+
+/**
+ * A build made with an analytics token carries the Cloudflare beacon, which reports to an origin
+ * that refuses the test host, and the browser logs that refusal as an error. The beacon script is
+ * answered with an empty one, so a test run reports nothing and logs nothing. This is set up
+ * before a test opens any page: a beacon loaded by an earlier page reports when that page is left,
+ * and the refusal would be logged against the page that follows.
+ */
+test.beforeEach(async ({ page }) => {
+  await page.route(`${ANALYTICS_SCRIPT_ORIGIN}/**`, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: '' }),
+  );
+});
 
 /** Collects console errors and uncaught exceptions for the rest of the test. */
 const watchForErrors = (page: Page): string[] => {

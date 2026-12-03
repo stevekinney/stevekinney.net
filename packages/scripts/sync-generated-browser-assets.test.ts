@@ -47,19 +47,17 @@ test('sync copies only metadata-listed enhancement files into adapter outputs', 
   ]);
 });
 
-test('static mode removes stale Vercel output and syncs static plus SvelteKit client assets', async () => {
+test('sync writes the enhancement bundle into the static and SvelteKit client outputs', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'sync-generated-assets-'));
   directories.push(root);
   const sourceDirectory = path.join(root, 'source');
   const buildRoot = path.join(root, 'build');
   const clientRoot = path.join(root, '.svelte-kit/output/client');
-  const vercelRoot = path.join(root, '.vercel/output');
   await mkdir(sourceDirectory, { recursive: true });
   await mkdir(buildRoot, { recursive: true });
   await mkdir(clientRoot, { recursive: true });
-  await mkdir(path.join(vercelRoot, 'functions/stale.func'), { recursive: true });
   await writeFile(path.join(sourceDirectory, 'content-enhancements.js'), 'current');
-  await writeFile(path.join(vercelRoot, 'functions/stale.func/index.js'), 'stale function');
+  await writeFile(path.join(buildRoot, 'index.html'), 'prerendered page');
   await writeFile(
     path.join(sourceDirectory, '.build-metadata.json'),
     `${JSON.stringify({
@@ -69,27 +67,18 @@ test('static mode removes stale Vercel output and syncs static plus SvelteKit cl
 `,
   );
 
-  await syncGeneratedAssets(
-    sourceDirectory,
-    [
-      {
-        adapter: 'static',
-        basePath: buildRoot,
-        targetPath: path.join(buildRoot, 'generated/content-enhancements'),
-      },
-      {
-        adapter: 'client',
-        basePath: clientRoot,
-        targetPath: path.join(clientRoot, 'generated/content-enhancements'),
-      },
-      {
-        adapter: 'vercel',
-        basePath: vercelRoot,
-        targetPath: path.join(vercelRoot, 'static/generated/content-enhancements'),
-      },
-    ],
-    'static',
-  );
+  await syncGeneratedAssets(sourceDirectory, [
+    {
+      adapter: 'static',
+      basePath: buildRoot,
+      targetPath: path.join(buildRoot, 'generated/content-enhancements'),
+    },
+    {
+      adapter: 'client',
+      basePath: clientRoot,
+      targetPath: path.join(clientRoot, 'generated/content-enhancements'),
+    },
+  ]);
 
   await expect(
     readFile(
@@ -103,66 +92,9 @@ test('static mode removes stale Vercel output and syncs static plus SvelteKit cl
       'utf8',
     ),
   ).resolves.toBe('current');
-  await expect(readFile(path.join(vercelRoot, 'functions/stale.func/index.js'))).rejects.toThrow();
-});
-
-test('Vercel mode removes stale static output and syncs Vercel plus SvelteKit client assets', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sync-generated-assets-'));
-  directories.push(root);
-  const sourceDirectory = path.join(root, 'source');
-  const buildRoot = path.join(root, 'build');
-  const clientRoot = path.join(root, '.svelte-kit/output/client');
-  const vercelRoot = path.join(root, '.vercel/output');
-  await mkdir(sourceDirectory, { recursive: true });
-  await mkdir(path.join(buildRoot, 'old'), { recursive: true });
-  await mkdir(clientRoot, { recursive: true });
-  await mkdir(path.join(vercelRoot, 'static'), { recursive: true });
-  await writeFile(path.join(sourceDirectory, 'content-enhancements.js'), 'current');
-  await writeFile(path.join(buildRoot, 'old/index.html'), 'stale static output');
-  await writeFile(
-    path.join(sourceDirectory, '.build-metadata.json'),
-    `${JSON.stringify({
-      hash: 'hash',
-      files: { 'content-enhancements.js': digest('current') },
-    })}
-`,
+  await expect(readFile(path.join(buildRoot, 'index.html'), 'utf8')).resolves.toBe(
+    'prerendered page',
   );
-
-  await syncGeneratedAssets(
-    sourceDirectory,
-    [
-      {
-        adapter: 'static',
-        basePath: buildRoot,
-        targetPath: path.join(buildRoot, 'generated/content-enhancements'),
-      },
-      {
-        adapter: 'client',
-        basePath: clientRoot,
-        targetPath: path.join(clientRoot, 'generated/content-enhancements'),
-      },
-      {
-        adapter: 'vercel',
-        basePath: vercelRoot,
-        targetPath: path.join(vercelRoot, 'static/generated/content-enhancements'),
-      },
-    ],
-    'vercel',
-  );
-
-  await expect(readFile(path.join(buildRoot, 'old/index.html'))).rejects.toThrow();
-  await expect(
-    readFile(
-      path.join(vercelRoot, 'static/generated/content-enhancements/content-enhancements.js'),
-      'utf8',
-    ),
-  ).resolves.toBe('current');
-  await expect(
-    readFile(
-      path.join(clientRoot, 'generated/content-enhancements/content-enhancements.js'),
-      'utf8',
-    ),
-  ).resolves.toBe('current');
 });
 
 test('sync rejects path-like metadata filenames', async () => {
@@ -189,16 +121,15 @@ test('sync rejects path-like metadata filenames', async () => {
   ).rejects.toThrow('Invalid generated enhancement filename');
 });
 
-test('sync preserves inactive adapter output when the selected adapter output is missing', async () => {
+test('sync fails without touching the client output when the static output is missing', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'sync-generated-assets-'));
   directories.push(root);
   const sourceDirectory = path.join(root, 'source');
   const staticRoot = path.join(root, 'build');
-  const vercelRoot = path.join(root, '.vercel/output');
+  const clientRoot = path.join(root, '.svelte-kit/output/client');
   await mkdir(sourceDirectory, { recursive: true });
-  await mkdir(staticRoot, { recursive: true });
+  await mkdir(clientRoot, { recursive: true });
   await writeFile(path.join(sourceDirectory, 'content-enhancements.js'), 'current');
-  await writeFile(path.join(staticRoot, 'index.html'), 'previous static output');
   await writeFile(
     path.join(sourceDirectory, '.build-metadata.json'),
     `${JSON.stringify({
@@ -209,26 +140,20 @@ test('sync preserves inactive adapter output when the selected adapter output is
   );
 
   await expect(
-    syncGeneratedAssets(
-      sourceDirectory,
-      [
-        {
-          adapter: 'static',
-          basePath: staticRoot,
-          targetPath: path.join(staticRoot, 'generated/content-enhancements'),
-        },
-        {
-          adapter: 'vercel',
-          basePath: vercelRoot,
-          targetPath: path.join(vercelRoot, 'static/generated/content-enhancements'),
-        },
-      ],
-      'vercel',
-    ),
-  ).rejects.toThrow('Selected vercel adapter output is missing');
-  await expect(readFile(path.join(staticRoot, 'index.html'), 'utf8')).resolves.toBe(
-    'previous static output',
-  );
+    syncGeneratedAssets(sourceDirectory, [
+      {
+        adapter: 'static',
+        basePath: staticRoot,
+        targetPath: path.join(staticRoot, 'generated/content-enhancements'),
+      },
+      {
+        adapter: 'client',
+        basePath: clientRoot,
+        targetPath: path.join(clientRoot, 'generated/content-enhancements'),
+      },
+    ]),
+  ).rejects.toThrow('Static adapter output is missing');
+  await expect(readdir(clientRoot)).resolves.toEqual([]);
 });
 
 test('sync rejects invalid metadata digests before adapter outputs are touched', async () => {

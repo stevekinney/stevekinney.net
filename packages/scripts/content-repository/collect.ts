@@ -133,6 +133,12 @@ export const collectContentRepository = async (): Promise<ContentRepository> => 
   const publicationIndex = await buildPublicationIndex(sources, routes, validationIssues);
   const normalizedDocuments: Record<string, NormalizedMarkdown> = {};
   const dependencyHashes = new Map(sources.map((source) => [source.sourcePath, source.sourceHash]));
+  // A published attachment's URL carries its content hash, and unlike the file it is always
+  // here: image files are not in git. Hashing the URL keeps a page's hash the same on every
+  // machine, whether or not the file has been downloaded.
+  const attachmentUrls = new Map(
+    publicationIndex.attachments.map((attachment) => [attachment.sourcePath, attachment.url]),
+  );
   for (const source of sources) {
     const normalized = normalizeObsidianMarkdown(source.rawSource, {
       sourcePath: source.sourcePath,
@@ -146,7 +152,8 @@ export const collectContentRepository = async (): Promise<ContentRepository> => 
       if (dependencyHashes.has(dependency)) continue;
       dependencyHashes.set(
         dependency,
-        await hashDependency(path.resolve(repositoryRoot, dependency)),
+        attachmentUrls.get(dependency) ??
+          (await hashDependency(path.resolve(repositoryRoot, dependency))),
       );
     }
     source.sourceHash = hashContents(

@@ -8,13 +8,14 @@
   },
   "scripts": {
     "dev": "bun packages/scripts/run-with-content-history.ts turbo run dev --filter=@stevekinney/website",
-    "build": "bun packages/scripts/run-with-content-history.ts turbo run build --filter=@stevekinney/website && if [ -n \"$VERCEL\" ] && [ -d applications/website/.vercel/output ]; then mkdir -p .vercel/output && cp -R applications/website/.vercel/output/. .vercel/output/; fi",
+    "build": "bun packages/scripts/run-with-content-history.ts turbo run build --filter=@stevekinney/website",
     "build:report": "bunx build-report",
     "check-build-budget": "bun packages/scripts/build-report/check-build-budget.ts",
     "continuous-integration:build": "bun packages/scripts/run-with-content-history.ts turbo run build --filter=@stevekinney/website --summarize && bun run build:report",
     "continuous-integration:validate": "bun run content:validate && bun run content:images:check && bun run images:check && bun run lint && bun run check && bun run test:unit",
     "build:stats": "bun packages/scripts/run-with-content-history.ts turbo run build:stats --filter=@stevekinney/website",
     "preview": "bun packages/scripts/run-with-content-history.ts turbo run preview --filter=@stevekinney/website",
+    "deploy": "bun packages/scripts/run-with-content-history.ts turbo run deploy --filter=@stevekinney/website",
     "test": "bun packages/scripts/run-with-content-history.ts turbo run test --filter=@stevekinney/website && bun run test:og-metadata",
     "test:og-metadata": "bunx vitest run tests/og-metadata.test.ts",
     "sync": "bun packages/scripts/run-with-content-history.ts turbo run sync --filter=@stevekinney/website",
@@ -28,6 +29,8 @@
     "content:images:check": "bun packages/scripts/run-with-content-history.ts turbo run content:images:check --filter=@stevekinney/scripts",
     "images:sync": "bun packages/scripts/run-with-content-history.ts turbo run images:sync --filter=@stevekinney/scripts",
     "images:check": "bun packages/scripts/run-with-content-history.ts turbo run images:check --filter=@stevekinney/scripts",
+    "images:verify": "bun packages/scripts/verify-image-sources.ts",
+    "images:pull": "bun packages/scripts/pull-images.ts",
     "test:integration": "bun packages/scripts/run-with-content-history.ts turbo run test:integration --filter=@stevekinney/website",
     "test:integration:dev": "bun packages/scripts/run-with-content-history.ts turbo run test:integration:dev --filter=@stevekinney/website",
     "test:unit": "bun packages/scripts/run-with-content-history.ts turbo run test:unit --filter=@stevekinney/website --filter=@stevekinney/scripts",
@@ -38,7 +41,8 @@
     "content:check": "bun packages/scripts/check-content-metadata.ts",
     "content:fix": "bun packages/scripts/check-content-metadata.ts --fix",
     "playgrounds:build": "bun packages/scripts/run-with-content-history.ts turbo run playgrounds:build --filter=@stevekinney/scripts",
-    "content-enhancements:build": "bun packages/scripts/run-with-content-history.ts turbo run content-enhancements:build --filter=@stevekinney/scripts"
+    "content-enhancements:build": "bun packages/scripts/run-with-content-history.ts turbo run content-enhancements:build --filter=@stevekinney/scripts",
+    "open-graph:build": "bun packages/scripts/run-with-content-history.ts turbo run open-graph:build --filter=@stevekinney/scripts"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^5.3.1",
@@ -55,7 +59,6 @@
     "@storybook/sveltekit": "^10.6.0",
     "@storybook/test-runner": "^0.24.5",
     "@sveltejs/adapter-static": "^3.0.10",
-    "@sveltejs/adapter-vercel": "^6.3.4",
     "@sveltejs/kit": "^2.70.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@tailwindcss/container-queries": "^0.1.1",
@@ -111,6 +114,7 @@
     "vite": "^8.3.1",
     "vite-plugin-toml": "^0.9.0",
     "vitest": "^5.0.0",
+    "wrangler": "^4.170.0",
     "yaml": "^2.8.1"
   },
   "type": "module",
@@ -125,7 +129,6 @@
     "@lezer/highlight": "^1.2.5",
     "@lostgradient/skillset": "^0.1.1",
     "@lucide/svelte": "^1.61.0",
-    "@resvg/resvg-wasm": "^2.6.2",
     "acorn": "^8.19.0",
     "class-variance-authority": "^0.7.1",
     "hast-util-to-html": "^9.0.5",

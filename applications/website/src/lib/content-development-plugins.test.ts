@@ -64,6 +64,7 @@ type PluginOptions = {
   generatedEnhancementsDirectory: string;
   generatedPlaygroundsDirectory: string;
   playgroundManifestPath: string;
+  generatedOpenGraphDirectory: string;
 };
 
 const makePlugins = (options: PluginOptions): unknown[] =>
@@ -92,6 +93,7 @@ const makePlugins = (options: PluginOptions): unknown[] =>
     generatedEnhancementsUrlPrefix: '/generated/content-enhancements/',
     generatedPlaygroundsDirectory: options.generatedPlaygroundsDirectory,
     playgroundManifestPath: options.playgroundManifestPath,
+    generatedOpenGraphDirectory: options.generatedOpenGraphDirectory,
   }) as unknown[];
 
 const findPlugin = (name: string, options: PluginOptions): PluginWithServerHook => {
@@ -114,6 +116,7 @@ let temporaryDirectory: string;
 let generatedEnhancementsDirectory: string;
 let generatedPlaygroundsDirectory: string;
 let playgroundManifestPath: string;
+let generatedOpenGraphDirectory: string;
 
 describe('contentDevelopmentPlugins', () => {
   beforeEach(async () => {
@@ -122,7 +125,9 @@ describe('contentDevelopmentPlugins', () => {
     generatedPlaygroundsDirectory = path.join(temporaryDirectory, 'playgrounds');
     playgroundManifestPath = path.join(generatedPlaygroundsDirectory, 'manifest.json');
     await mkdir(generatedEnhancementsDirectory, { recursive: true });
+    generatedOpenGraphDirectory = path.join(temporaryDirectory, 'open-graph');
     await mkdir(generatedPlaygroundsDirectory, { recursive: true });
+    await mkdir(generatedOpenGraphDirectory, { recursive: true });
   });
 
   afterEach(async () => {
@@ -134,6 +139,81 @@ describe('contentDevelopmentPlugins', () => {
     generatedEnhancementsDirectory,
     generatedPlaygroundsDirectory,
     playgroundManifestPath,
+    generatedOpenGraphDirectory,
+  });
+
+  const writeOpenGraphCache = async (): Promise<void> => {
+    await writeFile(path.join(generatedOpenGraphDirectory, 'aaaaaaaaaaaaaaaa.jpg'), 'home');
+    await writeFile(path.join(generatedOpenGraphDirectory, 'bbbbbbbbbbbbbbbb.jpg'), 'projects');
+    await writeFile(
+      path.join(generatedOpenGraphDirectory, 'manifest.json'),
+      JSON.stringify({
+        renderDigest: 'digest',
+        extension: 'jpg',
+        routes: { '/': 'aaaaaaaaaaaaaaaa', '/projects': 'bbbbbbbbbbbbbbbb' },
+      }),
+    );
+  };
+
+  it('emits each Open Graph image at its page path', async () => {
+    await writeOpenGraphCache();
+    const emitted: Array<{ fileName: string; source: Uint8Array | string }> = [];
+
+    const plugin = findBuildPlugin('emit-generated-open-graph-images', pluginOptions());
+    await plugin.generateBundle.call({
+      emitFile: (asset: { fileName: string; source: Uint8Array | string }) => emitted.push(asset),
+    });
+
+    expect(
+      Object.fromEntries(emitted.map((asset) => [asset.fileName, asset.source.toString()])),
+    ).toEqual({ 'open-graph.jpg': 'home', 'projects/open-graph.jpg': 'projects' });
+  });
+
+  it('fails the build when a manifest route has no cached Open Graph image', async () => {
+    await writeOpenGraphCache();
+    await rm(path.join(generatedOpenGraphDirectory, 'bbbbbbbbbbbbbbbb.jpg'));
+
+    const plugin = findBuildPlugin('emit-generated-open-graph-images', pluginOptions());
+    await expect(plugin.generateBundle.call({ emitFile: () => undefined })).rejects.toThrow(
+      /ENOENT/,
+    );
+  });
+
+  it('serves Open Graph images by page path in development', async () => {
+    await writeOpenGraphCache();
+    const middlewares: Middleware[] = [];
+    findPlugin('serve-generated-open-graph-images', pluginOptions()).configureServer({
+      middlewares: { use: (middleware: Middleware) => middlewares.push(middleware) },
+    });
+    const middleware = middlewares[0];
+    if (!middleware) throw new Error('Expected plugin to register middleware.');
+
+    const request = async (
+      url: string,
+    ): Promise<{ body: string | null; type?: number | string }> => {
+      const headers = new Map<string, number | string>();
+      let body: string | null = null;
+      await middleware(
+        { url },
+        {
+          setHeader: (name, value) => headers.set(name, value),
+          end: (content) => {
+            body = content.toString('utf8');
+          },
+        },
+        () => {},
+      );
+      return { body, type: headers.get('Content-Type') };
+    };
+
+    expect(await request('/open-graph.jpg?v=1')).toEqual({ body: 'home', type: 'image/jpeg' });
+    expect(await request('/projects/open-graph.jpg')).toEqual({
+      body: 'projects',
+      type: 'image/jpeg',
+    });
+    // A page without an image, and the wrong extension, fall through to SvelteKit.
+    expect((await request('/writing/open-graph.jpg')).body).toBeNull();
+    expect((await request('/projects/open-graph.png')).body).toBeNull();
   });
 
   it('registers every selected content, enhancement, playground, and shared dependency path', () => {
@@ -404,8 +484,8 @@ describe('contentDevelopmentPlugins', () => {
     );
 
     expect(headers.get('Content-Type')).toBe('text/css; charset=utf-8');
-    expect(headers.has('Content-Security-Policy')).toBe(false);
-    expect(headers.has('X-Frame-Options')).toBe(false);
+    expect(headers.get('Content-Security-Policy')).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
+    expect(headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
     expect(headers.get('Cache-Control')).toBe('no-cache');
   });
 

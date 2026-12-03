@@ -15,7 +15,7 @@
   import Navigation from '$lib/components/navigation.svelte';
 
   import SocialLink from '$lib/components/social-link.svelte';
-  import VercelAnalytics from '$lib/components/vercel-analytics.svelte';
+  import CloudflareAnalytics from '$lib/components/cloudflare-analytics.svelte';
   import { onMount } from 'svelte';
   // Import styles
   import '../app.css';
@@ -75,11 +75,11 @@
 </svelte:head>
 
 <!--
-  Site-wide analytics. The component emits the first-party Vercel scripts into
+  Site-wide analytics. The component emits the Cloudflare Web Analytics beacon into
   `<svelte:head>`, so it prerenders correctly on `csr = false` content pages and
   still loads on hydrating routes — no per-route wiring needed.
 -->
-<VercelAnalytics />
+<CloudflareAnalytics />
 
 <!-- Skip navigation link for keyboard users -->
 <a

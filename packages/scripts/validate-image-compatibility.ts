@@ -8,6 +8,7 @@ import {
   discoverAllImages,
 } from '@stevekinney/utilities/image-discovery';
 import { normalizePath } from '@stevekinney/utilities/frontmatter';
+import { readImageManifest } from './image-sources.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(__dirname, '..', '..');
@@ -31,7 +32,16 @@ const { images: imageSources, missing } = await discoverAllImages(
   REPOSITORY_ROOT,
 );
 
+// Image files are not in git, so this checks the files that are here: the ones about to be
+// uploaded. A referenced file that is absent but in the manifest was checked when it was synced.
+const manifest = await readImageManifest(path.resolve(REPOSITORY_ROOT, 'image-manifest.json'));
+let notDownloaded = 0;
+
 for (const entry of missing) {
+  if (entry.repositoryRelativePath && manifest.images[entry.repositoryRelativePath]) {
+    notDownloaded++;
+    continue;
+  }
   issues.push({
     file: toRepositoryPath(entry.markdownFile),
     message: `Missing image '${entry.imageUrl}' (${toRepositoryPath(entry.resolvedPath)}).`,
@@ -89,5 +99,5 @@ if (issues.length > 0) {
 }
 
 console.log(
-  `Image compatibility validation passed: ${checkedCount} raster images checked, ${imageSources.size - checkedCount} passthrough/video skipped.`,
+  `Image compatibility validation passed: ${checkedCount} raster images checked, ${imageSources.size - checkedCount} passthrough/video skipped, ${notDownloaded} not downloaded.`,
 );

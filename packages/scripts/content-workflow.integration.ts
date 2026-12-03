@@ -46,25 +46,6 @@ process.exit(0);`,
   expect(output.errors).toEqual([]);
 });
 
-const withEnvironment = async <T>(
-  values: Record<string, string | undefined>,
-  callback: () => Promise<T>,
-): Promise<T> => {
-  const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
-  try {
-    for (const [key, value] of Object.entries(values)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    return await callback();
-  } finally {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
-};
-
 const createGitRepository = async (): Promise<string> => {
   const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-source-'));
   await runGit(root, ['init', '-q']);
@@ -119,45 +100,20 @@ describe('content workflow entrypoints', () => {
     ).toBe(23);
   });
 
-  test.serial('rejects a shallow checkout outside Vercel without fetching', async () => {
+  test.serial('rejects a shallow checkout without fetching', async () => {
     const source = await createGitRepository();
     const shallow = await mkdtemp(path.join(tmpdir(), 'content-workflow-shallow-'));
     try {
       await runGit(tmpdir(), ['clone', '--depth', '1', `file://${source}`, shallow]);
-      await withEnvironment({ VERCEL: undefined }, async () => {
-        await expect(runContentCommand(['sh', '-c', 'exit 0'], shallow)).rejects.toThrow(
-          /full history/i,
-        );
-      });
+      await expect(runContentCommand(['sh', '-c', 'exit 0'], shallow)).rejects.toThrow(
+        /full history/i,
+      );
       expect(await runGit(shallow, ['rev-parse', '--is-shallow-repository'])).toBe('true');
     } finally {
       await rm(source, { recursive: true, force: true });
       await rm(shallow, { recursive: true, force: true });
     }
   });
-
-  test.serial(
-    'unshallows on Vercel and passes the explicit fetched HEAD to the child',
-    async () => {
-      const source = await createGitRepository();
-      const shallow = await mkdtemp(path.join(tmpdir(), 'content-workflow-vercel-'));
-      try {
-        await runGit(tmpdir(), ['clone', '--depth', '1', `file://${source}`, shallow]);
-        const expectedRevision = await runGit(shallow, ['rev-parse', 'HEAD']);
-        await withEnvironment({ VERCEL: '1', EXPECTED_REVISION: expectedRevision }, async () => {
-          const exitCode = await runContentCommand(
-            ['sh', '-c', 'test "$CONTENT_GIT_REVISION" = "$EXPECTED_REVISION"'],
-            shallow,
-          );
-          expect(exitCode).toBe(0);
-        });
-        expect(await runGit(shallow, ['rev-parse', '--is-shallow-repository'])).toBe('false');
-      } finally {
-        await rm(source, { recursive: true, force: true });
-        await rm(shallow, { recursive: true, force: true });
-      }
-    },
-  );
 
   test.serial('includes CONTENT_GIT_REVISION in Turbo cache hashing', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-turbo-'));

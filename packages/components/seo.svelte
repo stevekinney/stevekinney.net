@@ -1,18 +1,19 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { dev } from '$app/environment';
-  import { env } from '$env/dynamic/public';
-  import { encodeParameters } from '$lib/encode-parameters';
   import { formatPageTitle } from '$lib/format-page-title';
   import { createLlmsAlternatePath } from '$lib/llms-path';
   import { author, language, title as siteTitle, url as siteUrl } from '$lib/metadata';
-  import { buildOpenGraphHash } from '$lib/og/hash';
   import { normalizeOpenGraphPath } from '$lib/og/paths';
+  import {
+    buildOpenGraphHash,
+    getOpenGraphImagePath,
+  } from '@stevekinney/utilities/open-graph-hash';
   import type { Snippet } from 'svelte';
   import { serializeJsonLd } from '$lib/structured-data';
 
   // Keep production social previews canonical while preserving local dev previews.
-  const baseUrl = env.PUBLIC_SITE_URL || (dev ? page.url.origin : siteUrl);
+  const baseUrl = dev ? page.url.origin : siteUrl;
 
   type SEOProps = {
     title: string;
@@ -20,28 +21,11 @@
     date?: Date | string;
     modified?: Date | string;
     children?: Snippet;
-    imageParams?: Record<string, string>;
     type?: 'website' | 'article';
     twitterCard?: 'summary' | 'summary_large_image';
     twitterCreator?: string;
-    accentColor?: string;
-    secondaryAccentColor?: string;
-    textColor?: string;
-    backgroundColor?: string;
-    hideFooter?: boolean;
     jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   };
-  type ImageConfig = Pick<
-    SEOProps,
-    | 'title'
-    | 'description'
-    | 'accentColor'
-    | 'secondaryAccentColor'
-    | 'textColor'
-    | 'backgroundColor'
-    | 'hideFooter'
-    | 'imageParams'
-  >;
 
   const {
     title,
@@ -49,15 +33,9 @@
     date,
     modified,
     children,
-    imageParams,
     type = 'website',
     twitterCard = 'summary_large_image',
     twitterCreator = '@stevekinney',
-    accentColor,
-    secondaryAccentColor,
-    textColor,
-    backgroundColor,
-    hideFooter,
     jsonLd,
   }: SEOProps = $props();
 
@@ -75,77 +53,18 @@
   // reading page.url.search is forbidden during prerendering (it crashes the prerender of csr=false pages).
   const currentUrl = $derived(`${baseUrl}${page.url.pathname}`);
 
-  const createPerRouteImage = (pathname: string, version: string): string => {
-    const path = pathname === '/' ? '/open-graph.jpg' : `${pathname}/open-graph.jpg`;
-    return `${baseUrl}${path}?v=${version}`;
-  };
+  // Vite injects the digest of the template, fonts, and renderer. Storybook
+  // builds without it, and has no images to point at either.
+  const renderDigest =
+    typeof __OPEN_GRAPH_RENDER_DIGEST__ === 'string' ? __OPEN_GRAPH_RENDER_DIGEST__ : 'development';
 
-  // Create image URL with all provided parameters.
-  const createImageUrl = ({
-    title,
-    description,
-    accentColor,
-    secondaryAccentColor,
-    textColor,
-    backgroundColor,
-    hideFooter,
-    imageParams,
-  }: ImageConfig): string => {
-    const params = {
-      title,
-      description,
-      ...(accentColor ? { accentColor } : {}),
-      ...(secondaryAccentColor ? { secondaryAccentColor } : {}),
-      ...(textColor ? { textColor } : {}),
-      ...(backgroundColor ? { backgroundColor } : {}),
-      ...(hideFooter !== undefined ? { hideFooter: String(hideFooter) } : {}),
-      ...(imageParams ?? {}),
-    };
-    const query = encodeParameters(params);
-    return `${baseUrl}/open-graph?${query}`;
-  };
-
-  const usesCustomImage = $derived(
-    Boolean(
-      imageParams ||
-      accentColor ||
-      secondaryAccentColor ||
-      textColor ||
-      backgroundColor ||
-      hideFooter !== undefined,
-    ),
-  );
-
-  const perRouteHash = $derived(
-    buildOpenGraphHash({
-      title,
-      description,
-      accentColor,
-      secondaryAccentColor,
-      textColor,
-      backgroundColor,
-      hideFooter,
-    }),
-  );
+  // The generator names each image file with this same hash of the same title
+  // and description, so the `?v=` value changes exactly when the image does.
+  const perRouteHash = $derived(buildOpenGraphHash(renderDigest, { title, description }));
 
   const normalizedPath = $derived(normalizeOpenGraphPath(page.url.pathname));
 
-  const perRouteImage = $derived(createPerRouteImage(normalizedPath, perRouteHash));
-
-  const queryImage = $derived(
-    createImageUrl({
-      title,
-      description,
-      accentColor,
-      secondaryAccentColor,
-      textColor,
-      backgroundColor,
-      hideFooter,
-      imageParams,
-    }),
-  );
-
-  const image = $derived(usesCustomImage ? queryImage : perRouteImage);
+  const image = $derived(`${baseUrl}${getOpenGraphImagePath(normalizedPath)}?v=${perRouteHash}`);
 
   const dateIso = $derived(date ? new Date(date).toISOString() : undefined);
   const modifiedIso = $derived(modified ? new Date(modified).toISOString() : undefined);
@@ -177,7 +96,7 @@
   <meta property="og:site_name" content={siteTitle} />
   <meta property="og:locale" content={language.replace('-', '_')} />
   <meta property="og:image" content={image} />
-  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content={formattedTitle} />

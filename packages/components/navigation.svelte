@@ -15,7 +15,6 @@
   <Link href="/courses">Courses</Link>
   <Link href="/projects">Projects</Link>
   <Link href="/experiments">Experiments</Link>
-  <Link href="/dashboard">Dashboard</Link>
   <Link
     href="https://cinder.website/"
     target="_blank"

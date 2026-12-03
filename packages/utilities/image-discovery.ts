@@ -18,10 +18,16 @@ export type SourceImage = {
   repositoryRelativePath: string;
 };
 
-type MissingImage = {
+export type MissingImage = {
   markdownFile: string;
   imageUrl: string;
   resolvedPath: string;
+  /**
+   * Repository-relative path of a file that is not on disk: the key its manifest entry would
+   * have. Image files are not in git, so a missing file with a manifest entry is published and
+   * simply not downloaded here. Absent when the reference leaves the repository.
+   */
+  repositoryRelativePath?: string;
 };
 
 type DiscoveryResult = {
@@ -33,7 +39,7 @@ const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.g
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
 export const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac']);
 export const PDF_EXTENSIONS = new Set(['.pdf']);
-const ALL_ASSET_EXTENSIONS = new Set([
+export const ALL_ASSET_EXTENSIONS = new Set([
   ...IMAGE_EXTENSIONS,
   ...VIDEO_EXTENSIONS,
   ...AUDIO_EXTENSIONS,
@@ -227,7 +233,14 @@ export const discoverAllImages = async (
       try {
         await access(resolvedPath);
       } catch {
-        missing.push({ markdownFile, imageUrl: normalized, resolvedPath });
+        const lexicalPath = normalizePath(path.relative(repositoryRoot, resolvedPath));
+        const insideRepository = !lexicalPath.startsWith('..') && !path.isAbsolute(lexicalPath);
+        missing.push({
+          markdownFile,
+          imageUrl: normalized,
+          resolvedPath,
+          ...(insideRepository ? { repositoryRelativePath: lexicalPath } : {}),
+        });
         continue;
       }
 

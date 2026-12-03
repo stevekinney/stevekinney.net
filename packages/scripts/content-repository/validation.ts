@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { toDateString } from '@stevekinney/utilities/frontmatter';
@@ -15,6 +15,7 @@ import { visit } from 'unist-util-visit';
 import {
   coursesRoot,
   projectsRoot,
+  repositoryRoot,
   resolveRepositoryPath,
   websiteRoutesRoot,
   websiteStaticRoot,
@@ -252,6 +253,24 @@ const validateRootLink = (
   }
 };
 
+let publishedImagePaths: Set<string> | undefined;
+
+/**
+ * Whether the image manifest describes the file at a path. Image files are not in git, so a
+ * published image is a valid link target whether or not its file has been downloaded here.
+ */
+const isPublishedImage = (absolutePath: string): boolean => {
+  if (!publishedImagePaths) {
+    const manifest = JSON.parse(
+      readFileSync(path.join(repositoryRoot, 'image-manifest.json'), 'utf8'),
+    ) as { images?: Record<string, unknown> };
+    publishedImagePaths = new Set(Object.keys(manifest.images ?? {}));
+  }
+  return publishedImagePaths.has(
+    path.relative(repositoryRoot, absolutePath).split(path.sep).join('/'),
+  );
+};
+
 const validateRelativeLink = (
   file: string,
   urlPath: string,
@@ -277,7 +296,7 @@ const validateRelativeLink = (
     return;
   }
 
-  if (!fileExists(resolvedPath)) {
+  if (!fileExists(resolvedPath) && !isPublishedImage(resolvedPath)) {
     issues.push({
       file,
       message: `Missing asset or file for link '${urlPath}'.`,

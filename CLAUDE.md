@@ -4,12 +4,17 @@
 
 - `bun dev` - Start dev server on port 4444
 - `bun build` - Build for production
+- `bun run preview` - Serve `applications/website/build` with `wrangler dev`, as Cloudflare will
+- `bun run deploy` - Build, then `wrangler deploy` the static assets (Worker `stevekinney-net`)
 - `bun lint` - Run ESLint and Prettier checks
 - `bun format` - Format code with Prettier
 - `bun test:unit` - Run Vitest tests
 - `bun test:unit -- [test file path]` - Run specific test
 - `bun storybook` - Run Storybook on port 6006
 - `bun run build:report` - Write `tmp/build-report/website-build-report.{json,md}` after a build
+- `bun images:sync` - Upload new content images to R2 through `wrangler` and rewrite `image-manifest.json`
+
+Set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` (the Cloudflare Web Analytics site token, which is public) when building to emit the analytics beacon on every page. Unset, the build emits no beacon. Turbo keys the website build on it.
 
 ### Turborepo remote cache
 
@@ -46,10 +51,54 @@ the downstream symptom of never having authenticated. A wrapped run prints
 `• Remote caching enabled` and no warnings. Unwrapped runs still work — they just
 fall back to the local `.turbo/cache`, so a cold build takes ~90s instead of restoring.
 
-Two stale credentials exist on this machine and are _not_ used for caching — ignore them
+The remote cache is the only thing still hosted by Vercel; the site itself deploys to
+Cloudflare. Two Vercel credentials left over from the old hosting are still on this
+machine, and nothing reads them — not Turbo, not the build, not the deploy. Ignore them
 when debugging cache behavior: an expired Vercel CLI token in
 `~/Library/Application Support/com.vercel.cli/auth.json`, and an expired `VERCEL_OIDC_TOKEN`
 in `.env.local`.
+
+## Deployment
+
+The site is fully static. `@sveltejs/adapter-static` is the only adapter, every route is
+prerendered into `applications/website/build`, and Cloudflare serves that directory as
+Workers static assets. No server code runs in production: no Worker script, no hooks, no
+runtime routes. Anything that needs a server is produced at build time or does not exist.
+
+- **`applications/website/wrangler.jsonc`** is an assets-only configuration for the Worker
+  `stevekinney-net`. Do not add `main`, bindings, or a Worker script to it.
+- **`bun run preview`** serves `build/` through `wrangler dev`, with the same asset rules as
+  production. **`bun run deploy`** builds, then runs `wrangler deploy` with the developer's
+  `wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when set.
+- **CI deploys pushes to `main`.** The `deploy` job in `.github/workflows/ci.yml` uploads the
+  artifact the build job produced, after the integration tests pass, and never runs for a
+  pull request. It skips with a notice when the `CLOUDFLARE_API_TOKEN` or
+  `CLOUDFLARE_ACCOUNT_ID` secret is missing.
+- **`build/_headers` is generated.** `response-headers-build` writes it at the end of the build
+  from the one policy in `packages/utilities/response-headers.ts`. Never hand-write a
+  `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`.
+- **Analytics** is the Cloudflare Web Analytics beacon. It is prerendered into every page only
+  when `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` is set at build time (see `.env.example`); CI reads
+  it from a repository variable of the same name.
+
+## Images
+
+Content images, videos, audio and PDFs are not in git: `.gitignore` excludes them under
+`courses/`, `writing/` and `projects/`, and a fresh clone builds from `image-manifest.json`
+alone. `bun images:pull` downloads the files to their manifest paths (no credential needed);
+run it in a new checkout or worktree before editing images or moving Markdown. The pre-commit
+hook runs the sync when a referenced file on disk is new or changed. `bun images:sync` uploads each image's
+source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
+`image-manifest.json`. Every image URL path is a bucket key: a source is
+`images/<hash>/source.<ext>` and a resized copy is `variants/<source key>/w960-q85.avif`. The
+image host Worker in `applications/image-host` renders a resized copy the first time its key is
+asked for and stores it there; it renders only the widths in `VARIANT_WIDTHS`
+(`packages/utilities/image-variants.ts`). The sync asks for every copy before a page links to it,
+and pages load them from the bucket's own domain, `images.stevekinney.com` (`IMAGE_HOST`), where
+no Worker runs.
+The manifest stores no URLs — only a hash, dimensions, AVIF widths, and an LQIP. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the
+image origin is written down, and the helpers beside it derive every published URL. See
+`.claude/rules/r2-images.md`.
 
 ## Code Style
 
@@ -79,13 +128,14 @@ The generated-content pipeline is the seam that makes prerendering deterministic
 
 1. **Collect** (`packages/scripts/content-repository/`): walk `writing/` and `courses/`, parse frontmatter, build routes, and surface validation issues.
 2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, `.generated/tailwind-playground-source.html`, and a bundled `.generated/content-enhancements/` tree. The enhancement bundle is skipped when a hash of `packages/content-enhancements/src/**/*.ts` matches the sidecar `.build-hash` — so Turbo's cache restore keeps working and repeated invocations are no-ops.
-3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production the `sync-generated-browser-assets.ts` script copies the bundle into each adapter output.
-4. **Render** at request time: server-only routes call `renderWritingDocument` / `renderCourseDocument` / `renderLessonDocument` in `applications/website/src/lib/server/content-documents.ts`, which renders the mdsvex-compiled Svelte module to HTML. The route wraps the HTML in a single `<div data-content-document>` — never nest this element, the browser-side enhancer walks every match independently.
+   **Open Graph images** (`packages/scripts/open-graph-build.ts`) are a separate step after content build: one JPEG per page in `.generated/open-graph/<hash>.jpg` plus a route-to-hash `manifest.json`. The hash covers the page's title and description and a render digest of the template source, the font bytes, the encoder settings, and the satori/sharp versions, so an image is rendered only when its file is missing and nothing is bumped by hand. `<SEO>` rebuilds the same hash from its own props for the `?v=` value — a page and the generator must therefore agree on the title and description (`open-graph/routes.ts`). Vite emits each image at `<page path>/open-graph.jpg` with the client bundle.
+3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production the `sync-generated-browser-assets.ts` script copies the bundle into the static adapter output.
+4. **Render** while prerendering: server-only routes call `renderWritingDocument` / `renderCourseDocument` / `renderLessonDocument` in `applications/website/src/lib/server/content-documents.ts`, which renders the mdsvex-compiled Svelte module to HTML. The route wraps the HTML in a single `<div data-content-document>` — never nest this element, the browser-side enhancer walks every match independently.
 5. **Enhance** in the browser: `content-enhancements.ts` lazy-loads the matching enhancers, runs them once per content document, and tracks their `destroy` callbacks for cleanup on `pagehide`.
 
 ## Architecture
 
-- SvelteKit with file-based routing
+- SvelteKit with file-based routing, prerendered by `adapter-static` and served by Cloudflare as static assets
 - MDSvex for markdown content (layouts live in `src/lib/markdown/`)
 - TypeScript for type safety (see `.claude/rules/typescript.md`)
 - Vitest (website) and `bun:test` (scripts) for unit testing

@@ -5,7 +5,12 @@ import { describe, expect, test } from 'bun:test';
 
 const turboPath = path.resolve(import.meta.dirname, '../../turbo.json');
 
-type TurboTask = { inputs?: string[]; outputs?: string[]; dependsOn?: string[] };
+type TurboTask = {
+  inputs?: string[];
+  outputs?: string[];
+  dependsOn?: string[];
+  cache?: boolean;
+};
 
 const readTurboTasks = async (): Promise<Record<string, TurboTask>> => {
   const configuration = JSON.parse(await readFile(turboPath, 'utf8')) as {
@@ -20,7 +25,6 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/website#build']?.outputs).toEqual([
       'build/**',
       '.svelte-kit/output/**',
-      '.vercel/output/**',
     ]);
   });
 
@@ -77,26 +81,20 @@ describe('turbo generated asset graph', () => {
         'plugins/**/*.ts',
         'tests/**/*.ts',
         'svelte.config.ts',
-        '../../vercel.json',
         '../../packages/utilities/**/*.ts',
         '../../packages/markdown/src/**/*.ts',
       ]),
     );
   });
 
-  test('tracks every published attachment extension in cacheable image checks', async () => {
+  test('never caches the image checks, whose result depends on which image files are here', async () => {
+    // Image files are not in git, so two checkouts of one commit can hold different files.
     const tasks = await readTurboTasks();
-    const attachmentInputs = ['writing', 'courses', 'projects'].map(
-      (directory) =>
-        `../../${directory}/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}`,
-    );
-
     for (const taskName of [
       '@stevekinney/scripts#content:images:check',
       '@stevekinney/scripts#images:check',
     ]) {
-      const inputs = tasks[taskName]?.inputs ?? [];
-      expect(inputs).toEqual(expect.arrayContaining(attachmentInputs));
+      expect(tasks[taskName]?.cache).toBe(false);
     }
   });
 
@@ -109,6 +107,34 @@ describe('turbo generated asset graph', () => {
         '@stevekinney/scripts#playgrounds:build',
         '@stevekinney/scripts#content-enhancements:build',
       ]),
+    );
+  });
+
+  test('renders Open Graph images before the build and tracks everything that affects them', async () => {
+    const tasks = await readTurboTasks();
+    const openGraphTask = tasks['@stevekinney/scripts#open-graph:build'];
+
+    expect(openGraphTask?.dependsOn).toEqual(['@stevekinney/scripts#content:build']);
+    expect(openGraphTask?.outputs).toEqual(['../../applications/website/.generated/open-graph/**']);
+    expect(openGraphTask?.inputs).toEqual(
+      expect.arrayContaining([
+        '../../bun.lock',
+        'open-graph-build.ts',
+        'open-graph/**/*.ts',
+        '../utilities/open-graph-hash.ts',
+        '../../applications/website/static/fonts/**',
+        '../../applications/website/src/lib/metadata.ts',
+        '../../applications/website/src/lib/index-pages.ts',
+        '../../applications/website/src/lib/pagination.ts',
+        '../../applications/website/src/routes/experiments/*/experiment.ts',
+      ]),
+    );
+    for (const taskName of ['@stevekinney/website#build', '@stevekinney/website#dev']) {
+      expect(tasks[taskName]?.dependsOn).toContain('@stevekinney/scripts#open-graph:build');
+    }
+    // `vite.config.ts` computes the render digest from these to build `?v=` values.
+    expect(tasks['@stevekinney/website#build']?.inputs).toEqual(
+      expect.arrayContaining(['static/**', '../../packages/scripts/open-graph/**/*.ts']),
     );
   });
 

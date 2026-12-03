@@ -1,9 +1,8 @@
 #!/usr/bin/env bun
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { put, list, del } from '@vercel/blob';
 import sharp from 'sharp';
 import {
   AUDIO_EXTENSIONS,
@@ -11,20 +10,43 @@ import {
   discoverAllImages,
   type SourceImage,
 } from '@stevekinney/utilities/image-discovery';
-import type { ImageManifest, ImageManifestEntry } from '@stevekinney/utilities/image-manifest';
+import {
+  PUBLISHED_WIDTH,
+  SELF_PORTRAIT,
+  createEmptyImageManifest,
+  linkedVariantKeys,
+  normalizeImageManifest,
+  parseImageManifest,
+  sourceObjectKey,
+  type ImageManifest,
+  type ImageManifestEntry,
+} from '@stevekinney/utilities/image-manifest';
 import { writeFormattedJson } from '@stevekinney/utilities/write-formatted-json';
+import { mapWithConcurrency } from './image-sources.ts';
+import {
+  ImageStorageError,
+  assertImageStorageAccess,
+  ensureImageVariant,
+  imageObjectExists,
+  putImageObject,
+} from './image-storage.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(__dirname, '..', '..');
 const MANIFEST_PATH = path.resolve(REPOSITORY_ROOT, 'image-manifest.json');
 
 const MARKDOWN_PATTERNS = ['writing/**/*.md', 'courses/**/*.md', 'projects/**/*.md'];
-const TARGET_WIDTHS = [480, 1024, 1600];
-const MAIN_WIDTH = 1600;
-const CONCURRENCY = 10;
+// Widths the site offers as AVIF. Each must be in VARIANT_WIDTHS (image-variants.ts): the image
+// host refuses any other width, and `avifSourceSet` throws for one.
+const TARGET_WIDTHS = [480, 960, PUBLISHED_WIDTH];
+// Nothing wider is ever served, so a wider source is scaled down on disk before it is stored.
+const MAXIMUM_SOURCE_WIDTH = 5120;
+// Every upload is a wrangler process, so this stays well below the sharp-only limit it replaced.
+const CONCURRENCY = 4;
+// Each new variant is an image transformation on the host; a few at a time is enough.
+const VARIANT_CONCURRENCY = 4;
 
 const RASTERIZABLE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg']);
-const PASSTHROUGH_IMAGE_EXTENSIONS = new Set(['.svg', '.gif', '.webp', '.avif']);
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
 
 const VIDEO_MIME_TYPES: Record<string, string> = {
@@ -40,6 +62,15 @@ const ATTACHMENT_MIME_TYPES: Record<string, string> = {
   '.flac': 'audio/flac',
   '.pdf': 'application/pdf',
 };
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+};
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -47,19 +78,11 @@ const ATTACHMENT_MIME_TYPES: Record<string, string> = {
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const pruneBlobs = args.includes('--prune-blobs');
-
-// ---------------------------------------------------------------------------
-// Token check
-// ---------------------------------------------------------------------------
-
-if (!dryRun && !process.env.BLOB_READ_WRITE_TOKEN) {
-  console.error(
-    'BLOB_READ_WRITE_TOKEN is not set. Set it in your environment or .env file.\n' +
-      'You can create a blob store at https://vercel.com/dashboard/stores and generate a token there.',
-  );
-  process.exit(1);
-}
+// Unchanged images are skipped without a request, so sources uploaded before the source object
+// existed need one deliberate pass that checks every entry.
+const backfillSources = args.includes('--backfill-sources');
+// Variants are rendered for new and changed images only; this renders every entry's.
+const backfillVariants = args.includes('--backfill-variants');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -70,59 +93,30 @@ const computeHash = (bytes: Buffer): string =>
 
 const getExtension = (filePath: string): string => path.extname(filePath).toLowerCase();
 
-/** Run an async function with a concurrency limiter. */
-const mapWithConcurrency = async <T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> => {
-  const results: R[] = [];
-  let index = 0;
+/** Checked once, and only when there is something to write: an unchanged repository needs no login. */
+let storageAccess: Promise<void> | undefined;
+const requireStorageAccess = (): Promise<void> => (storageAccess ??= assertImageStorageAccess());
 
-  const next = async (): Promise<void> => {
-    while (index < items.length) {
-      const currentIndex = index++;
-      results[currentIndex] = await fn(items[currentIndex]);
-    }
-  };
+/**
+ * Upload an object unless the public host already serves it. Keys are content-addressed, so an
+ * existing object is the same object. Returns the number of uploads (made, or needed in a dry run).
+ */
+const ensureObject = async (
+  objectKey: string,
+  contentType: string,
+  body: () => Buffer | Promise<Buffer>,
+): Promise<number> => {
+  if (await imageObjectExists(objectKey)) return 0;
 
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => next()));
-  return results;
-};
-
-/** List all blobs under a prefix. Handles pagination. */
-const listAllBlobs = async (prefix: string): Promise<Set<string>> => {
-  const paths = new Set<string>();
-  let cursor: string | undefined;
-  let hasMore = true;
-
-  while (hasMore) {
-    const response = await list({ prefix, cursor, limit: 1000 });
-    for (const blob of response.blobs) {
-      paths.add(blob.pathname);
-    }
-    cursor = response.cursor;
-    hasMore = response.hasMore;
-  }
-
-  return paths;
-};
-
-/** Upload bytes to blob storage. Re-puts even if the blob exists to retrieve the canonical URL. */
-const upload = async (pathname: string, bytes: Buffer, contentType: string): Promise<string> => {
   if (dryRun) {
-    console.log(`  [dry-run] Would upload: ${pathname}`);
-    return `https://dry-run/${pathname}`;
+    console.log(`  [dry-run] Would upload: ${objectKey}`);
+    return 1;
   }
 
-  const blob = await put(pathname, bytes, {
-    access: 'public',
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType,
-  });
-
-  return blob.url;
+  await requireStorageAccess();
+  await putImageObject(objectKey, await body(), contentType);
+  console.log(`  Uploaded: ${objectKey}`);
+  return 1;
 };
 
 // ---------------------------------------------------------------------------
@@ -130,12 +124,22 @@ const upload = async (pathname: string, bytes: Buffer, contentType: string): Pro
 // ---------------------------------------------------------------------------
 
 const loadExistingManifest = async (): Promise<ImageManifest> => {
+  let raw: string;
   try {
-    const raw = await readFile(MANIFEST_PATH, 'utf8');
-    return JSON.parse(raw) as ImageManifest;
-  } catch {
-    return { version: 1, images: {} };
+    raw = await readFile(MANIFEST_PATH, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return createEmptyImageManifest();
+    throw error;
   }
+
+  // Treating an unreadable manifest as empty would re-upload every image, so refuse instead.
+  const manifest = parseImageManifest(JSON.parse(raw));
+  if (!manifest) {
+    throw new ImageStorageError(
+      'image-manifest.json is not a valid manifest in the current format. Restore it from git before syncing.',
+    );
+  }
+  return manifest;
 };
 
 // ---------------------------------------------------------------------------
@@ -149,239 +153,103 @@ type ProcessResult = {
   skipped: boolean;
 };
 
+const readDimensions = async (filePath: string): Promise<{ width: number; height: number }> => {
+  const meta = await sharp(filePath).metadata();
+  return { width: meta.width ?? 0, height: meta.height ?? 0 };
+};
+
+/**
+ * The file's bytes, scaled down on disk first when it is wider than anything the site serves. The
+ * stored source then stays identical to the local file, which `images:verify` relies on.
+ */
+const readSource = async (source: SourceImage, extension: string): Promise<Buffer> => {
+  const bytes = await readFile(source.resolvedPath);
+  if (!RASTERIZABLE_EXTENSIONS.has(extension)) return bytes;
+
+  const { width } = await sharp(bytes).metadata();
+  if (!width || width <= MAXIMUM_SOURCE_WIDTH) return bytes;
+
+  if (dryRun) {
+    console.log(
+      `  [dry-run] Would scale ${source.repositoryRelativePath} from ${width}px to ${MAXIMUM_SOURCE_WIDTH}px wide.`,
+    );
+    return bytes;
+  }
+  const scaled = await sharp(bytes).resize({ width: MAXIMUM_SOURCE_WIDTH }).toBuffer();
+  await writeFile(source.resolvedPath, scaled);
+  console.log(
+    `  Scaled ${source.repositoryRelativePath} from ${width}px to ${MAXIMUM_SOURCE_WIDTH}px wide.`,
+  );
+  return scaled;
+};
+
 const processImage = async (
   source: SourceImage,
   existingManifest: ImageManifest,
-  existingBlobs: Set<string>,
 ): Promise<ProcessResult> => {
   const key = source.repositoryRelativePath;
-  const bytes = await readFile(source.resolvedPath);
-  const hash = computeHash(bytes);
   const extension = getExtension(source.resolvedPath);
+  const bytes = await readSource(source, extension);
+  const hash = computeHash(bytes);
+
+  const videoMimeType = VIDEO_EXTENSIONS.has(extension) ? VIDEO_MIME_TYPES[extension] : undefined;
+  const contentType =
+    videoMimeType ??
+    ATTACHMENT_MIME_TYPES[extension] ??
+    IMAGE_MIME_TYPES[extension] ??
+    'application/octet-stream';
+  // The source is the only object uploaded: the image host renders every other size from it.
+  const ensureSource = (): Promise<number> =>
+    ensureObject(sourceObjectKey(key, hash), contentType, () => bytes);
 
   // Check if manifest entry exists with matching hash
   const existingEntry = existingManifest.images[key];
   if (existingEntry && existingEntry.hash === hash) {
-    return { key, entry: existingEntry, uploaded: 0, skipped: true };
+    const uploaded = backfillSources ? await ensureSource() : 0;
+    return { key, entry: existingEntry, uploaded, skipped: true };
   }
 
-  let uploaded = 0;
+  const uploaded = await ensureSource();
 
-  // --- Video ---
-  if (VIDEO_EXTENSIONS.has(extension)) {
-    const pathname = `images/${hash}/original${extension}`;
-    const mimeType = VIDEO_MIME_TYPES[extension] ?? 'application/octet-stream';
-    const url = await upload(pathname, bytes, mimeType);
-    if (!existingBlobs.has(pathname)) uploaded++;
-
-    return {
-      key,
-      entry: {
-        hash,
-        width: 0,
-        height: 0,
-        original: url,
-        avif: [],
-        lqip: null,
-        videoMimeType: mimeType,
-      },
-      uploaded,
-      skipped: false,
-    };
-  }
-
-  // --- Audio / PDF (passthrough) ---
-  if (AUDIO_EXTENSIONS.has(extension) || PDF_EXTENSIONS.has(extension)) {
-    const pathname = `images/${hash}/original${extension}`;
-    const contentType = ATTACHMENT_MIME_TYPES[extension] ?? 'application/octet-stream';
-    const url = await upload(pathname, bytes, contentType);
-    if (!existingBlobs.has(pathname)) uploaded++;
-
-    return {
-      key,
-      entry: {
-        hash,
-        width: 0,
-        height: 0,
-        original: url,
-        avif: [],
-        lqip: null,
-        videoMimeType: null,
-      },
-      uploaded,
-      skipped: false,
-    };
-  }
-
-  // --- SVG ---
-  if (extension === '.svg') {
-    const pathname = `images/${hash}/original.svg`;
-    const url = await upload(pathname, bytes, 'image/svg+xml');
-    if (!existingBlobs.has(pathname)) uploaded++;
-
-    // SVG metadata can fail — use 0,0 as fallback
-    let width = 0;
-    let height = 0;
-    try {
-      const meta = await sharp(source.resolvedPath).metadata();
-      width = meta.width ?? 0;
-      height = meta.height ?? 0;
-    } catch {
-      // SVGs may not have intrinsic dimensions
-    }
-
-    return {
-      key,
-      entry: { hash, width, height, original: url, avif: [], lqip: null, videoMimeType: null },
-      uploaded,
-      skipped: false,
-    };
-  }
-
-  // --- GIF / WebP / AVIF (passthrough — upload original, read metadata, no AVIF variants) ---
-  if (PASSTHROUGH_IMAGE_EXTENSIONS.has(extension)) {
-    const mimeMap: Record<string, string> = {
-      '.gif': 'image/gif',
-      '.webp': 'image/webp',
-      '.avif': 'image/avif',
-    };
-    const contentType = mimeMap[extension] ?? 'application/octet-stream';
-    const pathname = `images/${hash}/original${extension}`;
-    const url = await upload(pathname, bytes, contentType);
-    if (!existingBlobs.has(pathname)) uploaded++;
-
-    const meta = await sharp(source.resolvedPath).metadata();
-
-    return {
-      key,
-      entry: {
-        hash,
-        width: meta.width ?? 0,
-        height: meta.height ?? 0,
-        original: url,
-        avif: [],
-        lqip: null,
-        videoMimeType: null,
-      },
-      uploaded,
-      skipped: false,
-    };
-  }
-
-  // --- Rasterizable (PNG, JPG, JPEG) ---
+  // --- Rasterizable (PNG, JPG, JPEG): the site offers resized AVIF copies and an LQIP ---
   if (RASTERIZABLE_EXTENSIONS.has(extension)) {
-    const meta = await sharp(source.resolvedPath).metadata();
-    const sourceWidth = meta.width ?? MAIN_WIDTH;
+    const meta = await sharp(bytes).metadata();
+    const sourceWidth = meta.width ?? PUBLISHED_WIDTH;
     const sourceHeight = meta.height ?? 0;
 
-    // Upload resized original
-    const originalPathname = `images/${hash}/original${extension}`;
-    const mimeMap: Record<string, string> = {
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-    };
-    const originalContentType = mimeMap[extension] ?? 'image/png';
+    const avif = TARGET_WIDTHS.filter((targetWidth) => targetWidth <= sourceWidth);
 
-    const resizedOriginal = await sharp(source.resolvedPath)
-      .resize({ width: MAIN_WIDTH, withoutEnlargement: true })
-      .toBuffer();
-
-    const originalUrl = await upload(originalPathname, resizedOriginal, originalContentType);
-    if (!existingBlobs.has(originalPathname)) uploaded++;
-
-    // Generate and upload AVIF variants
-    const avifVariants: { width: number; url: string }[] = [];
-    for (const targetWidth of TARGET_WIDTHS) {
-      if (targetWidth > sourceWidth) continue;
-
-      const avifPathname = `images/${hash}/avif-${targetWidth}w.avif`;
-
-      if (existingBlobs.has(avifPathname)) {
-        // Already uploaded — we still need the URL though. Since we can't get it from the
-        // list API easily and re-uploading with addRandomSuffix: false is idempotent,
-        // just re-put to get the URL.
-        if (dryRun) {
-          avifVariants.push({ width: targetWidth, url: `https://dry-run/${avifPathname}` });
-        } else {
-          const avifBuffer = await sharp(source.resolvedPath)
-            .resize({ width: targetWidth, withoutEnlargement: true })
-            .avif({ quality: 60 })
-            .toBuffer();
-          const blob = await put(avifPathname, avifBuffer, {
-            access: 'public',
-            addRandomSuffix: false,
-            allowOverwrite: true,
-            contentType: 'image/avif',
-          });
-          avifVariants.push({ width: targetWidth, url: blob.url });
-        }
-      } else {
-        const avifBuffer = await sharp(source.resolvedPath)
-          .resize({ width: targetWidth, withoutEnlargement: true })
-          .avif({ quality: 60 })
-          .toBuffer();
-
-        if (dryRun) {
-          console.log(`  [dry-run] Would upload: ${avifPathname}`);
-          avifVariants.push({ width: targetWidth, url: `https://dry-run/${avifPathname}` });
-        } else {
-          const blob = await put(avifPathname, avifBuffer, {
-            access: 'public',
-            addRandomSuffix: false,
-            allowOverwrite: true,
-            contentType: 'image/avif',
-          });
-          avifVariants.push({ width: targetWidth, url: blob.url });
-        }
-        uploaded++;
-      }
-    }
-
-    // Generate LQIP
-    const lqipBuffer = await sharp(source.resolvedPath)
+    const lqipBuffer = await sharp(bytes)
       .resize({ width: 24, withoutEnlargement: true })
       .webp({ quality: 30 })
       .blur(10)
       .toBuffer();
     const lqip = `data:image/webp;base64,${lqipBuffer.toString('base64')}`;
 
-    // Compute effective dimensions (after resize to MAIN_WIDTH)
-    const effectiveWidth = Math.min(sourceWidth, MAIN_WIDTH);
-    const aspectRatio = sourceHeight / sourceWidth;
-    const effectiveHeight = Math.round(effectiveWidth * aspectRatio);
+    // Dimensions of the widest published copy
+    const width = Math.min(sourceWidth, PUBLISHED_WIDTH);
+    const height = Math.round(width * (sourceHeight / sourceWidth));
 
-    return {
-      key,
-      entry: {
-        hash,
-        width: effectiveWidth,
-        height: effectiveHeight,
-        original: originalUrl,
-        avif: avifVariants,
-        lqip,
-        videoMimeType: null,
-      },
-      uploaded,
-      skipped: false,
-    };
+    return { key, entry: { hash, width, height, avif, lqip }, uploaded, skipped: false };
   }
 
-  // Fallback: upload original as-is
-  const pathname = `images/${hash}/original${extension}`;
-  const url = await upload(pathname, bytes, 'application/octet-stream');
-  if (!existingBlobs.has(pathname)) uploaded++;
+  // --- Everything else is served as stored ---
+  let dimensions = { width: 0, height: 0 };
+  if (extension === '.svg') {
+    // SVGs may not have intrinsic dimensions — use 0,0 as fallback
+    dimensions = await readDimensions(source.resolvedPath).catch(() => dimensions);
+  } else if (extension in IMAGE_MIME_TYPES) {
+    dimensions = await readDimensions(source.resolvedPath);
+  }
 
+  const isAttachment = AUDIO_EXTENSIONS.has(extension) || PDF_EXTENSIONS.has(extension);
   return {
     key,
     entry: {
       hash,
-      width: 0,
-      height: 0,
-      original: url,
+      ...(isAttachment ? { width: 0, height: 0 } : dimensions),
       avif: [],
-      lqip: null,
-      videoMimeType: null,
+      ...(videoMimeType ? { videoMimeType } : {}),
     },
     uploaded,
     skipped: false,
@@ -392,98 +260,137 @@ const processImage = async (
 // Main
 // ---------------------------------------------------------------------------
 
-console.log('Discovering image references...');
-const { images: allImages } = await discoverAllImages(MARKDOWN_PATTERNS, REPOSITORY_ROOT);
-console.log(`Found ${allImages.size} unique image references.`);
-
-console.log('Loading existing manifest...');
-const existingManifest = await loadExistingManifest();
-const existingCount = Object.keys(existingManifest.images).length;
-console.log(`Existing manifest has ${existingCount} entries.`);
-
-console.log('Listing existing blobs...');
-const existingBlobs = await listAllBlobs('images/');
-console.log(`Found ${existingBlobs.size} existing blobs.`);
-
-console.log('Processing images...');
-const sources = [...allImages.values()];
-const results = await mapWithConcurrency(sources, CONCURRENCY, (source) =>
-  processImage(source, existingManifest, existingBlobs),
-);
-
-// Build new manifest
-const newManifest: ImageManifest = { version: 1, images: {} };
-let totalUploaded = 0;
-let totalSkipped = 0;
-let totalProcessed = 0;
-
-for (const result of results) {
-  newManifest.images[result.key] = result.entry;
-  totalUploaded += result.uploaded;
-  if (result.skipped) totalSkipped++;
-  else totalProcessed++;
-}
-
-// Collect orphaned blob URLs: removed keys + changed hashes
-const referencedKeys = new Set(allImages.keys());
-const orphanedEntries: ImageManifestEntry[] = [];
-const staleKeys: string[] = [];
-
-for (const [key, oldEntry] of Object.entries(existingManifest.images)) {
-  if (!referencedKeys.has(key)) {
-    staleKeys.push(key);
-    orphanedEntries.push(oldEntry);
-  } else {
-    const newEntry = newManifest.images[key];
-    if (newEntry && newEntry.hash !== oldEntry.hash) {
-      orphanedEntries.push(oldEntry);
-    }
-  }
-}
-
-if (staleKeys.length > 0) {
-  console.log(`\nPruning ${staleKeys.length} stale manifest entries:`);
-  for (const key of staleKeys) {
-    console.log(`  - ${key}`);
-  }
-}
-
-if (orphanedEntries.length > 0 && pruneBlobs) {
-  if (!dryRun) {
-    console.log(`Deleting ${orphanedEntries.length} orphaned blob set(s)...`);
-    for (const entry of orphanedEntries) {
-      const urlsToDelete = [entry.original, ...entry.avif.map((v) => v.url)].filter(Boolean);
-
-      for (const url of urlsToDelete) {
-        try {
-          await del(url);
-          console.log(`  Deleted: ${url}`);
-        } catch (error) {
-          console.warn(`  Failed to delete ${url}: ${error}`);
-        }
-      }
-    }
-  } else {
-    console.log(`[dry-run] Would delete ${orphanedEntries.length} orphaned blob set(s).`);
-  }
-}
-
-// Write manifest
-if (dryRun) {
-  console.log(
-    '\n[dry-run] Would write manifest with',
-    Object.keys(newManifest.images).length,
-    'entries.',
+const main = async (): Promise<void> => {
+  console.log('Discovering image references...');
+  const { images: allImages, missing } = await discoverAllImages(
+    MARKDOWN_PATTERNS,
+    REPOSITORY_ROOT,
   );
-} else {
-  await writeFormattedJson(MANIFEST_PATH, newManifest);
-  console.log(`\nWrote manifest with ${Object.keys(newManifest.images).length} entries.`);
-}
+  console.log(`Found ${allImages.size} referenced images on disk.`);
 
-// Summary
-console.log('\n--- Summary ---');
-console.log(`  Processed: ${totalProcessed}`);
-console.log(`  Uploaded:  ${totalUploaded} blobs`);
-console.log(`  Skipped:   ${totalSkipped} (unchanged)`);
-console.log(`  Pruned:    ${staleKeys.length} stale entries`);
-if (dryRun) console.log('  (dry run — no changes made)');
+  console.log('Loading existing manifest...');
+  const existingManifest = await loadExistingManifest();
+  const existingCount = Object.keys(existingManifest.images).length;
+  console.log(`Existing manifest has ${existingCount} entries.`);
+
+  console.log('Processing images...');
+  const sources = [...allImages.values()];
+  const results = await mapWithConcurrency(sources, CONCURRENCY, (source) =>
+    processImage(source, existingManifest),
+  );
+
+  // Build new manifest
+  const newManifest = createEmptyImageManifest();
+
+  // Image files are not in git, so a referenced image can be absent here and still published.
+  // Its entry is kept as it is: only a Markdown reference going away removes an entry.
+  const unknownReferences: string[] = [];
+  let keptWithoutFile = 0;
+  for (const reference of missing) {
+    const key = reference.repositoryRelativePath;
+    const existingEntry = key ? existingManifest.images[key] : undefined;
+    if (key && existingEntry) {
+      newManifest.images[key] = existingEntry;
+      keptWithoutFile++;
+    } else {
+      unknownReferences.push(
+        `${reference.imageUrl} (referenced from ${path.relative(REPOSITORY_ROOT, reference.markdownFile)})`,
+      );
+    }
+  }
+  let totalUploaded = 0;
+  let totalSkipped = 0;
+  let totalProcessed = 0;
+
+  for (const result of results) {
+    newManifest.images[result.key] = result.entry;
+    totalUploaded += result.uploaded;
+    if (result.skipped) totalSkipped++;
+    else totalProcessed++;
+  }
+
+  // Entries whose image no Markdown file references any more. Their objects stay in the bucket:
+  // a source is the only copy of its file, so nothing here ever deletes one.
+  const staleKeys = Object.keys(existingManifest.images).filter(
+    (key) => !(key in newManifest.images),
+  );
+
+  if (staleKeys.length > 0) {
+    console.log(`\nDropping ${staleKeys.length} stale manifest entries:`);
+    for (const key of staleKeys) {
+      console.log(`  - ${key}`);
+    }
+  }
+
+  // Every published URL is a bucket key, and the bucket's own domain serves a key only when the
+  // object exists. So each variant a page will link to is rendered now, before the manifest that
+  // makes pages link to it is written.
+  const variantKeys = backfillVariants
+    ? [
+        ...linkedVariantKeys(SELF_PORTRAIT.sourcePath, SELF_PORTRAIT, SELF_PORTRAIT.fallbackWidth),
+        ...Object.entries(newManifest.images).flatMap(([key, entry]) =>
+          linkedVariantKeys(key, entry),
+        ),
+      ]
+    : results
+        .filter((result) => !result.skipped)
+        .flatMap((result) => linkedVariantKeys(result.key, result.entry));
+  const unrendered: string[] = [];
+  if (variantKeys.length > 0 && !dryRun) {
+    console.log(`\nRendering ${variantKeys.length} image variant(s) through the image host...`);
+    await mapWithConcurrency(variantKeys, VARIANT_CONCURRENCY, async (variantKey) => {
+      if (!(await ensureImageVariant(variantKey))) unrendered.push(variantKey);
+    });
+  }
+  if (unrendered.length > 0) {
+    console.error(
+      `\n${unrendered.length} image variant(s) could not be rendered, so the manifest was not written:`,
+    );
+    for (const variantKey of unrendered.sort()) console.error(`  - ${variantKey}`);
+    console.error(
+      '\nThe image host could not transform these (the monthly Images allowance may be spent). Run `bun images:sync` again later.',
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  // Write manifest
+  if (dryRun) {
+    console.log(
+      '\n[dry-run] Would write manifest with',
+      Object.keys(newManifest.images).length,
+      'entries.',
+    );
+  } else {
+    await writeFormattedJson(MANIFEST_PATH, normalizeImageManifest(newManifest));
+    console.log(`\nWrote manifest with ${Object.keys(newManifest.images).length} entries.`);
+  }
+
+  // Summary
+  console.log('\n--- Summary ---');
+  console.log(`  Processed: ${totalProcessed}`);
+  console.log(`  Uploaded:  ${totalUploaded} objects`);
+  console.log(
+    `  Variants:  ${dryRun ? `${variantKeys.length} to render` : `${variantKeys.length} rendered or already stored`}`,
+  );
+  console.log(`  Skipped:   ${totalSkipped} (unchanged)`);
+  console.log(`  Kept:      ${keptWithoutFile} (published, file not on disk)`);
+  console.log(`  Pruned:    ${staleKeys.length} stale entries`);
+  if (dryRun) console.log('  (dry run — no changes made)');
+
+  if (unknownReferences.length > 0) {
+    console.error(
+      `\n${unknownReferences.length} referenced image(s) are neither on disk nor in the manifest:`,
+    );
+    for (const reference of unknownReferences) console.error(`  - ${reference}`);
+    process.exitCode = 1;
+  }
+};
+
+try {
+  await main();
+} catch (error) {
+  if (!(error instanceof ImageStorageError)) throw error;
+  console.error(error.message);
+  process.exit(1);
+}

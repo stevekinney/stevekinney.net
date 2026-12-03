@@ -8,7 +8,6 @@ import {
   websiteBuildRoot,
   websiteRoot,
   websiteSvelteKitClientRoot,
-  websiteVercelStaticRoot,
 } from '../content-paths.ts';
 
 import { findEagerClientFiles, readClientManifest } from './client-chunks.ts';
@@ -49,7 +48,7 @@ const directoryContainsMatchingFile = async (
   return files.some(matcher);
 };
 
-/** Select the first adapter output directory that contains at least one matching file. */
+/** Select the first output directory that contains at least one matching file. */
 export const findFirstDirectoryWithMatchingFile = async (
   directoryPaths: readonly string[],
   matcher: (filePath: string) => boolean,
@@ -127,7 +126,7 @@ const createLazyClientFileMatcher = async (): Promise<(filePath: string) => bool
 };
 
 const resolveWebsiteHtmlOutputRoot = async (): Promise<string | null> =>
-  findFirstDirectoryWithMatchingFile([websiteBuildRoot, websiteVercelStaticRoot], htmlFileMatcher);
+  findFirstDirectoryWithMatchingFile([websiteBuildRoot], htmlFileMatcher);
 
 export type WebsiteOutputInspection = {
   htmlOutputRoot: string | null;

@@ -13,12 +13,16 @@
         "../utilities/package.json",
         "../utilities/content-types.ts",
         "../utilities/frontmatter.ts",
+        "../utilities/image-manifest.ts",
         "../utilities/write-formatted-json.ts",
         "../utilities/tailwind-playground.ts",
         "../../applications/website/static/**",
         "../../writing/**",
+        "!../../writing/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../../courses/**",
+        "!../../courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../../projects/**",
+        "!../../projects/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../markdown/package.json",
         "../markdown/src/**/*.ts",
         "../../image-manifest.json",
@@ -51,6 +55,7 @@
         "../utilities/package.json",
         "../utilities/content-types.ts",
         "../utilities/frontmatter.ts",
+        "../utilities/image-manifest.ts",
         "../utilities/tailwind-playground-metadata.ts",
         "../utilities/tailwind-playground-types.ts",
         "../utilities/write-formatted-json.ts",
@@ -59,8 +64,11 @@
         "../../applications/website/static/**",
         "../../applications/website/src/routes/experiments/**/+page.svelte",
         "../../writing/**",
+        "!../../writing/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../../courses/**",
+        "!../../courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../../projects/**",
+        "!../../projects/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../markdown/package.json",
         "../markdown/src/**/*.ts",
         "../../image-manifest.json",
@@ -71,27 +79,14 @@
       "cache": false
     },
     "@stevekinney/scripts#content:images:check": {
-      "inputs": [
-        "run-with-sharp-runtime.ts",
-        "validate-image-compatibility.ts",
-        "../../image-manifest.json",
-        "../../writing/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../courses/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../projects/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}"
-      ]
+      "cache": false
     },
     "@stevekinney/scripts#images:check": {
-      "inputs": [
-        "check-image-manifest.ts",
-        "../../image-manifest.json",
-        "../../writing/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../courses/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../projects/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}"
-      ]
+      "cache": false
     },
     "@stevekinney/scripts#images:sync": {
       "cache": false,
-      "env": ["BLOB_READ_WRITE_TOKEN"]
+      "passThroughEnv": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]
     },
     "@stevekinney/scripts#test:unit": {
       "dependsOn": ["@stevekinney/scripts#content:build"],
@@ -125,6 +120,14 @@
         "content-enhancements-build.ts",
         "content-enhancement-build-hash.ts",
         "sync-generated-browser-assets.ts",
+        "response-headers-build.ts",
+        "image-storage.ts",
+        "image-sources.ts",
+        "../../applications/image-host/src/**/*.ts",
+        "open-graph-build.ts",
+        "open-graph/**/*.ts",
+        "../../applications/website/src/lib/{metadata,index-pages,pagination}.ts",
+        "../../applications/website/src/routes/experiments/*/experiment.ts",
         "../utilities/**/*.ts",
         "content-metadata.ts",
         "check-content-metadata.ts",
@@ -139,9 +142,9 @@
       "dependsOn": [
         "@stevekinney/website#sync",
         "@stevekinney/scripts#content:build",
-        "@stevekinney/scripts#content:images:check",
         "@stevekinney/scripts#playgrounds:build",
-        "@stevekinney/scripts#content-enhancements:build"
+        "@stevekinney/scripts#content-enhancements:build",
+        "@stevekinney/scripts#open-graph:build"
       ],
       "inputs": [
         "package.json",
@@ -155,16 +158,15 @@
         "../../packages/markdown/src/**/*.ts",
         "../../packages/utilities/**/*.ts",
         "../../packages/scripts/*.ts",
+        "../../packages/scripts/open-graph/**/*.ts",
         "../../image-manifest.json",
         "!build/**",
         "!.svelte-kit/**",
         "!test-results/**",
-        "!playwright-report/**",
-        "!.vercel/**",
-        "../../vercel.json"
+        "!playwright-report/**"
       ],
-      "env": ["VERCEL", "VERCEL_ENV"],
-      "outputs": ["build/**", ".svelte-kit/output/**", ".vercel/output/**"]
+      "env": ["PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN"],
+      "outputs": ["build/**", ".svelte-kit/output/**"]
     },
     "@stevekinney/website#build:stats": {
       "dependsOn": ["@stevekinney/website#build"],
@@ -174,11 +176,17 @@
       "dependsOn": ["@stevekinney/website#build"],
       "cache": false
     },
+    "@stevekinney/website#deploy": {
+      "dependsOn": ["@stevekinney/website#build"],
+      "cache": false,
+      "passThroughEnv": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]
+    },
     "@stevekinney/website#dev": {
       "dependsOn": [
         "@stevekinney/scripts#content:build",
         "@stevekinney/scripts#playgrounds:build",
-        "@stevekinney/scripts#content-enhancements:build"
+        "@stevekinney/scripts#content-enhancements:build",
+        "@stevekinney/scripts#open-graph:build"
       ],
       "cache": false,
       "persistent": true
@@ -237,7 +245,6 @@
       ],
       "inputs": [
         "src/**",
-        "../../vercel.json",
         "svelte.config.ts",
         "tests/**/*.ts",
         "plugins/**/*.ts",
@@ -245,7 +252,9 @@
         "vite.config.*",
         "tsconfig.json",
         "../../packages/utilities/**/*.ts",
-        "../../packages/markdown/src/**/*.ts"
+        "../../packages/markdown/src/**/*.ts",
+        "../../packages/scripts/open-graph/**/*.ts",
+        "static/fonts/**"
       ]
     },
     "@stevekinney/website#test:storybook": {
@@ -299,6 +308,29 @@
         "../utilities/package.json"
       ],
       "outputs": ["../../applications/website/.generated/content-enhancements/**"]
+    },
+    "@stevekinney/scripts#open-graph:build": {
+      "dependsOn": ["@stevekinney/scripts#content:build"],
+      "inputs": [
+        "package.json",
+        "../../bun.lock",
+        "../../.node-version",
+        "open-graph-build.ts",
+        "open-graph/**/*.ts",
+        "!open-graph/**/*.test.ts",
+        "build-artifacts.ts",
+        "content-paths.ts",
+        "run-with-sharp-runtime.ts",
+        "../utilities/package.json",
+        "../utilities/open-graph-hash.ts",
+        "../utilities/content-types.ts",
+        "../../applications/website/static/fonts/**",
+        "../../applications/website/src/lib/metadata.ts",
+        "../../applications/website/src/lib/index-pages.ts",
+        "../../applications/website/src/lib/pagination.ts",
+        "../../applications/website/src/routes/experiments/*/experiment.ts"
+      ],
+      "outputs": ["../../applications/website/.generated/open-graph/**"]
     },
     "@stevekinney/scripts#content:check": {
       "cache": false

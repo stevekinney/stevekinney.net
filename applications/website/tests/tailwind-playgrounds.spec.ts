@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import {
+  PLAYGROUND_CACHE_CONTROL,
   PLAYGROUND_CONTENT_SECURITY_POLICY,
   PLAYGROUND_URL_PREFIX,
 } from '@stevekinney/utilities/tailwind-playground-policy';
@@ -62,9 +63,22 @@ const iframeSelector = (entry: PlaygroundManifestEntry): string => `iframe[src="
 const playgroundFrame = (page: Page, entry: PlaygroundManifestEntry) =>
   page.frameLocator(iframeSelector(entry));
 
+/**
+ * Resolves once the example's stylesheet has been applied. Playground files revalidate instead of
+ * being reused from cache, so each iframe waits on the network for its stylesheet and the markup
+ * is in the document, unstyled, before it arrives.
+ */
 const openPlaygroundFrame = async (page: Page, entry: PlaygroundManifestEntry) => {
   await page.locator(iframeSelector(entry)).scrollIntoViewIfNeeded();
-  return playgroundFrame(page, entry);
+  const frame = playgroundFrame(page, entry);
+  await expect
+    .poll(() =>
+      frame
+        .locator('link[rel="stylesheet"]')
+        .evaluate((link: HTMLLinkElement) => link.sheet !== null),
+    )
+    .toBe(true);
+  return frame;
 };
 
 const normalizedColor = async (page: Page, value: string): Promise<string> =>
@@ -89,6 +103,23 @@ const measurePlayground = async (
       nextTop: nextElement?.getBoundingClientRect().top ?? null,
     };
   });
+};
+
+/**
+ * Resolves once every stylesheet the page links has been applied. `domcontentloaded` does not
+ * wait for stylesheets when nothing after them needs their result, and nothing is painted until
+ * they arrive, so layout read before this point is the browser's default styling (an iframe's
+ * `height` attribute plus a 2px inset border in a content box) rather than anything a reader sees.
+ */
+const waitForStylesheets = async (page: Page): Promise<void> => {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
+        return links.length > 0 && links.every((link) => link.sheet !== null);
+      }),
+    )
+    .toBe(true);
 };
 
 test.describe('static Tailwind playground iframes', () => {
@@ -143,6 +174,29 @@ test.describe('static Tailwind playground iframes', () => {
     );
     expect(documentResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
     expect(documentResponse.headers()['x-content-type-options']).toBe('nosniff');
+    expect(documentResponse.headers()['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    expect(stylesheetResponse.headers()['content-security-policy']).toBe(
+      PLAYGROUND_CONTENT_SECURITY_POLICY,
+    );
+    expect(stylesheetResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
+    expect(stylesheetResponse.headers()['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+  });
+
+  // The host dresses a 404 in the headers of the path it was asked for, and its 404 page is the
+  // whole application: a missing playground file must stay sandboxed and must not be kept.
+  test('serves a missing playground file with the playground policy and no long lifetime', async ({
+    request,
+  }) => {
+    for (const name of ['missing.css', 'missing.html', 'manifest.json']) {
+      const response = await request.get(`${PLAYGROUND_URL_PREFIX}${name}`);
+
+      expect(response.status()).toBe(404);
+      expect(response.headers()['content-security-policy']).toBe(
+        PLAYGROUND_CONTENT_SECURITY_POLICY,
+      );
+      expect(response.headers()['x-frame-options']).toBe('SAMEORIGIN');
+      expect(response.headers()['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    }
   });
 
   test('opens the standalone iframe document from the parent link', async ({ page }) => {
@@ -207,6 +261,7 @@ test.describe('static Tailwind playground native behavior without JavaScript', (
 
     await page.goto(courseRoute(entry.sourcePath), { waitUntil: 'domcontentloaded' });
     await expect(page.locator(iframeSelector(entry))).toBeVisible();
+    await waitForStylesheets(page);
 
     const before = await measurePlayground(page, entry);
     expect(Math.round(before.iframeHeight)).toBe(entry.height);
@@ -315,19 +370,23 @@ test.describe('static Tailwind playground style isolation', () => {
 
     await page.goto(courseRoute(entry.sourcePath));
     const frame = await openPlaygroundFrame(page, entry);
-    const columnMetrics = await frame
-      .getByText('Column width controlled by a CSS variable')
-      .locator('..')
-      .evaluate((element) => {
-        const styles = getComputedStyle(element);
-        return {
-          columnWidth: styles.columnWidth,
-          columnGap: styles.columnGap,
-        };
-      });
+    // The text exists as soon as the frame's markup is parsed, which can be
+    // before its linked stylesheet has loaded, so retry until the styles apply.
+    await expect(async () => {
+      const columnMetrics = await frame
+        .getByText('Column width controlled by a CSS variable')
+        .locator('..')
+        .evaluate((element) => {
+          const styles = getComputedStyle(element);
+          return {
+            columnWidth: styles.columnWidth,
+            columnGap: styles.columnGap,
+          };
+        });
 
-    expect(columnMetrics.columnWidth).toMatch(/^(320px|20rem)$/);
-    expect(columnMetrics.columnGap).not.toBe('normal');
+      expect(columnMetrics.columnWidth).toMatch(/^(320px|20rem)$/);
+      expect(columnMetrics.columnGap).not.toBe('normal');
+    }).toPass({ timeout: 5_000 });
   });
 
   test('keeps default-light examples independent from the site dark preference', async ({

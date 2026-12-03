@@ -33,48 +33,48 @@ afterEach(async () => {
 });
 
 describe('build report output discovery', () => {
-  test('skips an existing adapter output directory when it does not contain html files', async () => {
+  test('skips an existing output directory when it does not contain html files', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
     const staticBuildRoot = path.join(temporaryDirectory, 'build');
-    const vercelStaticRoot = path.join(temporaryDirectory, '.vercel', 'output', 'static');
+    const fallbackRoot = path.join(temporaryDirectory, 'fallback');
 
     await writeTextFile(path.join(staticBuildRoot, 'assets', 'styles.css'), 'body {}');
-    await writeTextFile(path.join(vercelStaticRoot, 'index.html'), '<html></html>');
+    await writeTextFile(path.join(fallbackRoot, 'index.html'), '<html></html>');
 
     expect(
-      await findFirstDirectoryWithMatchingFile([staticBuildRoot, vercelStaticRoot], (filePath) =>
+      await findFirstDirectoryWithMatchingFile([staticBuildRoot, fallbackRoot], (filePath) =>
         filePath.endsWith('.html'),
       ),
-    ).toBe(vercelStaticRoot);
+    ).toBe(fallbackRoot);
   });
 
-  test('returns null when no adapter output directory contains a matching file', async () => {
+  test('returns null when no output directory contains a matching file', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
     const staticBuildRoot = path.join(temporaryDirectory, 'build');
-    const vercelStaticRoot = path.join(temporaryDirectory, '.vercel', 'output', 'static');
+    const fallbackRoot = path.join(temporaryDirectory, 'fallback');
 
     await writeTextFile(path.join(staticBuildRoot, 'assets', 'styles.css'), 'body {}');
-    await writeTextFile(path.join(vercelStaticRoot, 'assets', 'bundle.js'), 'console.log(1);');
+    await writeTextFile(path.join(fallbackRoot, 'assets', 'bundle.js'), 'console.log(1);');
 
     expect(
-      await findFirstDirectoryWithMatchingFile([staticBuildRoot, vercelStaticRoot], (filePath) =>
+      await findFirstDirectoryWithMatchingFile([staticBuildRoot, fallbackRoot], (filePath) =>
         filePath.endsWith('.html'),
       ),
     ).toBeNull();
   });
 
-  test('falls back to the Vercel static output when the static adapter output is absent', async () => {
+  test('falls back to a later output directory when an earlier one is absent', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
     const staticBuildRoot = path.join(temporaryDirectory, 'build');
-    const vercelStaticRoot = path.join(temporaryDirectory, '.vercel', 'output', 'static');
+    const fallbackRoot = path.join(temporaryDirectory, 'fallback');
 
-    await writeTextFile(path.join(vercelStaticRoot, 'index.html'), '<html></html>');
+    await writeTextFile(path.join(fallbackRoot, 'index.html'), '<html></html>');
 
     expect(
-      await findFirstDirectoryWithMatchingFile([staticBuildRoot, vercelStaticRoot], (filePath) =>
+      await findFirstDirectoryWithMatchingFile([staticBuildRoot, fallbackRoot], (filePath) =>
         filePath.endsWith('.html'),
       ),
-    ).toBe(vercelStaticRoot);
+    ).toBe(fallbackRoot);
   });
 
   test('returns zero instead of throwing when a build output directory is missing', async () => {
@@ -85,9 +85,9 @@ describe('build report output discovery', () => {
     ).toBe(0);
   });
 
-  test('counts html files recursively inside an existing adapter output directory', async () => {
+  test('counts html files recursively inside an existing output directory', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
-    const outputRoot = path.join(temporaryDirectory, '.vercel', 'output', 'static');
+    const outputRoot = path.join(temporaryDirectory, 'build');
 
     await writeTextFile(path.join(outputRoot, 'index.html'), '<html></html>');
     await writeTextFile(path.join(outputRoot, 'courses', 'testing.html'), '<html></html>');
