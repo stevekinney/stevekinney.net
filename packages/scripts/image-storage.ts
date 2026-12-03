@@ -112,28 +112,57 @@ export const deleteImageObject = async (
   }
 };
 
-type Fetcher = (url: string, init: { method: 'HEAD' }) => Promise<{ status: number }>;
+type HeadFetcher = (url: string, init: { method: 'HEAD' }) => Promise<{ status: number }>;
+
+export type ObjectFetcher = (
+  url: string,
+) => Promise<{ status: number; arrayBuffer: () => Promise<ArrayBuffer> }>;
 
 const RATE_LIMIT_ATTEMPTS = 6;
 
 /**
- * Whether the public host already serves an object. The host rate-limits bursts with 429, so
- * those are retried; any other unexpected status is an error rather than a guess.
+ * Sends a request to the public host until it answers with something other than 429. The host
+ * rate-limits bursts, so those are retried; the caller decides what every other status means.
+ */
+const withRateLimitRetry = async <T extends { status: number }>(
+  send: () => Promise<T>,
+  retryDelayMilliseconds: number,
+): Promise<T> => {
+  for (let attempt = 1; ; attempt++) {
+    const response = await send();
+    if (response.status !== 429 || attempt >= RATE_LIMIT_ATTEMPTS) return response;
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMilliseconds));
+  }
+};
+
+/**
+ * Whether the public host already serves an object. Any status other than 200 or 404 is an error
+ * rather than a guess.
  */
 export const imageObjectExists = async (
   objectKey: string,
-  fetcher: Fetcher = fetch,
+  fetcher: HeadFetcher = fetch,
   retryDelayMilliseconds = 5000,
 ): Promise<boolean> => {
   const url = imageObjectUrl(objectKey);
-  for (let attempt = 1; ; attempt++) {
-    const { status } = await fetcher(url, { method: 'HEAD' });
-    if (status === 200) return true;
-    if (status === 404) return false;
-    if (status === 429 && attempt < RATE_LIMIT_ATTEMPTS) {
-      await new Promise((resolve) => setTimeout(resolve, retryDelayMilliseconds));
-      continue;
-    }
-    throw new ImageStorageError(`Unexpected status ${status} from HEAD ${url}.`);
-  }
+  const { status } = await withRateLimitRetry(
+    () => fetcher(url, { method: 'HEAD' }),
+    retryDelayMilliseconds,
+  );
+  if (status === 200) return true;
+  if (status === 404) return false;
+  throw new ImageStorageError(`Unexpected status ${status} from HEAD ${url}.`);
+};
+
+/** The bytes the public host serves for an object, or null when it has no such object. */
+export const fetchImageObject = async (
+  objectKey: string,
+  fetcher: ObjectFetcher = fetch,
+  retryDelayMilliseconds = 5000,
+): Promise<Buffer | null> => {
+  const url = imageObjectUrl(objectKey);
+  const response = await withRateLimitRetry(() => fetcher(url), retryDelayMilliseconds);
+  if (response.status === 200) return Buffer.from(await response.arrayBuffer());
+  if (response.status === 404) return null;
+  throw new ImageStorageError(`Unexpected status ${response.status} from GET ${url}.`);
 };

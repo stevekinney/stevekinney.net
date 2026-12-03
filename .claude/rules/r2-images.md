@@ -21,6 +21,7 @@ Images are processed once by `bun images:sync`, uploaded to the R2 bucket `steve
 - **`discoverAllImages()` returns `{ images, missing }`** — callers must handle both. Never silently drop missing file references; downstream validation depends on seeing them.
 - **Object keys are content-addressed.** An object the public host already serves is the same object, so the sync checks existence with a `HEAD` request and uploads only what is missing. The host rate-limits bursts with 429; those are retried, and any other unexpected status is an error rather than a guess.
 - **The hash in the manifest is truncated** (first 16 hex chars of SHA-256), not the full digest. The object key scheme is `images/{hash}/original.{ext}` and `images/{hash}/avif-{width}w.avif`.
+- **`images/{hash}/source.{ext}` is the untouched source file.** For PNG and JPEG the `original` is a resized re-encode, so the source object is the only one holding the bytes the hash was computed from. `imageObjectKeys` leaves it out on purpose, so `--prune` never deletes a source. `bun images:verify` downloads and hashes every source; `bun images:pull [path...]` restores source files to their manifest paths and never overwrites an existing file.
 
 ## Dev middleware (`serveContentAssets`)
 
@@ -30,6 +31,7 @@ Images are processed once by `bun images:sync`, uploaded to the R2 bucket `steve
 
 - Uploads and deletes shell out to `wrangler` (`packages/scripts/image-storage.ts`), which uses the developer's `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when set (loaded from `.env` / `.env.local` via `--env-file-if-exists`). Access is checked only when there is something to write, so an unchanged repository and `--dry-run` need no login; without access the script stops with instructions.
 - Supports `--dry-run` and `--prune` flags.
+- Every new or changed image also uploads its source object. Unchanged images are skipped without a request, so `--backfill-sources` exists to check and upload the source of every entry in one pass.
 - Raster images (PNG/JPG) get resized to 1600px max, AVIF variants at 480/1024/1600, and a 24px WebP LQIP.
 - SVG/GIF/WebP/AVIF are passthrough (upload original only).
 - Videos are uploaded as-is with MIME type recorded.

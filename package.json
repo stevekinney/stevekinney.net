@@ -29,6 +29,8 @@
     "content:images:check": "bun packages/scripts/run-with-content-history.ts turbo run content:images:check --filter=@stevekinney/scripts",
     "images:sync": "bun packages/scripts/run-with-content-history.ts turbo run images:sync --filter=@stevekinney/scripts",
     "images:check": "bun packages/scripts/run-with-content-history.ts turbo run images:check --filter=@stevekinney/scripts",
+    "images:verify": "bun packages/scripts/verify-image-sources.ts",
+    "images:pull": "bun packages/scripts/pull-images.ts",
     "test:integration": "bun packages/scripts/run-with-content-history.ts turbo run test:integration --filter=@stevekinney/website",
     "test:integration:dev": "bun packages/scripts/run-with-content-history.ts turbo run test:integration:dev --filter=@stevekinney/website",
     "test:unit": "bun packages/scripts/run-with-content-history.ts turbo run test:unit --filter=@stevekinney/website --filter=@stevekinney/scripts",

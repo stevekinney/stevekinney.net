@@ -33,7 +33,7 @@ const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.g
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
 export const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac']);
 export const PDF_EXTENSIONS = new Set(['.pdf']);
-const ALL_ASSET_EXTENSIONS = new Set([
+export const ALL_ASSET_EXTENSIONS = new Set([
   ...IMAGE_EXTENSIONS,
   ...VIDEO_EXTENSIONS,
   ...AUDIO_EXTENSIONS,

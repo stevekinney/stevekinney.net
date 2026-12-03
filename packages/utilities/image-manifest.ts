@@ -50,11 +50,23 @@ const extensionOf = (sourcePath: string): string => {
 export const originalObjectKey = (sourcePath: string, hash: string): string =>
   `images/${hash}/original${extensionOf(sourcePath)}`;
 
+/**
+ * Bucket key of the untouched source file. The published original of a PNG or JPEG is a resized
+ * re-encode, so this is the only object that holds the bytes the hash was computed from. The
+ * source files are not in git; `bun images:pull` restores them from these objects.
+ */
+export const sourceObjectKey = (sourcePath: string, hash: string): string =>
+  `images/${hash}/source${extensionOf(sourcePath)}`;
+
 /** Bucket key of one AVIF variant. */
 export const avifObjectKey = (hash: string, width: number): string =>
   `images/${hash}/avif-${width}w.avif`;
 
-/** Every bucket key an entry owns: its original, then its AVIF variants. */
+/**
+ * Every published bucket key an entry owns: its original, then its AVIF variants. The source
+ * object is left out on purpose: these keys are what `--prune` deletes, and the source is the
+ * only copy of the file.
+ */
 export const imageObjectKeys = (
   sourcePath: string,
   entry: Pick<ImageManifestEntry, 'hash' | 'avif'>,
@@ -71,6 +83,12 @@ export const originalImageUrl = (
   sourcePath: string,
   entry: Pick<ImageManifestEntry, 'hash'>,
 ): string => imageObjectUrl(originalObjectKey(sourcePath, entry.hash));
+
+/** Public URL of an entry's untouched source file. `sourcePath` is the entry's manifest key. */
+export const sourceImageUrl = (
+  sourcePath: string,
+  entry: Pick<ImageManifestEntry, 'hash'>,
+): string => imageObjectUrl(sourceObjectKey(sourcePath, entry.hash));
 
 /** Public URL of one of an entry's AVIF variants. */
 export const avifImageUrl = (entry: Pick<ImageManifestEntry, 'hash'>, width: number): string =>

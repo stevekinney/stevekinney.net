@@ -17,10 +17,12 @@ import {
   normalizeImageManifest,
   originalObjectKey,
   parseImageManifest,
+  sourceObjectKey,
   type ImageManifest,
   type ImageManifestEntry,
 } from '@stevekinney/utilities/image-manifest';
 import { writeFormattedJson } from '@stevekinney/utilities/write-formatted-json';
+import { mapWithConcurrency } from './image-sources.ts';
 import {
   IMAGE_BUCKET,
   ImageStorageError,
@@ -73,6 +75,9 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const prune = args.includes('--prune') || args.includes('--prune-blobs');
+// Unchanged images are skipped without a request, so sources uploaded before the source object
+// existed need one deliberate pass that checks every entry.
+const backfillSources = args.includes('--backfill-sources');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -82,26 +87,6 @@ const computeHash = (bytes: Buffer): string =>
   createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 
 const getExtension = (filePath: string): string => path.extname(filePath).toLowerCase();
-
-/** Run an async function with a concurrency limiter. */
-const mapWithConcurrency = async <T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> => {
-  const results: R[] = [];
-  let index = 0;
-
-  const next = async (): Promise<void> => {
-    while (index < items.length) {
-      const currentIndex = index++;
-      results[currentIndex] = await fn(items[currentIndex]);
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => next()));
-  return results;
-};
 
 /** Checked once, and only when there is something to write: an unchanged repository needs no login. */
 let storageAccess: Promise<void> | undefined;
@@ -177,13 +162,25 @@ const processImage = async (
   const hash = computeHash(bytes);
   const extension = getExtension(source.resolvedPath);
 
+  const videoMimeType = VIDEO_EXTENSIONS.has(extension) ? VIDEO_MIME_TYPES[extension] : undefined;
+  const contentType =
+    videoMimeType ??
+    ATTACHMENT_MIME_TYPES[extension] ??
+    IMAGE_MIME_TYPES[extension] ??
+    'application/octet-stream';
+  // The untouched file. Nothing else in the bucket holds the bytes the hash was computed from.
+  const ensureSource = (): Promise<number> =>
+    ensureObject(sourceObjectKey(key, hash), contentType, () => bytes);
+
   // Check if manifest entry exists with matching hash
   const existingEntry = existingManifest.images[key];
   if (existingEntry && existingEntry.hash === hash) {
-    return { key, entry: existingEntry, uploaded: 0, skipped: true };
+    const uploaded = backfillSources ? await ensureSource() : 0;
+    return { key, entry: existingEntry, uploaded, skipped: true };
   }
 
   const originalKey = originalObjectKey(key, hash);
+  const sourceUploads = await ensureSource();
 
   // --- Rasterizable (PNG, JPG, JPEG): resized original, AVIF variants, LQIP ---
   if (RASTERIZABLE_EXTENSIONS.has(extension)) {
@@ -191,7 +188,8 @@ const processImage = async (
     const sourceWidth = meta.width ?? MAIN_WIDTH;
     const sourceHeight = meta.height ?? 0;
 
-    let uploaded = await ensureObject(originalKey, IMAGE_MIME_TYPES[extension], () =>
+    let uploaded = sourceUploads;
+    uploaded += await ensureObject(originalKey, IMAGE_MIME_TYPES[extension], () =>
       sharp(source.resolvedPath).resize({ width: MAIN_WIDTH, withoutEnlargement: true }).toBuffer(),
     );
 
@@ -220,13 +218,7 @@ const processImage = async (
   }
 
   // --- Everything else is published as-is ---
-  const videoMimeType = VIDEO_EXTENSIONS.has(extension) ? VIDEO_MIME_TYPES[extension] : undefined;
-  const contentType =
-    videoMimeType ??
-    ATTACHMENT_MIME_TYPES[extension] ??
-    IMAGE_MIME_TYPES[extension] ??
-    'application/octet-stream';
-  const uploaded = await ensureObject(originalKey, contentType, () => bytes);
+  const uploaded = sourceUploads + (await ensureObject(originalKey, contentType, () => bytes));
 
   let dimensions = { width: 0, height: 0 };
   if (extension === '.svg') {
