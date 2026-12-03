@@ -24,6 +24,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Content dates read the history of Markdown and TOML files, none over 64 KB.
+          # Skipping larger blobs leaves out the images that older commits still hold.
+          filter: blob:limit=100k
 
       - uses: ./.github/actions/setup-workspace
         with:
@@ -45,6 +48,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Content dates read the history of Markdown and TOML files, none over 64 KB.
+          # Skipping larger blobs leaves out the images that older commits still hold.
+          filter: blob:limit=100k
 
       - uses: ./.github/actions/setup-workspace
         with:
@@ -129,6 +135,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Content dates read the history of Markdown and TOML files, none over 64 KB.
+          # Skipping larger blobs leaves out the images that older commits still hold.
+          filter: blob:limit=100k
 
       - uses: ./.github/actions/setup-workspace
         with:
