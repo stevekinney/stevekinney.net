@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -11,11 +11,9 @@ import {
   type SourceImage,
 } from '@stevekinney/utilities/image-discovery';
 import {
-  avifObjectKey,
+  PUBLISHED_WIDTH,
   createEmptyImageManifest,
-  imageObjectKeys,
   normalizeImageManifest,
-  originalObjectKey,
   parseImageManifest,
   sourceObjectKey,
   type ImageManifest,
@@ -24,10 +22,8 @@ import {
 import { writeFormattedJson } from '@stevekinney/utilities/write-formatted-json';
 import { mapWithConcurrency } from './image-sources.ts';
 import {
-  IMAGE_BUCKET,
   ImageStorageError,
   assertImageStorageAccess,
-  deleteImageObject,
   imageObjectExists,
   putImageObject,
 } from './image-storage.ts';
@@ -37,8 +33,11 @@ const REPOSITORY_ROOT = path.resolve(__dirname, '..', '..');
 const MANIFEST_PATH = path.resolve(REPOSITORY_ROOT, 'image-manifest.json');
 
 const MARKDOWN_PATTERNS = ['writing/**/*.md', 'courses/**/*.md', 'projects/**/*.md'];
-const TARGET_WIDTHS = [480, 1024, 1600];
-const MAIN_WIDTH = 1600;
+// Widths the site offers as AVIF. Each is on the image host's ladder, so a request for one is
+// rendered at exactly that width.
+const TARGET_WIDTHS = [480, 960, PUBLISHED_WIDTH];
+// Nothing wider is ever served, so a wider source is scaled down on disk before it is stored.
+const MAXIMUM_SOURCE_WIDTH = 5120;
 // Every upload is a wrangler process, so this stays well below the sharp-only limit it replaced.
 const CONCURRENCY = 4;
 
@@ -74,7 +73,6 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const prune = args.includes('--prune') || args.includes('--prune-blobs');
 // Unchanged images are skipped without a request, so sources uploaded before the source object
 // existed need one deliberate pass that checks every entry.
 const backfillSources = args.includes('--backfill-sources');
@@ -153,14 +151,39 @@ const readDimensions = async (filePath: string): Promise<{ width: number; height
   return { width: meta.width ?? 0, height: meta.height ?? 0 };
 };
 
+/**
+ * The file's bytes, scaled down on disk first when it is wider than anything the site serves. The
+ * stored source then stays identical to the local file, which `images:verify` relies on.
+ */
+const readSource = async (source: SourceImage, extension: string): Promise<Buffer> => {
+  const bytes = await readFile(source.resolvedPath);
+  if (!RASTERIZABLE_EXTENSIONS.has(extension)) return bytes;
+
+  const { width } = await sharp(bytes).metadata();
+  if (!width || width <= MAXIMUM_SOURCE_WIDTH) return bytes;
+
+  if (dryRun) {
+    console.log(
+      `  [dry-run] Would scale ${source.repositoryRelativePath} from ${width}px to ${MAXIMUM_SOURCE_WIDTH}px wide.`,
+    );
+    return bytes;
+  }
+  const scaled = await sharp(bytes).resize({ width: MAXIMUM_SOURCE_WIDTH }).toBuffer();
+  await writeFile(source.resolvedPath, scaled);
+  console.log(
+    `  Scaled ${source.repositoryRelativePath} from ${width}px to ${MAXIMUM_SOURCE_WIDTH}px wide.`,
+  );
+  return scaled;
+};
+
 const processImage = async (
   source: SourceImage,
   existingManifest: ImageManifest,
 ): Promise<ProcessResult> => {
   const key = source.repositoryRelativePath;
-  const bytes = await readFile(source.resolvedPath);
-  const hash = computeHash(bytes);
   const extension = getExtension(source.resolvedPath);
+  const bytes = await readSource(source, extension);
+  const hash = computeHash(bytes);
 
   const videoMimeType = VIDEO_EXTENSIONS.has(extension) ? VIDEO_MIME_TYPES[extension] : undefined;
   const contentType =
@@ -168,7 +191,7 @@ const processImage = async (
     ATTACHMENT_MIME_TYPES[extension] ??
     IMAGE_MIME_TYPES[extension] ??
     'application/octet-stream';
-  // The untouched file. Nothing else in the bucket holds the bytes the hash was computed from.
+  // The source is the only object uploaded: the image host renders every other size from it.
   const ensureSource = (): Promise<number> =>
     ensureObject(sourceObjectKey(key, hash), contentType, () => bytes);
 
@@ -179,47 +202,31 @@ const processImage = async (
     return { key, entry: existingEntry, uploaded, skipped: true };
   }
 
-  const originalKey = originalObjectKey(key, hash);
-  const sourceUploads = await ensureSource();
+  const uploaded = await ensureSource();
 
-  // --- Rasterizable (PNG, JPG, JPEG): resized original, AVIF variants, LQIP ---
+  // --- Rasterizable (PNG, JPG, JPEG): the site offers resized AVIF copies and an LQIP ---
   if (RASTERIZABLE_EXTENSIONS.has(extension)) {
-    const meta = await sharp(source.resolvedPath).metadata();
-    const sourceWidth = meta.width ?? MAIN_WIDTH;
+    const meta = await sharp(bytes).metadata();
+    const sourceWidth = meta.width ?? PUBLISHED_WIDTH;
     const sourceHeight = meta.height ?? 0;
 
-    let uploaded = sourceUploads;
-    uploaded += await ensureObject(originalKey, IMAGE_MIME_TYPES[extension], () =>
-      sharp(source.resolvedPath).resize({ width: MAIN_WIDTH, withoutEnlargement: true }).toBuffer(),
-    );
-
     const avif = TARGET_WIDTHS.filter((targetWidth) => targetWidth <= sourceWidth);
-    for (const targetWidth of avif) {
-      uploaded += await ensureObject(avifObjectKey(hash, targetWidth), 'image/avif', () =>
-        sharp(source.resolvedPath)
-          .resize({ width: targetWidth, withoutEnlargement: true })
-          .avif({ quality: 60 })
-          .toBuffer(),
-      );
-    }
 
-    const lqipBuffer = await sharp(source.resolvedPath)
+    const lqipBuffer = await sharp(bytes)
       .resize({ width: 24, withoutEnlargement: true })
       .webp({ quality: 30 })
       .blur(10)
       .toBuffer();
     const lqip = `data:image/webp;base64,${lqipBuffer.toString('base64')}`;
 
-    // Compute effective dimensions (after resize to MAIN_WIDTH)
-    const width = Math.min(sourceWidth, MAIN_WIDTH);
+    // Dimensions of the widest published copy
+    const width = Math.min(sourceWidth, PUBLISHED_WIDTH);
     const height = Math.round(width * (sourceHeight / sourceWidth));
 
     return { key, entry: { hash, width, height, avif, lqip }, uploaded, skipped: false };
   }
 
-  // --- Everything else is published as-is ---
-  const uploaded = sourceUploads + (await ensureObject(originalKey, contentType, () => bytes));
-
+  // --- Everything else is served as stored ---
   let dimensions = { width: 0, height: 0 };
   if (extension === '.svg') {
     // SVGs may not have intrinsic dimensions — use 0,0 as fallback
@@ -275,52 +282,15 @@ const main = async (): Promise<void> => {
     else totalProcessed++;
   }
 
-  // Orphaned objects come from the manifest diff: removed keys and changed hashes. Two paths can
-  // hold the same bytes, so an object another entry still references is not an orphan.
+  // Entries whose image no Markdown file references any more. Their objects stay in the bucket:
+  // a source is the only copy of its file, so nothing here ever deletes one.
   const referencedKeys = new Set(allImages.keys());
-  const liveObjectKeys = new Set(
-    Object.entries(newManifest.images).flatMap(([key, entry]) => imageObjectKeys(key, entry)),
-  );
-  const orphanedObjectKeys = new Set<string>();
-  const staleKeys: string[] = [];
-
-  for (const [key, oldEntry] of Object.entries(existingManifest.images)) {
-    if (!referencedKeys.has(key)) staleKeys.push(key);
-    else if (newManifest.images[key]?.hash === oldEntry.hash) continue;
-
-    for (const objectKey of imageObjectKeys(key, oldEntry)) {
-      if (!liveObjectKeys.has(objectKey)) orphanedObjectKeys.add(objectKey);
-    }
-  }
+  const staleKeys = Object.keys(existingManifest.images).filter((key) => !referencedKeys.has(key));
 
   if (staleKeys.length > 0) {
-    console.log(`\nPruning ${staleKeys.length} stale manifest entries:`);
+    console.log(`\nDropping ${staleKeys.length} stale manifest entries:`);
     for (const key of staleKeys) {
       console.log(`  - ${key}`);
-    }
-  }
-
-  if (orphanedObjectKeys.size > 0 && !prune) {
-    console.log(
-      `\n${orphanedObjectKeys.size} orphaned object(s) remain in ${IMAGE_BUCKET}; pass --prune to delete them.`,
-    );
-  }
-
-  if (orphanedObjectKeys.size > 0 && prune) {
-    if (dryRun) {
-      console.log(`[dry-run] Would delete ${orphanedObjectKeys.size} orphaned object(s):`);
-      for (const objectKey of orphanedObjectKeys) console.log(`  - ${objectKey}`);
-    } else {
-      await requireStorageAccess();
-      console.log(`Deleting ${orphanedObjectKeys.size} orphaned object(s)...`);
-      for (const objectKey of orphanedObjectKeys) {
-        try {
-          await deleteImageObject(objectKey);
-          console.log(`  Deleted: ${objectKey}`);
-        } catch (error) {
-          console.warn(`  ${(error as Error).message}`);
-        }
-      }
     }
   }
 

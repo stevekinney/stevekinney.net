@@ -83,10 +83,11 @@ runtime routes. Anything that needs a server is produced at build time or does n
 
 ## Images
 
-Content images are not served from the repository. `bun images:sync` processes them once,
-uploads them with `wrangler` to the R2 bucket `stevekinney-net-assets`, and records each in
-`image-manifest.json`. The manifest stores no URLs — only a hash, dimensions, AVIF widths,
-and an LQIP. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the
+Content images are not served from the repository. `bun images:sync` uploads each image's
+source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
+`image-manifest.json`. The image host Worker in `applications/image-host` serves the bucket
+and renders smaller sizes on request (`?w=960&format=avif`), storing each one the first time.
+The manifest stores no URLs — only a hash, dimensions, AVIF widths, and an LQIP. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the
 image origin is written down, and the helpers beside it derive every published URL. See
 `.claude/rules/r2-images.md`.
 

@@ -1,22 +1,29 @@
 /**
- * The image manifest and the URLs it implies. The manifest stores no URLs: every published object
- * lives at a key derived from the source file's hash, so the host below is the only place the
- * image origin is written down. This module is imported by browser code; keep it free of `node:`
- * imports.
+ * The image manifest and the URLs it implies. The manifest stores no URLs: the bucket holds one
+ * object per source file, at a key derived from the file's hash, and the image host renders every
+ * smaller size from it on request. The host below is the only place the image origin is written
+ * down. This module is imported by browser code; keep it free of `node:` imports.
  */
+import { variantQuery, type VariantOptions } from './image-variants.ts';
 
-/** Origin of the public image bucket. The only place this host appears in the repository. */
-export const IMAGE_HOST = 'https://pub-02c77c0612a842359a8ce92546b295a2.r2.dev';
+/** Origin of the image host Worker. The only place this host appears in the repository. */
+export const IMAGE_HOST = 'https://stevekinney-net-images.lostgradient.workers.dev';
+
+/** The widest copy of an image the site links to. Wider sources are scaled down to it. */
+export const PUBLISHED_WIDTH = 1600;
 
 export const IMAGE_MANIFEST_VERSION = 2;
 
 export type ImageManifestEntry = {
   /** Truncated SHA-256 of source image bytes (first 16 hex chars) */
   hash: string;
-  /** Published pixel dimensions; 0 when unknown (video, audio, PDF, some SVGs) */
+  /**
+   * Pixel dimensions of the widest published copy (the source scaled to `PUBLISHED_WIDTH` when it
+   * is wider); 0 when unknown (video, audio, PDF, some SVGs)
+   */
   width: number;
   height: number;
-  /** Widths of the published AVIF variants; empty for SVG/GIF/video */
+  /** Widths the site offers as AVIF; empty for files served as stored (SVG/GIF/video/PDF) */
   avif: number[];
   /** Base64 data URI for LQIP; absent for SVG/GIF/video */
   lqip?: string;
@@ -46,57 +53,45 @@ const extensionOf = (sourcePath: string): string => {
   return dot <= 0 ? '' : name.slice(dot).toLowerCase();
 };
 
-/** Bucket key of the published original, which keeps the source file's extension. */
-export const originalObjectKey = (sourcePath: string, hash: string): string =>
-  `images/${hash}/original${extensionOf(sourcePath)}`;
-
 /**
- * Bucket key of the untouched source file. The published original of a PNG or JPEG is a resized
- * re-encode, so this is the only object that holds the bytes the hash was computed from. The
- * source files are not in git; `bun images:pull` restores them from these objects.
+ * Bucket key of a source file: the untouched bytes the hash was computed from. It is the only
+ * object the sync uploads; the image host renders and stores every other size. The source files
+ * are not in git, and `bun images:pull` restores them from these objects.
  */
 export const sourceObjectKey = (sourcePath: string, hash: string): string =>
   `images/${hash}/source${extensionOf(sourcePath)}`;
 
-/** Bucket key of one AVIF variant. */
-export const avifObjectKey = (hash: string, width: number): string =>
-  `images/${hash}/avif-${width}w.avif`;
-
-/**
- * Every published bucket key an entry owns: its original, then its AVIF variants. The source
- * object is left out on purpose: these keys are what `--prune` deletes, and the source is the
- * only copy of the file.
- */
-export const imageObjectKeys = (
-  sourcePath: string,
-  entry: Pick<ImageManifestEntry, 'hash' | 'avif'>,
-): string[] => [
-  originalObjectKey(sourcePath, entry.hash),
-  ...entry.avif.map((width) => avifObjectKey(entry.hash, width)),
-];
-
 /** Public URL of a bucket key. */
 export const imageObjectUrl = (objectKey: string): string => `${IMAGE_HOST}/${objectKey}`;
 
-/** Public URL of an entry's original. `sourcePath` is the entry's manifest key. */
-export const originalImageUrl = (
+type Addressed = Pick<ImageManifestEntry, 'hash'>;
+type Sized = Pick<ImageManifestEntry, 'hash' | 'avif'>;
+
+/** Public URL of an entry's source file as stored. `sourcePath` is the entry's manifest key. */
+export const sourceImageUrl = (sourcePath: string, entry: Addressed): string =>
+  imageObjectUrl(sourceObjectKey(sourcePath, entry.hash));
+
+/** Public URL of a resized copy of an entry. Sizes snap to the image host's ladder. */
+export const resizedImageUrl = (
   sourcePath: string,
-  entry: Pick<ImageManifestEntry, 'hash'>,
-): string => imageObjectUrl(originalObjectKey(sourcePath, entry.hash));
+  entry: Addressed,
+  options: VariantOptions,
+): string => `${sourceImageUrl(sourcePath, entry)}${variantQuery(options)}`;
 
-/** Public URL of an entry's untouched source file. `sourcePath` is the entry's manifest key. */
-export const sourceImageUrl = (
-  sourcePath: string,
-  entry: Pick<ImageManifestEntry, 'hash'>,
-): string => imageObjectUrl(sourceObjectKey(sourcePath, entry.hash));
+/**
+ * The URL to link or embed an entry by when the reader's screen is unknown: the published-width
+ * copy of an image the site resizes, and the stored file for everything else.
+ */
+export const publishedImageUrl = (sourcePath: string, entry: Sized): string =>
+  entry.avif.length > 0
+    ? resizedImageUrl(sourcePath, entry, { width: PUBLISHED_WIDTH })
+    : sourceImageUrl(sourcePath, entry);
 
-/** Public URL of one of an entry's AVIF variants. */
-export const avifImageUrl = (entry: Pick<ImageManifestEntry, 'hash'>, width: number): string =>
-  imageObjectUrl(avifObjectKey(entry.hash, width));
-
-/** The `srcset` value covering every AVIF variant of an entry. */
-export const avifSourceSet = (entry: Pick<ImageManifestEntry, 'hash' | 'avif'>): string =>
-  entry.avif.map((width) => `${avifImageUrl(entry, width)} ${width}w`).join(', ');
+/** The `srcset` value covering every AVIF width of an entry. */
+export const avifSourceSet = (sourcePath: string, entry: Sized): string =>
+  entry.avif
+    .map((width) => `${resizedImageUrl(sourcePath, entry, { width, format: 'avif' })} ${width}w`)
+    .join(', ');
 
 // ---------------------------------------------------------------------------
 // Parsing and serialization

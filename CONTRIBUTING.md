@@ -64,7 +64,7 @@ Content images live beside the Markdown that references them, but the site serve
 bun images:sync
 ```
 
-It resizes rasters, uploads the original and its AVIF variants with `wrangler`, and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change, and `--prune` deletes objects the manifest no longer references. The pre-commit hook runs the sync when you stage an image.
+It uploads each image's source file with `wrangler` (the image host Worker in `applications/image-host` renders every smaller size on request) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change, and `--prune` deletes objects the manifest no longer references. The pre-commit hook runs the sync when you stage an image.
 
 The manifest stores no URLs. The image host is one constant, `IMAGE_HOST` in `packages/utilities/image-manifest.ts`, and every published URL is derived from it. `bun run images:check` verifies the manifest without touching the network.
 

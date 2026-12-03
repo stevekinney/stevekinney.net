@@ -8,7 +8,7 @@ import type { VFile } from 'vfile';
 import {
   avifSourceSet,
   createEmptyImageManifest,
-  originalImageUrl,
+  publishedImageUrl,
   parseImageManifest,
   type ImageManifest,
   type ImageManifestEntry,
@@ -317,7 +317,7 @@ const buildImage = (
   isPassthrough: boolean,
 ): Element => {
   const props: Properties = {
-    src: originalImageUrl(sourcePath, entry),
+    src: publishedImageUrl(sourcePath, entry),
     alt: node.properties?.alt ?? '',
     class: mergeClasses(node.properties?.className, classes),
     ...loadingProps(isFirstImage, node),
@@ -343,11 +343,11 @@ const buildPicture = (
   classes: string[],
   isFirstImage: boolean,
 ): Element => {
-  const avifSrcset = avifSourceSet(entry);
+  const avifSrcset = avifSourceSet(sourcePath, entry);
   const sizes = String(node.properties?.sizes ?? defaultSizes);
 
   const imgProps: Properties = {
-    src: originalImageUrl(sourcePath, entry),
+    src: publishedImageUrl(sourcePath, entry),
     alt: node.properties?.alt ?? '',
     class: mergeClasses(node.properties?.className, classes),
     ...loadingProps(isFirstImage, node),
@@ -405,7 +405,7 @@ const buildVideo = (
     }
   }
 
-  const sourceProps: Properties = { src: originalImageUrl(sourcePath, entry) };
+  const sourceProps: Properties = { src: publishedImageUrl(sourcePath, entry) };
   if (entry.videoMimeType) {
     sourceProps.type = entry.videoMimeType;
   }

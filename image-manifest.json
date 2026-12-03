@@ -5,14 +5,14 @@
       "hash": "e41ba3783767aa24",
       "width": 1600,
       "height": 1174,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAAAwAwCdASoYABIAPxF+s1QsKCQjKAqpgCIJQBUk4wBEMn44AP7p2Mxqd4uBCTOxZNtmiekq2kcbSYy0gDHhwAAA"
     },
     "courses/aws/assets/access-keys.png": {
       "hash": "f2896bafd900265e",
       "width": 1600,
       "height": 426,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYAAYAPxFysFCsJqSisAgBgCIJaQAAe/QAAP7vzWJ96AAA"
     },
     "courses/aws/assets/alias-vs-cname-apex-routing.svg": {
@@ -25,84 +25,84 @@
       "hash": "18aecbf3d2c2f2aa",
       "width": 1600,
       "height": 395,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAYAPxFysFCsJqSisAgBgCIJaQAAeyAA/u/NjwAAAA=="
     },
     "courses/aws/assets/apigateway-api-details.png": {
       "hash": "4a96705462a0207f",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF4slEsJ6SisAgBgCIJaQDKAEO0gAD930qJf431n5ghRZAyAAA="
     },
     "courses/aws/assets/apigateway-attach-integration.png": {
       "hash": "082e1d87a7a34757",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrwAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggNgAAANACAJ0BKhgADQA/EXayUT+nJKKwCAPwIglnAACK8gAA/uikPy6brNY4NNHi81XhVE3JLCAAAA=="
     },
     "courses/aws/assets/apigateway-cors-config.png": {
       "hash": "c1cee8e841f4b088",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYAA4APxFwsFAsJiSisAgBgCIJaQDA3CzbQ4AA/lvl9mT6w0jb6SG0aAA="
     },
     "courses/aws/assets/apigateway-cors-unconfigured.png": {
       "hash": "ddf219528aed47e5",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQDA3C5JAAD+jK7cM/e0j/mCFIp0YAA="
     },
     "courses/aws/assets/apigateway-create-http-api.png": {
       "hash": "34fd6a6ba128cef0",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQDKAC5JAAD+jK7cLDrbTwTBCiy0NAAAAA=="
     },
     "courses/aws/assets/apigateway-create-route.png": {
       "hash": "4ee29b14409753c1",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxFwsFAsJiSisAgBgCIJaQDE2C5wgAD+jK7cR434jydTLSeO2AAAAA=="
     },
     "courses/aws/assets/apigateway-exercise-routes-configured.png": {
       "hash": "1ae3a5010a73d6d5",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQDA3C5JAAD+jK7cM/jy4PDBCkU6MAA="
     },
     "courses/aws/assets/apigateway-routes-with-default.png": {
       "hash": "ad9f48277e6bf774",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQDA3C5JAAD+jK7cM/jRKfdTLTatkAA="
     },
     "courses/aws/assets/apigateway-stages-view.png": {
       "hash": "474bd4be6ffe5ceb",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQDA3C5JAAD+jK7cM/jRKfdTLTatkAA="
     },
     "courses/aws/assets/aws-homepage.png": {
       "hash": "ecf60cb2afee9e0f",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAABQAwCdASoYABAAPxFysFAsJqSisAgBgCIJZACdMoSA2DfwAAD+3a+XmUDcV1X5vaQqS4ofrvwAAA=="
     },
     "courses/aws/assets/aws-signup.png": {
       "hash": "8bd034d6a8c76983",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAABQAwCdASoYABAAPxFysFAsJqSisAgBgCIJZACdAC0H3CY/sAD+6B4+D1GE0k6NVUAW17ENWUXDTyW/gAA="
     },
     "courses/aws/assets/backend-request-chain.svg": {
@@ -115,14 +115,14 @@
       "hash": "c142f332ffcd92b8",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADwAgCdASoYABAAPxFysFCsJqSqsAgBgCIJZACdAC0kAAD+48ZKsLDCYJ1wDQxbCF7CU66UjsWFLgAA"
     },
     "courses/aws/assets/billing-information.png": {
       "hash": "89bcae5a7739b136",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAAAQAwCdASoYABAAPxFysFAwpqStsAgCECIJZACdMoAEhwAA/udu4MNvVp9u36gT4LQ8JiWyIRIxPKrgAAA="
     },
     "courses/aws/assets/bucket-policy-evaluation.svg": {
@@ -141,161 +141,161 @@
       "hash": "8269aaecf43b33d2",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAAAQAwCdASoYABAAPxFysFAsJqStsAgBsCIJZACdMoAEhwAA/udu4MNvVp9u36gT4LQ8JiWyIRIxPKrgAAA="
     },
     "courses/aws/assets/cloudfront-behavior-with-headers-policy.png": {
       "hash": "f9120bfcebc2879c",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAMb0LkkAAP7CGq/ZZQT6VfhMEKRVIsAA"
     },
     "courses/aws/assets/cloudfront-create-function-form.png": {
       "hash": "15f9564355755532",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQDE2C5wgAD+jK7cR44gOPzBCj9c9AAAAA=="
     },
     "courses/aws/assets/cloudfront-create-invalidation.png": {
       "hash": "af51833709b4b3de",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKwUCwmpKKwCAGAIglpAMTYLkkAAP7CGq/WRQ00R2MEKSXENAAA"
     },
     "courses/aws/assets/cloudfront-custom-error-responses.png": {
       "hash": "a2d8d2dff4a904fb",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAANACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAAB+PgAA/rgO009zAKYhKYIUjx0AAA=="
     },
     "courses/aws/assets/cloudfront-default-cache-behavior.png": {
       "hash": "e6895f9531d32355",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAAPACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAMDcLkkAAP7CF8rkcSGrTMEKRTowAA=="
     },
     "courses/aws/assets/cloudfront-distribution-deployed.png": {
       "hash": "d2d63af20287e129",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA4APxFysFAsJqSisAgBgCIJaQAAeyAA/u+SnngAAA=="
     },
     "courses/aws/assets/cloudfront-distribution-deploying.png": {
       "hash": "63ac94514bdc65c4",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxFwsFAsJiSisAgBgCIJZwC7AEYIoAD78+gxeEXahaYIUYfgAAA="
     },
     "courses/aws/assets/cloudfront-error-response-form.png": {
       "hash": "4b7161328ecdfd67",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglnAMTYLkkAAP7CF8pFMBa12MEKNGnGgAAA"
     },
     "courses/aws/assets/cloudfront-function-code-editor.png": {
       "hash": "cfb8574f7bec6f3e",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxFyslAsJqSisAgBgCIJaQAAelOUAAD+jK7cu/SkmicnOILoAAA="
     },
     "courses/aws/assets/cloudfront-functions-list.png": {
       "hash": "2bc1aa28796b7e7e",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQDG9C5JAAD+jK7cUv4JQbTBCkVSLAA="
     },
     "courses/aws/assets/cloudfront-invalidation-completed.png": {
       "hash": "7e514a42247105b4",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAAPACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAMiYMNYAAP7CF8xiSCmISmCFC9QAAA=="
     },
     "courses/aws/assets/cloudfront-oac-create.png": {
       "hash": "53abd7fb3a0ba6e1",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKyUKwmpKKwCAGAIglpAMTYLnCAAP7CGq/WRQ016ccYIUfrnoAA"
     },
     "courses/aws/assets/cloudfront-origin-with-oac.png": {
       "hash": "f3c7ab5c9dc00701",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAMDcLkkAAP7CF8rkcSo4iuplptWyAAAA"
     },
     "courses/aws/assets/cloudfront-response-headers-policies.png": {
       "hash": "27d19e972110fcba",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAAPACAJ0BKhgADQA/EXCwUCwmJKKwCAGAIglpAMTYMNYAAP64DtEydCfrKMwQob7wAA=="
     },
     "courses/aws/assets/cloudfront-site-live.png": {
       "hash": "b15dacb99143c809",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA4APxFysFAsJqSisAgBgCIJaQAAeyAA/u/dCgAAAA=="
     },
     "courses/aws/assets/cloudfront-viewer-certificate-default.png": {
       "hash": "a29a1e9f6d355fe9",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKyUKwmpKKwCAGAIglpAMoAMNYAAP7CGq/gyIcrnRzmCFDLQAAA"
     },
     "courses/aws/assets/cloudfront-wizard-step1-get-started.png": {
       "hash": "f11e9babf0b06976",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQAAfj4AAP6Mrty79MpQoEdTLTV1AAA="
     },
     "courses/aws/assets/cloudfront-wizard-step2-origin-settings.png": {
       "hash": "25dad2c7e85af005",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQAAfj4AAP6Mrty79MXPB4YIUiYEAAA="
     },
     "courses/aws/assets/cloudfront-wizard-step2-specify-origin.png": {
       "hash": "b4e5e73ce45a22b5",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQAAfj4AAP6Mrty79MXPB4YIUiYEAAA="
     },
     "courses/aws/assets/cloudfront-wizard-step3-waf-disabled.png": {
       "hash": "b92a63eee57731c2",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQAAfj4AAP6Mrty79MTCxrqZaauoAAA="
     },
     "courses/aws/assets/cloudfront-wizard-step4-review.png": {
       "hash": "cf3117cb3aca84a5",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF4slEsJ6SisAgBgCIJaQDLLC5JAAD+jK7caoyrJFGCFB1oAAA="
     },
     "courses/aws/assets/cloudwatch-alarm-created.png": {
       "hash": "74131abba9296c75",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQDA3C5JAAD+jK7cM/dqSu6mWm1bIAA="
     },
     "courses/aws/assets/cloudwatch-log-groups-and-structured-logging.svg": {
@@ -308,14 +308,14 @@
       "hash": "9e8c285c6f8df0d4",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAAAQAwCdASoYABAAPxFysFAsJqSisAgBgCIJZACdMoAEhwAA/ugePg9RbepFX6gT5lY160ZPXNO9Ezk8lv4AAA=="
     },
     "courses/aws/assets/create-administrators-group.png": {
       "hash": "cce490ef15fbae92",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADwAgCdASoYABAAPxFwsFAsJiSqMAgBgCIJZgCdAC0kAAD+48ZKsLDCYJ1wDQxbCF7KLfN+tzYsKXAA"
     },
     "courses/aws/assets/dynamodb-access-pattern-design.svg": {
@@ -328,14 +328,14 @@
       "hash": "777abdfe3d88ede3",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxF2sVAsJ6SisAgBgCIJZwCo9EO0gAD78+g5jbrkhFGCFJMRYAAAAA=="
     },
     "courses/aws/assets/dynamodb-exercise-table-active.png": {
       "hash": "58530f57ad971ab4",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxFyslAsJqSisAgBgCIJaQDKAC5JAAD930qKsUrRokdTLJgAAAA="
     },
     "courses/aws/assets/dynamodb-partition-and-sort-keys.svg": {
@@ -348,42 +348,42 @@
       "hash": "ef0c0cf2de0a297f",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAQAwCdASoYAA4APxF0sVAsJySisAgBgCIJZwC7MoAExoAA+/PoOmAXLP8wQoPmGAAAAA=="
     },
     "courses/aws/assets/go-to-iam.png": {
       "hash": "61231035b5a1041f",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAADwAgCdASoYABAAPxF0tFEsJqUisAgBgCIJZACw7EMiAADaaMJpJ0cA0MXMicZ4SPmEdiwpcAA="
     },
     "courses/aws/assets/iam-create-lambda-role.png": {
       "hash": "1b888ddacb16cc27",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQAAfj4AAP6Mrty79MpQoEdTLTV1AAA="
     },
     "courses/aws/assets/iam-identity-center.png": {
       "hash": "55c80824a1987cb7",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAADwAgCdASoYABAAPxFysFCsJqSisAgBgCIJZACdAC0kAAD+t92sMJgnXANDEmEXRk4aeS38AAA="
     },
     "courses/aws/assets/iam-lambda-dynamodb-policy.png": {
       "hash": "efaff44fe23332f5",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAANACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglnAACFKgAA/rgO0333WyAnyvuplqDj4AAA"
     },
     "courses/aws/assets/iam-lambda-role-policies.png": {
       "hash": "bb0d0d08044eed72",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAANACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAAB+PgAA/sIar/Y9MpTjpopghSJgQAAA"
     },
     "courses/aws/assets/iam-mental-model.svg": {
@@ -396,112 +396,112 @@
       "hash": "9c6602ad58997017",
       "width": 1600,
       "height": 223,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAMAPxFysFCsJqSisAgBgCIJaQAAeyAA/u+rzHkcAA=="
     },
     "courses/aws/assets/iam-users.png": {
       "hash": "91f9e1f64510a9f0",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQAwCdASoYABAAPxFwsFAsJiSqMAgBgCIJZACdMoAEagAA/uPGSrCwOk3fcZ+ench+FEk7g7L/0AAA"
     },
     "courses/aws/assets/lambda-configuration-tab.png": {
       "hash": "4e701f890fbcf640",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQDE2DDWAAD+jK7cU7QaR/zBChRWgAA="
     },
     "courses/aws/assets/lambda-create-function.png": {
       "hash": "0956fbadc7b9bed0",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKyUKwmpKKwCAGAIglpAMTYLnCAAP7CGq/WRQ016ccYIUfrnoAA"
     },
     "courses/aws/assets/lambda-dynamodb-invoke-success.png": {
       "hash": "c1b34a580001ef70",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSyUKwmpKKwCAGAIglnALsAMvFAAP6nuuxs0CpK7EdTLQHwAAAA"
     },
     "courses/aws/assets/lambda-env-exposed-secret.png": {
       "hash": "6c606e640cf9b259",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRr4AAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggOAAAANACAJ0BKhgADQA/EXSxUCwnJKKwCAGAIglpAAB+qgAA/uo+P2v5xARPhEPF5qvClozBBNvAgAAA"
     },
     "courses/aws/assets/lambda-env-table-name.png": {
       "hash": "fea0915721f5556b",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRroAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggNAAAADADAJ0BKhgADQA/EXSxUD+nJKKwCAPwIglpAMoALQfEx8AA/uo+P2v5wUIMSyON+YY9kAA="
     },
     "courses/aws/assets/lambda-environment-variables.png": {
       "hash": "3d388e4aec04c5f9",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSwUCwnJKKwCAGAIglnAMb0MvFAAP64Ds/HvYKmJI6mWlTYAAAA"
     },
     "courses/aws/assets/lambda-exercise-invoke-success.png": {
       "hash": "c1b34a580001ef70",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSyUKwmpKKwCAGAIglnALsAMvFAAP6nuuxs0CpK7EdTLQHwAAAA"
     },
     "courses/aws/assets/lambda-function-code-view.png": {
       "hash": "d3925403588cbbd7",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQDE2DDWAAD+jK7cU7QaR/zBChRWgAA="
     },
     "courses/aws/assets/lambda-monitoring-tab.png": {
       "hash": "f980a1555461b6cf",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQAAfj4AAP6Mrty79MXPB4YIUiYEAAA="
     },
     "courses/aws/assets/lambda-test-event-config.png": {
       "hash": "525fc841f858ca76",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKxUCwmpKKwCAGAIglpAMTYMvFAAP64Ds9WuUudEodTLRmYAAAA"
     },
     "courses/aws/assets/lambda-test-execution-result.png": {
       "hash": "c1b34a580001ef70",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSyUKwmpKKwCAGAIglnALsAMvFAAP6nuuxs0CpK7EdTLQHwAAAA"
     },
     "courses/aws/assets/lambda-test-tab.png": {
       "hash": "ad4ff20a218893ed",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQDE2DDWAAD+jK7cU7QaR/zBChRWgAA="
     },
     "courses/aws/assets/parameter-store-create-securestring.png": {
       "hash": "196f0e2b10d5d5ab",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXSxUKwmpKKwCAGAIglpAMb0MNYAAP7CGq/ogW00R2MEKFsYAAAA"
     },
     "courses/aws/assets/parameter-store-hierarchical-list.png": {
       "hash": "357a4326d3e621ea",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQAAfj4AAP6Mrty79MTCxrqZaauoAAA="
     },
     "courses/aws/assets/parameter-store-hierarchy-and-iam-scope.svg": {
@@ -514,140 +514,140 @@
       "hash": "be4d2002e77efed8",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0sFAsJySisAgBgCIJaQAAfj4AAP6Mrty79MpQoEdTLTV1AAA="
     },
     "courses/aws/assets/passkey-mfa-device-assigned.png": {
       "hash": "c665fe7d09f24920",
       "width": 1600,
       "height": 303,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAADQAgCdASoYAAUAPxFysFAsJqSisAgBgCIJYwAAhSoAAP7reCk3hj9ydbzNNSBghRXzQAAA"
     },
     "courses/aws/assets/review-create-user.png": {
       "hash": "b29a7872c7652a92",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADwAgCdASoYABAAPxFysFCsJqSqsAgBgCIJZACdAC0kAAD+5NOc2b3LRSKwDQxcUkwV/YnpdPJb+AAA"
     },
     "courses/aws/assets/root-security-credentials-page.png": {
       "hash": "221d7375c87b7d93",
       "width": 1600,
       "height": 266,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAQAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u9tlUfgAA=="
     },
     "courses/aws/assets/root-user-password.png": {
       "hash": "fb8db21e823b2ae2",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAADwAgCdASoYABAAPxFysFAwpqSisAgCECIJZACdAC5JAAD+527gw29y0UisA0MXf7Ds2jD6iARPS6eS38AAAA=="
     },
     "courses/aws/assets/s3-block-public-access-defaults.png": {
       "hash": "730cb94299bdb328",
       "width": 1512,
       "height": 862,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxFysFCsJqSisAgBgCIJaQDGfDDWAAD+1qNmi+P3GkyOplllrAAAAA=="
     },
     "courses/aws/assets/s3-block-public-access-disabled.png": {
       "hash": "5e46ad906a207a29",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxF4slEsJ6SisAgBgCIJaQDE2EPIQAD930qJ8qpkAEdTLSeO2AAAAA=="
     },
     "courses/aws/assets/s3-block-public-access-enabled.png": {
       "hash": "23d9c883bfc956a4",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF2sVAsJ6SisAgBgCIJaQDLLC5JAAD930qJocsazBMEKIMgAAA="
     },
     "courses/aws/assets/s3-block-public-access-off.png": {
       "hash": "d01a277625002f80",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF2sVAsJ6SisAgBgCIJaQDG9C5JAAD930qKOlLIAI6mWmzYAAA="
     },
     "courses/aws/assets/s3-bucket-contents-with-files.png": {
       "hash": "38b73be82a18b900",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF2slEsJySisAgBgCIJaQAAfj4AAP5b5fdV6ZjgoEdTLTV1AAA="
     },
     "courses/aws/assets/s3-bucket-created-success.png": {
       "hash": "e9aa44725acf993a",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF2sVAsJ6SisAgBgCIJaQC7ADLxQAD930qIOZGCFJMEKMPwAAA="
     },
     "courses/aws/assets/s3-bucket-list-after-creation.png": {
       "hash": "79d8323be2572329",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAADADAJ0BKhgADQA/EXKwUCwmpKKwCAGAIglpAMoALNwE8AAA/smuSWfKO7xVjcAAAA=="
     },
     "courses/aws/assets/s3-bucket-list-empty.png": {
       "hash": "251af26f5d652ef9",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxFwsFAsJiSisAgBgCIJaQDG9C5JAAD+W+X2nLHXLGzBCkNNoAA="
     },
     "courses/aws/assets/s3-bucket-policy-applied.png": {
       "hash": "8da539db2d0eb8b8",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxFyslAsJqSisAgBgCIJZwAAuT0AAP3fSowHcwCUG0wQpG3AAAA="
     },
     "courses/aws/assets/s3-bucket-policy-cloudfront-principal.png": {
       "hash": "febae49405d639d9",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0sVAsJySisAgBgCIJZwDImDLxQAD930qI03WEngDBCkG6gAA="
     },
     "courses/aws/assets/s3-bucket-policy-editor.png": {
       "hash": "13af65fcf9f7509b",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXCwUCwmJKKwCAGAIglpAMM0MNYAAP7CGq/k7e016ccYIUJUgAAA"
     },
     "courses/aws/assets/s3-create-bucket-form.png": {
       "hash": "0f8d68e74d64aa04",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0slCsJqSisAgBgCIJaQAAfj4AAP6Mrty79MpQoEdTLTV1AAA="
     },
     "courses/aws/assets/s3-exercise-website-live.png": {
       "hash": "0784978c9704d8ef",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA4APxFysFAsJqSisAgBgCIJaQAAeyAA/u/dCgAAAA=="
     },
     "courses/aws/assets/s3-lifecycle-rule-editor.png": {
       "hash": "fda874f72e1a3053",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKyUKwmpKKwCAGAIglpAMZ8LkkAAP7CGq/JGQT5TWmCFDnhgAAA"
     },
     "courses/aws/assets/s3-object-metadata-content-type.png": {
       "hash": "3b5185ec37fc5438",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAAPACAJ0BKhgADQA/EXCwUCwmJKKwCAGAIglpAMM0MNYAAP7CF8wYy8305cMEKEqQAA=="
     },
     "courses/aws/assets/s3-object-storage-mental-model.svg": {
@@ -660,98 +660,98 @@
       "hash": "049365caea2dcdf9",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF4slEsJ6SisAgBgCIJaQDImDDWAAD+W+X2vvWHcHhghQxwAAA="
     },
     "courses/aws/assets/s3-static-hosting-disabled.png": {
       "hash": "0643f6841a962b4b",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAgCdASoYAA4APxF0sVAsJySisAgBgCIJaQAAfj4AAP5b5fdV6ZjrO0ZghSI2AAA="
     },
     "courses/aws/assets/s3-static-hosting-endpoint.png": {
       "hash": "112d967508769647",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYAA4APxF0tFEsJqUisAgBgCIJZwDG9C5JAAD930qKPCCwhSTBCkHAAAA="
     },
     "courses/aws/assets/s3-upload-dialog.png": {
       "hash": "f94753ffe00e544f",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKwUCwmpKKwCAGAIglpAMb0LkkAAP7Jrkluxl1QqR1MtMbvAAAA"
     },
     "courses/aws/assets/s3-upload-files-queued.png": {
       "hash": "1658c741e588fb9e",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXKwUCwmpKKwCAGAIglpAMb0LkkAAP7CGq/ZZQT6VfhMEKRVIsAA"
     },
     "courses/aws/assets/s3-upload-succeeded.png": {
       "hash": "933f1ddc47a7221d",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMgAAAPACAJ0BKhgADQA/EXCwUCwmJKKwCAGAIglnALsAMvFAAP64Ds8BaHxNDaYIUYfgAAAA"
     },
     "courses/aws/assets/s3-versioning-enabled.png": {
       "hash": "6ca44544b70f244f",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAA4APxF2sVAsJ6SisAgBgCIJZwDCgDL94AD78+gyJ2EBx+YIUev4nHAAAA=="
     },
     "courses/aws/assets/scratch-lab-note-created.png": {
       "hash": "5675ea3bc3b6d2ea",
       "width": 1280,
       "height": 720,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA4APxFysFCsJqSisAgBgCIJaQAAeyAA/u/WcYAAAA=="
     },
     "courses/aws/assets/secrets-manager-secret-list.png": {
       "hash": "39320b8ce6380275",
       "width": 1600,
       "height": 846,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4WAoAAAAQAAAAFwAADAAAQUxQSF8AAAABN6AgbQPGv+p2R0REJA8GsW1FwQY+GnB/g/9pADZYGmj/DiwZIvo/AUqbklYaj+GUhKQjpVMSZC0LxgoP8qwQ1chDwVsPyFKB6FfYzON+ahiAR3vevurff9Uw8Gj3DwBWUDggMAAAANACAJ0BKhgADQA/EXCwUDCmJKKwCAIQIglpAAC5PQAA/s9Ai2c83cCOplp73jgAAA=="
     },
     "courses/aws/assets/security-credentials-menu.png": {
       "hash": "9773601449531bf1",
       "width": 1600,
       "height": 606,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAwAwCdASoYAAkALtGIxGIkLCwsDADQSzgABchB8OIUbZEAAP6xeSxNcKkMWuXNgAAAAA=="
     },
     "courses/aws/assets/select-mfa-device.png": {
       "hash": "18840724e4049e96",
       "width": 1600,
       "height": 1229,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADQAgCdASoYABIAPxGAuFWsKCUjKAgBgCIJaQAAPaOgAP7vqs6v6YyVfoAAAA=="
     },
     "courses/aws/assets/set-permissions.png": {
       "hash": "da6dcdecdd91b2ae",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADwAgCdASoYABAAPxFysFCsJqSqsAgBgCIJZACdAC0kAAD+48ZKsLDCYJ1wDQxZU1t0rCDA2bE8quAA"
     },
     "courses/aws/assets/sign-in-details.png": {
       "hash": "9884909eaa77a98c",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADwAgCdASoYABAAPxFysFCsJqSqsAgBgCIJZACdAC0kAAD+5NOc2b3LRSKwDQxcUkwV/YnpdPJb+AAA"
     },
     "courses/aws/assets/specify-user-details.png": {
       "hash": "0997752eaf643a6f",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADwAgCdASoYABAAPxFwsFAwpiSqMAgCECIJZACdAC0kAAD+49S35+kulyG7nhRO5DjDaORE9Lp5LfwA"
     },
     "courses/aws/assets/wildcard-vs-san-certificate-coverage.svg": {
@@ -764,49 +764,49 @@
       "hash": "1513c272ba24478a",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAe/QAAP7vRMto03oAAAA="
     },
     "courses/enterprise-ui/assets/exercise-01-settings-page.png": {
       "hash": "43d8b4ccc66ba7cf",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAACwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAeyAA/u/qgAA="
     },
     "courses/enterprise-ui/assets/exercise-01-users-page.png": {
       "hash": "a7913a612847b9fa",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAACwAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAeyAA/u/qgAA="
     },
     "courses/enterprise-ui/assets/exercise-02-chart-loaded.png": {
       "hash": "5be4388e37bfd415",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAe/QAAP7vRMto03oAAAA="
     },
     "courses/enterprise-ui/assets/exercise-02-fully-loaded.png": {
       "hash": "31a65359d8f710fb",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAe/QAAP7vRMtqMMX6AAA="
     },
     "courses/enterprise-ui/assets/exercise-02-loading-skeletons.png": {
       "hash": "2c25bf507664e2a3",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAeyAA/u/r1rwIAA=="
     },
     "courses/enterprise-ui/assets/exercise-02-stats-loaded.png": {
       "hash": "2d30ac14928278c5",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAeyAA/u/MsnEIAA=="
     },
     "courses/enterprise-ui/assets/exercise-03-turbo-cache-miss.png": {
@@ -834,7 +834,7 @@
       "hash": "e468db65eef6a95c",
       "width": 1048,
       "height": 565,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA0APxFysFAsJqSisAgBgCIJZwDCgC0kAAD+7gixFycXMAA="
     },
     "courses/enterprise-ui/assets/exercise-05-lint-boundary-error.png": {
@@ -855,21 +855,21 @@
       "hash": "137514a1e95a9092",
       "width": 1440,
       "height": 2048,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAwAwCdASoYACIAPxGGvFcsKSYjpWgBgCIJaQDOOA8K/fgAAP7uQlVl6aWNlrsAAAA="
     },
     "courses/enterprise-ui/assets/exercise-06-lighthouse-config.png": {
       "hash": "03c4c27c1620d737",
       "width": 1440,
       "height": 550,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAkAPxFysFAsJqSisAgBgCIJZwAAeyAA/u5DETZNQIQA"
     },
     "courses/enterprise-ui/assets/exercise-07-playwright-report.png": {
       "hash": "501e82a828db4d1b",
       "width": 1440,
       "height": 497,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAgAPxFysFCsJqSisAgBgCIJaQAAeyAA/u/NlUwAAA=="
     },
     "courses/enterprise-ui/assets/exercise-07-playwright-results.png": {
@@ -897,35 +897,35 @@
       "hash": "e6ee13959e9b3c1d",
       "width": 1440,
       "height": 683,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAsAPxFysFAsJqSisAgBgCIJaQAAeyAA/u9kBWzoAAAA"
     },
     "courses/enterprise-ui/assets/exercise-08-modern-app.png": {
       "hash": "1513c272ba24478a",
       "width": 1440,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAe/QAAP7vRMto03oAAAA="
     },
     "courses/enterprise-ui/assets/step-1-initial-app.png": {
       "hash": "16ee4225c598ef9e",
       "width": 1600,
       "height": 827,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAwAPxFysFCsJqSisAgBgCIJaQAAeyAA/u8chdchAAAA"
     },
     "courses/enterprise-ui/assets/step-2-strict-version-error.png": {
       "hash": "0c77d586a86f5b1c",
       "width": 1600,
       "height": 827,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRiwAAABXRUJQVlA4ICAAAACQAQCdASoYAAwABABoJaQAAuaHSqAA/uqv221PZTSQAA=="
     },
     "courses/enterprise-ui/assets/step-4-fixed-auth.png": {
       "hash": "9d75b817bfb7a2df",
       "width": 1600,
       "height": 827,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAAwAPxFysFAsJqSisAgBgCIJaQAAe/QAAP7vHIYI+EXIAAA="
     },
     "courses/figma/assets/figma-accessing-dev-mode.gif": {
@@ -938,7 +938,7 @@
       "hash": "04f08c32e5f3ddc9",
       "width": 1600,
       "height": 1026,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAeyAA/u/Nl6AAAA=="
     },
     "courses/figma/assets/figma-add-interaction.mp4": {
@@ -999,7 +999,7 @@
       "hash": "c1cddaac04273fca",
       "width": 1114,
       "height": 1128,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAQAwCdASoYABgAPxGAuFWsKCUjKAgBgCIJaQDOdBavpeAA/u9HFz/JNWiRngjwQiAAAA=="
     },
     "courses/figma/assets/figma-auto-layout-fixed-vs-hug.png": {
@@ -1032,14 +1032,14 @@
       "hash": "adc3f196701748a1",
       "width": 1600,
       "height": 1019,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAABwAwCdASoYAA8APxF2slE/pySisAgD8CIJZACdACzz8LVPBAAA/uGUvtPnL2RFXdfAWb3/+hER/B8YQwAAAA=="
     },
     "courses/figma/assets/figma-base-background.png": {
       "hash": "4b3ca5c95524bc8b",
       "width": 1226,
       "height": 592,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYAAwAPxFysFAsJqSisAgBgCIJaQAAe/QAAP7vq9USt6AA"
     },
     "courses/figma/assets/figma-base-heading-and-heading-for-responsive-text.png": {
@@ -1053,7 +1053,7 @@
       "hash": "fbe40812d459505f",
       "width": 1600,
       "height": 599,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAkAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u+0aAAAAA=="
     },
     "courses/figma/assets/figma-basic-button-component.png": {
@@ -1080,7 +1080,7 @@
       "hash": "b6dc98a8dec87e4c",
       "width": 1356,
       "height": 1508,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYABsAPxGAuFWsKCUjKAgBgCIJaQAAPaaKAAD+74c45m1iBAA="
     },
     "courses/figma/assets/figma-built-in-layout-grids.png": {
@@ -1094,14 +1094,14 @@
       "hash": "121be7526a1b96fa",
       "width": 1344,
       "height": 914,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYABAAPxFysFCsJqSisAgBgCIJaQAAeyAA/u8TS3AAAA=="
     },
     "courses/figma/assets/figma-button-states.png": {
       "hash": "dd82cd7dad4c4de7",
       "width": 1274,
       "height": 1140,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYABUAPxGAt1WsKCUjKAgBgCIJZwAARY44AAD+72vCDxbS0SHhjtz6AAA="
     },
     "courses/figma/assets/figma-button-transitions.png": {
@@ -1115,35 +1115,35 @@
       "hash": "d54acc7608b8aa86",
       "width": 1210,
       "height": 516,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAgCdASoYAAoAPxFysFAsJqSisAgBgCIJZQAAe/QAAP7sA0xHWx6WUFZTgAAA"
     },
     "courses/figma/assets/figma-button-with-icon.png": {
       "hash": "0a30a2e64ca5ceaa",
       "width": 1502,
       "height": 361,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAAYAPxFwsFAsJiSisAgBgCIJZwDKAC0kAAD+7ujNAj0hWnAAAA=="
     },
     "courses/figma/assets/figma-callout-border-radius-variable.png": {
       "hash": "b7bc26f28e326deb",
       "width": 1600,
       "height": 1471,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYABYAPxGAuFWsKCUjKAgBgCIJaQAAPaUIAAD+76qYxhAAAAA="
     },
     "courses/figma/assets/figma-callout-component-base.png": {
       "hash": "da74598a8a5c2334",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAABQAwCdASoYABAAPxF2slE/pySisAgD8CIJZACdACy0usCMcAD+4ZS+0+cvZFgPyfTjbsVH8DlGG8HmaSmAAA=="
     },
     "courses/figma/assets/figma-callout-component-completed.png": {
       "hash": "b833dd84c961cbe9",
       "width": 1562,
       "height": 960,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAe/QAAP7vYat6AAAA"
     },
     "courses/figma/assets/figma-callout-component-properties.png": {
@@ -1164,14 +1164,14 @@
       "hash": "95d74eed754fb6cc",
       "width": 1600,
       "height": 919,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA4APxFysFAsJqSisAgBgCIJaQAAeyAA/u+qK9BwAA=="
     },
     "courses/figma/assets/figma-card-with-placeholder.png": {
       "hash": "2476b5b14ba1bcae",
       "width": 1216,
       "height": 924,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAAAQBACdASoYABIAPxF0rVAsJyQisBgMAYAiCWIAnTLs8AAo9g720V+qAAD+z5OEqLkLUJOy9418g9T9I17ibkvI91gYtrtFu63zcvPKzCjKgAAA"
     },
     "courses/figma/assets/figma-change-variants-interactive.gif": {
@@ -1198,14 +1198,14 @@
       "hash": "242a24491e245bfc",
       "width": 1518,
       "height": 692,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAsAPxFysFCsJqSisAgBgCIJaQAAeyAA/u/sbUAAAA=="
     },
     "courses/figma/assets/figma-checklist-item-variants.png": {
       "hash": "a5002f92183f0e19",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAABQAwCdASoYABAAPxF2slE/pySisAgD8CIJZACdACyQEda17AD+4Z6dhao+9lOxhfIHcSNfI1WWcYbweZpKYAAA"
     },
     "courses/figma/assets/figma-checklist-item.png": {
@@ -1219,14 +1219,14 @@
       "hash": "eafbca4cb906a9fc",
       "width": 1600,
       "height": 1681,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAAAQAwCdASoYABkAPxGAuFWsKCUjKAgBgCIJaQDPoBarIoAA/u+oPbclCRAAAA=="
     },
     "courses/figma/assets/figma-color-palette-generated.png": {
       "hash": "d72d5b0b97960353",
       "width": 1244,
       "height": 1462,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAAAQAwCdASoYABwAPxGAt1Wwp6UjKAgCECIJaQDO7BnKt/AA/u5tvrE0+oOLL1kf5Uzq8gAA"
     },
     "courses/figma/assets/figma-command-palette.png": {
@@ -1259,7 +1259,7 @@
       "hash": "bb1b0abba6ea34c8",
       "width": 1024,
       "height": 510,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACwAgCdASoYAAwAPxFysFAsJqSmsAgBgCIJaQAAeyAA/u6fRG5iHREOSHobmQAA"
     },
     "courses/figma/assets/figma-components-in-asset-pane.png": {
@@ -1293,7 +1293,7 @@
       "hash": "c4ca66da5384b940",
       "width": 1138,
       "height": 480,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAADQAgCdASoYAAoAPxFwsFA/piSisAgD8CIJaQAAfRoAAP7p3PSnfsthvTDEd0bXOTbwIAAA"
     },
     "courses/figma/assets/figma-create-component-property.png": {
@@ -1321,7 +1321,7 @@
       "hash": "9af311ad2e2e521a",
       "width": 1278,
       "height": 840,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYABAAPxFysFCsJqSisAgBgCIJaQAAetCIAAD+7ztSoI3SPwAAAA=="
     },
     "courses/figma/assets/figma-create-text-style.png": {
@@ -1335,7 +1335,7 @@
       "hash": "936d839c3d847209",
       "width": 1600,
       "height": 840,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA0APxFysVCsJqSisAgBgCIJaQAAeyAA/u+SGh4EAA=="
     },
     "courses/figma/assets/figma-creating-an-instance-component.gif": {
@@ -1354,7 +1354,7 @@
       "hash": "6c8bb100325bce26",
       "width": 1166,
       "height": 492,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAwAwCdASoYAAoAPxFwsFA/piSisAgD8CIJZwDKACy1NWkcAP7mtOT9/US3UPXiElwAAA=="
     },
     "courses/figma/assets/figma-dev-mode-toolbar.png": {
@@ -1400,7 +1400,7 @@
       "hash": "6ea21906421f09d6",
       "width": 1502,
       "height": 978,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACwAgCdASoYABAAPxFysFAsJqSqMAgBgCIJZwAAeyAA/u5t7O3d2vU15b99D4AA"
     },
     "courses/figma/assets/figma-file-menu.png": {
@@ -1414,7 +1414,7 @@
       "hash": "72e585a829ce5a15",
       "width": 1174,
       "height": 514,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAABQAwCdASoYAAsAPxFOv1osIqgkmAGAIglnAABc03qHhkWi+ADdNRLh0IjaSviIAAA="
     },
     "courses/figma/assets/figma-gmail-spacing-themes.png": {
@@ -1441,7 +1441,7 @@
       "hash": "672a214defce8219",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAAAwAwCdASoYABAAPxF2slE/pySisAgD8CIJZACdACyNaTiAAP7dxH5AT7oiwH5PHbvpvRhQ6JpYF+PLYPjCGAAA"
     },
     "courses/figma/assets/figma-icon-set.png": {
@@ -1475,7 +1475,7 @@
       "hash": "b21f340ffe3b5d7b",
       "width": 1600,
       "height": 360,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAUAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u4JdSAAAA=="
     },
     "courses/figma/assets/figma-layer-options.png": {
@@ -1503,14 +1503,14 @@
       "hash": "3002fef53fb9ab66",
       "width": 1600,
       "height": 809,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADQAgCdASoYAAwAPxFysVCsJqSisAgBgCIJZwAAe/QAAP7svY03BAvGbA8AAA=="
     },
     "courses/figma/assets/figma-lucide-icon.png": {
       "hash": "63ed33bebf0468d4",
       "width": 1600,
       "height": 983,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAAAwAwCdASoYAA8APxF0tFA/pyUisAgD8CIJQBOgBZGwifsAAP7cBNiDe3Y+SrRn68ma7LSlwOFY96ft9/ffcXQA"
     },
     "courses/figma/assets/figma-pages-and-layers.png": {
@@ -1524,14 +1524,14 @@
       "hash": "913367e961e6b123",
       "width": 1600,
       "height": 1459,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAAAQAwCdASoYABYAPxGAuFWsKCUjKAgBgCIJaQDPZBbHQEAA/u9qvhXJfC4zQAAA"
     },
     "courses/figma/assets/figma-placeholder-component.png": {
       "hash": "07cfab182271acbd",
       "width": 1304,
       "height": 998,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAAAQBACdASoYABIAPxFyr1AsJqQisBgMAYAiCWIAnTLeukgaeePs3dthEAD+1tjLQ+nZqsal8JmakUFE/FIFkpaMt/YMW9AaAtZcmLCgXxbfYA4AAAA="
     },
     "courses/figma/assets/figma-placeholder-with-checklist.png": {
@@ -1552,35 +1552,35 @@
       "hash": "328bfbc8478bbf49",
       "width": 1040,
       "height": 1296,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQBACdASoYAB4ALtGIxGIqrCwsDADQS0gABc770qN9ypc9pZk91D7PgADdaPtJJPlAbUCAWeNcZwAA"
     },
     "courses/figma/assets/figma-publish-library.png": {
       "hash": "d4ea56cebe30754d",
       "width": 1098,
       "height": 874,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAABQAwCdASoYABMAPwlwqlAvpqOisAwB8CEJaQAAUkD2bX/AKADxyP0tW+UCq2eqJ/V3afYjo8qxTBCggAA="
     },
     "courses/figma/assets/figma-rename-icons.png": {
       "hash": "b5bccd89bb860a64",
       "width": 1062,
       "height": 672,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAgCdASoYAA8APxF0sVCwpqSisAgCECIJaQAAfj4AAP7j1Lfk10wp8OnMwAAA"
     },
     "courses/figma/assets/figma-responsive-text-edit-variant-property.png": {
       "hash": "d903ec996cee7d7a",
       "width": 1536,
       "height": 994,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYABAAPxFysFCsJqSisAgBgCIJaQAAeyAA/u+IdcQAAA=="
     },
     "courses/figma/assets/figma-second-copy-mode.png": {
       "hash": "a8b059d838f58467",
       "width": 1380,
       "height": 634,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAAsAPxFwsFAsJiSisAgBgCIJaQAAhAwAAP7vHKfZL7K2wAA="
     },
     "courses/figma/assets/figma-sections.gif": {
@@ -1593,14 +1593,14 @@
       "hash": "f47a83fac2562430",
       "width": 1438,
       "height": 1758,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACwAwCdASoYAB0APwVwrFA/pqQqN/VYA/AgiWcAADz+nZsJ6RdoAAD+xuPvIJ+LMln+3F7mZrmllYHiwxoC9c6sQ+ggAAAA"
     },
     "courses/figma/assets/figma-set-up-a-variable-alias.png": {
       "hash": "20017ce53350c28b",
       "width": 1322,
       "height": 1016,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYABIAPxGAuFWsKCUjKAgBgCIJaQAAPaOgAP7vYvTAAAAA"
     },
     "courses/figma/assets/figma-setting-a-text-property.png": {
@@ -1620,7 +1620,7 @@
       "hash": "e2ba87f5474b01bf",
       "width": 1116,
       "height": 708,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQAAeyAA/u9jACg4AAAA"
     },
     "courses/figma/assets/figma-spacing-values.png": {
@@ -1653,7 +1653,7 @@
       "hash": "ee7d787025a9a742",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAAAwAwCdASoYABAAPxF2slE/pySisAgD8CIJZACdACyP/Y4AAP7hnp2Fqj72U7GF8gdxI18jVJHMJfjtnB0f0gAA"
     },
     "courses/figma/assets/figma-tidy-up.gif": {
@@ -1687,7 +1687,7 @@
       "hash": "cbb9bd6769ef79b2",
       "width": 1600,
       "height": 762,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAAsAPxFysFAsJqSisAgBgCIJaQAAivIAAP7vGW7Ly7QUAAA="
     },
     "courses/figma/assets/figma-typescale-plugin.png": {
@@ -1701,28 +1701,28 @@
       "hash": "5485e0970dbebac2",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAABQAwCdASoYABAAPxFysVC/pqSisAgD8CIJZACdMoR4GDmagAD+4qb0855I/ImuKarKtYnOXRrkyzcvkD7eAA=="
     },
     "courses/figma/assets/figma-ui-colors-app-example.png": {
       "hash": "d117566f8af341f9",
       "width": 1600,
       "height": 1056,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAABwAwCdASoYABAAPxF0sVA/pySisAgD8CIJQBYhhsh/aJNJyIAA/tAebyJF5kfgmMC9zt3UIw2iYCPyl+FGo6/TgAA="
     },
     "courses/figma/assets/figma-ui-colors-export.png": {
       "hash": "026432e488f74119",
       "width": 1600,
       "height": 1181,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYABIAPxF+tlWsJ6SpKAgBgCIJaQAAP9MugAD+3ziDPdFAl3xa6wAA"
     },
     "courses/figma/assets/figma-update-library-as-a-consumer.png": {
       "hash": "8575a8f731785abd",
       "width": 1334,
       "height": 1470,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAABQAwCdASoYABoAPxF0sFAsJySisAgBgCIJZwAAW9N75JQ+QAD3nQyK+BlueM+X7BuDp7RbZyAAAA=="
     },
     "courses/figma/assets/figma-update-variable.gif": {
@@ -1735,21 +1735,21 @@
       "hash": "461eb8f91427908d",
       "width": 1600,
       "height": 883,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAACwAgCdASoYAA0APxFwsFAsJiSisAgBgCIJaQAAeyAA/u/qgAA="
     },
     "courses/figma/assets/figma-variable-aliasing.png": {
       "hash": "b66ff8091acfa1a1",
       "width": 1354,
       "height": 908,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYABAAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u88l0gAAA=="
     },
     "courses/figma/assets/figma-variable-groups.png": {
       "hash": "74ac91c19a33e4d5",
       "width": 1278,
       "height": 840,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYABAAPxFysFAsJqSisAgBgCIJaQAAeyAA/u+1ClwAAA=="
     },
     "courses/figma/assets/figma-variable-inheritance.gif": {
@@ -1776,42 +1776,42 @@
       "hash": "28e50bd16c7c8f15",
       "width": 1600,
       "height": 216,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAMAPxFysFAsJqSisAgBgCIJaQAAeyAA/u+00YAAAA=="
     },
     "courses/figma/assets/figma-variable-table.png": {
       "hash": "b192ca48ef0b2764",
       "width": 1600,
       "height": 883,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u+SIzDCAA=="
     },
     "courses/figma/assets/figma-variable-types.png": {
       "hash": "a9c7e0bdf028332e",
       "width": 1600,
       "height": 883,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u9kDELprECAAAA="
     },
     "courses/figma/assets/figma-variables-and-variants-secondary-button.png": {
       "hash": "d5745d2a72549075",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAABQAwCdASoYABAAPxF0sFC/pqSisAgD8CIJZACdMoRwADmagAD+4qb0855I/IFkvxAGSTtdgGNMygqMgGoAAA=="
     },
     "courses/figma/assets/figma-variables-for-dark-mode.png": {
       "hash": "a3b574692916fcf9",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAABQAwCdASoYABAAPxFysFA/pqSisAgD8CIJZACdMoRwADmagAD+4qb0855I/IFkvxAGSTtdgGX+jOyc6K3DkAAA"
     },
     "courses/figma/assets/figma-variables-surface-scoping.png": {
       "hash": "74529b8e5c9a1f8b",
       "width": 1334,
       "height": 1134,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYABQAPxGAuFWsKCUjKAgBgCIJaQAAPaaKAAD+72I26YukAAA="
     },
     "courses/figma/assets/figma-variant-component-property.png": {
@@ -1831,7 +1831,7 @@
       "hash": "481dbb4fd53b1c3a",
       "width": 1048,
       "height": 1274,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAB0APxGCuVWsKKWjKAgBgCIJaQAAPaUIAAD+76u7JEAAAAA="
     },
     "courses/figma/assets/figma-visibility-based-on-component-property.png": {
@@ -1845,266 +1845,266 @@
       "hash": "edd9521caa62012b",
       "width": 1600,
       "height": 1063,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAABQAwCdASoYABAAPxFwsFA/piSisAgD8CIJZACdACyRdROqgAD+4IG+0+cvZFgPyfTjcFFgY77QG2MNhJUJwAAA"
     },
     "courses/figma/assets/figna-variant-example.png": {
       "hash": "f5d8cac54f1f408e",
       "width": 1146,
       "height": 602,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA0APxFysFCsJqSisAgBgCIJaQAAeyAA/u+ry4AAAA=="
     },
     "courses/openclaw/assets/clawhub-skill-page.png": {
       "hash": "e7cf08eb0fb7b1f2",
       "width": 1456,
       "height": 838,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA4APxFysFCsJqSisAgBgCIJaQAAeyAA/u+aPSAAAA=="
     },
     "courses/openclaw/assets/clawhub-skill-security-audit.png": {
       "hash": "48e9daa727a420d2",
       "width": 1400,
       "height": 864,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAeyAA/u+aQIQAAA=="
     },
     "courses/openclaw/assets/google-auth-platform-not-configured.png": {
       "hash": "69b113c68f5e68cc",
       "width": 1600,
       "height": 1013,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAABQAwCdASoYAA8APxF0tFE/pqUisAgD8CIJZwDKABrx/l4LAADrL3DJGgr1u8XmT4vQ9lxsUfwAAA=="
     },
     "courses/openclaw/assets/google-oauth-create-client-id.png": {
       "hash": "3d11b5a0c7dce4f9",
       "width": 1600,
       "height": 1013,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAABQAwCdASoYAA8APxF4slE/p6SisAgD8CIJZwDE2DBhg8h6AAD+ullVw/IUSmwoxggzM/BE61BkAA=="
     },
     "courses/openclaw/assets/google-oauth-create-client-prompt.png": {
       "hash": "9f3e13229204fe68",
       "width": 1600,
       "height": 1013,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAABQAwCdASoYAA8APxF4slE/p6SisAgD8CIJZwDE2DBhg8xkIAD+ullVw/IUSmwoxggzNHiX1kGAAA=="
     },
     "courses/openclaw/assets/openclaw-acp-doctor-output.png": {
       "hash": "e9561c327982a299",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA0APxFysFAsJqSisAgBgCIJZwDMHC0kAAD+7zqqU9ogAAA="
     },
     "courses/openclaw/assets/openclaw-acp-spawn-authentication-required.png": {
       "hash": "2e9e478c9068ffab",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA0APxFysFCsJqSisAgBgCIJZwDMHC0kAAD+7zqqU9ogAAA="
     },
     "courses/openclaw/assets/openclaw-agent-settings.png": {
       "hash": "6ed2bf98cf35a269",
       "width": 1600,
       "height": 1151,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAACwAwCdASoYABEAPxFytFM/v6UisBgIA/AiCWcAyRALliQHZb5uQAD5xs4DlV46Om7juE5ZEKGvwTgkFkZAPe7XAAA="
     },
     "courses/openclaw/assets/openclaw-agent-workspace-files.png": {
       "hash": "994668b9ac5b83c3",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysFCsJqSisAgBgCIJaQAAeyAA/u+Guj6O+OAA"
     },
     "courses/openclaw/assets/openclaw-approve-node-capabilities.png": {
       "hash": "a568161439ab5dde",
       "width": 1468,
       "height": 1314,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQAwCdASoYABUAPxFyr1A4pqQisAgDECIJZwC/OCgob5AA/utTqraLKl+nrAio1H90M96qmNP+1AAA"
     },
     "courses/openclaw/assets/openclaw-browser-github-trending-report.png": {
       "hash": "0deffc8ba242841f",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u869rAQAA=="
     },
     "courses/openclaw/assets/openclaw-browser-side-panel.png": {
       "hash": "8b7c0de076ad9e0e",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFwsFAsJiSisAgBgCIJaQAAeyAA/u8ScbQEAAAA"
     },
     "courses/openclaw/assets/openclaw-channels-telegram-running.png": {
       "hash": "f551f870f7e3c477",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQDLLC0kAAD+72HkuLdoAAA="
     },
     "courses/openclaw/assets/openclaw-choose-gateway-location.png": {
       "hash": "b987f7dbdbc25a97",
       "width": 1488,
       "height": 1732,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAACwBACdASoYABwAPxF0rlAsJzMisBgMAmAiCWcAwcwNvK5007bYth1EXaE9vVDQAP4QHvwkUt/wj+YPURdupT7QX/Nk0ZFe6PfpXAAA"
     },
     "courses/openclaw/assets/openclaw-connect-your-ai.png": {
       "hash": "980cc9eeda677267",
       "width": 1488,
       "height": 1732,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAABwBACdASoYABwAPxF0tFAsJyUisBgMAYAiCWcAwcwK+fC84TXKI9MiZyzIYAD+EB/wbqB2Wmrcv4/CT7wmuLyT0fTyRQwgbH6RDkAA"
     },
     "courses/openclaw/assets/openclaw-execution-permissions-menu.png": {
       "hash": "43d7b65f1c6a057a",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA0APxFysFAsJqSisAgBgCIJZwDA3C1yAAD+7ztCXd7gAAA="
     },
     "courses/openclaw/assets/openclaw-goal-pursuing-banner.png": {
       "hash": "47ef35baaa506787",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u9kg7gQ4AAA"
     },
     "courses/openclaw/assets/openclaw-inference-ready.png": {
       "hash": "ace911760ab2e73e",
       "width": 1600,
       "height": 1151,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADQAwCdASoYABEAPxF0tFM/v6UisBgIA/AiCWcAxNgVnMMcxne85EAA/rpaNoZ5OsYOSeRvKHn54tAvkIJBsW0MAAA="
     },
     "courses/openclaw/assets/openclaw-installing-gateway-service.png": {
       "hash": "9ccbc8305aafa1cb",
       "width": 1488,
       "height": 1732,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAABQBACdASoYABwAPxF0rlAsJyQisBgMAYAiCWcAwcwLEvwA2zxJbAYkp5wAAP4QH/CvtX+ZYO9NMouKpjk2OLzLft+6oyTi3uXtorx2R7rgAA=="
     },
     "courses/openclaw/assets/openclaw-lobster-needs-approval.png": {
       "hash": "a405a9111ccb5d29",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u89WoWgxwAA"
     },
     "courses/openclaw/assets/openclaw-lobster-smoke-test-result.png": {
       "hash": "2e6deb1315fc2f82",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u9kg7gQ4AAA"
     },
     "courses/openclaw/assets/openclaw-memory-recall-new-session.png": {
       "hash": "1c6519651f10c6a7",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u89WoWgxwAA"
     },
     "courses/openclaw/assets/openclaw-memory-write-and-verify.png": {
       "hash": "97eb0bf2296a48b9",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u89WoWgxwAA"
     },
     "courses/openclaw/assets/openclaw-model-defaults.png": {
       "hash": "4233e4583f67b3ec",
       "width": 1492,
       "height": 846,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA4APxFysFCsJqSisAgBgCIJaQAAeyAA/u+qp6kBQAAA"
     },
     "courses/openclaw/assets/openclaw-new-automation-form.png": {
       "hash": "8f084e9b68ec86da",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysFCsJqSisAgBgCIJaQAAeyAA/u9kY6vq16AA"
     },
     "courses/openclaw/assets/openclaw-new-command-menu.png": {
       "hash": "bd9bbf57ef35b8e5",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u89WoWgxwAA"
     },
     "courses/openclaw/assets/openclaw-settings-approvals.png": {
       "hash": "81c956d6546acf87",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysVAsJqSisAgBgCIJaQAAeyAA/u9kZXDxwAAA"
     },
     "courses/openclaw/assets/openclaw-settings-browser-system-profile-import.png": {
       "hash": "7d35ed51c4381e8b",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u9kYhhhQAAA"
     },
     "courses/openclaw/assets/openclaw-settings-devices.png": {
       "hash": "20f7d902b45de884",
       "width": 1600,
       "height": 198,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAAMAPxFysVAsJqSisAgBgCIJaQDLLC0kAAD+72Hr8jUAAAA="
     },
     "courses/openclaw/assets/openclaw-skill-workshop-tab.png": {
       "hash": "cc0ca1be2faa42cc",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u9kYhhhQAAA"
     },
     "courses/openclaw/assets/openclaw-skills-gog-search.png": {
       "hash": "fd4dc9aeb41356ec",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u89OhhhQAAA"
     },
     "courses/openclaw/assets/openclaw-swarm-parallel-tasks-widget.png": {
       "hash": "a1432c5d5fae1962",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAA0APxFysFAsJqSisAgBgCIJaQAAeyAA/u9kZdnxxwAA"
     },
     "courses/openclaw/assets/openclaw-telegram-dm-policy-setting.png": {
       "hash": "a9122c76a46898f4",
       "width": 1600,
       "height": 878,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAA0APxFysFAsJqSqMAgBgCIJaQAAt6gAAP7QCwtxuFo4AAA="
     },
     "courses/openclaw/assets/openclaw-website-desktop-app-downloads.png": {
       "hash": "9877658150f5f718",
       "width": 1600,
       "height": 1013,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAADwAgCdASoYAA8ALtGIxGI1rCwsFYDQSzgGN6L47ef4AAD+7afFnkiJ1Lkr05O6WUpfgZvAAAA="
     },
     "courses/openclaw/assets/openclaw-welcome-screen.png": {
       "hash": "5c203323fd36a21b",
       "width": 1488,
       "height": 1732,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAAAwBACdASoYABwAPxF0rlAsJyQisBgMAYAiCWcAwcwLEtnQcWfGS+s4g6AA/hAf8K+1f5lg700yi4qmOc084GWLIDAnjimu9vxcha8/bAA="
     },
     "courses/openclaw/assets/tailscale-generate-auth-key-dialog.png": {
       "hash": "c654576554f619ed",
       "width": 1600,
       "height": 1046,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAACwAgCdASoYABAALtGIxGIwLCwsEADQSzgGFAKtfzgA/u8PkbI9iscDSuJWh+VXQAA="
     },
     "courses/openclaw/assets/telegram-botfather-bot-token.png": {
@@ -2118,77 +2118,77 @@
       "hash": "68d57bbbe21ae407",
       "width": 1470,
       "height": 332,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYAAUAPxF0sFCsJqSuMAgBwCIJZQCdAC2OAAD+7KyjxGTRcTjMClftCIAAAA=="
     },
     "courses/openclaw/assets/telegram-pairing-code-prompt.png": {
       "hash": "3b3692c8988f7825",
       "width": 1478,
       "height": 576,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYAAkAPxFysVAsJqSisAgBgCIJZQCdAC0kAAD+6yQ46s2f0hxVkgAA"
     },
     "courses/python-ai/assets/hugging-face-website.png": {
       "hash": "3527117fe8f0a880",
       "width": 1600,
       "height": 1203,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRuwAAABXRUJQVlA4WAoAAAAQAAAAFwAAEQAAQUxQSJQAAAABuTJE9D80khPbdu3IK1zlj/dSh1A/gAV/+mGPGwXwA4iYgAm4f+d4vHW8ce3vzyVePTscnjx6cDqdrqDJYjJffpJpZLJG8vv16R8va2QxmUy0mEYm07BGFpPRMs0/nWm/aPECy36QtRx8XpiwaJ9GW8taDTlMs6xpWbLOrDXft1Y7WzNZlknTfxbm67Da2QzWtCACVlA4IDIAAAAQAwCdASoYABIAPxGAuFWsKCUjKAgBgCIJaQDI1Bi5GIAA/u6riiAWvtJVSrxYwVUAAA=="
     },
     "courses/self-testing-ai-agents/assets/capstone-admin-goals-page.png": {
       "hash": "fdfafaf344c642ad",
       "width": 1280,
       "height": 3487,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAABwAwCdASoYAEEAPxGIvVisKKYjo0gBgCIJaQDUjAqkfr+1p4AA/u89Wu1rN5JFr6TbwAAA"
     },
     "courses/self-testing-ai-agents/assets/capstone-goals-page.png": {
       "hash": "221478d1cc854fb8",
       "width": 1280,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYABEAPxGCuVWsKKWjKAgBgCIJZwAARXHPAAD+7und6ph2gfUwAAAA"
     },
     "courses/self-testing-ai-agents/assets/capstone-shelf-reading-goal.png": {
       "hash": "e003b5ad2fd983a3",
       "width": 1280,
       "height": 1029,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYABMAPxGCuVWsKKWjKAgBgCIJZwDCgBmJ5wAA/u8U2weOJFJmiSogAAA="
     },
     "courses/self-testing-ai-agents/assets/lab-custom-mcp-public-shelf.png": {
       "hash": "a73baa32ac1a9adf",
       "width": 1280,
       "height": 900,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYABEAPxGCuVWsKKWjKAgBgCIJZwAARXHPAAD+7xUGm4xhT7dYAAAA"
     },
     "courses/self-testing-ai-agents/assets/lab-failure-dossier-report.png": {
       "hash": "43a9d222cc37d0da",
       "width": 1440,
       "height": 1000,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAADQAgCdASoYABEAPxGCuFWsKKUjKAgBgCIJaQAAPaOgAP7wCfsAAA=="
     },
     "courses/self-testing-ai-agents/assets/lab-harden-rate-book-success.png": {
       "hash": "f64d2d6661ac86d3",
       "width": 1280,
       "height": 1083,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYABQAPxGCuVWsKKWjKAgBgCIJaQC+wBmKTQAA/u8U0W4Xx4i/6FQAAAA="
     },
     "courses/self-testing-ai-agents/assets/lab-visual-regression-shelf-page-diff.png": {
       "hash": "58a30cb97874b8fa",
       "width": 1280,
       "height": 803,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQDImC0kAAD+78pevRDugAA="
     },
     "courses/self-testing-ai-agents/assets/lab-visual-regression-shelf-page.png": {
       "hash": "f5156f4494087db4",
       "width": 1280,
       "height": 795,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAA8APxFysFAsJqSisAgBgCIJZwC7ADKUAAD+7umgO0AQGTSAAA=="
     },
     "courses/self-testing-ai-agents/assets/left-hook.png": {
@@ -2202,182 +2202,182 @@
       "hash": "27c1178c1832768a",
       "width": 1600,
       "height": 309,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAUAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u+qUgAAAA=="
     },
     "courses/self-testing-ai-agents/assets/naive-loop.png": {
       "hash": "f434b20fd70e23a6",
       "width": 1600,
       "height": 860,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYAA0APxFysFCsJqSisAgBgCIJZwAAhAwAAP7vZE324r5eAAA="
     },
     "courses/self-testing-ai-agents/assets/playground-locator-sections.png": {
       "hash": "96b2e07b2954249a",
       "width": 1280,
       "height": 3957,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAABwAwCdASoYAEoAPxGIvFgsKKYjo0gBgCIJaQDOsAqkYIJZ0XAA/u9kV7U9WxhFmn7UZHsB0+EgAA=="
     },
     "courses/self-testing-ai-agents/assets/playwright-codegen@2x.png": {
       "hash": "a4c8366fe3f67ecc",
       "width": 1600,
       "height": 843,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAADwAgCdASoYAA0APxFysFCwpqSuMAgCECIJZgCdAC0kAAD+4q6Vp1wtrhr4BoYvLbg5DnsgdNyo2QXhAAA="
     },
     "courses/self-testing-ai-agents/assets/playwright-ui.png": {
       "hash": "83d396e3d523bfe9",
       "width": 1600,
       "height": 1070,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAADwAgCdASoYABAAPxFysFAwpqStsAgCECIJZACdAC5JAAD+5q40GLqo7G77OjbU5vAFy9TQfrc2LClwAAA="
     },
     "courses/self-testing-ai-agents/assets/ralph-loop-diagram.png": {
       "hash": "de383f1528a81639",
       "width": 1435,
       "height": 1651,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADwAgCdASoYABwAPxGAuFWsJ6UjKAgBgCIJaQAAPaaKAAD+70TLajB1Dnq/SagAAAA="
     },
     "courses/self-testing-ai-agents/assets/testing-pyramid.png": {
       "hash": "e683be8f9f7ed3b8",
       "width": 1508,
       "height": 1276,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRggBAABXRUJQVlA4WAoAAAAQAAAAFwAAEwAAQUxQSKAAAAABuTJE9D80ciPZdm2l0EmQf5aap0LoV9ir/rOpuf5NAD9iAibg6w/O83zvfOec+UHfvX3z9nw+nx8xrPkzlvg/DJa1tOgTg8nE0uTvmmkuN4XP+teaGzPxWgaTBaEXw2Ja0PIyf44sF+MLGDENQRcwtFxuB2uEtS60DmsxgkXjWB7ZDvc2jW7IaDLNlUz+nKwLsdy5IyyyrGXwWrQslxcDVlA4IEIAAAAwAwCdASoYABQAPxF0rFC4pqSjsBgMAxAiCUAVgAOH0XV8APr7ki251FDye/X84Q1H9yPG7KpIObwdYZYSpl+AAAA="
     },
     "courses/self-testing-ai-agents/assets/very-broken-joke-prompt.png": {
       "hash": "c609d114532dec06",
       "width": 1546,
       "height": 304,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAUAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u/tcskKAAAA"
     },
     "courses/storybook/assets/callout-component-designs.png": {
       "hash": "ec9d8e3dcb37b90c",
       "width": 1600,
       "height": 1108,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRpIAAABXRUJQVlA4WAoAAAAQAAAAFwAAEAAAQUxQSDMAAAABJ/D8/4gID4WQbVUpvAy6GXQVnr/U/0UQ0f8JWGlpx/jjp5rRyoUlSUXYB5DYYh0JD0AAVlA4IDgAAABQAwCdASoYABEAPxFysFAsJqSisAgBgCIJZwDAKCHWnAHDQAD+sEOs/jc42+NyO7fdZkc4uasAAA=="
     },
     "courses/storybook/assets/storybook-addon-themes-success-in-cli.png": {
       "hash": "edbb83b7d814c007",
       "width": 1492,
       "height": 496,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAACwAgCdASoYAAgAPxFysFAsJqSisAgBgCIJZQAAeyAA/u7T0Tc/oPixcAAAAA=="
     },
     "courses/storybook/assets/storybook-alongside-figma.png": {
       "hash": "1572c3bb398247df",
       "width": 1600,
       "height": 1011,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAACwAgCdASoYAA8APxF0sVCsJqSxsAgCMCIJaQAAeyAA/u+PiV6s/Y16hFAAAA=="
     },
     "courses/storybook/assets/storybook-arg-types-detail.png": {
       "hash": "636d441ed734078d",
       "width": 1600,
       "height": 606,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAkAPxFwsFAsJiSisAgBgCIJaQAAeyAA/vALRgAAAA=="
     },
     "courses/storybook/assets/storybook-basic-button-props.png": {
       "hash": "429f1dd5f8cfadf1",
       "width": 1600,
       "height": 517,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAgAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u/smgAAAA=="
     },
     "courses/storybook/assets/storybook-basic-button-story.png": {
       "hash": "7425731325565b38",
       "width": 1600,
       "height": 1255,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRt4AAABXRUJQVlA4WAoAAAAQAAAAFwAAEgAAQUxQSIUAAAAFuQpE9D80ECJJkq0ECMTtKe5++wkkpIGOb6DEREzABDx99+nR/cH9yz5QKt3HM2uuy4Im1zV/bSFjraHF0nJzmmNoscvt5prjZFnW4WamaZC1Dv/5L9OiQ5a1DFaTPy9Gq9E6LXNt0lrTMtYQLedpjIimA4NNRCbTsIW7a47L2ITk9pg2AFZQOCAyAAAAEAMAnQEqGAATAD8RfrdVrCelIygIAYAiCWkAy+AYcrcAAP7vIUm4hv9hh+HAyepZAAA="
     },
     "courses/storybook/assets/storybook-basic-button-with-variants@2x.png": {
       "hash": "9f0dd0f6e7c09d9a",
       "width": 1600,
       "height": 1176,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACQAwCdASoYABIAPxF2sVAwp6SqMAgCECIJZQC7ACs8w3ZtgS7wAP7cBNPDe24nJIDabODR25ED2NGJVupQsWygTzSeAAAA"
     },
     "courses/storybook/assets/storybook-button-controls-additonal-disabled-control.png": {
       "hash": "f92dcdcf5bb7f0ec",
       "width": 1600,
       "height": 1046,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYABAAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u/t4YAAAA=="
     },
     "courses/storybook/assets/storybook-button-mdx.png": {
       "hash": "a86c948fddecaf1b",
       "width": 1600,
       "height": 1049,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYABAAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u/t4YAAAA=="
     },
     "courses/storybook/assets/storybook-chromatic-change-summary.png": {
       "hash": "4d6ba27739d4fe61",
       "width": 1600,
       "height": 1075,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYABAAPxFysVCsJqSisAgBgCIJaQDMHC0kAAD+7+sLBhCygAA="
     },
     "courses/storybook/assets/storybook-chromatic-create-project.png": {
       "hash": "67d3ee7558f6d8f6",
       "width": 1600,
       "height": 1075,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAACwAgCdASoYABAAPxFysFAsJqSisAgBgCIJaQAAeyAA/vAMmlai9usAAAA="
     },
     "courses/storybook/assets/storybook-chromatic-integration-no-changes.png": {
       "hash": "adeeffc11b046ebd",
       "width": 1600,
       "height": 382,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAYAPxFysFCsJqSisAgBgCIJaQAAeyAA/u/tsgAAAA=="
     },
     "courses/storybook/assets/storybook-chromatic-interface-review.png": {
       "hash": "f4cc756148898644",
       "width": 1600,
       "height": 1107,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYABEAPxGAuFWsKCUjKAgBgCIJaQAAPa6WAAD+780Z5Ptbod12QAAA"
     },
     "courses/storybook/assets/storybook-chromatic-project-configuration.png": {
       "hash": "b528f4ab6321e138",
       "width": 1600,
       "height": 1075,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYABAAPxFysFAsJqSisAgBgCIJaQAAe/QAAP7v7fclMRwusAA="
     },
     "courses/storybook/assets/storybook-chromatic-publish-success.png": {
       "hash": "2d0fc2886562c391",
       "width": 1600,
       "height": 1075,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYABAAPxFysFCsJqSisAgBgCIJZwAAhAwAAP7vzeleZRS8AAA="
     },
     "courses/storybook/assets/storybook-chromatic-visual-regression-changes.png": {
       "hash": "eba12a7cc8bf700d",
       "width": 1600,
       "height": 317,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYAAUAPxFwsFAsJiSisAgBgCIJaQAAe/QAAP7vq8yFFyAA"
     },
     "courses/storybook/assets/storybook-color-palette-from-tailwind@2x.png": {
       "hash": "65bf2c92ef6ae474",
       "width": 1600,
       "height": 1688,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAADQAwCdASoYABkAPxGAtFU4qCSjKAqrECIJYwCnFBbJJOKyLXB9rUAA/uaoXJaYGoK+Qm9wSl11dIR+5EJ+IRYBwEMl/ziij/f0Ud1yhm8ZAAAA"
     },
     "courses/storybook/assets/storybook-color-palette.png": {
       "hash": "0bb3296ee717bd04",
       "width": 1600,
       "height": 363,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAUAPxFysFAsJqSisAgBgCIJaQAAeyAA/u/s5goAAA=="
     },
     "courses/storybook/assets/storybook-components-ordered-nicely.png": {
@@ -2391,203 +2391,203 @@
       "hash": "cbecf067e7e97c3d",
       "width": 1600,
       "height": 819,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYAAwAPxFysVAsJqSisAgBgCIJZwAAifQAAP7vtoarz/AA"
     },
     "courses/storybook/assets/storybook-default-control-value.png": {
       "hash": "d20d71dabb08535b",
       "width": 1600,
       "height": 794,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAwAPxFysVAsJqSisAgBgCIJZwAAeyAA/u/X4ZbFAAAA"
     },
     "courses/storybook/assets/storybook-enable-visual-tests.png": {
       "hash": "62dfdd8ee223eba6",
       "width": 1600,
       "height": 1033,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAe/QAAP7vy4BLwAAA"
     },
     "courses/storybook/assets/storybook-figma-categories-and-subcategories.png": {
       "hash": "06e8673ef5136fbe",
       "width": 1600,
       "height": 828,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAACwAgCdASoYAAwAPxFwsFAsJiSisAgBgCIJaQAAeyAA/vAJQAA="
     },
     "courses/storybook/assets/storybook-figma-share-file.png": {
       "hash": "5041ae144e8dfa7c",
       "width": 1600,
       "height": 804,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAgCdASoYAAwAPxFyslC/pqSisAgD8CIJaQAAfj4AAP6/F6PGG98Opl3IbpgA"
     },
     "courses/storybook/assets/storybook-icon-gallery@2x.png": {
       "hash": "e220d6652fcc4236",
       "width": 1600,
       "height": 917,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAAAQAwCdASoYAA4APxFOv1o/oqgkmAPwIgljAJ0AQ1H+7VAA/fafe6k9TvMjbPPaG8lf8OBLxDgAAA=="
     },
     "courses/storybook/assets/storybook-integrated-into-figma.png": {
       "hash": "88be01cd157a779b",
       "width": 1600,
       "height": 729,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAsAPxFysFAsJqSisAgBgCIJaQAAeyAA/u8UhJyOCOAA"
     },
     "courses/storybook/assets/storybook-mdx-basic@2x.png": {
       "hash": "86d28944b18e396b",
       "width": 1600,
       "height": 1176,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAABwAwCdASoYABIAPxF2sVC/p6SjsAgD8CIJZQCuHCs9kZmpYqAA/twE08N7bbRZNknsNK2Tj48sdq27VpNHgy+U4LAAAA=="
     },
     "courses/storybook/assets/storybook-progamatically-generated-color-palette.png": {
       "hash": "82f64821580d6b49",
       "width": 1600,
       "height": 1126,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYABEAPxGAuFWsKCUjKAgBgCIJaQAAPbVcAAD+70nvHNQfc0AAAA=="
     },
     "courses/storybook/assets/storybook-sandboxes-cli.png": {
       "hash": "35917e99ae1bd8fa",
       "width": 1293,
       "height": 1083,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYABQAPxGCuFWsKKUjKAgBgCIJZwDI1BanlwAA/u4JLV4IgFLraFU6AAA="
     },
     "courses/storybook/assets/storybook-styled-basic-button.png": {
       "hash": "44948cd2c7266927",
       "width": 1600,
       "height": 470,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAAcAPxFwsFAsJiSisAgBgCIJaQAAeyAA/u/tsgAAAA=="
     },
     "courses/storybook/assets/storybook-tailwind-dark-mode@2x.png": {
       "hash": "aa35fd2e5ec7707c",
       "width": 1600,
       "height": 1176,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAAAQAwCdASoYABIAPxF2slC/p6SjsAgD8CIJZQCo9Cs9rIAA/rgj5Fn/PD5jQChPHANLtemhkNrw2QDhNiiAAA=="
     },
     "courses/storybook/assets/storybook-text-area-invalid.png": {
       "hash": "feab162a8ebecfe4",
       "width": 1330,
       "height": 298,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAUAPxFwsFAsJiSisAgBgCIJaQAAeyAA/uy9XvcKbAAA"
     },
     "courses/storybook/assets/storybook-text-area-valid.png": {
       "hash": "5983e6f7f116eaed",
       "width": 1330,
       "height": 298,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAAUAPxFysFAsJqSisAgBgCIJZwDGfC0kAAD+7UngzugAAAA="
     },
     "courses/storybook/assets/storybook-typeset-docs-block.png": {
       "hash": "272df5e9a5f834c0",
       "width": 1600,
       "height": 1497,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYABYAPxGAuFWsKCUjKAgBgCIJaQAAPaUIAAD+72iAc8ELMwAAAA=="
     },
     "courses/storybook/assets/storybook-welcome-screen.png": {
       "hash": "67fb5915c3b59d29",
       "width": 1600,
       "height": 1066,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAAAQAwCdASoYABAAPxGCtFIsKaUisAgBgCIJYwABHtFPVmAA/laiIcCfyGsr/raYNRYR/WSOPEM37BkAAAA="
     },
     "courses/testing/assets/failing-test-due-to-random-id.png": {
       "hash": "d9fcd5146cd967e0",
       "width": 1600,
       "height": 570,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAAkAPxFysFAsJqSisAgBgCIJZQC06C0kAAD+7ydnqXTJrAAAAA=="
     },
     "courses/visual-studio-code/assets/create-new-vs-code-profile.png": {
       "hash": "4a7971d960ea8299",
       "width": 1600,
       "height": 1170,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYABIAPxGAuFWsKCUjKAgBgCIJZwDE2BaoJQAA/u7+pOD2WAzagLO4gAA="
     },
     "courses/visual-studio-code/assets/dev-containers-location.png": {
       "hash": "c8532163763b642d",
       "width": 1284,
       "height": 350,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYAAcAPxFwsFAsJiSisAgBgCIJZQC06C0kAAD+7qQJsKQggAT+wAAA"
     },
     "courses/visual-studio-code/assets/dev-containers-optional-files.png": {
       "hash": "25a61b83e29743a8",
       "width": 1311,
       "height": 226,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAAQAPxFysVAsJqSisAgBgCIJZwCsAC0kAAD+7tFBbNGN5yIAAA=="
     },
     "courses/visual-studio-code/assets/dev-containers-select-features-filtered.png": {
       "hash": "bcd7724ef822dc5e",
       "width": 1328,
       "height": 446,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAAgAPxFwsFAsJiSisAgBgCIJZQC06C0kAAD+7qQJsKQKxYgAAA=="
     },
     "courses/visual-studio-code/assets/dev-containers-select-features.png": {
       "hash": "6f6c87c09e48f53e",
       "width": 1268,
       "height": 1267,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAQAwCdASoYABgAPxGCuVWsKKWjKAgBgCIJZwC7ABdwNoAA/u6rPPTj/UumNZfexoAAAA=="
     },
     "courses/visual-studio-code/assets/dev-containers-select-prebuilt-container.png": {
       "hash": "91e2696a032e17b5",
       "width": 1290,
       "height": 1239,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYABcAPxGAuFWsKCUjKAgBgCIJZwC7ABaoJQAA/u50kQ8ColdQAJ1oAAA="
     },
     "courses/visual-studio-code/assets/dev-containers-select-version-of-node.png": {
       "hash": "7d8d5a45a7ce43a6",
       "width": 1277,
       "height": 427,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAAgAPxFysFAsJqSisAgBgCIJZwCdAC0kAAD+7tiEfwIA2IlwAA=="
     },
     "courses/visual-studio-code/assets/docker-desktop-container-running.png": {
       "hash": "fca7ecca30d0d5eb",
       "width": 1600,
       "height": 963,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRsgAAABXRUJQVlA4WAoAAAAQAAAAFwAADQAAQUxQSGgAAAAFuQpE9D8ckCJJciTZYD1c9zqechQFT4tPxARMwMcvB358Y8rs8C3x6RAsjxft1IhdNU1Ga2RZcx1rMU1zbnm5WK5bI2tuW2gx552iQSMGE3Q6L5jL0JWdMEHrCtNWiEanYWwJYicMAFZQOCA6AAAA0AIAnQEqGAAOAD8RcrBQv6akorAIA/AiCUAToAXJIAD+6LqbUbSODKbokz/2AR1Mu2a4dFMqLjIAAA=="
     },
     "courses/visual-studio-code/assets/fn-keyboard-settings.png": {
       "hash": "520c7c07ff40103d",
       "width": 1600,
       "height": 1426,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRuQAAABXRUJQVlA4WAoAAAAQAAAAFwAAFAAAQUxQSJEAAAAFuQpE9D80sCJJlq0EOEM7gaz9XDYHiYCO90+UmIgJmICHT+68uPeMVxVV/P3f9mj9t2XOrHZbmWGZLCQM1pwtXGC+HoQ5l3XomMtpmlyGHd/ML7aOZcg6lnY0YdrRIizXCyOXrWWt+bSF1rSGNYJ8eVik0bLmHCKypmWMRbTIWGMQapmsDZPU5HrajESQwZgBAFZQOCAsAAAA8AIAnQEqGAAVAD8RgLdVrCglIygIAYAiCWkAAD21XAAA/uz2rQoDzEKtAAA="
     },
     "courses/visual-studio-code/assets/github-desktop.png": {
       "hash": "a913386497996583",
       "width": 1600,
       "height": 1152,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRtQAAABXRUJQVlA4WAoAAAAQAAAAFwAAEAAAQUxQSHgAAAAFuQpE9D8skCJJciTZ8lu8p8DJ1Qz8lfMLDBETMAHnX0788E05OHSsg71xfZqmaZFdYVkumyxDa1qThebxRgtrLWtheWXWI2s5JqwbazELYk3L2kVytWUNpgVB07DMZYhlwdaIXDYN0yaCXB+GFXLnmtmxSOvKMmNWUDggNgAAABADAJ0BKhgAEQA/EXq4Uz+npaKoCqvwIglpAMOsGCew4AD+6dU9xsu7nyDKYmpYZHKB8aAAAA=="
     },
     "courses/visual-studio-code/assets/go-to-bracket-vscode.png": {
       "hash": "3257dcedf9da5985",
       "width": 1600,
       "height": 760,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYAAsAPxFysFAsJqSisAgBgCIJZQC7AC5JAAD+7y7Vw0+PU3yqoAAA"
     },
     "courses/visual-studio-code/assets/go-to-line-vscode.png": {
       "hash": "d0dc2831286846a6",
       "width": 1600,
       "height": 574,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYAAkAPxFysFAsJqSisAgBgCIJZwC7AC5JAAD+71abvk8w5uaJAAAA"
     },
     "courses/visual-studio-code/assets/move-from-tab-to-tab.mp4": {
@@ -2615,14 +2615,14 @@
       "hash": "89f260772dc0e995",
       "width": 1272,
       "height": 570,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAAsAPxFysFAsJqSisAgBgCIJZQC06C0kAAD+7ydpGYNwhIMAAA=="
     },
     "courses/visual-studio-code/assets/set-up-dev-containers-vscode.png": {
       "hash": "dc52e58a259a6bd8",
       "width": 1289,
       "height": 1221,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAAAQAwCdASoYABcAPxGCuVWsKKWjKAgBgCIJZwC3uBaoJQAA/u6kNDQWuTRUd+MQAAA="
     },
     "courses/visual-studio-code/assets/split-the-editor-vscode.mp4": {
@@ -2636,21 +2636,21 @@
       "hash": "865603116ae1c7c6",
       "width": 1600,
       "height": 1036,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASoYABAAPxF0sFCwpqSqsAgCECIJZwCdAC0kAAD+7WYpHv4C/28z6PsWJsAAAA=="
     },
     "courses/visual-studio-code/assets/yeoman-vscode-extension.png": {
       "hash": "cd6eceb70ea762a5",
       "width": 1524,
       "height": 1202,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRuQAAABXRUJQVlA4WAoAAAAQAAAAFwAAEgAAQUxQSI0AAAABuTJE9D80smrblh2l6Czh31cP771QOJgRsEb+M7aAyIiYgAn4+ovjJ6+Pnh/gl58eP9y/OX5GTk+cjleQLMsM9hL5x5lnNN0wxz3JadOcjid0uHGQXGYnWHnn+Y97lzzE0NAQM5vMZVh6LIaFtQj3ZrSG1g7tbpo1x5Ym9zFM04ToYlmW4+E7xhoTRAAAVlA4IDAAAAAQAwCdASoYABMAPxGAuFWsKCUjKAgBgCIJZwDKABanlwAA/u4JRLZlZnb41j4egAA="
     },
     "writing/assets/claude-code-going-rogue.png": {
       "hash": "15ce63d758b0ca32",
       "width": 1200,
       "height": 1158,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADQAgCdASoYABcAPxGCuFWsKKUjKAgBgCIJaQAAPaOgAP7vvNB9Ty8MwAA="
     },
     "writing/assets/neural-network-layers.svg": {
@@ -2663,84 +2663,84 @@
       "hash": "9be46b723d4baa27",
       "width": 1600,
       "height": 752,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACwAgCdASoYAAsAPxFysFCsJqSisAgBgCIJZQAAeyAA/u1gHdkuF3X7aZ6aU6AA"
     },
     "writing/assets/neural-networks.png": {
       "hash": "c9cd9e082dc82d33",
       "width": 1024,
       "height": 1024,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQAwCdASoYABgAPxGAuFWsKCUjKAgBgCIJZwDE2BdxC+AA/u06CURhigys+sTrRxVcV5EuOiirAAAA"
     },
     "writing/assets/obsidian-callout-first-draft-controls.png": {
       "hash": "def4945620ab5ce1",
       "width": 1376,
       "height": 836,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAeyAA/u/tsgAAAA=="
     },
     "writing/assets/obsidian-callout-rendered-without-component.png": {
       "hash": "8f2a7e352122994a",
       "width": 1316,
       "height": 268,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAUAPxFysFAsJqSisAgBgCIJaQAAeyAA/u9kDELQAAAA"
     },
     "writing/assets/obsidian-callout-variant-select.png": {
       "hash": "4ef15e8dcd1e2370",
       "width": 1376,
       "height": 836,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjIAAABXRUJQVlA4ICYAAACwAgCdASoYAA8APxFysFCsJqSisAgBgCIJaQAAeyAA/u/tsgAAAA=="
     },
     "writing/assets/obsidian-callout-without-description-before.png": {
       "hash": "b659c83b4f537d79",
       "width": 1096,
       "height": 288,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAAYAPxFwsFAsJiSisAgBgCIJaQDImC0kAAD+76lIN/qNAAA="
     },
     "writing/assets/otto.jpeg": {
       "hash": "2b72f7335855c8bb",
       "width": 1280,
       "height": 960,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQAwCdASoYABIAPxF0sFCwpySisAgCECIJZQCvDCsgLUAAzOng96z9J7/7DCMRC8latL0vWdPHRAAA"
     },
     "writing/assets/ralph-wiggum.png": {
       "hash": "276810d4a85829a2",
       "width": 1376,
       "height": 768,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAA0APxFysFAsJqSisAgBgCIJZwDGfDDWAAD+2GrNH9dLS4AAAA=="
     },
     "writing/assets/robot-painting-original-artwork.png": {
       "hash": "76a98935efcb689a",
       "width": 1536,
       "height": 1024,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQAwCdASoYABAAPxFysFA/pqSisAgD8CIJQBOmUACQ4AAA/uKs83/zHe3MmEtMl7x1teASxORKAAAA"
     },
     "writing/assets/snarky-comments-about-cursor.png": {
       "hash": "430293ca9993176b",
       "width": 1200,
       "height": 790,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYABAAPxFysFAsJqSisAgBgCIJZwDG9C0kAAD+704w9JufaxFgAA=="
     },
     "writing/assets/svelte-callout-first-draft.png": {
       "hash": "0dbaf1e67f28ba3f",
       "width": 1094,
       "height": 256,
-      "avif": [480, 1024],
+      "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoYAAYAPxFysFCsJqSisAgBgCIJaQAAeyAA/u/N59kgf4AA"
     },
     "writing/assets/workflow-completed.png": {
       "hash": "b32fa33711ce63dd",
       "width": 1600,
       "height": 1200,
-      "avif": [480, 1024, 1600],
+      "avif": [480, 960, 1600],
       "lqip": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAgCdASoYABIAPxGAuFWsKCUjKAgBgCIJaQAAQnjkAAD+7um+KatEJRKgQAAA"
     }
   }

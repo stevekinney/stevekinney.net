@@ -2,19 +2,18 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   IMAGE_HOST,
-  avifImageUrl,
   avifSourceSet,
-  imageObjectKeys,
   normalizeImageManifest,
-  originalImageUrl,
   parseImageManifest,
+  publishedImageUrl,
+  resizedImageUrl,
+  sourceImageUrl,
 } from '@stevekinney/utilities/image-manifest';
 
 import {
   IMAGE_BUCKET,
   ImageStorageError,
   assertImageStorageAccess,
-  deleteImageObject,
   imageObjectExists,
   putImageObject,
   type WranglerRunner,
@@ -35,24 +34,26 @@ const recordingRunner = (
 };
 
 describe('image manifest URLs', () => {
-  const entry = { hash: '0123456789abcdef', width: 1600, height: 900, avif: [480, 1024] };
+  const entry = { hash: '0123456789abcdef', width: 1600, height: 900, avif: [480, 960] };
 
   test('derives every URL from the hash, the source extension, and the one host', () => {
-    expect(originalImageUrl('writing/assets/Photo.final.JPG', entry)).toBe(
-      `${IMAGE_HOST}/images/0123456789abcdef/original.jpg`,
+    const source = `${IMAGE_HOST}/images/0123456789abcdef/source.jpg`;
+    expect(sourceImageUrl('writing/assets/Photo.final.JPG', entry)).toBe(source);
+    expect(resizedImageUrl('writing/assets/Photo.final.JPG', entry, { width: 640 })).toBe(
+      `${source}?w=640`,
     );
-    expect(avifImageUrl(entry, 480)).toBe(`${IMAGE_HOST}/images/0123456789abcdef/avif-480w.avif`);
-    expect(avifSourceSet(entry)).toBe(
-      `${IMAGE_HOST}/images/0123456789abcdef/avif-480w.avif 480w, ${IMAGE_HOST}/images/0123456789abcdef/avif-1024w.avif 1024w`,
+    expect(avifSourceSet('writing/assets/Photo.final.JPG', entry)).toBe(
+      `${source}?w=480&format=avif 480w, ${source}?w=960&format=avif 960w`,
     );
-    expect(imageObjectKeys('courses/a.b/assets/diagram.svg', { ...entry, avif: [] })).toEqual([
-      'images/0123456789abcdef/original.svg',
-    ]);
-    expect(imageObjectKeys('writing/assets/photo.png', entry)).toEqual([
-      'images/0123456789abcdef/original.png',
-      'images/0123456789abcdef/avif-480w.avif',
-      'images/0123456789abcdef/avif-1024w.avif',
-    ]);
+  });
+
+  test('links a resized image at the published width and everything else as stored', () => {
+    expect(publishedImageUrl('writing/assets/photo.png', entry)).toBe(
+      `${IMAGE_HOST}/images/0123456789abcdef/source.png?w=1600`,
+    );
+    expect(publishedImageUrl('courses/a.b/assets/diagram.svg', { ...entry, avif: [] })).toBe(
+      `${IMAGE_HOST}/images/0123456789abcdef/source.svg`,
+    );
   });
 
   test('accepts only the current format', () => {
@@ -110,24 +111,18 @@ describe('image storage', () => {
     ]);
   });
 
-  test('deletes through wrangler and reports a failed command', async () => {
-    const { runner, calls } = recordingRunner();
-    await deleteImageObject('images/abc/avif-480w.avif', runner);
-    expect(calls[0]?.args).toEqual([
-      'r2',
-      'object',
-      'delete',
-      `${IMAGE_BUCKET}/images/abc/avif-480w.avif`,
-      '--remote',
-    ]);
-
-    const failing = recordingRunner(1, 'object not found');
-    await expect(deleteImageObject('images/abc/original.png', failing.runner)).rejects.toThrow(
-      'Failed to delete images/abc/original.png:\nobject not found',
+  test('reports a failed upload', async () => {
+    const failing = recordingRunner(1, 'bucket not found');
+    const failure = putImageObject(
+      'images/abc/source.png',
+      Buffer.alloc(0),
+      'image/png',
+      failing.runner,
     );
-    await expect(
-      putImageObject('images/abc/original.png', Buffer.alloc(0), 'image/png', failing.runner),
-    ).rejects.toBeInstanceOf(ImageStorageError);
+    await expect(failure).rejects.toBeInstanceOf(ImageStorageError);
+    await expect(failure).rejects.toThrow(
+      'Failed to upload images/abc/source.png:\nbucket not found',
+    );
   });
 
   test('explains how to authenticate when wrangler cannot reach the bucket', async () => {

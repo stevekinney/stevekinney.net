@@ -4,7 +4,7 @@ import fg from 'fast-glob';
 
 import type { PublicationIndex, PublicationAttachment } from '@stevekinney/markdown/obsidian-types';
 import type { ContentRoute } from '@stevekinney/utilities/content-types';
-import { originalImageUrl } from '@stevekinney/utilities/image-manifest';
+import { publishedImageUrl } from '@stevekinney/utilities/image-manifest';
 import { repositoryRoot, websiteStaticRoot } from '../content-paths.ts';
 import type { ContentValidationIssue, MarkdownSource } from './types.ts';
 
@@ -108,7 +108,10 @@ export const buildPublicationIndex = async (
     }
     attachments.push({
       sourcePath,
-      url: originalImageUrl(sourcePath, { hash: entry.hash }),
+      url: publishedImageUrl(sourcePath, {
+        hash: entry.hash,
+        avif: 'avif' in entry && Array.isArray(entry.avif) ? entry.avif : [],
+      }),
       mimeType,
     });
   }

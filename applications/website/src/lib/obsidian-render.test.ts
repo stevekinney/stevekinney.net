@@ -94,7 +94,7 @@ it('passes nested embedded image dimensions through the host image-manifest pipe
         [rehypeEnhanceImages, { manifestPath, strictManifest: true }] as unknown as Pluggable,
       ],
     });
-    expect(compiled!.code).toContain(`src="${IMAGE_HOST}/images/test/original.png"`);
+    expect(compiled!.code).toContain(`src="${IMAGE_HOST}/images/test/source.png"`);
     expect(compiled!.code).toContain('width="320"');
     expect(compiled!.code).toContain('height="200"');
     expect(compiled!.code).not.toContain('data-obsidian-attachment');

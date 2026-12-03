@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Rss } from '@lucide/svelte';
   import { addAffiliateParameters } from '@stevekinney/utilities/affiliate-url';
-  import { avifSourceSet, originalImageUrl } from '@stevekinney/utilities/image-manifest';
+  import { avifSourceSet, resizedImageUrl } from '@stevekinney/utilities/image-manifest';
   import Card from '$lib/components/card';
   import PostLink from '$lib/components/post-link.svelte';
   import SEO from '$lib/components/seo.svelte';
@@ -14,11 +14,11 @@
 
   const recordings = coursesData.recording as Recording[];
 
-  const selfPortraitImage = { hash: '889e826f59de6854', avif: [384, 768] };
+  const selfPortraitImage = { hash: '889e826f59de6854', avif: [480, 800] };
 
   const selfPortrait = {
-    src: originalImageUrl('self-portrait.jpg', selfPortraitImage),
-    avifSrcset: avifSourceSet(selfPortraitImage),
+    src: resizedImageUrl('self-portrait.jpg', selfPortraitImage, { width: 800 }),
+    avifSrcset: avifSourceSet('self-portrait.jpg', selfPortraitImage),
     width: 768,
     height: 1024,
     lqip: 'data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAACwAwCdASoYACAAPwl0sVA/rK8isBgMA/AhCWcAsswX5hRot+ZR4AD+3aY6a5cpdwaqhYvkAeTUd/4ZPf2L+WAA',

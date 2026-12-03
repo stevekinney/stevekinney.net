@@ -142,7 +142,7 @@ describe('rehypeEnhanceImages', () => {
       }),
     ).resolves.toMatchObject({
       tagName: 'img',
-      properties: { src: `${IMAGE_HOST}/images/0123456789abcdef/original.png` },
+      properties: { src: `${IMAGE_HOST}/images/0123456789abcdef/source.png` },
     });
   });
 
@@ -190,7 +190,7 @@ describe('rehypeEnhanceImages', () => {
         children: [],
       }),
     ).resolves.toMatchObject({
-      properties: { src: `${IMAGE_HOST}/images/1111111111111111/original.png` },
+      properties: { src: `${IMAGE_HOST}/images/1111111111111111/source.png` },
     });
     await writeManifest(manifestPath, { [`${manifestKey(markdownFile)}/image.png`]: second });
     await utimes(manifestPath, originalStat.atime, originalStat.mtime);
@@ -202,7 +202,7 @@ describe('rehypeEnhanceImages', () => {
         children: [],
       }),
     ).resolves.toMatchObject({
-      properties: { src: `${IMAGE_HOST}/images/2222222222222222/original.png` },
+      properties: { src: `${IMAGE_HOST}/images/2222222222222222/source.png` },
     });
   });
   it('builds every published URL from the entry hash, the source extension, and the image host', async () => {
@@ -210,7 +210,7 @@ describe('rehypeEnhanceImages', () => {
     temporaryDirectories.push(directory);
     const manifestPath = path.join(directory, 'manifest.json');
     await writeManifest(manifestPath, {
-      [`${manifestKey(markdownFile)}/photo.JPG`]: manifestEntry({ avif: [480, 1024] }),
+      [`${manifestKey(markdownFile)}/photo.JPG`]: manifestEntry({ avif: [480, 960] }),
       [`${manifestKey(markdownFile)}/video.mp4`]: manifestEntry({ videoMimeType: 'video/mp4' }),
     });
     const base = `${IMAGE_HOST}/images/0123456789abcdef`;
@@ -224,9 +224,11 @@ describe('rehypeEnhanceImages', () => {
     expect(picture.children).toMatchObject([
       {
         tagName: 'source',
-        properties: { srcSet: `${base}/avif-480w.avif 480w, ${base}/avif-1024w.avif 1024w` },
+        properties: {
+          srcSet: `${base}/source.jpg?w=480&format=avif 480w, ${base}/source.jpg?w=960&format=avif 960w`,
+        },
       },
-      { tagName: 'img', properties: { src: `${base}/original.jpg` } },
+      { tagName: 'img', properties: { src: `${base}/source.jpg?w=1600` } },
     ]);
 
     const video = await transform(manifestPath, {
@@ -236,7 +238,7 @@ describe('rehypeEnhanceImages', () => {
       children: [],
     });
     expect(video.children).toMatchObject([
-      { tagName: 'source', properties: { src: `${base}/original.mp4`, type: 'video/mp4' } },
+      { tagName: 'source', properties: { src: `${base}/source.mp4`, type: 'video/mp4' } },
     ]);
   });
 

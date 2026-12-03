@@ -102,16 +102,6 @@ export const putImageObject = async (
   }
 };
 
-export const deleteImageObject = async (
-  objectKey: string,
-  runner: WranglerRunner = runWrangler,
-): Promise<void> => {
-  const result = await runner(['r2', 'object', 'delete', objectPath(objectKey), '--remote']);
-  if (result.exitCode !== 0) {
-    throw new ImageStorageError(`Failed to delete ${objectKey}:\n${result.output}`);
-  }
-};
-
 type HeadFetcher = (url: string, init: { method: 'HEAD' }) => Promise<{ status: number }>;
 
 export type ObjectFetcher = (

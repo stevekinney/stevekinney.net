@@ -11,17 +11,20 @@ paths:
 
 # R2 Image Pipeline
 
-Images are processed once by `bun images:sync`, uploaded to the R2 bucket `stevekinney-net-assets`, and referenced via `image-manifest.json` at the repo root.
+`bun images:sync` uploads each image's source file to the R2 bucket `stevekinney-net-assets` and records it in `image-manifest.json` at the repo root. The image host Worker (`applications/image-host`) serves the bucket and renders every smaller size on request.
 
 ## Key invariants
 
 - **`image-manifest.json` is checked into git** and listed as an input of every Turbo task that reads it. Changes to the manifest invalidate those caches.
-- **The manifest stores no URLs.** An entry is a hash, dimensions, the AVIF widths, an LQIP, and a video MIME type where one applies. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the image origin is written down; build every URL with the helpers beside it (`originalImageUrl`, `avifImageUrl`, `avifSourceSet`). Never write the host anywhere else.
+- **The manifest stores no URLs.** An entry is a hash, dimensions, the AVIF widths, an LQIP, and a video MIME type where one applies. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the image origin is written down; build every URL with the helpers beside it (`publishedImageUrl`, `resizedImageUrl`, `sourceImageUrl`, `avifSourceSet`). Never write the host anywhere else.
 - **The rehype plugin (`rehype-enhance-images`)** runs inside mdsvex during both dev and production builds. It does manifest lookups only — no sharp, no async work. Images not in the manifest are left unchanged (dev fallback via `serveContentAssets()` middleware).
 - **`discoverAllImages()` returns `{ images, missing }`** — callers must handle both. Never silently drop missing file references; downstream validation depends on seeing them.
 - **Object keys are content-addressed.** An object the public host already serves is the same object, so the sync checks existence with a `HEAD` request and uploads only what is missing. The host rate-limits bursts with 429; those are retried, and any other unexpected status is an error rather than a guess.
-- **The hash in the manifest is truncated** (first 16 hex chars of SHA-256), not the full digest. The object key scheme is `images/{hash}/original.{ext}` and `images/{hash}/avif-{width}w.avif`.
-- **`images/{hash}/source.{ext}` is the untouched source file.** For PNG and JPEG the `original` is a resized re-encode, so the source object is the only one holding the bytes the hash was computed from. `imageObjectKeys` leaves it out on purpose, so `--prune` never deletes a source. `bun images:verify` downloads and hashes every source; `bun images:pull [path...]` restores source files to their manifest paths and never overwrites an existing file.
+- **The hash in the manifest is truncated** (first 16 hex chars of SHA-256), not the full digest.
+- **`images/{hash}/source.{ext}` is the only object the sync uploads**: the untouched source file. Nothing deletes a source; the sync has no prune. `bun images:verify` downloads and hashes every source; `bun images:pull [path...]` restores source files to their manifest paths and never overwrites an existing file.
+- **Smaller sizes are query parameters on the source URL** (`?w=960&format=avif`), parsed by `packages/utilities/image-variants.ts`. The host snaps sizes up to a fixed ladder (64 to 3840), renders a size once with the Images binding, and stores it under `variants/{source key}/`. Widths the site lists must be on the ladder, or the rendered width will not match the `srcset` descriptor.
+- **The host answers an AVIF request with WebP when the image is too large to encode as AVIF** (seen at 1600px wide). The `Content-Type` is correct, so browsers decode it; do not assume a `format=avif` URL returns AVIF.
+- **Older objects remain in the bucket** at `images/{hash}/original.{ext}` and `images/{hash}/avif-{width}w.avif` from before the host existed. Nothing references them.
 
 ## Dev middleware (`serveContentAssets`)
 
@@ -30,12 +33,9 @@ Images are processed once by `bun images:sync`, uploaded to the R2 bucket `steve
 ## Sync script (`bun images:sync`)
 
 - Uploads and deletes shell out to `wrangler` (`packages/scripts/image-storage.ts`), which uses the developer's `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when set (loaded from `.env` / `.env.local` via `--env-file-if-exists`). Access is checked only when there is something to write, so an unchanged repository and `--dry-run` need no login; without access the script stops with instructions.
-- Supports `--dry-run` and `--prune` flags.
-- Every new or changed image also uploads its source object. Unchanged images are skipped without a request, so `--backfill-sources` exists to check and upload the source of every entry in one pass.
-- Raster images (PNG/JPG) get resized to 1600px max, AVIF variants at 480/1024/1600, and a 24px WebP LQIP.
-- SVG/GIF/WebP/AVIF are passthrough (upload original only).
-- Videos are uploaded as-is with MIME type recorded.
-- **`--prune` deletes both removed keys and changed-hash keys**, computed from the manifest diff. When an image is edited in place, the old hash-based objects become orphaned and must be cleaned up. Two paths can hold the same bytes, so an object another entry still references is not an orphan.
+- Supports `--dry-run`, and `--backfill-sources` to check and upload the source of every entry, including unchanged ones.
+- Raster images (PNG/JPG) get AVIF widths of 480/960/1600 recorded (those no wider than the source), dimensions capped at 1600px, and a 24px WebP LQIP. Nothing is resized before upload, except that a source wider than 5120px is scaled down to 5120px on disk first, so the stored source still matches the local file.
+- SVG/GIF/WebP/AVIF, videos, audio and PDFs are served as stored.
 
 ## Rehype plugin gotchas
 

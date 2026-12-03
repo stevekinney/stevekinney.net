@@ -3,12 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import {
-  IMAGE_HOST,
-  imageObjectKeys,
-  sourceImageUrl,
-  sourceObjectKey,
-} from '@stevekinney/utilities/image-manifest';
+import { IMAGE_HOST, sourceImageUrl, sourceObjectKey } from '@stevekinney/utilities/image-manifest';
 
 import { digestOf, pullSource, verifySource, type SourceFetcher } from './image-sources.ts';
 import { fetchImageObject } from './image-storage.ts';
@@ -34,13 +29,9 @@ const bucketWith = (
 const sourceKey = sourceObjectKey(sourcePath, entry.hash);
 
 describe('source object keys', () => {
-  test('sit beside the published objects and keep the source extension', () => {
+  test('are addressed by hash and keep the source extension', () => {
     expect(sourceKey).toBe(`images/${entry.hash}/source.png`);
     expect(sourceImageUrl(sourcePath, entry)).toBe(`${IMAGE_HOST}/images/${entry.hash}/source.png`);
-  });
-
-  test('are not among the keys pruning deletes', () => {
-    expect(imageObjectKeys(sourcePath, entry)).not.toContain(sourceKey);
   });
 });
 
