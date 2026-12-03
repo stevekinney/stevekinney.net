@@ -68,7 +68,7 @@ A few rules follow from that:
 You'll need:
 
 - **A Mac with Chrome** (or another Chrome-family browser) signed in to the sites you want. Cookie sync is macOS-only.
-- **The `openclaw` CLI on that Mac.** The installer from the [installation lesson](installation.md) puts it at `~/.openclaw/bin/openclaw`. Make sure that folder is on your `PATH`, then check it:
+- **The `openclaw` CLI on that Mac.** The desktop app from the [installation lesson](installation.md) puts it at `~/.openclaw/bin/openclaw` and adds that folder to your `PATH`. The `install.sh` one-liner installs it with npm's global packages instead. Either way, check it:
 
   ```sh
   command -v openclaw
@@ -76,22 +76,18 @@ You'll need:
   ```
 
 - **A reachable remote Gateway,** like the one from the [Tailscale lessons](connecting-securely-with-tailscale.md), with your Mac able to connect to it.
-- **A browser on the Gateway.** This is the one that trips people up on [Railway](https://railway.com?referralCode=kinney). The template's image doesn't include Chromium, and it ships with browser control turned off. To use a browser there, you'd switch to the template's browser image variant and enable browser control, and you should do that deliberately. The template's security notes cover it.
+- **A browser on the Gateway.** This is the one that trips people up on [Railway](https://railway.com?referralCode=kinney). The template's image doesn't include Chromium, and its security notes recommend turning browser control off (`browser.enabled: false` and `gateway.nodes.browser.mode: "off"`). To use a browser there, you'd rebuild on OpenClaw's `-browser` image variant instead of the default image and leave (or turn) browser control on, and you should do that deliberately. The template's security notes cover it.
 
 > [!NOTE] Gateway mode decides which tool you get
-> If a Cookie sync option in the macOS app is greyed out, that's the app telling you it's connected to a **local** Gateway. Cookie sync only exists in remote mode, and installing a CLI won't change that.
+> If the Cookie sync option in the macOS app is unavailable, the app is either connected to a **local** Gateway or can't find an `openclaw` CLI on this Mac. Cookie sync needs both remote mode and an external CLI. In local mode, installing a CLI won't change that.
 
 ## Step 1: See What's in Your Browser
 
-List the Chrome profiles on your Mac:
+Find the Chrome profile folder that's signed in to the sites you want. Open `chrome://version` in that Chrome window and look at **Profile Path**. The last folder name (`Default`, `Profile 1`, and so on) is the ID you'll need.
 
-```sh
-openclaw browser system-profiles
-```
+If you also run a Gateway on this Mac, `openclaw browser system-profiles` lists the same folders. That command asks a Gateway to look, so pointed at the remote Gateway it describes that machine, not your Mac.
 
-You'll see names like `Default` and `Profile 1`. Pick the one that's signed in to the sites you want.
-
-Be careful with the `hasCookies: true` flag. It means OpenClaw found the file, not that it can read it.
+If you do run `system-profiles`, be careful with the `hasCookies` column. A `yes` (`true` with `--json`) means OpenClaw found the file, not that it can read it.
 
 ## Step 2: Choose Your Domains
 
@@ -101,10 +97,16 @@ Start with one site. You can always add more.
 
 ## Step 3: Sync
 
-Run the sync from your Mac, aimed at the remote Gateway and naming a profile to create or update:
+Run the sync from your Mac, aimed at the remote Gateway and naming the profile to push into. `cookie-sync` pushes into an existing profile and won't make one for you, so create it on the Gateway first. In the address below, `<machine-name>` is your Gateway's name on the tailnet:
 
 ```sh
-openclaw browser --url wss://openclaw.<your-tailnet>.ts.net cookie-sync \
+openclaw browser --url wss://<machine-name>.<your-tailnet>.ts.net create-profile --name work
+```
+
+Then run the sync:
+
+```sh
+openclaw browser --url wss://<machine-name>.<your-tailnet>.ts.net cookie-sync \
   --domains github.com --into work
 ```
 
@@ -113,17 +115,19 @@ Here's what each part means:
 - **`--url`** points the command at the remote Gateway instead of a local one.
 - **`--domains`** is the allowlist. Separate several with commas.
 - **`--into work`** is the name of the profile on the Gateway to push into. Pick a name that says what the profile is for.
+- **`--system`** is the Chrome profile folder from Step 1. It defaults to `Default`, so add `--system "Profile 1"` if your logins live somewhere else.
+- **`--browser`** picks `chrome` (the default), `brave`, `edge`, or `chromium`.
+
+Every `openclaw browser` command below needs the same `--url` when you run it from your Mac. Leave it off only if you're in a shell on the Gateway host.
 
 The CLI connects to the Gateway as a client, so expect the usual token and device-pairing requirements. You may need to approve it from the Gateway with `openclaw devices list` and `openclaw devices approve`.
 
 macOS will ask for a Keychain or Touch ID approval. That's the prompt letting the CLI decrypt Chrome's cookies, so say yes when it's your own command.
 
-When it finishes, you'll see a summary. Here's one from a run on a Mac, syncing GitHub:
+When it finishes, you'll see a one-line summary. Here's one from a run on a Mac, syncing GitHub. That run pushed into a profile called `imported-4` on the Mac's default Gateway, so yours will say `-> work via wss://<machine-name>.<your-tailnet>.ts.net` instead:
 
 ```text
-cookie sync chrome/Default -> imported-4 via configured/default:
-total=2898 pushed=16 skipped=2882 failed=0
-domains=.github.com,gist.github.com,github.com
+cookie sync chrome/Default -> imported-4 via configured/default: total=2898 pushed=16 skipped=2882 failed=0 domains=.github.com,gist.github.com,github.com
 ```
 
 Reading it:
@@ -133,7 +137,7 @@ Reading it:
 - **`skipped`** is everything that didn't match. That's most of them, and it's what you want.
 - **`failed`** should be `0`.
 
-If `pushed` is `0`, none of your domains matched. Check the spelling, and try the bare domain.
+If `pushed` is `0`, none of your domains matched. Check the spelling, try the bare domain, and make sure you synced the right `--system` profile.
 
 ## Step 4: Check That It Worked
 
@@ -151,7 +155,7 @@ If you want to count cookies directly, stop the profile's browser so it flushes 
 openclaw browser --browser-profile work stop
 ```
 
-On the Gateway host, `openclaw browser status` shows a running profile's data directory.
+On the Gateway host, `openclaw browser --json --browser-profile work status` includes the profile's `userDataDir`. Run it before you stop the browser.
 
 ## Step 5: Tell the Agent to Use It
 
@@ -170,11 +174,11 @@ And in prompts and automations, say so explicitly: "Using the `work` browser pro
 Sessions expire, and sites rotate cookies. One sync is a snapshot. To keep the remote profile signed in, add `--watch`:
 
 ```sh
-openclaw browser --url wss://openclaw.<your-tailnet>.ts.net cookie-sync \
+openclaw browser --url wss://<machine-name>.<your-tailnet>.ts.net cookie-sync \
   --domains github.com --into work --watch
 ```
 
-That keeps running and pushes updates as your Mac's cookies change. A few things to plan for:
+Pass the same `--system` and `--browser` here if you used them. That keeps running and pushes updates as your Mac's cookies change. A few things to plan for:
 
 - **It runs on your Mac.** The command has to stay alive, so run it somewhere durable, like a `tmux` session or a login item.
 - **Nothing syncs while the Mac is asleep or offline.** The remote profile just keeps what it last received.
@@ -189,16 +193,16 @@ That keeps running and pushes updates as your Mac's cookies change. A few things
 
 ## Troubleshooting
 
-| Symptom                                            | What's going on                                                                                                                                                                           |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An error about a missing or empty allowlist        | `--domains` is required. An empty list is a hard error and syncs nothing.                                                                                                                 |
-| `pushed=0`                                         | Nothing matched. Check the domain spelling, and make sure that Chrome profile is actually signed in to the site.                                                                          |
-| The Cookie sync toggle is greyed out in the app    | The app is connected to a local Gateway. Cookie sync only exists in remote mode.                                                                                                          |
-| `command -v openclaw` prints nothing               | `~/.openclaw/bin` isn't on your `PATH`. Add it, or call `~/.openclaw/bin/openclaw` directly.                                                                                              |
-| `Profile "…" not found. Available profiles: …`     | The profile was just created and the Browser service hasn't reloaded. Wait about ten seconds and check `openclaw browser profiles`.                                                       |
-| `unable to open database file`                     | A permissions error, not corruption. It's the failure `import-profile` hits when the Gateway can't read Chrome's cookies. `cookie-sync` avoids it because your terminal does the reading. |
-| The agent sees a login page anyway                 | The cookies expired, didn't match, or the site rejects copied sessions. Re-sync, then try driving the Mac's browser instead.                                                              |
-| The browser tools don't work at all on the Gateway | Browser control is probably disabled, or the image has no Chromium. See the Railway note above.                                                                                           |
+| Symptom                                            | What's going on                                                                                                                                                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An error about a missing or empty allowlist        | `--domains` is required. An empty list is a hard error and syncs nothing.                                                                                                                                 |
+| `pushed=0`                                         | Nothing matched. Check the domain spelling, make sure that Chrome profile is actually signed in to the site, and check that you synced the right `--system` profile.                                      |
+| The Cookie sync toggle is unavailable in the app   | The app is connected to a local Gateway, or there's no external `openclaw` CLI on this Mac. Cookie sync needs remote mode and the CLI.                                                                    |
+| `command -v openclaw` prints nothing               | The CLI's folder isn't on your `PATH`. For an app install that's `~/.openclaw/bin`. Add it, or call `~/.openclaw/bin/openclaw` directly.                                                                  |
+| `Profile "…" not found. Available profiles: …`     | The target profile doesn't exist on the Gateway. Create it with `openclaw browser --url <gateway> create-profile --name work`, then confirm it's listed with `openclaw browser --url <gateway> profiles`. |
+| `unable to open database file`                     | A permissions error, not corruption. It's the failure `import-profile` hits when the Gateway can't read Chrome's cookies. `cookie-sync` avoids it because your terminal does the reading.                 |
+| The agent sees a login page anyway                 | The cookies expired, didn't match, or the site rejects copied sessions. Re-sync, then try driving the Mac's browser instead.                                                                              |
+| The browser tools don't work at all on the Gateway | Browser control may be turned off, or the image has no Chromium. See the Railway note above.                                                                                                              |
 
 > [!WARNING] Don't give the Gateway Full Disk Access to make `import-profile` work
 > It's tempting, because it makes a failing import start working. But the grant is tied to a versioned file path that changes on the next Node upgrade, and it applies to every script anyone runs under that interpreter. `cookie-sync`, scoped to a domain list, solves the same problem with a much smaller footprint.
@@ -226,4 +230,4 @@ In the Control UI, that switch is the Allow System Profile Import toggle under *
 ![The Browser page under Infrastructure in the OpenClaw settings, with the Allow System Profile Import toggle switched on above the Browser Enabled and Browser Evaluate Enabled toggles](assets/openclaw-settings-browser-system-profile-import.png)
 
 > [!NOTE] Versions and updates
-> This lesson follows OpenClaw's `2026.9.8` documentation. The sample output comes from one `cookie-sync` run on a Mac, and the end-to-end flow against a remote Gateway wasn't rehearsed. Check `openclaw browser --help` on your build for the exact flags.
+> This lesson follows OpenClaw's `2026.12.1` documentation. The sample output comes from one `cookie-sync` run on a Mac, and the end-to-end flow against a remote Gateway wasn't rehearsed. Check `openclaw browser --help` on your build for the exact flags.

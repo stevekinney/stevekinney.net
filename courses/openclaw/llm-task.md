@@ -5,7 +5,7 @@ description: Use OpenClaw's llm-task tool for single, tool-free model calls that
 
 Most of what your agent does is open-ended: it reads, thinks, calls tools, and decides what to do next. Sometimes you want the opposite: one question, one answer, in a shape you can rely on. "Label each of these emails as reply, read, or ignore." "Pull the date, amount, and vendor out of this receipt." "Is this build log a failure, and why?"
 
-The **`llm-task`** tool does exactly that. It makes **one model call** that must return **JSON**, optionally checks the result against a **JSON Schema**, and returns it. The call gets **no tools** and runs in isolation: no conversation history, no session, and no messages sent anywhere.
+The **`llm-task`** tool does exactly that. It makes **one model call** that must return **JSON**, optionally checks the result against a **JSON Schema**, and returns it. The call gets **none of your agent's tools** and runs in isolation: no conversation history, no session, and no messages sent anywhere. (One exception: on the Agents API runtime, the service can keep a few built-in helpers of its own. Use a different runtime if you need a strict zero-tool guarantee.)
 
 That makes it useful in two ways:
 
@@ -48,8 +48,8 @@ Your agent calls it with these:
 
 The result is the parsed JSON. If the model wraps it in a Markdown code fence, the fence is removed first.
 
-> [!IMPORTANT] The model never sees your schema
-> `llm-task` sends the model your `prompt` and your `input`, and nothing else. The `schema` is only used afterward, to check the answer. If your prompt doesn't describe the shape you want, the model has to guess, and the check will often fail. Describe the fields in the prompt, and use the schema to enforce them.
+> [!IMPORTANT] Don't count on the model seeing your schema
+> On most runtimes, `llm-task` sends the model your `prompt` and your `input`, and the `schema` is only used afterward, to check the answer. A runtime with native structured output (Codex, for example) can also hand the model a small schema, one that fits in 1 KiB, as an output constraint, but other runtimes ignore it. If your prompt doesn't describe the shape you want, the model may have to guess, and the check will often fail. Describe the fields in the prompt, and use the schema to enforce them.
 
 ## Choosing a Model
 
@@ -114,7 +114,7 @@ You should get back a JSON array with three labels: `request`, `fyi`, and `quest
 
 Run it again with the same input and schema, but change the prompt to just "Classify these messages." Tell the agent to pass the prompt exactly as written, without improving it.
 
-Without a description of the fields, the model has to guess at the shape. You'll most likely get `LLM JSON did not match schema` along with the reason, such as a missing `label` or a value outside the allowed list. Put the field description back and confirm it passes. This is the same mistake people make in real workflows, so it's worth seeing once.
+Without a description of the fields, the model has to guess at the shape. You'll most likely get `LLM JSON did not match schema` along with the reason, such as a missing `label` or a value outside the allowed list. (If your agent runs on a runtime that can pass the schema to the model, like Codex, the call may pass anyway. Don't rely on that.) Put the field description back and confirm it passes. This is the same mistake people make in real workflows, so it's worth seeing once.
 
 ### 4. Try to Hijack It
 
@@ -141,9 +141,11 @@ If you've set up [Gmail](gmail-and-google-calendar-integration.md), schedule a w
 
 ```sh
 openclaw automations create "0 8 * * 1-5" \
-  "Use gog to list the subject and sender of my unread email from the last day. Run them through llm-task with the prompt 'Label each email as reply, read, or ignore. Return a JSON array of objects with the fields id and label.' and a schema that enforces that shape. Then tell me only the ones labeled reply. If there are none, reply NO_REPLY." \
+  "Use gog to list the subject and sender of my unread email from the last day. Run them through llm-task with the prompt 'Label each email as reply, read, or ignore. Return a JSON array of objects with the fields id and label.' and a schema that enforces that shape. Then tell me only the ones labeled reply. If there are none, reply with exactly NO_REPLY and nothing else." \
   --name "Inbox triage" --tz "America/Denver" --session isolated --announce
 ```
+
+The command names no destination, so either set a default once with `cron.delivery` or add `--channel telegram --to <chat-id>`, as described in [Automation Ideas to Try](automation-ideas.md).
 
 Run it once with `openclaw automations run <job-id> --wait` and compare the labels with your inbox. If the labels are off, fix the prompt, not the schema.
 
@@ -160,4 +162,4 @@ Run it once with `openclaw automations run <job-id> --wait` and compare the labe
 | `input must be JSON-serializable`           | The input isn't valid JSON data                                       |
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).

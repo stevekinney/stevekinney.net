@@ -15,7 +15,7 @@ Once your Gateway lives on another machine, you need a way to reach it. The obvi
 The OpenClaw side of this (`gateway.tailscale.*`) is built into core, so there's no plugin to install. The `tailscale` CLI and daemon are separate software that you install yourself.
 
 > [!NOTE] Hosting on Railway?
-> [Railway](https://railway.com?referralCode=kinney) can't run Tailscale next to the Gateway, so it needs a different arrangement. See [Running OpenClaw on Railway with Tailscale](running-openclaw-on-railway-with-tailscale.md).
+> [Railway](https://railway.com?referralCode=kinney) uses this same setup, with Tailscale running inside the Gateway's container, and the template does the install and login for you. See [Running OpenClaw on Railway with Tailscale](running-openclaw-on-railway-with-tailscale.md).
 
 ## Serve vs. Funnel
 
@@ -55,6 +55,14 @@ If you want a predictable device name, and Tailscale's own SSH so you can admini
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up --ssh --hostname=openclaw
 ```
+
+On Linux, if the Gateway runs as a regular user rather than root, let that user manage Serve. Run this once as that user:
+
+```sh
+sudo tailscale set --operator=$USER
+```
+
+Without it, OpenClaw falls back to passwordless `sudo`, and the Gateway fails to start with Serve if that isn't available.
 
 On a Mac, install the Tailscale app and sign in. OpenClaw finds the CLI inside the app bundle on its own, so you don't need to add it to your `PATH`.
 
@@ -115,15 +123,15 @@ Serve obeys your tailnet's access policy. If your policy doesn't allow it, the U
 
 In the admin console, open **Access Controls** and allow your devices to reach the Gateway host on TCP port `443`. With the modern grants format, add an entry to the existing `grants` array:
 
-```json5
-// Tailscale policy files are HuJSON, so these // comments are valid
-{ src: ['autogroup:member'], dst: ['<gateway-host-or-ip>'], ip: ['tcp:443'] }
+```jsonc
+// Tailscale policy files are HuJSON: JSON plus comments and trailing commas
+{ "src": ["autogroup:member"], "dst": ["<gateway-host-or-ip>"], "ip": ["tcp:443"] }
 ```
 
 On an older ACL-style policy, add this to the `acls` array instead:
 
-```json5
-{ action: 'accept', src: ['autogroup:member'], dst: ['<gateway-host-or-ip>:443'] }
+```json
+{ "action": "accept", "src": ["autogroup:member"], "dst": ["<gateway-host-or-ip>:443"] }
 ```
 
 `autogroup:member` means everyone on your tailnet. If other people share it, narrow `src` to a specific user, group, or tag that covers only the devices that should have access.
@@ -172,7 +180,7 @@ For clients that speak WebSocket, swap the scheme:
 wss://<host>.<tailnet>.ts.net
 ```
 
-- **The macOS app:** go to **Settings → Connection → Remote (another host) → Direct (ws/wss)** and enter the `wss://` address.
+- **The macOS app:** choose **Connection…** from the menu bar, open the **Connection** tab, and set **OpenClaw runs** to **Remote (another host)**. In **Connect to a Gateway**, pick **Gateway address or setup code**, paste the `wss://` address into **Address or setup code**, then choose **Save connection** and **Test**.
 - **The iOS and Android apps:** point them at the same `wss://` address. They have no SSH tunnel option, which makes Serve the practical way to reach a remote Gateway from a phone.
 - **Paired nodes:** nodes use the same Gateway WebSocket endpoint, so this address is what you'll enter in [Connecting to a Remote OpenClaw as a Paired Node](connecting-a-remote-node.md).
 
@@ -204,17 +212,19 @@ tailscale serve status --json
 lsof -nP -iTCP:18789 -sTCP:LISTEN
 ```
 
-`openclaw status` should report Tailscale exposure as `serve` (or `off`), and never `funnel`. A public Funnel or a LAN bind is a finding the audit asks you to fix right away.
+`openclaw status` should report Tailscale exposure as `serve` (or `off`), and never `funnel`. A public Funnel is a critical finding, and so is a LAN bind with no token or password. A LAN bind with auth only draws warnings, but it still means the zero-open-ports property is gone.
 
 ## Troubleshooting
 
-| Symptom                                             | First thing to check                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------- |
-| The URL works on the Gateway host but not elsewhere | The TCP `443` access policy from Step 5                                   |
-| The Gateway fails to start with Serve               | Auth mode isn't `none`, and the Tailscale daemon is running and logged in |
-| The first request hangs                             | Certificate issuance. Wait, then retry                                    |
-| `tailscale serve` isn't recognized                  | Update Tailscale. The Serve CLI changed in version 1.52                   |
-| `proxy_attribution_required`                        | You're running your own `tailscale serve` route. See the note below       |
+| Symptom                                                                                 | First thing to check                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The URL works on the Gateway host but not elsewhere                                     | The TCP `443` access policy from Step 5                                                                                                                                                      |
+| The Gateway fails to start with Serve                                                   | Auth mode isn't `none`, and the Tailscale daemon is running and logged in                                                                                                                    |
+| The Gateway starts but the `ts.net` URL doesn't work anywhere, even on the Gateway host | Serve isn't enabled for your tailnet. Look for `Tailscale Serve is not enabled on this tailnet` in the Gateway log, turn on HTTPS certificates (Step 2), then run `openclaw gateway restart` |
+| `Tailscale serve needs elevated access and non-interactive sudo failed`                 | Run `sudo tailscale set --operator=$USER` on the Gateway host as the user that runs the Gateway, then `openclaw gateway restart`                                                             |
+| The first request hangs                                                                 | Certificate issuance. Wait, then retry                                                                                                                                                       |
+| `tailscale serve` isn't recognized                                                      | Update Tailscale. The Serve CLI changed in version 1.52                                                                                                                                      |
+| `proxy_attribution_required`                                                            | You're running your own `tailscale serve` route. See the note below                                                                                                                          |
 
 > [!NOTE] Let OpenClaw manage Serve
 > Setting `gateway.tailscale.mode` to `serve` lets OpenClaw configure Tailscale itself. If you instead point your _own_ `tailscale serve` route at the ordinary Gateway listener, OpenClaw treats it as a generic trusted proxy: you'd need to configure `gateway.trustedProxies` narrowly, make sure the proxy overwrites `X-Forwarded-For`, and keep token or password auth. Tailscale identity sign-in doesn't apply there. Unless you have a reason, let OpenClaw do it.
@@ -225,4 +235,4 @@ Two more things worth knowing:
 - **Boot order.** If the Gateway starts before the Tailscale daemon has connected, it waits up to 90 seconds before giving up.
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai/gateway/tailscale).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai/gateway/tailscale).

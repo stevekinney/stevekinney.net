@@ -37,7 +37,7 @@ One gap is real. Nothing today replaces a durable, revision-tracked flow that co
 | Tool                                        | Starts when                                 | Good for                                           |
 | ------------------------------------------- | ------------------------------------------- | -------------------------------------------------- |
 | [Scheduled automation](automation-ideas.md) | A clock, an interval, or a condition script | Briefs, digests, watchers, reminders               |
-| Heartbeat                                   | Every 30 minutes, on your main session      | Ambient "anything need my attention?" checks       |
+| Proactive check                             | Every 30 minutes by default, once enabled   | Ambient "anything need my attention?" checks       |
 | Standing order                              | Always loaded from `AGENTS.md`              | An ongoing responsibility, paired with a schedule  |
 | [Standing intent](#standing-intents)        | Something specific comes up in conversation | "When X comes up, remind me about Y"               |
 | [Goal](#goals)                              | You set one in a session                    | One concrete outcome pursued over many turns       |
@@ -47,6 +47,8 @@ One gap is real. Nothing today replaces a durable, revision-tracked flow that co
 | [Lobster workflow](lobster-workflows.md)    | Your agent or an automation runs a pipeline | A fixed recipe with steps that need sign-off       |
 | [LLM Task](llm-task.md)                     | A workflow needs one structured answer      | Classifying, extracting, or deciding, as JSON      |
 | [Inbound webhook](#inbound-webhooks)        | An outside service calls your Gateway       | Reacting to events from other systems              |
+
+The Proactive check replaced the old heartbeat. It's an ordinary automation that a fresh install creates disabled, running on your main session. Find its ID with `openclaw automations list --all` and turn it on with `openclaw automations enable <job-id>`.
 
 They're meant to be combined. A weekly report might be a standing order that says what the agent owns, an automation that wakes it on Fridays, a Lobster workflow that gathers data and pauses before sending, and an LLM Task step inside that workflow that classifies each item.
 
@@ -69,15 +71,15 @@ If you're unsure, start with a plain conversation. Promote it to a tool once you
 
 The tools differ in what happens when the Gateway restarts and in how approvals reach you. That matters most for anything that runs while you're away.
 
-| Tool            | After a restart                                                     | Approvals                                                       |
-| --------------- | ------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Automation      | Jobs and history persist. Missed jobs are rescheduled               | Go to connected approval apps only. None connected means denied |
-| Goal            | Persists with the session. `/new` and `/reset` clear it             | A goal never approves anything                                  |
-| Standing intent | Persists in the agent's database                                    | Only command owners can create one                              |
-| Subagent        | Interrupted runs are finished off as interrupted, not restarted     | Wait for a decision like any other run                          |
-| Swarm           | Collectors are subagents. Don't automatically re-run a batch        | A collector never asks. Anything needing approval is denied     |
-| Lobster         | A paused run's state is saved to disk, so you can resume it later   | Built in: a step that needs approval pauses until you answer    |
-| Inbound webhook | Repeated requests with the same idempotency key replay the same run | Treated as unattended, like an isolated automation              |
+| Tool            | After a restart                                                   | Approvals                                                       |
+| --------------- | ----------------------------------------------------------------- | --------------------------------------------------------------- |
+| Automation      | Jobs and history persist. Missed jobs are rescheduled             | Go to connected approval apps only. None connected means denied |
+| Goal            | Persists with the session. `/new` and `/reset` clear it           | A goal never approves anything                                  |
+| Standing intent | Persists in the agent's database                                  | Only command owners can create one                              |
+| Subagent        | Interrupted runs are finished off as interrupted, not restarted   | Wait for a decision like any other run                          |
+| Swarm           | Collectors are subagents. Don't automatically re-run a batch      | A collector never asks. Anything needing approval is denied     |
+| Lobster         | A paused run's state is saved to disk, so you can resume it later | Built in: a step that needs approval pauses until you answer    |
+| Inbound webhook | Idempotency keys are held in memory, so a restart clears them     | Treated as unattended, like an isolated automation              |
 
 ## Goals
 
@@ -85,7 +87,7 @@ A **goal** is one objective attached to the current session. It stays visible to
 
 ```text
 /goal start Draft a one-page plan for migrating my blog to a new host, with a cost estimate
-/goal
+/goal status
 /goal pause waiting on hosting quotes
 /goal resume
 /goal complete
@@ -94,14 +96,16 @@ A **goal** is one objective attached to the current session. It stays visible to
 
 In the Control UI, a goal also shows up as a banner above the message box, with buttons to edit, pause, or clear it.
 
+In the Control UI, a bare `/goal` opens the goal composer, so use `/goal status` to print the status.
+
 ![The Control UI chat with a Pursuing goal banner above the message box, showing the goal text, a timer, and edit, pause, and clear buttons](assets/openclaw-goal-pursuing-banner.png)
 
 What to know:
 
-- **One per session.** Starting a second fails with `goal already exists` until you clear the first.
+- **One per session.** Starting a new goal after the current one is complete replaces it (or `/goal resume` reopens the completed one). If the current one is unfinished, the Goal composer in the Control UI asks whether to replace it, and a text command in the TUI or CLI fails with `Goal error: goal already exists` until you complete or clear it.
 - **The agent can only finish or block it.** It can mark the goal complete, or blocked after reporting the same blocker three turns in a row. Only you can pause, resume, edit, or clear it.
 - **`/new` and `/reset` clear it,** because they start a fresh session.
-- **It isn't a scheduler or a queue.** A goal doesn't run anything on its own, and it doesn't approve anything.
+- **It isn't a scheduler or a queue, but it does keep going.** In a normal chat, while a goal is active OpenClaw nudges the agent into another turn each time one finishes, until the goal is complete, blocked, paused, or out of budget. Pause it (or press **Stop**, which also pauses it) when you want it to hold still. A goal never creates a schedule, doesn't start work by itself after a shutdown, and never approves anything.
 
 ## Standing Intents
 
@@ -155,16 +159,16 @@ Then, in a chat with your agent:
 
 ```text
 /subagents list
-/goal
+/goal status
 ```
 
-You should see at least the system heartbeat job in the automation list. Note anything you don't recognize and find out what created it.
+You should see at least the **Proactive check** job in the automation list. On a fresh install it's disabled, which is why the command uses `--all`. If you upgraded from an older version, you'll see the jobs that `openclaw doctor --fix` converted from your old heartbeat instead. Note anything you don't recognize and find out what created it.
 
 ### 2. Carry a Goal Through a Conversation
 
-Pick something that takes a few turns, like the blog migration plan above. Start it with `/goal start ...`, work on it for three or four messages, and check `/goal` along the way to see the status and token use. Pause it, send an unrelated message, and confirm the agent doesn't keep working on the goal. Resume it, finish, and run `/goal complete`.
+Pick something that takes a few turns, like the blog migration plan above. Start it with `/goal start ...`, watch the agent keep taking turns on it by itself, steer it with a message or two, and run `/goal status` along the way to see the status and token use. Pause it, send an unrelated message, and confirm the agent doesn't keep working on the goal. Resume it, finish, and run `/goal complete`.
 
-Then start another one and send `/new`. Run `/goal` and confirm it's gone.
+Then start another one and send `/new`. Run `/goal status` and confirm it's gone.
 
 ### 3. Set a Standing Intent and Trip It
 
@@ -176,12 +180,13 @@ Then send a message that mentions your dentist. The agent should bring up the re
 
 ### 4. Send Your Gateway a Webhook
 
-Enable hooks with the config above, then validate and restart. Run these on the Gateway host:
+Enable hooks with the config above, then validate it. Run this on the Gateway host:
 
 ```sh
 openclaw config validate
-openclaw gateway restart
 ```
+
+The running Gateway picks up `hooks` changes on its own, so you don't need to restart it. The exception is if you've set `gateway.reload.mode` to `off`. In that case, restart the Gateway before you continue.
 
 From the Gateway host, send a test event that waits for the result but doesn't deliver anything to your chat:
 
@@ -202,4 +207,4 @@ On the [Railway](https://railway.com?referralCode=kinney) template, run these th
 Run `openclaw doctor`. If it reports `plugin removed: webhooks`, run `openclaw doctor --fix` to clean up the old config. Then rebuild anything that relied on flows using the table at the top of this lesson.
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).

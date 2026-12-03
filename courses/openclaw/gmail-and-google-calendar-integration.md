@@ -36,7 +36,7 @@ gog --version
 Install it under the same operating-system user that runs your OpenClaw Gateway, so the agent can access its authenticated configuration.
 
 > [!NOTE] Running on the Railway template?
-> The [Railway](https://railway.com?referralCode=kinney) template's image already includes `gog`, so there's nothing to install. You run it through `railway ssh` as the Gateway's user, like this: `railway ssh --service openclaw -- as-node gog auth list`. It also stores its tokens in an encrypted file, which needs a password kept in a sealed Railway variable (`GOG_KEYRING_PASSWORD`), and you copy the OAuth client JSON onto the volume instead of using a local path. The template's documentation flags this flow as untested on a live deployment, so check its `TOOLS.md` before relying on it.
+> The [Railway](https://railway.com?referralCode=kinney) template's image already includes `gog`, so there's nothing to install. You run it through `railway ssh` as the Gateway's user, like this: `railway ssh --service openclaw -- as-node gog auth list`. It also stores its tokens in an encrypted file, which needs a password kept in a sealed Railway variable (`GOG_KEYRING_PASSWORD`), and you copy the OAuth client JSON onto the volume instead of using a local path. Sign-in is different too: the template ships a `gog-login` command that receives Google's redirect over your tailnet, so you create an OAuth client of type **Web application** (not Desktop app) with `https://<machine-name>.<tailnet>.ts.net:8443/oauth2/callback` registered as an authorized redirect URI, and you don't paste a redirect URL. The template's [`documentation/TOOLS.md`](https://github.com/stevekinney/openclaw-railway-template/blob/main/documentation/TOOLS.md#google-gog) walks through this flow and records it as verified on a live deployment, so follow it for the OAuth client and sign-in steps.
 
 ## Create a Google Cloud project
 
@@ -62,7 +62,7 @@ Configure the OAuth consent screen, choose External for a personal Gmail account
 
 [Create an OAuth client](https://console.cloud.google.com/apis/credentials)
 
-Select Desktop app, create the client, and download its credentials JSON.
+Select Desktop app (on the Railway template, choose **Web application** instead, as described in the Railway note above), create the client, and download its credentials JSON.
 
 > [!WARNING]
 > Google OAuth apps in External/Testing mode can have refresh tokens that expire after seven days. For a long-running personal OpenClaw setup, you'll generally want to publish the OAuth app to In production. This doesn't automatically make it Google-verified or publicly listed; unverified-app restrictions may still apply.
@@ -216,7 +216,7 @@ However, this is a separate security-sensitive workflow.
 > [!WARNING] The default endpoint is public
 > `openclaw webhooks gmail setup` defaults to `--tailscale funnel`, which publishes the push endpoint on the public internet. Google's Pub/Sub has to reach it from outside, so a tailnet-only Gateway can't receive these notifications without some other public way in. Read the setup flags before you run it.
 
-The setup provisions Google Pub/Sub resources and configures Gmail events to trigger OpenClaw. Before enabling it, the official documentation recommends a dedicated, sandboxed, restricted email-reader agent, because incoming email is untrusted content and could contain prompt-injection instructions. The webhook can otherwise execute using your default agent's capabilities.
+The setup provisions Google Pub/Sub resources and configures Gmail events to trigger OpenClaw. It also needs the `gcloud` CLI, and it works best with gog 0.48.0 or newer. Older versions still run, but the watcher passes its tokens as process arguments, where other local users can read them, and OpenClaw warns about it. On a Homebrew install, `brew update && brew upgrade gogcli` (or `openclaw doctor --repair`) upgrades gog; restart the watcher or the Gateway afterward. Before enabling it, the official documentation recommends a dedicated, sandboxed, restricted email-reader agent, because incoming email is untrusted content and could contain prompt-injection instructions. The webhook can otherwise execute using your default agent's capabilities.
 
 For now, I'd skip push notifications. A scheduled morning briefing can query Gmail and Calendar directly, without adding inbound webhooks.
 

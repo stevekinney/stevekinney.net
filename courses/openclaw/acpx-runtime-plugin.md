@@ -74,7 +74,7 @@ registeredBackend: acpx
 runtimeDoctor: ok (embedded ACP runtime ready)
 runtimeDoctorDetail: agent=codex
 runtimeDoctorDetail: command=/usr/local/bin/node /data/.openclaw/acpx/codex-acp-wrapper.mjs --openclaw-acpx-lease-id probe-<lease-id> --openclaw-gateway-instance-id <gateway-instance-id>
-runtimeDoctorDetail: cwd=/data/.openclaw/workspace
+runtimeDoctorDetail: cwd=/data/.openclaw/acpx
 runtimeDoctorDetail: protocolVersion=1
 healthy: yes
 capabilities: session/set_config_option, session/set_mode, session/status
@@ -112,7 +112,7 @@ There are many more (Droid, Kimi, Kiro, Qwen Code, and others). The plugin's doc
 
 A few things to know about harnesses:
 
-- **ACPX downloads adapters for you.** The ACP adapters for Claude and Codex are fetched with `npx` the first time you use them, so you don't install them by hand. If a download fails, `/acp doctor` says so.
+- **ACPX handles the adapters for you.** The Codex adapter ships inside the plugin, and adapters for other harnesses may be fetched with `npx` the first time you use them, so you don't install them by hand. That first fetch needs npm and network access on the Gateway host. If a download or launch fails, `/acp doctor` says so.
 - **The harness itself has to work on the Gateway host.** ACP is only the protocol. It doesn't install Claude Code or sign you in. The CLI must exist and be authenticated on the machine (and under the OS account) that runs the Gateway.
 - **Model IDs aren't portable.** A model that exists in Claude Code isn't necessarily valid in Codex, so check the model against the harness you picked.
 
@@ -228,7 +228,7 @@ sessions_spawn({
 });
 ```
 
-It accepts these parameters: `task`, `runtime`, `agentId`, `thread`, `mode`, `cwd`, `label`, `resumeSessionId`, `streamTo`, `model`, and `thinking`. In this form, `mode` is `"run"` (the default, one-shot) or `"session"` (persistent, which requires `thread: true`). Always say `runtime: "acp"` explicitly. Without it, you get a native subagent.
+It accepts these parameters: `task`, `runtime`, `agentId`, `thread`, `mode`, `cwd`, `label`, `resumeSessionId`, `streamTo`, `model`, `thinking`, and `user` (which picks an admitted participant as the requester on a multi-user Gateway). It doesn't take a per-call timeout. The turn limit comes from `agents.defaults.subagents.runTimeoutSeconds`. In this form, `mode` is `"run"` (the default, one-shot) or `"session"` (persistent, which requires `thread: true`). Always say `runtime: "acp"` explicitly. Without it, you get a native subagent.
 
 To pick up an earlier harness session instead of starting fresh, pass its ID as `resumeSessionId`. OpenClaw replays that session's history, but only for IDs that belong to the requester and match the backend and harness. Resuming is not the same as replaying all of OpenClaw's context into the harness.
 
@@ -471,7 +471,7 @@ Run through this list:
 
 ## ACP and Mac Nodes
 
-If you've [paired your Mac as a node](connecting-a-remote-node.md), a natural question is whether OpenClaw can now drive Claude Code on it. **Not through ACP.** ACP and nodes are separate mechanisms, and nothing in OpenClaw's documentation connects them.
+If you've [paired your Mac as a node](connecting-a-remote-node.md), a natural question is whether OpenClaw can now drive Claude Code on it. **Not through ACP.** ACP and nodes are separate mechanisms, and OpenClaw's documentation says so directly: paired devices can run OpenClaw's own runtime and native Codex, but ACPX routes can't be dispatched to a paired device.
 
 ### What Runs Where
 
@@ -481,9 +481,9 @@ If you've [paired your Mac as a node](connecting-a-remote-node.md), a natural qu
 | **A paired Mac node**                  | Only the commands and capabilities you approved, called by the Gateway               |
 | **Native Codex with placement**        | Codex's brain stays on the Gateway, and its commands and file access run on the node |
 
-So with a remote Gateway, `/acp spawn claude` starts Claude Code on the Gateway's server, against files that exist there. Your Mac's repositories aren't in reach, and the docs for ACP, session hosting, and node exec don't describe running an ACP harness on a node.
+So with a remote Gateway, `/acp spawn claude` starts Claude Code on the Gateway's server, against files that exist there. Your Mac's repositories aren't in reach, and the [node host docs](https://docs.openclaw.ai/nodes/node-host) rule out dispatching an ACPX session to a paired device.
 
-The node approval prompt lists a couple of things that might look related, like "Sessions: Claude, Codex." I couldn't find documentation saying what those do, so don't read them as support for ACP on the Mac.
+The node approval prompt lists a couple of things that might look related, like "Sessions: Claude, Codex." Those are the [session catalogs](https://docs.openclaw.ai/nodes/session-catalogs): they let the Gateway list and read the Claude and Codex sessions already stored on that Mac, so they show up in the sessions sidebar. They aren't ACP, and approving them doesn't make `/acp spawn` run on the Mac.
 
 ### What Does Work: Native Codex on a Node
 
@@ -496,7 +496,7 @@ A few things to know before you try it:
 - **You don't need to sign in to Codex on the Mac.** Provider credentials stay on the Gateway, and the node gets a fresh private home directory and a sanitized environment.
 - **Requests that carry credentials are refused on the node.** Anything that needs a bearer token or cookies has to run on the Gateway.
 
-Setup has three parts. First, enable the Codex plugin on **both** the Gateway and the Mac (and add `codex` to `plugins.allow` on either one that uses an allowlist). Second, allow the node command on the Gateway, because it's high-risk and isn't allowed by default:
+Setup has three parts. First, install and enable the Codex plugin on **both** the Gateway and the Mac (and add `codex` to `plugins.allow` on either one that uses an allowlist). Installing it only on the Gateway isn't enough. On each machine that doesn't have it yet, run `openclaw plugins install @openclaw/codex`. Second, allow the node command on the Gateway, because it's high-risk and isn't allowed by default:
 
 ```json5
 {
@@ -554,7 +554,19 @@ This feature is relatively new, and the documentation doesn't say which operatin
 
 ### What About Claude Code on the Mac?
 
-There's no documented placement for Claude Code. You have three realistic choices:
+There's no ACP placement for Claude Code, but there is one documented way to run it on a paired device. A **headless** node host (`openclaw node run` or `openclaw node install`, not the macOS app, which doesn't offer this yet) can opt in with a node-local setting:
+
+```json5
+{
+  nodeHost: {
+    agentRuns: {
+      claude: { enabled: true },
+    },
+  },
+}
+```
+
+Once the node advertises its Claude commands and the Gateway's node command policy permits them, Claude CLI sessions that already exist on that machine show up in the **Claude Code** group of the sessions sidebar and can be continued from OpenClaw. Each turn runs `claude -p` on the node, in that session's own folder, with the node's Claude defaults and under the node's exec approval policy. It continues existing sessions, it isn't ACP, and it doesn't take attachments. See [Node session catalogs](https://docs.openclaw.ai/nodes/session-catalogs). Beyond that, you have three choices:
 
 | You want…                                                 | Do this                                                                                                                                               |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -566,12 +578,12 @@ That last option is a shell command, not an ACP session. You'd lose session trac
 
 ### Choosing
 
-| You want…                                            | Use…                                 |
-| ---------------------------------------------------- | ------------------------------------ |
-| Any ACP harness (Claude Code, Gemini CLI, and so on) | ACP, which runs on the Gateway host  |
-| Codex doing work on the Mac, with the Gateway remote | Native Codex placement on the node   |
-| Claude Code on your Mac's own repositories           | A Gateway running on that Mac        |
-| OpenClaw's own coding sessions on the Mac            | Session hosting on the paired device |
+| You want…                                            | Use…                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Any ACP harness (Claude Code, Gemini CLI, and so on) | ACP, which runs on the Gateway host                                                   |
+| Codex doing work on the Mac, with the Gateway remote | Native Codex placement on the node                                                    |
+| Claude Code on your Mac's own repositories           | A Gateway running on that Mac, or Claude session continuation on a headless node host |
+| OpenClaw's own coding sessions on the Mac            | Session hosting on the paired device                                                  |
 
 ## Using It on Railway
 
@@ -582,12 +594,13 @@ railway ssh --service openclaw
 as-node claude auth login
 ```
 
-Run the plugin commands the same way you run other OpenClaw commands there:
+The template's image already includes the ACPX plugin and selects it at startup, so there's nothing to install. You only need to enable it, then check it from chat with `/acp doctor`:
 
 ```sh
-railway ssh --service openclaw -- openclaw plugins install @openclaw/acpx
 railway ssh --service openclaw -- openclaw config set plugins.entries.acpx.enabled true
 ```
+
+If you installed `@openclaw/acpx` by hand on an older version of the template, the image's copy replaces it the next time the service starts with the template's default command.
 
 The template's sandbox-free container makes the permissions section matter even more. A harness running with `approve-all` there can reach the volume, which holds tokens and history. Keep it pointed at a scratch directory.
 
@@ -614,4 +627,4 @@ The template's sandbox-free container makes the permissions section matter even 
 | Your editor talking to a Gateway session     | `openclaw acp`           |
 
 > [!NOTE] Commands and flags change
-> This lesson follows OpenClaw's documentation for `2026.9.x`. The supported harness list and the exact `/acp` subcommand syntax change often, so run `/acp help` and check the [ACP agents documentation](https://docs.openclaw.ai/tools/acp-agents) before relying on a specific flag.
+> This lesson follows OpenClaw's documentation for `2026.12.1`. The supported harness list and the exact `/acp` subcommand syntax change often, so run `/acp help` and check the [ACP agents documentation](https://docs.openclaw.ai/tools/acp-agents) (now an index that links to the quickstart, runbook, and sessions pages) before relying on a specific flag.

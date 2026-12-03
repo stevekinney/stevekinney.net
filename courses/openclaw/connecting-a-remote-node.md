@@ -105,17 +105,17 @@ Pick **one** of these. The desktop app already embeds the node runtime, so runni
 
 ### Option A: The macOS App
 
-1. Open the OpenClaw app and go to **Settings → Connection**.
-2. Choose **Remote (another host)**.
-3. Select **Direct (ws/wss)**.
-4. Enter your Gateway address, using `wss://`:
+1. Choose **Connection…** from the OpenClaw menu bar item and select the **Connection** tab.
+2. Under **OpenClaw runs**, choose **Remote (another host)**.
+3. Choose **Gateway address or setup code**.
+4. Paste your Gateway address into **Address or setup code**, using `wss://`:
 
    ```text
    wss://gateway-host.your-tailnet.ts.net
    ```
 
 5. Enter the Gateway credential.
-6. Run the connection test.
+6. Choose **Save connection**, then **Test** to check the saved connection.
 
 Use the **primary remote connection** for the node relationship. Adding a saved Gateway dashboard is a different thing—that just bookmarks the Control UI and doesn't make your Mac a node.
 
@@ -177,12 +177,12 @@ You can do the same thing from the Gateway's command line. The two request IDs a
 ```sh
 openclaw devices list
 openclaw devices approve "<device-request-id>"
-# reconnect the node, then:
+# the node reconnects on its own within about 30 seconds, then:
 openclaw nodes pending
 openclaw nodes approve "<node-request-id>"
 ```
 
-Some enrollment paths approve both stages for you, so don't be surprised if you only see one prompt. If the node later asks for more capabilities, expect to be asked again.
+Some enrollment paths approve both stages for you. The setup link from Option B is one of them: it approves the device and its first set of capabilities, including running system commands, so you may not see a prompt at all. That's the other reason Step 2 came first. If the node later asks for more capabilities, expect to be asked again.
 
 ## Step 5: Verify the Connection
 
@@ -195,9 +195,11 @@ openclaw nodes describe --node "<node-id>"
 
 When you refer to a node in configuration, use its **node ID** rather than its display name.
 
-The Control UI shows the same picture under **Settings → Devices**: each paired device, whether it's connected, and the capabilities a node offers. The **Pair device** button at the top of that page is where new pairings start.
+The Control UI shows the same picture under **Settings → Devices**: each paired device, whether it's connected, and the capabilities a node offers. The **Connect a device** button at the top of that page is where new pairings start.
 
 ![The top of the Devices page in the OpenClaw settings, with the Paired Devices count and the Pair device button](assets/openclaw-settings-devices.png)
+
+This screenshot is from an earlier release, where the button was called **Pair device**.
 
 Then check that the Mac has the tools you expect. This looks for executables without running them:
 
@@ -264,4 +266,4 @@ openclaw nodes remove --node "<node-id>"
 That revokes the device's `node` role and disconnects its node-role sessions. If the same device holds other roles, those need to be revoked separately.
 
 > [!NOTE] Commands and flags change
-> The flags above match OpenClaw `2026.9.8`. If a command doesn't behave the way it's described here, run it with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> The flags above match OpenClaw `2026.12.1`. If a command doesn't behave the way it's described here, run it with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
