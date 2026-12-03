@@ -17,7 +17,7 @@ if [ -n "$IMAGE_FILES" ]; then
     exit 1
   fi
 
-  echo "New or modified images detected - syncing to Vercel Blob..."
+  echo "New or modified images detected - syncing to the R2 image bucket (needs a wrangler login)..."
   bun images:sync
   git add image-manifest.json
 fi

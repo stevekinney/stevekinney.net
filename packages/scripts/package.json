@@ -34,7 +34,6 @@
   "dependencies": {
     "@stevekinney/markdown": "workspace:*",
     "@stevekinney/utilities": "workspace:*",
-    "@vercel/blob": "^2.6.1",
     "tailwindcss": "4.3.3",
     "@tailwindcss/cli": "4.3.3"
   }

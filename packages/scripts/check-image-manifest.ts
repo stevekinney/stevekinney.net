@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { discoverAllImages } from '@stevekinney/utilities/image-discovery';
-import type { ImageManifest } from '@stevekinney/utilities/image-manifest';
+import { parseImageManifest, type ImageManifest } from '@stevekinney/utilities/image-manifest';
 import { normalizePath } from '@stevekinney/utilities/frontmatter';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,9 +23,13 @@ const computeHash = (bytes: Buffer): string =>
 let manifest: ImageManifest;
 try {
   const raw = await readFile(MANIFEST_PATH, 'utf8');
-  manifest = JSON.parse(raw) as ImageManifest;
-} catch {
-  console.error('image-manifest.json not found at repository root.');
+  const parsed = parseImageManifest(JSON.parse(raw));
+  if (!parsed) throw new Error('image-manifest.json is not in the current manifest format.');
+  manifest = parsed;
+} catch (error) {
+  console.error(
+    `Could not read image-manifest.json at repository root: ${(error as Error).message}`,
+  );
   console.error('Run `bun run images:sync` and commit the updated manifest.');
   process.exit(1);
 }

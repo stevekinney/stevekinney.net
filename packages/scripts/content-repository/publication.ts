@@ -4,6 +4,7 @@ import fg from 'fast-glob';
 
 import type { PublicationIndex, PublicationAttachment } from '@stevekinney/markdown/obsidian-types';
 import type { ContentRoute } from '@stevekinney/utilities/content-types';
+import { originalImageUrl } from '@stevekinney/utilities/image-manifest';
 import { repositoryRoot, websiteStaticRoot } from '../content-paths.ts';
 import type { ContentValidationIssue, MarkdownSource } from './types.ts';
 
@@ -91,8 +92,8 @@ export const buildPublicationIndex = async (
       !mimeType ||
       !entry ||
       typeof entry !== 'object' ||
-      !('original' in entry) ||
-      typeof entry.original !== 'string'
+      !('hash' in entry) ||
+      typeof entry.hash !== 'string'
     )
       continue;
     const filename = path.resolve(repositoryRoot, sourcePath);
@@ -105,7 +106,11 @@ export const buildPublicationIndex = async (
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
       throw error;
     }
-    attachments.push({ sourcePath, url: entry.original, mimeType });
+    attachments.push({
+      sourcePath,
+      url: originalImageUrl(sourcePath, { hash: entry.hash }),
+      mimeType,
+    });
   }
   const staticRealPath = await realpath(websiteStaticRoot);
   for (const filename of (

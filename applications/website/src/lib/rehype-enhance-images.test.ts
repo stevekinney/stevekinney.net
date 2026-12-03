@@ -9,7 +9,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { VFile } from 'vfile';
 
 import rehypeEnhanceImages from '@stevekinney/markdown/rehype-enhance-images';
-import type { ImageManifest } from '@stevekinney/utilities/image-manifest';
+import {
+  IMAGE_HOST,
+  IMAGE_MANIFEST_VERSION,
+  type ImageManifest,
+} from '@stevekinney/utilities/image-manifest';
 
 const temporaryDirectories: string[] = [];
 const markdownFile = path.join(process.cwd(), 'writing', 'test-image.md');
@@ -28,10 +32,7 @@ const manifestEntry = (overrides: Record<string, unknown> = {}) => ({
   hash: '0123456789abcdef',
   width: 100,
   height: 80,
-  original: 'https://example.com/image.png',
   avif: [],
-  lqip: null,
-  videoMimeType: null,
   ...overrides,
 });
 
@@ -58,7 +59,7 @@ const transform = async (
 };
 
 const writeManifest = async (manifestPath: string, images: ImageManifest['images']) => {
-  await writeFile(manifestPath, JSON.stringify({ version: 1, images }));
+  await writeFile(manifestPath, JSON.stringify({ version: IMAGE_MANIFEST_VERSION, images }));
 };
 
 afterEach(async () => {
@@ -141,7 +142,7 @@ describe('rehypeEnhanceImages', () => {
       }),
     ).resolves.toMatchObject({
       tagName: 'img',
-      properties: { src: 'https://example.com/image.png' },
+      properties: { src: `${IMAGE_HOST}/images/0123456789abcdef/original.png` },
     });
   });
 
@@ -176,8 +177,8 @@ describe('rehypeEnhanceImages', () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'rehype-images-'));
     temporaryDirectories.push(directory);
     const manifestPath = path.join(directory, 'manifest.json');
-    const first = manifestEntry({ original: 'https://example.com/first.png' });
-    const second = manifestEntry({ original: 'https://example.com/second.png' });
+    const first = manifestEntry({ hash: '1111111111111111' });
+    const second = manifestEntry({ hash: '2222222222222222' });
     const images = { [`${manifestKey(markdownFile)}/image.png`]: first };
     await writeManifest(manifestPath, images);
     const originalStat = await stat(manifestPath);
@@ -188,7 +189,9 @@ describe('rehypeEnhanceImages', () => {
         properties: { src: 'assets/image.png' },
         children: [],
       }),
-    ).resolves.toMatchObject({ properties: { src: first.original } });
+    ).resolves.toMatchObject({
+      properties: { src: `${IMAGE_HOST}/images/1111111111111111/original.png` },
+    });
     await writeManifest(manifestPath, { [`${manifestKey(markdownFile)}/image.png`]: second });
     await utimes(manifestPath, originalStat.atime, originalStat.mtime);
     await expect(
@@ -198,8 +201,60 @@ describe('rehypeEnhanceImages', () => {
         properties: { src: 'assets/image.png' },
         children: [],
       }),
-    ).resolves.toMatchObject({ properties: { src: second.original } });
+    ).resolves.toMatchObject({
+      properties: { src: `${IMAGE_HOST}/images/2222222222222222/original.png` },
+    });
   });
+  it('builds every published URL from the entry hash, the source extension, and the image host', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'rehype-images-'));
+    temporaryDirectories.push(directory);
+    const manifestPath = path.join(directory, 'manifest.json');
+    await writeManifest(manifestPath, {
+      [`${manifestKey(markdownFile)}/photo.JPG`]: manifestEntry({ avif: [480, 1024] }),
+      [`${manifestKey(markdownFile)}/video.mp4`]: manifestEntry({ videoMimeType: 'video/mp4' }),
+    });
+    const base = `${IMAGE_HOST}/images/0123456789abcdef`;
+
+    const picture = await transform(manifestPath, {
+      type: 'element',
+      tagName: 'img',
+      properties: { src: 'assets/photo.JPG' },
+      children: [],
+    });
+    expect(picture.children).toMatchObject([
+      {
+        tagName: 'source',
+        properties: { srcSet: `${base}/avif-480w.avif 480w, ${base}/avif-1024w.avif 1024w` },
+      },
+      { tagName: 'img', properties: { src: `${base}/original.jpg` } },
+    ]);
+
+    const video = await transform(manifestPath, {
+      type: 'element',
+      tagName: 'img',
+      properties: { src: 'assets/video.mp4' },
+      children: [],
+    });
+    expect(video.children).toMatchObject([
+      { tagName: 'source', properties: { src: `${base}/original.mp4`, type: 'video/mp4' } },
+    ]);
+  });
+
+  it('rejects a manifest in the superseded format that stored URLs', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'rehype-images-'));
+    temporaryDirectories.push(directory);
+    const manifestPath = path.join(directory, 'manifest.json');
+    await writeFile(manifestPath, JSON.stringify({ version: 1, images: {} }));
+    await expect(
+      transform(manifestPath, {
+        type: 'element',
+        tagName: 'img',
+        properties: { src: 'assets/image.png' },
+        children: [],
+      }),
+    ).rejects.toThrow('manifest schema is invalid');
+  });
+
   describe('author-written alt and title text', () => {
     const awkwardAlt = 'A "quoted" {value} with `code`';
     const escapedAlt = 'A &quot;quoted&quot; &#123;value&#125; with &#96;code&#96;';
@@ -229,9 +284,7 @@ describe('rehypeEnhanceImages', () => {
     };
 
     it('escapes alt and title on images enhanced into a <picture>', async () => {
-      const manifestPath = await writeImageManifest(
-        manifestEntry({ avif: [{ width: 480, url: 'https://example.com/image.avif' }] }),
-      );
+      const manifestPath = await writeImageManifest(manifestEntry({ avif: [480] }));
       const result = await transform(
         manifestPath,
         imageNode({ src: 'assets/image.png', alt: awkwardAlt, title: 'say "hi"' }),
@@ -291,9 +344,7 @@ describe('rehypeEnhanceImages', () => {
     });
 
     it('produces markup that mdsvex and Svelte compile back to the original text', async () => {
-      const manifestPath = await writeImageManifest(
-        manifestEntry({ avif: [{ width: 480, url: 'https://example.com/image.avif' }] }),
-      );
+      const manifestPath = await writeImageManifest(manifestEntry({ avif: [480] }));
       const source = `![${awkwardAlt}](assets/image.png 'say "hi"')\n`;
 
       const compiled = await compile(source, {

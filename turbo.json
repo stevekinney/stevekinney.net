@@ -13,6 +13,7 @@
         "../utilities/package.json",
         "../utilities/content-types.ts",
         "../utilities/frontmatter.ts",
+        "../utilities/image-manifest.ts",
         "../utilities/write-formatted-json.ts",
         "../utilities/tailwind-playground.ts",
         "../../applications/website/static/**",
@@ -51,6 +52,7 @@
         "../utilities/package.json",
         "../utilities/content-types.ts",
         "../utilities/frontmatter.ts",
+        "../utilities/image-manifest.ts",
         "../utilities/tailwind-playground-metadata.ts",
         "../utilities/tailwind-playground-types.ts",
         "../utilities/write-formatted-json.ts",
@@ -83,6 +85,8 @@
     "@stevekinney/scripts#images:check": {
       "inputs": [
         "check-image-manifest.ts",
+        "../utilities/image-manifest.ts",
+        "../utilities/image-discovery.ts",
         "../../image-manifest.json",
         "../../writing/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
         "../../courses/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
@@ -91,7 +95,7 @@
     },
     "@stevekinney/scripts#images:sync": {
       "cache": false,
-      "env": ["BLOB_READ_WRITE_TOKEN"]
+      "passThroughEnv": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]
     },
     "@stevekinney/scripts#test:unit": {
       "dependsOn": ["@stevekinney/scripts#content:build"],
@@ -126,6 +130,7 @@
         "content-enhancement-build-hash.ts",
         "sync-generated-browser-assets.ts",
         "response-headers-build.ts",
+        "image-storage.ts",
         "open-graph-build.ts",
         "open-graph/**/*.ts",
         "../../applications/website/src/lib/{metadata,index-pages,pagination}.ts",

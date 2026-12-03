@@ -5,7 +5,14 @@ import { h } from 'hastscript';
 import type { Element, Root, Properties } from 'hast';
 import type { Plugin } from 'unified';
 import type { VFile } from 'vfile';
-import type { ImageManifest, ImageManifestEntry } from '@stevekinney/utilities/image-manifest';
+import {
+  avifSourceSet,
+  createEmptyImageManifest,
+  originalImageUrl,
+  parseImageManifest,
+  type ImageManifest,
+  type ImageManifestEntry,
+} from '@stevekinney/utilities/image-manifest';
 
 type Options = {
   manifestPath?: string;
@@ -24,35 +31,6 @@ let cachedManifestPath: string | null = null;
 type ManifestStamp = { mtimeMs: number; ctimeMs: number; size: number };
 let cachedManifestStamp: ManifestStamp | null = null;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isManifestEntry = (value: unknown): value is ImageManifestEntry => {
-  if (!isRecord(value)) return false;
-  if (
-    typeof value.hash !== 'string' ||
-    typeof value.width !== 'number' ||
-    typeof value.height !== 'number' ||
-    typeof value.original !== 'string' ||
-    !Array.isArray(value.avif) ||
-    !(value.lqip === null || typeof value.lqip === 'string') ||
-    !(value.videoMimeType === null || typeof value.videoMimeType === 'string')
-  ) {
-    return false;
-  }
-
-  return value.avif.every(
-    (variant) =>
-      isRecord(variant) && typeof variant.width === 'number' && typeof variant.url === 'string',
-  );
-};
-
-const parseManifest = (value: unknown): ImageManifest | null => {
-  if (!isRecord(value) || value.version !== 1 || !isRecord(value.images)) return null;
-  if (!Object.values(value.images).every(isManifestEntry)) return null;
-  return value as unknown as ImageManifest;
-};
-
 const loadManifest = (manifestPath: string, strictManifest: boolean): ImageManifest => {
   let stamp: ManifestStamp;
   try {
@@ -67,7 +45,7 @@ const loadManifest = (manifestPath: string, strictManifest: boolean): ImageManif
         },
       );
     }
-    return { version: 1, images: {} };
+    return createEmptyImageManifest();
   }
 
   if (
@@ -82,7 +60,7 @@ const loadManifest = (manifestPath: string, strictManifest: boolean): ImageManif
 
   try {
     const raw = readFileSync(manifestPath, 'utf8');
-    const manifest = parseManifest(JSON.parse(raw));
+    const manifest = parseImageManifest(JSON.parse(raw));
     if (!manifest) throw new Error('manifest schema is invalid');
     cachedManifest = manifest;
     cachedManifestPath = manifestPath;
@@ -98,7 +76,7 @@ const loadManifest = (manifestPath: string, strictManifest: boolean): ImageManif
       );
     }
 
-    return { version: 1, images: {} };
+    return createEmptyImageManifest();
   }
 };
 
@@ -255,12 +233,12 @@ const rehypeEnhanceImages: Plugin<[Options?], Root> = (options = {}) => {
       let replacement: Element;
 
       if (entry.videoMimeType) {
-        replacement = buildVideo(node, entry, imageClasses);
+        replacement = buildVideo(node, key, entry, imageClasses);
       } else if (entry.avif.length > 0) {
-        replacement = buildPicture(node, entry, defaultSizes, imageClasses, isFirstImage);
+        replacement = buildPicture(node, key, entry, defaultSizes, imageClasses, isFirstImage);
       } else {
         const isPassthrough = extension === 'svg' || extension === 'gif';
-        replacement = buildImage(node, entry, imageClasses, isFirstImage, isPassthrough);
+        replacement = buildImage(node, key, entry, imageClasses, isFirstImage, isPassthrough);
       }
 
       parent.children.splice(index, 1, replacement);
@@ -332,13 +310,14 @@ const preservedProperties = (node: Element): Properties => {
 
 const buildImage = (
   node: Element,
+  sourcePath: string,
   entry: ImageManifestEntry,
   classes: string[],
   isFirstImage: boolean,
   isPassthrough: boolean,
 ): Element => {
   const props: Properties = {
-    src: entry.original,
+    src: originalImageUrl(sourcePath, entry),
     alt: node.properties?.alt ?? '',
     class: mergeClasses(node.properties?.className, classes),
     ...loadingProps(isFirstImage, node),
@@ -358,16 +337,17 @@ const buildImage = (
 
 const buildPicture = (
   node: Element,
+  sourcePath: string,
   entry: ImageManifestEntry,
   defaultSizes: string,
   classes: string[],
   isFirstImage: boolean,
 ): Element => {
-  const avifSrcset = entry.avif.map((v) => `${v.url} ${v.width}w`).join(', ');
+  const avifSrcset = avifSourceSet(entry);
   const sizes = String(node.properties?.sizes ?? defaultSizes);
 
   const imgProps: Properties = {
-    src: entry.original,
+    src: originalImageUrl(sourcePath, entry),
     alt: node.properties?.alt ?? '',
     class: mergeClasses(node.properties?.className, classes),
     ...loadingProps(isFirstImage, node),
@@ -394,7 +374,12 @@ const buildPicture = (
   ]);
 };
 
-const buildVideo = (node: Element, entry: ImageManifestEntry, classes: string[]): Element => {
+const buildVideo = (
+  node: Element,
+  sourcePath: string,
+  entry: ImageManifestEntry,
+  classes: string[],
+): Element => {
   const videoProps: Properties = {
     class: mergeClasses(node.properties?.className, classes),
   };
@@ -420,7 +405,7 @@ const buildVideo = (node: Element, entry: ImageManifestEntry, classes: string[])
     }
   }
 
-  const sourceProps: Properties = { src: entry.original };
+  const sourceProps: Properties = { src: originalImageUrl(sourcePath, entry) };
   if (entry.videoMimeType) {
     sourceProps.type = entry.videoMimeType;
   }

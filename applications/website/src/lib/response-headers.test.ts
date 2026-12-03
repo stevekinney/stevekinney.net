@@ -13,6 +13,7 @@ import {
   responseHeaderRules,
   siteResponseHeaders,
 } from '@stevekinney/utilities/response-headers';
+import { IMAGE_HOST } from '@stevekinney/utilities/image-manifest';
 import {
   PLAYGROUND_CONTENT_SECURITY_POLICY,
   playgroundResponseHeaders,
@@ -53,6 +54,7 @@ describe('site response headers', () => {
   });
 
   it('allows same-origin and published content PDFs and media', () => {
+    expect(CONTENT_ASSET_ORIGIN).toBe(IMAGE_HOST);
     expect(SITE_CONTENT_SECURITY_POLICY).toContain(`object-src 'self' ${CONTENT_ASSET_ORIGIN}`);
     expect(SITE_CONTENT_SECURITY_POLICY).toContain(`media-src 'self' ${CONTENT_ASSET_ORIGIN}`);
     expect(SITE_CONTENT_SECURITY_POLICY).toContain(`connect-src 'self' ${ANALYTICS_ORIGIN}`);

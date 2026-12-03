@@ -1,3 +1,4 @@
+import { IMAGE_HOST } from './image-manifest.ts';
 import { PLAYGROUND_URL_PREFIX, playgroundResponseHeaders } from './tailwind-playground-policy.ts';
 
 /**
@@ -9,8 +10,11 @@ import { PLAYGROUND_URL_PREFIX, playgroundResponseHeaders } from './tailwind-pla
  * therefore comes after the broad one and detaches before it sets a header again.
  */
 
-/** Hosts named by the site policy. Each appears once so moving a service is a one-line change. */
-export const CONTENT_ASSET_ORIGIN = 'https://s2mkrsfdifk0dskd.public.blob.vercel-storage.com';
+/**
+ * Hosts named by the site policy. Each appears once so moving a service is a one-line change; the
+ * content asset host is the image host, which `image-manifest.ts` owns.
+ */
+export const CONTENT_ASSET_ORIGIN = IMAGE_HOST;
 export const ANALYTICS_ORIGIN = 'https://vitals.vercel-insights.com';
 export const NEWSLETTER_ORIGIN = 'https://buttondown.com';
 

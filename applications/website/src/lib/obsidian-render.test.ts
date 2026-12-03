@@ -5,6 +5,7 @@ import { compile, type MdsvexOptions } from 'mdsvex';
 import { compile as compileSvelte } from 'svelte/compiler';
 import rehypeSlug from 'rehype-slug';
 import { expect, it } from 'vitest';
+import { IMAGE_HOST, IMAGE_MANIFEST_VERSION } from '@stevekinney/utilities/image-manifest';
 import { normalizeObsidianMarkdown } from '../../../../packages/markdown/src/obsidian-normalization';
 import rehypeObsidianIdentifiers, {
   rehypeValidateObsidianIdentifiers,
@@ -53,16 +54,13 @@ it('passes nested embedded image dimensions through the host image-manifest pipe
     await writeFile(
       manifestPath,
       JSON.stringify({
-        version: 1,
+        version: IMAGE_MANIFEST_VERSION,
         images: {
           'writing/sub/assets/image.png': {
             hash: 'test',
             width: 640,
             height: 480,
-            original: 'https://example.com/published.png',
             avif: [],
-            lqip: null,
-            videoMimeType: null,
           },
         },
       }),
@@ -96,7 +94,7 @@ it('passes nested embedded image dimensions through the host image-manifest pipe
         [rehypeEnhanceImages, { manifestPath, strictManifest: true }] as unknown as Pluggable,
       ],
     });
-    expect(compiled!.code).toContain('src="https://example.com/published.png"');
+    expect(compiled!.code).toContain(`src="${IMAGE_HOST}/images/test/original.png"`);
     expect(compiled!.code).toContain('width="320"');
     expect(compiled!.code).toContain('height="200"');
     expect(compiled!.code).not.toContain('data-obsidian-attachment');
@@ -113,16 +111,13 @@ it('preserves the intrinsic ratio for width-only image embeds', async () => {
     await writeFile(
       manifestPath,
       JSON.stringify({
-        version: 1,
+        version: IMAGE_MANIFEST_VERSION,
         images: {
           'writing/assets/image.png': {
             hash: 'test',
             width: 640,
             height: 480,
-            original: 'https://example.com/published.png',
             avif: [],
-            lqip: null,
-            videoMimeType: null,
           },
         },
       }),
@@ -159,7 +154,7 @@ it('leaves approved static image URLs alone under a strict image manifest', asyn
   const directory = await mkdtemp(path.join(os.tmpdir(), 'obsidian-render-'));
   try {
     const manifestPath = path.join(directory, 'manifest.json');
-    await writeFile(manifestPath, JSON.stringify({ version: 1, images: {} }));
+    await writeFile(manifestPath, JSON.stringify({ version: IMAGE_MANIFEST_VERSION, images: {} }));
     const normalized = normalizeObsidianMarkdown('![[/images/approved.png]]', {
       sourcePath: 'writing/host.md',
       publicationIndex: {
