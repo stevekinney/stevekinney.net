@@ -71,7 +71,10 @@ type Sized = Pick<ImageManifestEntry, 'hash' | 'avif'>;
 export const sourceImageUrl = (sourcePath: string, entry: Addressed): string =>
   imageObjectUrl(sourceObjectKey(sourcePath, entry.hash));
 
-/** Public URL of a resized copy of an entry. Sizes snap to the image host's ladder. */
+/**
+ * Public URL of a resized copy of an entry. Throws for a width outside `VARIANT_WIDTHS`, the only
+ * sizes the image host renders.
+ */
 export const resizedImageUrl = (
   sourcePath: string,
   entry: Addressed,

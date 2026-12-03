@@ -39,8 +39,11 @@ describe('image manifest URLs', () => {
   test('derives every URL from the hash, the source extension, and the one host', () => {
     const source = `${IMAGE_HOST}/images/0123456789abcdef/source.jpg`;
     expect(sourceImageUrl('writing/assets/Photo.final.JPG', entry)).toBe(source);
-    expect(resizedImageUrl('writing/assets/Photo.final.JPG', entry, { width: 640 })).toBe(
-      `${source}?w=640`,
+    expect(resizedImageUrl('writing/assets/Photo.final.JPG', entry, { width: 800 })).toBe(
+      `${source}?w=800`,
+    );
+    expect(() => resizedImageUrl('writing/assets/Photo.final.JPG', entry, { width: 640 })).toThrow(
+      'does not render 640px',
     );
     expect(avifSourceSet('writing/assets/Photo.final.JPG', entry)).toBe(
       `${source}?w=480&format=avif 480w, ${source}?w=960&format=avif 960w`,

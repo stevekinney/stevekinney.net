@@ -5,6 +5,9 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,
+  // Workers Caching: the edge stores cacheable responses and answers repeat requests for the same
+  // URL without running the Worker. The cache is per deployed version, so a deploy starts it empty.
+  "cache": { "enabled": true },
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "stevekinney-net-assets" }],
   "images": { "binding": "IMAGES" },
   "observability": { "enabled": true },

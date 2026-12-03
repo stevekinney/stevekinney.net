@@ -91,6 +91,8 @@ hook runs the sync when a referenced file on disk is new or changed. `bun images
 source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
 `image-manifest.json`. The image host Worker in `applications/image-host` serves the bucket
 and renders smaller sizes on request (`?w=960&format=avif`), storing each one the first time.
+It renders only the widths in `VARIANT_WIDTHS` (`packages/utilities/image-variants.ts`) and refuses
+every other query; its responses are cached at the edge by Workers Caching.
 The manifest stores no URLs — only a hash, dimensions, AVIF widths, and an LQIP. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the
 image origin is written down, and the helpers beside it derive every published URL. See
 `.claude/rules/r2-images.md`.

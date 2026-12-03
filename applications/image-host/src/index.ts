@@ -1,14 +1,18 @@
 /**
  * The image host: a Worker in front of the image bucket. It serves each object at its key, and
- * resizes an image when the URL carries variant parameters (`?w=1280&format=avif`). A variant is
- * rendered once with the Images binding and written back to the bucket, so later requests for the
- * same size are a plain read.
+ * resizes an image when the URL carries one of the variant queries the website writes
+ * (`?w=960&format=avif`). A variant is rendered once with the Images binding and written back to
+ * the bucket, so later requests for the same size are a plain read. Any other query is refused:
+ * the URLs are public, and each new variant costs a transformation and a stored object.
  *
- * Object keys are content-addressed, so every response is immutable.
+ * Object keys are content-addressed, so every successful response is immutable. Workers Caching
+ * (`cache` in `wrangler.jsonc`) stores those responses at the edge and answers repeat requests
+ * without running this code, so every response sets `Cache-Control` on purpose.
  */
 import {
   TRANSFORMABLE_CONTENT_TYPES,
   VARIANT_FORMATS,
+  VARIANT_QUALITY,
   parseImageVariant,
   variantObjectKey,
   type ImageVariant,
@@ -39,7 +43,7 @@ export type ImageBucket = {
 
 export type ImageTransformer = {
   input: (stream: ReadableStream) => {
-    transform: (options: { width?: number; height?: number; fit: string }) => {
+    transform: (options: { width: number; fit: string }) => {
       output: (options: {
         format: string;
         quality: number;
@@ -55,12 +59,20 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
 /** Only published images are served; stored variants are reached through their parameters. */
 const SERVED_PREFIX = 'images/';
 
-const notFound = (): Response => new Response('Not found', { status: 404 });
+/**
+ * For the source served in place of a variant that could not be rendered. Short and not immutable,
+ * so browsers and the edge cache ask again soon and get the variant once it renders.
+ */
+const FALLBACK = 'public, max-age=300';
+/** Refusals are never cached, so no default lifetime applies to them. */
+const UNCACHED = { 'Cache-Control': 'no-store' };
 
-const respond = (object: StoredObject, request: Request): Response => {
+const notFound = (): Response => new Response('Not found', { status: 404, headers: UNCACHED });
+
+const respond = (object: StoredObject, request: Request, cacheControl = IMMUTABLE): Response => {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
-  headers.set('Cache-Control', IMMUTABLE);
+  headers.set('Cache-Control', cacheControl);
   headers.set('ETag', object.httpEtag);
   headers.set('Accept-Ranges', 'bytes');
   headers.set('Access-Control-Allow-Origin', '*');
@@ -103,27 +115,57 @@ const serveVariant = async (
     return respond(original, request);
   }
 
-  const result = await environment.IMAGES.input(original.body)
-    // `scale-down` never enlarges, so asking for more than the source has returns the source size.
-    .transform({ width: variant.width, height: variant.height, fit: variant.fit ?? 'scale-down' })
-    .output({ format: VARIANT_FORMATS[variant.format], quality: variant.quality });
-  const bytes = await result.response().arrayBuffer();
-  const contentType = result.contentType();
+  const rendered = await render(original.body, variant, environment);
+  if (!rendered) {
+    // The transform failed or the account's allowance is spent. The reader still gets the image:
+    // the source, read again because the transform consumed the first stream. Nothing is stored,
+    // so the next request tries the transform again.
+    const source = await environment.BUCKET.get(key, {
+      onlyIf: request.headers,
+      range: request.headers,
+    });
+    return source ? respond(source, request, FALLBACK) : notFound();
+  }
 
   context.waitUntil(
-    environment.BUCKET.put(variantKey, bytes, {
-      httpMetadata: { contentType, cacheControl: IMMUTABLE },
+    environment.BUCKET.put(variantKey, rendered.bytes, {
+      httpMetadata: { contentType: rendered.contentType, cacheControl: IMMUTABLE },
     }),
   );
 
-  return new Response(request.method === 'HEAD' ? null : bytes, {
+  return new Response(request.method === 'HEAD' ? null : rendered.bytes, {
     headers: {
-      'Content-Type': contentType,
-      'Content-Length': String(bytes.byteLength),
+      'Content-Type': rendered.contentType,
+      'Content-Length': String(rendered.bytes.byteLength),
       'Cache-Control': IMMUTABLE,
       'Access-Control-Allow-Origin': '*',
     },
   });
+};
+
+/**
+ * Renders a variant, or returns null when the Images binding does not produce an image: it threw,
+ * answered with an error status, or returned something empty or not an image.
+ */
+const render = async (
+  source: ReadableStream,
+  variant: ImageVariant,
+  environment: Environment,
+): Promise<{ bytes: ArrayBuffer; contentType: string } | null> => {
+  try {
+    const result = await environment.IMAGES.input(source)
+      // `scale-down` never enlarges, so asking for more than the source has returns the source size.
+      .transform({ width: variant.width, fit: 'scale-down' })
+      .output({ format: VARIANT_FORMATS[variant.format], quality: VARIANT_QUALITY });
+    const response = result.response();
+    const contentType = result.contentType();
+    if (!response.ok || !contentType.startsWith('image/')) return null;
+    const bytes = await response.arrayBuffer();
+    return bytes.byteLength > 0 ? { bytes, contentType } : null;
+  } catch (error) {
+    console.error('Image transform failed', error);
+    return null;
+  }
 };
 
 const objectKeyOf = (url: URL): string | null => {
@@ -141,14 +183,20 @@ export const handleRequest = async (
   context: ExecutionContext,
 ): Promise<Response> => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+    return new Response('Method not allowed', {
+      status: 405,
+      headers: { Allow: 'GET, HEAD', ...UNCACHED },
+    });
   }
 
   const url = new URL(request.url);
   const key = objectKeyOf(url);
   if (!key) return notFound();
 
-  const variant = parseImageVariant(url.searchParams);
+  const variant = parseImageVariant(url.search);
+  if (variant === undefined) {
+    return new Response('Unsupported image variant', { status: 400, headers: UNCACHED });
+  }
   if (variant) return serveVariant(key, variant, request, environment, context);
 
   const object = await environment.BUCKET.get(key, {

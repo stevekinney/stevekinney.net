@@ -33,8 +33,8 @@ const REPOSITORY_ROOT = path.resolve(__dirname, '..', '..');
 const MANIFEST_PATH = path.resolve(REPOSITORY_ROOT, 'image-manifest.json');
 
 const MARKDOWN_PATTERNS = ['writing/**/*.md', 'courses/**/*.md', 'projects/**/*.md'];
-// Widths the site offers as AVIF. Each is on the image host's ladder, so a request for one is
-// rendered at exactly that width.
+// Widths the site offers as AVIF. Each must be in VARIANT_WIDTHS (image-variants.ts): the image
+// host refuses any other width, and `avifSourceSet` throws for one.
 const TARGET_WIDTHS = [480, 960, PUBLISHED_WIDTH];
 // Nothing wider is ever served, so a wider source is scaled down on disk before it is stored.
 const MAXIMUM_SOURCE_WIDTH = 5120;

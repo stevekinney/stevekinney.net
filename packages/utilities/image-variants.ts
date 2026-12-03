@@ -1,27 +1,21 @@
 /**
- * Resized copies of an image, made on request by the image host. A variant is named by query
- * parameters on the image's own URL; the host renders it once and stores it in the bucket. This
- * module is shared by the host, which parses the parameters, and the website, which writes them.
- * Keep it free of `node:` imports.
+ * Resized copies of an image, made on request by the image host. A variant is named by a query
+ * string on the image's own URL; the host renders it once and stores it in the bucket. This module
+ * is shared by the host, which reads the query, and the website, which writes it. Keep it free of
+ * `node:` imports.
+ *
+ * The URLs are public, and every new variant costs an image transformation and a stored object.
+ * So the host renders only the variants listed here, which are the ones the website links to, and
+ * accepts only the one spelling of each that `variantQuery` writes.
  */
 
-/**
- * Requested widths and heights snap up to this ladder. The URLs are public, so the ladder caps
- * how many copies of one image anyone can make, and it is why nothing wider than the last entry
- * is ever rendered.
- */
-export const VARIANT_SIZES = [
-  64, 128, 256, 320, 480, 640, 800, 960, 1280, 1600, 1920, 2560, 3200, 3840,
-] as const;
-
-export const VARIANT_FITS = ['scale-down', 'contain', 'cover', 'crop', 'pad'] as const;
-export type VariantFit = (typeof VARIANT_FITS)[number];
+/** Every width the website asks for: the `srcset` widths, the published width, and the portrait. */
+export const VARIANT_WIDTHS = [480, 800, 960, 1600] as const;
+export type VariantWidth = (typeof VARIANT_WIDTHS)[number];
 
 export const VARIANT_FORMATS = {
   webp: 'image/webp',
   avif: 'image/avif',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
 } as const;
 export type VariantFormat = keyof typeof VARIANT_FORMATS;
 
@@ -34,83 +28,50 @@ export const TRANSFORMABLE_CONTENT_TYPES: ReadonlySet<string> = new Set([
   'image/gif',
 ]);
 
-export const DEFAULT_VARIANT_QUALITY = 85;
+/** Every variant is encoded at this quality; it is part of the stored key. */
+export const VARIANT_QUALITY = 85;
+/** The format of a variant whose URL names none. */
 export const DEFAULT_VARIANT_FORMAT: VariantFormat = 'webp';
 
-export type ImageVariant = {
-  width?: number;
-  height?: number;
-  fit?: VariantFit;
-  quality: number;
-  format: VariantFormat;
-};
+export type ImageVariant = { width: VariantWidth; format: VariantFormat };
+export type VariantOptions = { width: number; format?: VariantFormat };
 
-/** The smallest ladder size that is at least `value`, or the largest one when none is. */
-export const snapToVariantSize = (
-  value: string | number | null | undefined,
-): number | undefined => {
-  const requested = typeof value === 'number' ? value : Number.parseInt(value ?? '', 10);
-  if (!Number.isFinite(requested) || requested <= 0) return undefined;
-  return VARIANT_SIZES.find((size) => size >= requested) ?? VARIANT_SIZES.at(-1);
-};
-
-const isFit = (value: string | null): value is VariantFit =>
-  value !== null && (VARIANT_FITS as readonly string[]).includes(value);
-
-const isFormat = (value: string | null): value is VariantFormat =>
-  value !== null && Object.hasOwn(VARIANT_FORMATS, value);
+export const isVariantWidth = (width: number): width is VariantWidth =>
+  (VARIANT_WIDTHS as readonly number[]).includes(width);
 
 /**
- * The variant a URL's query asks for, or null when it asks for the image as stored. Sizes snap to
- * the ladder, quality rounds to a multiple of five, and unknown values fall back to defaults, so
- * near-identical requests share one stored copy.
+ * The query string, with its `?`, that asks the host for a variant. It is the only spelling the
+ * host accepts, so every variant has one URL and one cache entry. Throws for a width the host
+ * does not render: a URL built from one would be refused.
  */
-export const parseImageVariant = (parameters: URLSearchParams): ImageVariant | null => {
-  const width = snapToVariantSize(parameters.get('w') ?? parameters.get('width'));
-  const height = snapToVariantSize(parameters.get('h') ?? parameters.get('height'));
-  const requestedFormat = parameters.get('format') ?? parameters.get('f');
-  if (!width && !height && !requestedFormat) return null;
-
-  const fit = parameters.get('fit');
-  const requestedQuality = Number(parameters.get('q') ?? parameters.get('quality'));
-  const quality = Math.round(requestedQuality / 5) * 5 || DEFAULT_VARIANT_QUALITY;
-
-  return {
-    ...(width ? { width } : {}),
-    ...(height ? { height } : {}),
-    ...(isFit(fit) ? { fit } : {}),
-    quality: Math.min(100, Math.max(10, quality)),
-    format: isFormat(requestedFormat) ? requestedFormat : DEFAULT_VARIANT_FORMAT,
-  };
+export const variantQuery = ({
+  width,
+  format = DEFAULT_VARIANT_FORMAT,
+}: VariantOptions): string => {
+  if (!isVariantWidth(width)) {
+    throw new Error(
+      `The image host does not render ${width}px; add it to VARIANT_WIDTHS or use one of ${VARIANT_WIDTHS.join(', ')}.`,
+    );
+  }
+  return format === DEFAULT_VARIANT_FORMAT ? `?w=${width}` : `?w=${width}&format=${format}`;
 };
 
-/** Bucket key of a stored variant. The parts are in a fixed order with defaults filled in. */
-export const variantObjectKey = (objectKey: string, variant: ImageVariant): string => {
-  const parts = [
-    variant.width && `w${variant.width}`,
-    variant.height && `h${variant.height}`,
-    variant.fit,
-    `q${variant.quality}`,
-  ].filter(Boolean);
-  return `variants/${objectKey}/${parts.join('-')}.${variant.format}`;
-};
+const VARIANTS_BY_QUERY: ReadonlyMap<string, ImageVariant> = new Map(
+  VARIANT_WIDTHS.flatMap((width) =>
+    (Object.keys(VARIANT_FORMATS) as VariantFormat[]).map((format): [string, ImageVariant] => [
+      variantQuery({ width, format }),
+      { width, format },
+    ]),
+  ),
+);
 
-export type VariantOptions = {
-  width?: number;
-  height?: number;
-  fit?: VariantFit;
-  quality?: number;
-  format?: VariantFormat;
-};
+/**
+ * What a URL's query string (`url.search`) asks for: `null` for the image as stored, a variant for
+ * one of the listed queries, and `undefined` for anything else, which the host refuses.
+ */
+export const parseImageVariant = (search: string): ImageVariant | null | undefined =>
+  search === '' ? null : VARIANTS_BY_QUERY.get(search);
 
-/** The query string, with its `?`, that asks the host for a variant; empty when no option is set. */
-export const variantQuery = (options: VariantOptions): string => {
-  const parameters = new URLSearchParams();
-  if (options.width) parameters.set('w', String(options.width));
-  if (options.height) parameters.set('h', String(options.height));
-  if (options.fit) parameters.set('fit', options.fit);
-  if (options.quality) parameters.set('q', String(options.quality));
-  if (options.format) parameters.set('format', options.format);
-  const query = parameters.toString();
-  return query ? `?${query}` : '';
-};
+/** Bucket key of a stored variant. */
+export const variantObjectKey = (objectKey: string, variant: ImageVariant): string =>
+  `variants/${objectKey}/w${variant.width}-q${VARIANT_QUALITY}.${variant.format}`;
