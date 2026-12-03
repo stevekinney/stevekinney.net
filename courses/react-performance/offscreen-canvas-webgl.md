@@ -80,6 +80,9 @@ function initCanvas(offscreenCanvas: OffscreenCanvas) {
 
   // Initial render
   renderFrame({});
+
+  // Tell the main thread we're ready for messages
+  self.postMessage({ type: 'ready' });
 }
 
 function renderFrame(data: any) {
@@ -134,18 +137,31 @@ const useOffscreenCanvas = (
   workerPath: string,
   options?: OffscreenCanvasOptions
 ) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Depend on primitives, not the options object—a new object every render
+  // would tear down and recreate the worker each time
+  const { autoStart = false, width = 800, height = 600 } = options ?? {};
+
+  const containerRef = useRef<HTMLDivElement>(null);
   const workerRef = useRef<Worker | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [fps, setFps] = useState(0);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    // A canvas can only be transferred once—a second call throws InvalidStateError.
+    // Effects can run more than once (Strict Mode does it on mount in development),
+    // so create a fresh canvas for each run instead of reusing one from JSX.
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    container.appendChild(canvas);
 
     // Check for OffscreenCanvas support
-    if (!('transferControlToOffscreen' in canvasRef.current)) {
+    if (!('transferControlToOffscreen' in canvas)) {
       console.warn('OffscreenCanvas not supported, falling back to main thread');
-      return;
+      return () => canvas.remove();
     }
 
     // Create worker
@@ -153,7 +169,7 @@ const useOffscreenCanvas = (
     workerRef.current = worker;
 
     // Transfer canvas control
-    const offscreen = canvasRef.current.transferControlToOffscreen();
+    const offscreen = canvas.transferControlToOffscreen();
     worker.postMessage(
       { type: 'init', data: { canvas: offscreen } },
       [offscreen]
@@ -183,22 +199,24 @@ const useOffscreenCanvas = (
     });
 
     // Start animation if requested
-    if (options?.autoStart) {
+    if (autoStart) {
       worker.postMessage({ type: 'startAnimation' });
     }
 
     return () => {
-      worker.postMessage({ type: 'stopAnimation' });
       worker.terminate();
+      workerRef.current = null;
+      canvas.remove();
+      setIsReady(false);
     };
-  }, [workerPath, options]);
+  }, [workerPath, autoStart, width, height]);
 
   const sendMessage = useCallback((type: string, data?: any) => {
     workerRef.current?.postMessage({ type, data });
   }, []);
 
   return {
-    canvasRef,
+    containerRef,
     isReady,
     fps,
     sendMessage
@@ -213,14 +231,14 @@ interface OffscreenCanvasOptions {
 
 // Usage in component
 const VisualizationComponent: React.FC = () => {
-  const { canvasRef, isReady, fps, sendMessage } = useOffscreenCanvas(
+  const { containerRef, isReady, fps, sendMessage } = useOffscreenCanvas(
     '/workers/canvas.worker.js',
-    { autoStart: true }
+    { autoStart: true, width: 800, height: 600 }
   );
 
   return (
     <div>
-      <canvas ref={canvasRef} width={800} height={600} />
+      <div ref={containerRef} />
       <div>Status: {isReady ? 'Ready' : 'Loading'}</div>
       <div>FPS: {fps}</div>
       <button onClick={() => sendMessage('startAnimation')}>Start</button>
@@ -544,6 +562,7 @@ class ChartRenderer {
   private render() {
     if (!this.data) return;
 
+    const startTime = performance.now();
     const { width, height } = this.canvas;
     const ctx = this.ctx;
 
@@ -567,7 +586,7 @@ class ChartRenderer {
       type: 'renderComplete',
       stats: {
         pointsRendered: this.data.points.length,
-        renderTime: performance.now(),
+        renderTime: performance.now() - startTime,
       },
     });
   }
@@ -576,7 +595,7 @@ class ChartRenderer {
     if (!this.data) return;
 
     const { width, height } = this.canvas;
-    const { points, colorScale } = this.data;
+    const { points } = this.data;
 
     // Use ImageData for better performance with many points
     const imageData = this.ctx.createImageData(width, height);
@@ -604,7 +623,7 @@ class ChartRenderer {
     if (!this.data) return;
 
     const { width, height } = this.canvas;
-    const { grid, colorScale } = this.data;
+    const { grid } = this.data;
 
     const cellWidth = width / grid[0].length;
     const cellHeight = height / grid.length;
@@ -655,8 +674,45 @@ interface ChartData {
     maxX: number;
     maxY: number;
   }>;
-  colorScale: (value: number) => { r: number; g: number; b: number };
+  // No functions in here—this object crosses postMessage, and functions
+  // can't be structured-cloned (you'd get a DataCloneError)
 }
+
+// The color scale lives in the worker instead
+function colorScale(value: number): { r: number; g: number; b: number } {
+  const hue = value * 360;
+  // Convert HSL to RGB
+  const c = 0.5;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = 0.5;
+
+  let [r, g, b] = [c, 0, x];
+
+  if (hue < 60) [r, g, b] = [c, x, 0];
+  else if (hue < 120) [r, g, b] = [x, c, 0];
+  else if (hue < 180) [r, g, b] = [0, c, x];
+  else if (hue < 240) [r, g, b] = [0, x, c];
+  else if (hue < 300) [r, g, b] = [x, 0, c];
+
+  return {
+    r: Math.floor((r + m) * 255),
+    g: Math.floor((g + m) * 255),
+    b: Math.floor((b + m) * 255),
+  };
+}
+
+// Worker message handler
+let chart: ChartRenderer | null = null;
+
+self.addEventListener('message', (event) => {
+  const { type, data } = event.data;
+
+  if (type === 'init') {
+    chart = new ChartRenderer(data.canvas);
+  } else if (type === 'updateData') {
+    chart?.updateData(data);
+  }
+});
 ```
 
 ### React Component for Data Visualization
@@ -664,17 +720,25 @@ interface ChartData {
 ```typescript
 const DataVisualization: React.FC<{ data: any[] }> = ({ data }) => {
   const workerRef = useRef<Worker | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [renderStats, setRenderStats] = useState<RenderStats | null>(null);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    // Fresh canvas per effect run—a canvas can only be transferred once
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 600;
+    canvas.className = 'visualization-canvas';
+    container.appendChild(canvas);
 
     // Check for OffscreenCanvas support
-    if (!('transferControlToOffscreen' in canvasRef.current)) {
+    if (!('transferControlToOffscreen' in canvas)) {
       // Fallback to main thread rendering
-      renderOnMainThread(canvasRef.current, data);
-      return;
+      renderOnMainThread(canvas, data);
+      return () => canvas.remove();
     }
 
     // Create worker
@@ -682,9 +746,9 @@ const DataVisualization: React.FC<{ data: any[] }> = ({ data }) => {
     workerRef.current = worker;
 
     // Transfer canvas
-    const offscreen = canvasRef.current.transferControlToOffscreen();
+    const offscreen = canvas.transferControlToOffscreen();
     worker.postMessage(
-      { type: 'init', canvas: offscreen },
+      { type: 'init', data: { canvas: offscreen } },
       [offscreen]
     );
 
@@ -697,6 +761,8 @@ const DataVisualization: React.FC<{ data: any[] }> = ({ data }) => {
 
     return () => {
       worker.terminate();
+      workerRef.current = null;
+      canvas.remove();
     };
   }, []);
 
@@ -715,12 +781,7 @@ const DataVisualization: React.FC<{ data: any[] }> = ({ data }) => {
 
   return (
     <div className="visualization-container">
-      <canvas
-        ref={canvasRef}
-        width={1200}
-        height={600}
-        className="visualization-canvas"
-      />
+      <div ref={containerRef} />
       {renderStats && (
         <div className="render-stats">
           Points: {renderStats.pointsRendered.toLocaleString()} |
@@ -744,40 +805,10 @@ function processDataForVisualization(data: any[]): ChartData {
     value: d.value
   }));
 
-  const colorScale = (value: number) => {
-    const hue = value * 360;
-    // Convert HSL to RGB
-    const c = 0.5;
-    const x = c * (1 - Math.abs((hue / 60) % 2 - 1));
-    const m = 0.5;
-
-    let r = 0, g = 0, b = 0;
-
-    if (hue < 60) {
-      r = c; g = x; b = 0;
-    } else if (hue < 120) {
-      r = x; g = c; b = 0;
-    } else if (hue < 180) {
-      r = 0; g = c; b = x;
-    } else if (hue < 240) {
-      r = 0; g = x; b = c;
-    } else if (hue < 300) {
-      r = x; g = 0; b = c;
-    } else {
-      r = c; g = 0; b = x;
-    }
-
-    return {
-      r: Math.floor((r + m) * 255),
-      g: Math.floor((g + m) * 255),
-      b: Math.floor((b + m) * 255)
-    };
-  };
-
+  // Plain data only—the worker owns the color scale
   return {
     type: 'scatter',
-    points,
-    colorScale
+    points
   };
 }
 

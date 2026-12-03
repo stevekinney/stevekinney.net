@@ -73,55 +73,68 @@ interface ReactMemoryConsiderations {
   effectCleanup: 'manual cleanup required for side effects';
 }
 
-// Common React patterns that affect memory
+// What memoization does (and doesn't do) for memory
+const MemoizedPanel = memo(Panel);
+
 const MemoryPatterns: React.FC = () => {
-  // ✅ Stable references reduce memory pressure
-  const stableCallback = useCallback(() => {
-    // Function created once, reused across renders
+  // The inline arrow function is still allocated on every render—useCallback
+  // just hands back the cached one and lets the new one be collected
+  const handleClick = useCallback(() => {
+    // ...
   }, []);
 
-  // ❌ New object every render
-  const unstableStyle = { color: 'red', margin: 10 };
-
-  // ✅ Stable style object
-  const stableStyle = useMemo(() => ({
+  // Same story: the cached object (plus its dependency array) is extra
+  // retained memory, not less
+  const panelStyle = useMemo(() => ({
     color: 'red',
     margin: 10
   }), []);
 
-  return <div style={stableStyle} onClick={stableCallback} />;
+  // What you get in exchange is a stable identity, and that only matters to
+  // something that compares it—a memo() component or a dependency array
+  return <MemoizedPanel style={panelStyle} onClick={handleClick} />;
 };
 ```
+
+In other words, `useCallback` and `useMemo` are tools for referential stability, not for saving memory. A short-lived object created during render is cheap for the garbage collector to clean up.
 
 ### Closure Memory Patterns
 
 Understanding how closures interact with React's render cycles:
 
 ```typescript
-// Closure scope and memory implications
+// Closures hold references, not copies
 const ClosureMemoryExample: React.FC<{ data: LargeDataset }> = ({ data }) => {
-  // ❌ Closure captures entire props object
+  // This closure references `data`—but React already holds `data` as this
+  // component's props for as long as it's mounted. The callback adds nothing
+  // meaningful, and it's replaced when `data` changes.
   const processData = useCallback(() => {
     return data.items.map(item => transformItem(item));
-  }, [data]); // Entire data object retained
+  }, [data]);
 
-  // ✅ Extract minimal closure scope
-  const items = useMemo(() => data.items, [data.items]);
-  const processDataOptimized = useCallback(() => {
+  // Depending on just `items` doesn't save memory either. What it buys you is
+  // a callback whose identity survives changes to the rest of `data`.
+  const { items } = data;
+  const processItems = useCallback(() => {
     return items.map(item => transformItem(item));
-  }, [items]); // Only items array retained
+  }, [items]);
 
-  // ✅ Even better: use refs for large stable data
+  // The "latest ref" pattern gives you a callback whose identity never changes.
+  // The ref still points at the whole `data` object, so no memory is saved—and
+  // the ref is only updated after the commit, so call this from event handlers
+  // and effects, not during render.
   const dataRef = useRef(data);
   useEffect(() => { dataRef.current = data; }, [data]);
 
   const processWithRef = useCallback(() => {
     return dataRef.current.items.map(item => transformItem(item));
-  }, []); // No closure capture at all
+  }, []);
 
   return <ProcessedList processor={processWithRef} />;
 };
 ```
+
+A closure becomes a memory problem when something that outlives the component—a global listener, a timer, a module-level cache—keeps it alive. That's a cleanup problem, not a closure-size problem.
 
 ## Advanced Memory Optimization Patterns
 
@@ -204,26 +217,27 @@ const ParticleSystem: React.FC = () => {
 
 ### Memory-Efficient State Management
 
-Minimize state memory footprint:
+Keep one source of truth in state and derive the rest. This isn't about bytes—two state variables that point at the same object share it—it's about not keeping stale objects around:
 
 ```typescript
-// ❌ Storing entire objects in state
-const InefficientState: React.FC = () => {
+// ❌ Storing the selected object alongside the list
+const RedundantState: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
-  // Duplicates user data in memory
+  // When `users` is refetched or edited, `selectedUser` still points at the
+  // old object: stale data on screen, and an old object that can't be collected
   return <UserList users={users} selected={selectedUser} />;
 };
 
-// ✅ Store IDs and derive data
-const EfficientState: React.FC = () => {
-  const [userMap] = useState(() => new Map<string, User>());
+// ✅ Store the ID and derive the object
+const DerivedState: React.FC = () => {
+  const [users, setUsers] = useState<User[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const selectedUser = selectedId ? userMap.get(selectedId) : null;
+  const selectedUser = users.find(user => user.id === selectedId) ?? null;
 
-  return <UserList users={Array.from(userMap.values())} selected={selectedUser} />;
+  return <UserList users={users} selected={selectedUser} />;
 };
 ```
 
@@ -242,11 +256,15 @@ const ProfiledOperation: React.FC = () => {
     const result = expensiveOperation();
 
     performance.mark('operation-end');
-    performance.measure('operation', 'operation-start', 'operation-end');
 
-    // Log for analysis
-    const measure = performance.getEntriesByName('operation')[0];
+    // Use the returned entry—looking it up by name would keep finding the first run
+    const measure = performance.measure('operation', 'operation-start', 'operation-end');
     console.log(`Operation took ${measure.duration}ms`);
+
+    // Entries pile up in the performance timeline unless you clear them
+    performance.clearMarks('operation-start');
+    performance.clearMarks('operation-end');
+    performance.clearMeasures('operation');
 
     return result;
   }, []);
@@ -258,6 +276,9 @@ const ProfiledOperation: React.FC = () => {
 ### Automated Memory Leak Detection
 
 Build memory monitoring into your app:
+
+> [!WARNING] `performance.memory` only exists in Chromium
+> The examples below use `performance.memory`, which is deprecated, non-standard, and only available in Chromium-based browsers. Treat it as a development aid or a rough signal from the Chromium slice of your users—not something to build cross-browser logic on. Its intended replacement, `performance.measureUserAgentSpecificMemory()`, is still experimental and requires a cross-origin isolated page.
 
 ```typescript
 class MemoryMonitor {
@@ -331,6 +352,8 @@ Integrate memory testing into your test suite:
 // memory.test.ts
 import { test, expect } from '@playwright/test';
 
+// Only meaningful in Chromium launched with GC exposed: without `performance.memory`
+// both readings are 0, and without `window.gc` you're measuring uncollected garbage.
 test('should not leak memory on navigation', async ({ page }) => {
   await page.goto('/');
 
@@ -374,9 +397,11 @@ test('should not leak memory on navigation', async ({ page }) => {
 
 ### Implementing Memory Pressure Handling
 
-React to browser memory pressure:
+In Chromium, you can approximate memory pressure from how full the JS heap is:
 
 ```typescript
+// A rough heuristic: this compares the JS heap to its own size limit. It says
+// nothing about how much memory the device actually has left.
 const useMemoryPressure = () => {
   const [pressure, setPressure] = useState<'low' | 'moderate' | 'critical'>('low');
 
@@ -506,11 +531,11 @@ class MemoryAwareCache<K, V> {
 - Close connections
 - Cancel subscriptions
 
-✅ **Minimize closure scope:**
+✅ **Don't let closures outlive their component:**
 
-- Use refs for stable references
+- Unregister callbacks from listeners, timers, and caches
 - Extract static functions
-- Memoize callbacks appropriately
+- Memoize for stable references, not to save memory
 
 ✅ **Monitor memory in production:**
 
@@ -521,7 +546,7 @@ class MemoryAwareCache<K, V> {
 ✅ **Optimize state management:**
 
 - Normalize data structures
-- Use IDs instead of duplicating objects
+- Store IDs and derive objects instead of keeping stale copies
 - Implement virtual scrolling for large lists
 
 ✅ **Profile regularly:**
@@ -535,7 +560,7 @@ class MemoryAwareCache<K, V> {
 Memory management in React requires understanding both JavaScript's garbage collection and React's specific patterns:
 
 1. **Reference Management** - Control what objects stay in memory through careful reference handling
-2. **Closure Optimization** - Minimize scope capture in hooks and callbacks
+2. **Closure Lifetimes** - Make sure nothing long-lived keeps a component's closures alive
 3. **Lifecycle Awareness** - Use React's cleanup patterns consistently
 4. **Production Monitoring** - Track memory usage and detect leaks in real applications
 

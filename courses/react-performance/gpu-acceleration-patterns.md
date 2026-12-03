@@ -51,7 +51,7 @@ The easiest way to leverage GPU in React is through CSS transforms:
 ### Hardware-Accelerated Properties
 
 ```typescript
-// ❌ Triggers layout and paint - runs on CPU
+// ❌ Re-renders React and triggers layout and paint on every frame
 const CPUAnimation: React.FC = () => {
   const [position, setPosition] = useState(0);
 
@@ -76,28 +76,21 @@ const CPUAnimation: React.FC = () => {
   );
 };
 
-// ✅ GPU-accelerated transform
+// ✅ Compositor-driven transform: no React state, no JavaScript per frame
 const GPUAnimation: React.FC = () => {
-  const [transform, setTransform] = useState(0);
+  const elementRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const animate = () => {
-      setTransform(t => t + 1);
-      requestAnimationFrame(animate);
-    };
-    animate();
+    // Hand the whole animation to the browser instead of driving it from React
+    const animation = elementRef.current?.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(300px)' }],
+      { duration: 2000, iterations: Infinity, direction: 'alternate' }
+    );
+
+    return () => animation?.cancel();
   }, []);
 
-  return (
-    <div
-      style={{
-        transform: `translateX(${transform}px)`, // GPU accelerated
-        willChange: 'transform' // Hint to browser
-      }}
-    >
-      Smooth animation
-    </div>
-  );
+  return <div ref={elementRef}>Smooth animation</div>;
 };
 ```
 
@@ -238,10 +231,9 @@ const GPUParticles: React.FC = () => {
 Use GPU shaders for complex calculations:
 
 ```typescript
+// ShaderMaterial already declares position, projectionMatrix, and modelViewMatrix
+// for you—only declare your own attributes and uniforms.
 const computeShader = `
-  precision highp float;
-
-  attribute vec3 position;
   attribute vec3 velocity;
 
   uniform float time;
@@ -600,7 +592,7 @@ class GPUPerformanceMonitor {
     triangles: number;
     points: number;
     lines: number;
-    frameTime: number;
+    frame: number;
     gpuMemory: {
       geometries: number;
       textures: number;
@@ -615,7 +607,7 @@ class GPUPerformanceMonitor {
       triangles: 0,
       points: 0,
       lines: 0,
-      frameTime: 0,
+      frame: 0,
       gpuMemory: {
         geometries: 0,
         textures: 0,
@@ -632,7 +624,7 @@ class GPUPerformanceMonitor {
       triangles: info.render.triangles,
       points: info.render.points,
       lines: info.render.lines,
-      frameTime: info.render.frame,
+      frame: info.render.frame, // Frame counter, not a duration
       gpuMemory: {
         geometries: info.memory.geometries,
         textures: info.memory.textures,

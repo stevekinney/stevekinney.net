@@ -23,7 +23,7 @@ interface WorkerCapabilities {
     indexedDB: 'Access browser storage';
     webAssembly: 'Run WASM modules for max performance';
     postMessage: 'Communicate with main thread';
-    importScripts: 'Load additional JavaScript files';
+    imports: 'Load more code with import (module workers) or importScripts() (classic workers only)';
   };
 
   // What Workers CANNOT do
@@ -37,9 +37,9 @@ interface WorkerCapabilities {
 
   // Performance characteristics
   performance: {
-    overhead: '~0.5-1ms to spawn a worker';
-    messageLatency: '~0.1-0.3ms for postMessage';
-    memory: 'Separate heap, typically 10-50MB baseline';
+    overhead: 'Startup cost: a new JS context plus fetching and compiling the script';
+    messageLatency: 'postMessage copies its data unless you transfer it';
+    memory: 'Separate heap per worker';
     concurrency: 'True parallel execution on multi-core CPUs';
   };
 }
@@ -56,9 +56,7 @@ Let's start with a simple Worker integration:
 // This file runs in the Worker thread
 
 type WorkerMessage =
-  | { type: 'CALCULATE_PRIMES'; limit: number }
-  | { type: 'PROCESS_DATA'; data: number[] }
-  | { type: 'CANCEL_OPERATION' };
+  { type: 'CALCULATE_PRIMES'; limit: number } | { type: 'PROCESS_DATA'; data: number[] };
 
 type WorkerResponse =
   | { type: 'RESULT'; data: any }
@@ -68,19 +66,13 @@ type WorkerResponse =
 // Worker context is different from window
 const ctx: Worker = self as any;
 
-// State within the worker
-let isProcessing = false;
-let shouldCancel = false;
-
 // Calculate prime numbers (expensive operation)
+// This loop is synchronous: while it runs, the worker can't receive any messages.
+// That rules out a "cancel" message—the main thread cancels by terminating the worker.
 function calculatePrimes(limit: number): number[] {
   const primes: number[] = [];
 
   for (let num = 2; num <= limit; num++) {
-    if (shouldCancel) {
-      throw new Error('Operation cancelled');
-    }
-
     let isPrime = true;
     for (let i = 2; i * i <= num; i++) {
       if (num % i === 0) {
@@ -123,24 +115,8 @@ function processData(data: number[]): number[] {
 }
 
 // Listen for messages from main thread
-ctx.addEventListener('message', async (event: MessageEvent<WorkerMessage>) => {
+ctx.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
   const { type } = event.data;
-
-  if (type === 'CANCEL_OPERATION') {
-    shouldCancel = true;
-    return;
-  }
-
-  if (isProcessing) {
-    ctx.postMessage({
-      type: 'ERROR',
-      error: 'Worker is busy',
-    } as WorkerResponse);
-    return;
-  }
-
-  isProcessing = true;
-  shouldCancel = false;
 
   try {
     let result: any;
@@ -167,9 +143,6 @@ ctx.addEventListener('message', async (event: MessageEvent<WorkerMessage>) => {
       type: 'ERROR',
       error: error instanceof Error ? error.message : 'Unknown error',
     } as WorkerResponse);
-  } finally {
-    isProcessing = false;
-    shouldCancel = false;
   }
 });
 
@@ -186,23 +159,45 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 interface UseWebWorkerOptions {
   onProgress?: (progress: number) => void;
   onError?: (error: string) => void;
-  terminateOnUnmount?: boolean;
 }
 
-export function useWebWorker<T = any>(workerPath: string, options: UseWebWorkerOptions = {}) {
-  const { onProgress, onError, terminateOnUnmount = true } = options;
+interface PendingRequest {
+  resolve: (value: any) => void;
+  reject: (error: Error) => void;
+}
 
+// Takes a factory instead of a path: bundlers like Vite only detect a worker when
+// `new URL('./file', import.meta.url)` is written directly inside `new Worker(...)`.
+export function useWebWorker<T = any>(
+  createWorker: () => Worker,
+  options: UseWebWorkerOptions = {},
+) {
   const workerRef = useRef<Worker | null>(null);
+  const pendingRef = useRef<PendingRequest | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  // Initialize worker
-  useEffect(() => {
-    // Create worker with proper typing
-    workerRef.current = new Worker(new URL(workerPath, import.meta.url), { type: 'module' });
+  // Keep the latest factory and callbacks in refs so that inline functions
+  // from the caller don't recreate the worker on every render
+  const createWorkerRef = useRef(createWorker);
+  const optionsRef = useRef(options);
 
-    const worker = workerRef.current;
+  useEffect(() => {
+    createWorkerRef.current = createWorker;
+    optionsRef.current = options;
+  });
+
+  const startWorker = useCallback(() => {
+    const worker = createWorkerRef.current();
+
+    const fail = (errorMsg: string) => {
+      setError(errorMsg);
+      optionsRef.current.onError?.(errorMsg);
+      setIsProcessing(false);
+      pendingRef.current?.reject(new Error(errorMsg));
+      pendingRef.current = null;
+    };
 
     // Set up message handler
     worker.onmessage = (event: MessageEvent) => {
@@ -215,37 +210,42 @@ export function useWebWorker<T = any>(workerPath: string, options: UseWebWorkerO
 
         case 'PROGRESS':
           setProgress(prog);
-          onProgress?.(prog);
+          optionsRef.current.onProgress?.(prog);
           break;
 
         case 'ERROR':
-          setError(errorMsg);
-          onError?.(errorMsg);
-          setIsProcessing(false);
+          fail(errorMsg);
           break;
 
         case 'RESULT':
-          // Results handled by promise resolution
           setIsProcessing(false);
           setProgress(100);
+          pendingRef.current?.resolve(data);
+          pendingRef.current = null;
           break;
       }
     };
 
     worker.onerror = (event: ErrorEvent) => {
-      const errorMsg = `Worker error: ${event.message}`;
-      setError(errorMsg);
-      onError?.(errorMsg);
-      setIsProcessing(false);
+      fail(`Worker error: ${event.message}`);
     };
 
-    // Cleanup
-    return () => {
-      if (terminateOnUnmount && worker) {
-        worker.terminate();
-      }
-    };
-  }, [workerPath, onProgress, onError, terminateOnUnmount]);
+    workerRef.current = worker;
+  }, []);
+
+  // Terminate the worker and reject whoever is still waiting on it
+  const stopWorker = useCallback((reason: string) => {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+    pendingRef.current?.reject(new Error(reason));
+    pendingRef.current = null;
+  }, []);
+
+  // Initialize worker, clean up on unmount
+  useEffect(() => {
+    startWorker();
+    return () => stopWorker('Worker terminated');
+  }, [startWorker, stopWorker]);
 
   // Send message to worker and get result
   const postMessage = useCallback(<R = T,>(message: any): Promise<R> => {
@@ -255,46 +255,40 @@ export function useWebWorker<T = any>(workerPath: string, options: UseWebWorkerO
         return;
       }
 
+      // One request at a time, so a result can never be matched to the wrong caller
+      if (pendingRef.current) {
+        reject(new Error('Worker is busy'));
+        return;
+      }
+
+      pendingRef.current = { resolve, reject };
       setIsProcessing(true);
       setError(null);
       setProgress(0);
 
-      const worker = workerRef.current;
-
-      // One-time result handler
-      const handleResult = (event: MessageEvent) => {
-        if (event.data.type === 'RESULT') {
-          worker.removeEventListener('message', handleResult);
-          resolve(event.data.data);
-        } else if (event.data.type === 'ERROR') {
-          worker.removeEventListener('message', handleResult);
-          reject(new Error(event.data.error));
-        }
-      };
-
-      worker.addEventListener('message', handleResult);
-      worker.postMessage(message);
+      workerRef.current.postMessage(message);
     });
   }, []);
 
-  // Cancel ongoing operation
+  // Cancel ongoing operation. A worker stuck in a synchronous loop can't read a
+  // "please cancel" message until the loop is done, so the reliable way to stop
+  // it is to terminate it and start a fresh one. Terminating also guarantees the
+  // abandoned computation can't post a stale result later.
   const cancel = useCallback(() => {
-    if (workerRef.current && isProcessing) {
-      workerRef.current.postMessage({ type: 'CANCEL_OPERATION' });
-      setIsProcessing(false);
-      setProgress(0);
-    }
-  }, [isProcessing]);
+    if (!pendingRef.current) return;
+
+    stopWorker('Operation cancelled');
+    startWorker();
+    setIsProcessing(false);
+    setProgress(0);
+  }, [startWorker, stopWorker]);
 
   // Terminate worker
   const terminate = useCallback(() => {
-    if (workerRef.current) {
-      workerRef.current.terminate();
-      workerRef.current = null;
-      setIsProcessing(false);
-      setProgress(0);
-    }
-  }, []);
+    stopWorker('Worker terminated');
+    setIsProcessing(false);
+    setProgress(0);
+  }, [stopWorker]);
 
   return {
     postMessage,
@@ -311,13 +305,17 @@ export function useWebWorker<T = any>(workerPath: string, options: UseWebWorkerO
 
 ```tsx
 // components/PrimeCalculator.tsx
+
+// The path is a string literal inside `new Worker(new URL(...))` so the bundler can find it
+const createCalculatorWorker = () =>
+  new Worker(new URL('../worker/calculator.worker.ts', import.meta.url), { type: 'module' });
+
 function PrimeCalculator() {
   const [limit, setLimit] = useState(100000);
   const [results, setResults] = useState<number[]>([]);
 
-  const { postMessage, cancel, isProcessing, progress, error } = useWebWorker(
-    '../worker/calculator.worker.ts',
-  );
+  const { postMessage, cancel, isProcessing, progress, error } =
+    useWebWorker(createCalculatorWorker);
 
   const calculatePrimes = async () => {
     try {
@@ -327,6 +325,12 @@ function PrimeCalculator() {
       });
       setResults(primes);
     } catch (err) {
+      // A user cancel isn't a failure
+      if (
+        err instanceof Error &&
+        ['Operation cancelled', 'Worker terminated'].includes(err.message)
+      )
+        return;
       console.error('Failed to calculate primes:', err);
     }
   };
@@ -390,7 +394,7 @@ export class WorkerPool<T = any> {
   private busyWorkers = new Set<Worker>();
 
   constructor(
-    private workerPath: string,
+    private createWorker: () => Worker,
     private poolSize: number = navigator.hardwareConcurrency || 4,
   ) {
     this.initializePool();
@@ -398,7 +402,7 @@ export class WorkerPool<T = any> {
 
   private initializePool() {
     for (let i = 0; i < this.poolSize; i++) {
-      const worker = new Worker(new URL(this.workerPath, import.meta.url), { type: 'module' });
+      const worker = this.createWorker();
 
       worker.onmessage = (event) => {
         this.handleWorkerMessage(worker, event);
@@ -406,8 +410,8 @@ export class WorkerPool<T = any> {
 
       worker.onerror = (error) => {
         console.error('Worker error:', error);
-        this.busyWorkers.delete(worker);
-        this.processQueue();
+        (worker as any).__currentTask?.reject(new Error(error.message));
+        this.releaseWorker(worker);
       };
 
       this.workers.push(worker);
@@ -424,8 +428,15 @@ export class WorkerPool<T = any> {
       task?.resolve(data);
     } else if (type === 'ERROR') {
       task?.reject(new Error(error));
+    } else {
+      // READY, PROGRESS, etc.—the worker is still busy with its task
+      return;
     }
 
+    this.releaseWorker(worker);
+  }
+
+  private releaseWorker(worker: Worker) {
     // Mark worker as available
     this.busyWorkers.delete(worker);
     delete (worker as any).__currentTask;
@@ -481,8 +492,9 @@ export class WorkerPool<T = any> {
 }
 
 // Hook for using worker pool
-export function useWorkerPool<T = any>(workerPath: string, poolSize?: number) {
+export function useWorkerPool<T = any>(createWorker: () => Worker, poolSize?: number) {
   const poolRef = useRef<WorkerPool<T> | null>(null);
+  const createWorkerRef = useRef(createWorker);
   const [stats, setStats] = useState({
     poolSize: 0,
     busyWorkers: 0,
@@ -491,7 +503,7 @@ export function useWorkerPool<T = any>(workerPath: string, poolSize?: number) {
   });
 
   useEffect(() => {
-    poolRef.current = new WorkerPool<T>(workerPath, poolSize);
+    poolRef.current = new WorkerPool<T>(() => createWorkerRef.current(), poolSize);
 
     // Update stats periodically
     const interval = setInterval(() => {
@@ -503,8 +515,9 @@ export function useWorkerPool<T = any>(workerPath: string, poolSize?: number) {
     return () => {
       clearInterval(interval);
       poolRef.current?.terminate();
+      poolRef.current = null;
     };
-  }, [workerPath, poolSize]);
+  }, [poolSize]);
 
   const process = useCallback(async (data: any): Promise<T> => {
     if (!poolRef.current) {
@@ -620,16 +633,19 @@ ctx.addEventListener('message', (event: MessageEvent<ImageProcessingMessage>) =>
 });
 
 // Hook for efficient data transfer
-export function useTransferableWorker(workerPath: string) {
+export function useTransferableWorker(createWorker: () => Worker) {
   const workerRef = useRef<Worker | null>(null);
+  const createWorkerRef = useRef(createWorker);
 
   useEffect(() => {
-    workerRef.current = new Worker(new URL(workerPath, import.meta.url), { type: 'module' });
+    const worker = createWorkerRef.current();
+    workerRef.current = worker;
 
     return () => {
-      workerRef.current?.terminate();
+      worker.terminate();
+      workerRef.current = null;
     };
-  }, [workerPath]);
+  }, []);
 
   const processWithTransfer = useCallback(
     async <T = any,>(message: any, transferables: Transferable[]): Promise<T> => {
@@ -675,13 +691,13 @@ export class SharedMemoryWorker {
   private sharedBuffer: SharedArrayBuffer;
   private sharedArray: Int32Array;
 
-  constructor(workerPath: string, bufferSize: number = 1024) {
+  constructor(createWorker: () => Worker, bufferSize: number = 1024) {
     // Create shared memory
     this.sharedBuffer = new SharedArrayBuffer(bufferSize * 4); // 4 bytes per int32
     this.sharedArray = new Int32Array(this.sharedBuffer);
 
     // Create worker with shared memory
-    this.worker = new Worker(new URL(workerPath, import.meta.url), { type: 'module' });
+    this.worker = createWorker();
 
     // Send shared buffer to worker
     this.worker.postMessage({
@@ -707,9 +723,19 @@ export class SharedMemoryWorker {
     return Atomics.compareExchange(this.sharedArray, index, expectedValue, newValue);
   }
 
-  // Wait for value change (blocking)
-  waitFor(index: number, value: number, timeout?: number): 'ok' | 'timed-out' {
-    return Atomics.wait(this.sharedArray, index, value, timeout);
+  // Wait until a worker calls Atomics.notify() on this index. This class runs on
+  // the main thread, where the blocking Atomics.wait() throws a TypeError, so use
+  // the non-blocking Atomics.waitAsync() instead.
+  async waitFor(
+    index: number,
+    value: number,
+    timeout?: number,
+  ): Promise<'ok' | 'not-equal' | 'timed-out'> {
+    const result = Atomics.waitAsync(this.sharedArray, index, value, timeout);
+
+    // `result.value` is a string when the answer is known immediately
+    // ('not-equal' or 'timed-out'), and a promise otherwise
+    return result.value;
   }
 
   // Notify waiting threads
@@ -744,7 +770,7 @@ function processSharedData() {
     // Atomic increment at index 0
     const newValue = Atomics.add(sharedArray, 0, 1);
 
-    // Notify main thread of update
+    // Wake up anyone waiting on index 0 (the main thread's Atomics.waitAsync)
     Atomics.notify(sharedArray, 0, 1);
   }, 100);
 }
@@ -762,14 +788,18 @@ interface DataPoint {
   value: number;
 }
 
+const createDataProcessorWorker = () =>
+  new Worker(new URL('../worker/dataProcessor.worker.ts', import.meta.url), { type: 'module' });
+
 function DataVisualizer({ rawData }: { rawData: number[][] }) {
   const [processedData, setProcessedData] = useState<DataPoint[]>([]);
   const [clusters, setClusters] = useState<DataPoint[][]>([]);
 
-  const { postMessage, isProcessing, progress } = useWebWorker('../worker/dataProcessor.worker.ts');
+  const { postMessage, cancel, isProcessing, progress } = useWebWorker(createDataProcessorWorker);
 
   useEffect(() => {
     processData();
+    return () => cancel();
   }, [rawData]);
 
   const processData = async () => {
@@ -789,6 +819,12 @@ function DataVisualizer({ rawData }: { rawData: number[][] }) {
       });
       setClusters(clusterResult);
     } catch (error) {
+      // Cancelled because the data changed or the component unmounted—not a failure
+      if (
+        error instanceof Error &&
+        ['Operation cancelled', 'Worker terminated'].includes(error.message)
+      )
+        return;
       console.error('Data processing failed:', error);
     }
   };
@@ -891,6 +927,10 @@ function WorkerSearch({ dataset }: { dataset: Item[] }) {
 export class SyncWorker {
   private worker: Worker;
   private syncQueue: Set<string> = new Set();
+  private intervalId?: ReturnType<typeof setInterval>;
+  private handleOnline = () => {
+    this.syncPendingData();
+  };
 
   constructor() {
     this.worker = new Worker(new URL('../worker/sync.worker.ts', import.meta.url), {
@@ -920,14 +960,19 @@ export class SyncWorker {
 
   private setupPeriodicSync() {
     // Sync every 30 seconds
-    setInterval(() => {
+    this.intervalId = setInterval(() => {
       this.syncPendingData();
     }, 30000);
 
     // Sync when online
-    window.addEventListener('online', () => {
-      this.syncPendingData();
-    });
+    window.addEventListener('online', this.handleOnline);
+  }
+
+  // Everything the constructor started has to be stopped here
+  dispose() {
+    clearInterval(this.intervalId);
+    window.removeEventListener('online', this.handleOnline);
+    this.worker.terminate();
   }
 
   async queueForSync(id: string, data: any) {
@@ -1002,7 +1047,8 @@ export function useBackgroundSync() {
   const [syncStatus, setSyncStatus] = useState<Map<string, boolean>>(new Map());
 
   useEffect(() => {
-    syncWorkerRef.current = new SyncWorker();
+    const syncWorker = new SyncWorker();
+    syncWorkerRef.current = syncWorker;
 
     const handleSyncComplete = (event: CustomEvent) => {
       const { id, success } = event.detail;
@@ -1013,6 +1059,8 @@ export function useBackgroundSync() {
 
     return () => {
       window.removeEventListener('sync-complete', handleSyncComplete as any);
+      syncWorker.dispose();
+      syncWorkerRef.current = null;
     };
   }, []);
 

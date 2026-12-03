@@ -7,7 +7,7 @@ description: >-
 
 Memory leaks in React applications are silent killers. Your app launches smoothly, but after an hour of use, it consumes 500MB of RAM and feels sluggish. Users navigate between pages, components mount and unmount, but something holds onto memory that should have been freed. The garbage collector runs, but memory usage keeps climbing. Eventually, the tab crashes or the mobile browser kills your app.
 
-The insidious nature of memory leaks makes them particularly dangerous—they're invisible during development but catastrophic in production. A single event listener that's never removed, a closure that captures a large object, or a timer that never gets cleared can transform a snappy React app into a memory-hungry monster. The key is systematic detection, understanding common patterns, and building defensive coding practices.
+The insidious nature of memory leaks makes them particularly dangerous—they're invisible during development but catastrophic in production. A single event listener that's never removed, a closure that a forgotten subscription keeps alive, or a timer that never gets cleared can transform a snappy React app into a memory-hungry monster. The key is systematic detection, understanding common patterns, and building defensive coding practices.
 
 ## Understanding Memory Leaks in React
 
@@ -17,7 +17,7 @@ In React applications, memory leaks typically follow these patterns:
 
 - **Event listeners** that aren't removed on component unmount
 - **Timers and intervals** that continue running after component cleanup
-- **Closures** that capture large objects unnecessarily
+- **Closures** kept alive by something long-lived (a listener, timer, or cache)—along with everything they reference
 - **Global references** to component callbacks or state
 - **Subscriptions** to external services without proper cleanup
 
@@ -38,7 +38,9 @@ function ProblematicComponent({ data }: { data: LargeData[] }) {
     // Missing unsubscribe
   }, []);
 
-  // ❌ Closure leak - captures entire data array
+  // ⚠️ Not a leak on its own: this closure references `data`, but React lets go of
+  // it when `data` changes or the component unmounts. It only leaks if something
+  // long-lived—like the listener or subscription above—holds on to it.
   const processItem = useCallback(
     (id: string) => {
       return data.find((item) => item.id === id);
@@ -346,7 +348,7 @@ useEffect(() => {
 
 ### Timer Leak Detection
 
-**Symptoms**: Components updating after unmount, console errors
+**Symptoms**: Timers and callbacks that keep firing after the component unmounts
 **Detection**: Check all `setInterval` and `setTimeout` calls
 
 ```tsx
@@ -363,26 +365,31 @@ useEffect(() => {
 
 ### Closure Leak Detection
 
-**Symptoms**: Memory growth proportional to data size, sluggish performance
-**Detection**: Check dependency arrays in `useCallback` and `useMemo`
+**Symptoms**: Unmounted components and their data still showing up in heap snapshots
+**Detection**: Look for closures handed to something that outlives the component—global listeners, timers, caches, module-level variables
+
+A closure that references a large object is not a leak by itself. The closure holds a _reference_, not a copy, and React releases it when the dependency changes or the component unmounts. It becomes a leak when something long-lived keeps the closure alive.
 
 ```tsx
-// ❌ Red flag - large object in dependency array
-const processData = useCallback(
+// ✅ Fine: one more reference to data the component already holds
+const findItem = useCallback(
   (id: string) => {
     return largeDataset.find((item) => item.id === id);
   },
   [largeDataset],
-); // Captures entire dataset
-
-// ✅ Extract only what's needed
-const itemMap = useMemo(() => new Map(largeDataset.map((item) => [item.id, item])), [largeDataset]);
-const processData = useCallback(
-  (id: string) => {
-    return itemMap.get(id);
-  },
-  [itemMap],
 );
+
+// ❌ Leak: a module-level registry keeps the closure—and the dataset it
+// references—alive long after the component is gone
+const lookupRegistry = new Map<string, (id: string) => Item | undefined>();
+
+useEffect(() => {
+  lookupRegistry.set(widgetId, findItem);
+  // Missing cleanup: return () => lookupRegistry.delete(widgetId);
+}, [widgetId, findItem]);
+
+// 💡 A Map makes lookups faster, not lighter—it references the same items
+const itemMap = useMemo(() => new Map(largeDataset.map((item) => [item.id, item])), [largeDataset]);
 ```
 
 ### Subscription Leak Detection
@@ -559,18 +566,19 @@ class ProductionMemoryMonitor {
   }
 }
 
+// One shared instance: every component records into it, and the panel reads from it
+const memoryMonitor = new ProductionMemoryMonitor();
+
 // React hook for memory monitoring
 function useMemoryMonitoring(componentName: string, enabled = false) {
-  const monitor = useRef(new ProductionMemoryMonitor());
-
   useEffect(() => {
     if (enabled) {
-      monitor.current.recordMetric(`${componentName}:mount`);
+      memoryMonitor.recordMetric(`${componentName}:mount`);
     }
 
     return () => {
       if (enabled) {
-        monitor.current.recordMetric(`${componentName}:unmount`);
+        memoryMonitor.recordMetric(`${componentName}:unmount`);
       }
     };
   }, [componentName, enabled]);
@@ -578,7 +586,7 @@ function useMemoryMonitoring(componentName: string, enabled = false) {
   const recordEvent = useCallback(
     (eventName: string) => {
       if (enabled) {
-        monitor.current.recordMetric(`${componentName}:${eventName}`);
+        memoryMonitor.recordMetric(`${componentName}:${eventName}`);
       }
     },
     [componentName, enabled],
@@ -586,23 +594,22 @@ function useMemoryMonitoring(componentName: string, enabled = false) {
 
   return {
     recordEvent,
-    analyzeLeaks: () => monitor.current.analyzeLeaks(),
-    exportData: () => monitor.current.exportData(),
+    analyzeLeaks: () => memoryMonitor.analyzeLeaks(),
+    exportData: () => memoryMonitor.exportData(),
   };
 }
 
 // Development tool component
 function MemoryProfilerPanel() {
   const [analysis, setAnalysis] = useState<any>(null);
-  const monitor = useRef(new ProductionMemoryMonitor());
 
   const runAnalysis = () => {
-    const results = monitor.current.analyzeLeaks();
+    const results = memoryMonitor.analyzeLeaks();
     setAnalysis(results);
   };
 
   const exportData = () => {
-    const data = monitor.current.exportData();
+    const data = memoryMonitor.exportData();
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
 
@@ -750,7 +757,10 @@ class MemoryLeakTester {
   }
 }
 
-// Jest integration
+// These tests only mean something in a real Chromium browser launched with GC
+// exposed. `performance.memory` is a deprecated, non-standard, Chromium-only API,
+// and it doesn't exist in jsdom or Node—there, every reading above falls back to 0,
+// so `hasLeak` is always false no matter what the component does.
 describe('Memory Leak Tests', () => {
   const tester = new MemoryLeakTester();
 
@@ -778,9 +788,10 @@ describe('Memory Leak Tests', () => {
 // .eslintrc.js - Custom rules for memory leak prevention
 module.exports = {
   rules: {
-    // Warn about missing effect cleanup
+    // Catches missing or incorrect hook dependencies (it does not check cleanup)
     'react-hooks/exhaustive-deps': 'warn',
 
+    // No built-in rule flags a missing cleanup, so these are rules you write yourself
     // Custom rule to detect potential timer leaks
     'custom/timer-cleanup': 'error',
 
@@ -826,7 +837,7 @@ const timerCleanupRule = {
 ```tsx
 // Template for memory-safe React components
 function MemorySafeComponent({ data, onUpdate }: { data: any[]; onUpdate: (data: any) => void }) {
-  // 1. Use refs for stable references to avoid closure captures
+  // 1. Use refs so long-lived callbacks always read the latest props
   const dataRef = useRef(data);
   const onUpdateRef = useRef(onUpdate);
 
@@ -847,7 +858,7 @@ function MemorySafeComponent({ data, onUpdate }: { data: any[]; onUpdate: (data:
 
   // 3. Use custom hooks for subscriptions/timers
   useInterval(() => {
-    // Periodic updates using refs to avoid closure capture
+    // Periodic updates read the latest values through the refs
     const currentData = dataRef.current;
     const currentOnUpdate = onUpdateRef.current;
 
