@@ -20,7 +20,8 @@ interface CDNConfig {
     quality?: number;
     width?: number;
     height?: number;
-    fit?: 'cover' | 'contain' | 'fill' | 'inside' | 'outside';
+    // Every CDN names its resize modes differently, so these get mapped per provider
+    fit?: 'cover' | 'contain';
     dpr?: number;
   };
 }
@@ -65,7 +66,8 @@ export class CDNImageOptimizer {
           case 'dpr':
             return `dpr_${value}`;
           case 'fit':
-            return `c_${value}`;
+            // Cloudinary: c_fill crops to fill the box, c_fit fits inside it
+            return value === 'cover' ? 'c_fill' : 'c_fit';
           default:
             return '';
         }
@@ -101,7 +103,8 @@ export class CDNImageOptimizer {
           params.set('dpr', value.toString());
           break;
         case 'fit':
-          params.set('fit', value.toString());
+          // imgix: crop fills the box, clip fits inside it
+          params.set('fit', value === 'cover' ? 'crop' : 'clip');
           break;
       }
     });
@@ -122,6 +125,7 @@ export class CDNImageOptimizer {
           case 'format':
             return `format=${value}`;
           case 'fit':
+            // Cloudflare accepts cover and contain as-is
             return `fit=${value}`;
           default:
             return '';
@@ -218,8 +222,10 @@ export default {
     const quality = searchParams.get('q') || '80';
     const format = searchParams.get('f') || 'auto';
 
-    // Check cache first
-    const cacheKey = `image:${imagePath}:${width}:${quality}:${format}`;
+    // Check cache first. Cache API keys are URLs (or Requests), so normalize
+    // the request URL instead of inventing a custom string key.
+    url.searchParams.sort();
+    const cacheKey = url.toString();
     const cached = await caches.default.match(cacheKey);
 
     if (cached) {
@@ -227,16 +233,17 @@ export default {
     }
 
     // Fetch and transform image
-    const transformedImage = await transformImage(imagePath, {
+    const { body, contentType } = await transformImage(imagePath, {
       width: width ? parseInt(width) : undefined,
       quality: parseInt(quality),
       format,
     });
 
     // Cache response
-    const response = new Response(transformedImage, {
+    const response = new Response(body, {
       headers: {
-        'Content-Type': `image/${format}`,
+        // The format actually produced—`auto` isn't a MIME type
+        'Content-Type': contentType,
         'Cache-Control': `public, max-age=${cacheStrategy.transforms.maxAge}, stale-while-revalidate=${cacheStrategy.transforms.staleWhileRevalidate}`,
         'CDN-Cache-Control': `max-age=${cacheStrategy.transforms.maxAge}`,
       },
@@ -317,7 +324,8 @@ class ImageLoadingManager {
         img.fetchPriority = 'high';
       } else {
         img.decoding = 'async';
-        img.fetchPriority = priority.priority;
+        // fetchPriority only accepts 'high', 'low', or 'auto'
+        img.fetchPriority = priority.priority === 'medium' ? 'auto' : priority.priority;
       }
 
       img.onload = () => resolve();
@@ -347,19 +355,23 @@ function usePriorityImageLoading() {
 ```tsx
 // Network-aware image loading
 function useNetworkAwareImages() {
-  const [connectionType, setConnectionType] = useState<string>('4g');
-  const [effectiveType, setEffectiveType] = useState<string>('4g');
+  const [connectionType, setConnectionType] = useState<string>('unknown');
+  const [effectiveType, setEffectiveType] = useState<string>('unknown');
 
   useEffect(() => {
+    // The Network Information API has limited browser availability, so in
+    // browsers without it both values stay 'unknown' and we use the defaults.
+    // `type` is the kind of link ('wifi', 'cellular', 'ethernet', ...);
+    // `effectiveType` is the measured speed class ('slow-2g' through '4g').
     if ('connection' in navigator) {
       const connection = (navigator as any).connection;
 
-      setConnectionType(connection.type || '4g');
-      setEffectiveType(connection.effectiveType || '4g');
+      setConnectionType(connection.type || 'unknown');
+      setEffectiveType(connection.effectiveType || 'unknown');
 
       const updateConnection = () => {
-        setConnectionType(connection.type || '4g');
-        setEffectiveType(connection.effectiveType || '4g');
+        setConnectionType(connection.type || 'unknown');
+        setEffectiveType(connection.effectiveType || 'unknown');
       };
 
       connection.addEventListener('change', updateConnection);
@@ -374,7 +386,7 @@ function useNetworkAwareImages() {
     if (effectiveType === '3g') {
       return 60; // Medium quality
     }
-    return 80; // High quality for 4g+
+    return 80; // High quality for 4g, or when the connection is unknown
   }, [effectiveType]);
 
   const getImageFormat = useCallback(() => {
@@ -413,62 +425,56 @@ function useNetworkAwareImages() {
 
 ```tsx
 // webpack.config.js
-const ImageMinimizerPlugin = require('imagemin-webpack-plugin').default;
-const imageminWebp = require('imagemin-webp');
-const imageminAvif = require('imagemin-avif');
+const ImageMinimizerPlugin = require('image-minimizer-webpack-plugin');
 
 module.exports = {
   module: {
     rules: [
       {
-        test: /\.(png|jpe?g|gif|svg)$/i,
-        use: [
-          {
-            loader: 'file-loader',
-            options: {
-              outputPath: 'images/',
-              name: '[name].[contenthash].[ext]',
-            },
-          },
-          {
-            loader: 'image-webpack-loader',
-            options: {
-              mozjpeg: {
-                progressive: true,
-                quality: 80,
-              },
-              optipng: {
-                enabled: false,
-              },
-              pngquant: {
-                quality: [0.65, 0.9],
-                speed: 4,
-              },
-              gifsicle: {
-                interlaced: false,
-              },
-              webp: {
-                quality: 80,
-              },
-            },
-          },
-        ],
+        test: /\.(png|jpe?g)$/i,
+        type: 'asset',
       },
     ],
   },
-  plugins: [
-    new ImageMinimizerPlugin({
-      test: /\.(jpe?g|png|gif|svg)$/i,
-      minimizerOptions: {
-        plugins: [
-          // Generate WebP versions
-          ['imagemin-webp', { quality: 80 }],
-          // Generate AVIF versions
-          ['imagemin-avif', { quality: 80 }],
+  optimization: {
+    minimizer: [
+      '...', // Keep webpack's default minimizers
+      new ImageMinimizerPlugin({
+        // Re-encode the original images in place
+        minimizer: {
+          implementation: ImageMinimizerPlugin.sharpMinify,
+          options: {
+            encodeOptions: {
+              jpeg: { quality: 80 },
+            },
+          },
+        },
+        // Minimizing never creates extra files. To get WebP or AVIF versions,
+        // define generators and request them with a query string:
+        //   import heroWebp from './hero.jpg?as=webp';
+        generator: [
+          {
+            preset: 'webp',
+            implementation: ImageMinimizerPlugin.sharpGenerate,
+            options: {
+              encodeOptions: {
+                webp: { quality: 80 },
+              },
+            },
+          },
+          {
+            preset: 'avif',
+            implementation: ImageMinimizerPlugin.sharpGenerate,
+            options: {
+              encodeOptions: {
+                avif: { quality: 80 },
+              },
+            },
+          },
         ],
-      },
-    }),
-  ],
+      }),
+    ],
+  },
 };
 ```
 
@@ -478,16 +484,23 @@ module.exports = {
 // next.config.js
 module.exports = {
   images: {
-    domains: ['example.com', 'cdn.example.com'],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'example.com' },
+      { protocol: 'https', hostname: 'cdn.example.com' },
+    ],
     formats: ['image/avif', 'image/webp'],
+    qualities: [75, 80], // Allowed quality values; a quality prop that isn't listed is snapped to the closest one
     deviceSizes: [640, 768, 1024, 1280, 1600],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 31536000, // 1 year
     dangerouslyAllowSVG: false,
+
+    // Optional: hand optimization to your own CDN with a custom loader.
+    // Most of the options above configure the built-in optimizer and don't
+    // apply to images served through a custom loader.
+    // loader: 'custom',
+    // loaderFile: './lib/imageLoader.js',
   },
-  // Custom image loader
-  loader: 'custom',
-  loaderFile: './lib/imageLoader.js',
 };
 
 // lib/imageLoader.js
@@ -505,7 +518,7 @@ import Image from 'next/image';
 interface OptimizedImageProps {
   src: string;
   alt: string;
-  priority?: boolean;
+  preload?: boolean;
   className?: string;
   sizes?: string;
 }
@@ -513,7 +526,7 @@ interface OptimizedImageProps {
 export function OptimizedImage({
   src,
   alt,
-  priority = false,
+  preload = false,
   className,
   sizes = '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw',
 }: OptimizedImageProps) {
@@ -522,7 +535,7 @@ export function OptimizedImage({
       src={src}
       alt={alt}
       fill
-      priority={priority}
+      preload={preload} // For the LCP image; replaces the deprecated `priority` prop
       className={className}
       sizes={sizes}
       quality={80}
@@ -541,7 +554,7 @@ interface ImageMetrics {
   src: string;
   loadTime: number;
   fileSize: number;
-  renderTime: number;
+  downloadTime: number;
   format: string;
   dimensions: { width: number; height: number };
   cacheHit: boolean;
@@ -573,10 +586,12 @@ class ImagePerformanceMonitor {
       src: entry.name,
       loadTime: entry.duration,
       fileSize: entry.transferSize,
-      renderTime: entry.responseEnd - entry.startTime,
+      downloadTime: entry.responseEnd - entry.responseStart,
       format: this.extractFormat(entry.name),
       dimensions: { width: 0, height: 0 }, // Will be updated when image loads
-      cacheHit: entry.transferSize === 0,
+      // transferSize is also 0 for cross-origin images whose server doesn't send
+      // Timing-Allow-Origin, so make sure your CDN sets that header
+      cacheHit: entry.transferSize === 0 && entry.decodedBodySize > 0,
     };
 
     this.metrics.set(entry.name, metrics);

@@ -7,7 +7,7 @@ description: >-
 
 Your JavaScript bundle is getting out of hand. What started as a modest React app has grown into a 2MB monolith that takes forever to load, especially on slower connections. Users are bouncing before they even see your beautiful loading spinner (which is probably over-engineered anyway). Enter code-splitting and lazy loading—the performance optimization techniques that let you serve only what users actually need, when they need it.
 
-Code-splitting breaks your bundle into smaller chunks that can be loaded on-demand, while lazy loading defers non-critical resources until they're required. Together, they dramatically reduce your initial bundle size and improve Core Web Vitals—particularly **Largest Contentful Paint** (LCP) and **First Input Delay** (FID). More importantly, they keep your users happy and engaged.
+Code-splitting breaks your bundle into smaller chunks that can be loaded on-demand, while lazy loading defers non-critical resources until they're required. Together, they dramatically reduce your initial bundle size and improve Core Web Vitals—particularly **Largest Contentful Paint** (LCP) and **Interaction to Next Paint** (INP). More importantly, they keep your users happy and engaged.
 
 ## The Bundle Size Problem
 
@@ -155,7 +155,7 @@ Third-party libraries can be huge. Chart.js, moment.js, or even React itself can
 Instead of importing entire libraries upfront, load them when needed:
 
 ```tsx
-import { useState, useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 type ChartData = {
   labels: string[];
@@ -166,20 +166,26 @@ type ChartData = {
 };
 
 function DataVisualization({ data }: { data: ChartData }) {
-  const [Chart, setChart] = useState<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    let chart: { destroy(): void } | undefined;
+    let cancelled = false;
+
     // ✅ Only load Chart.js when this component mounts
-    import('chart.js/auto').then((ChartModule) => {
-      setChart(() => ChartModule.Chart);
+    import('chart.js/auto').then(({ default: Chart }) => {
+      if (cancelled || !canvasRef.current) return;
+      chart = new Chart(canvasRef.current, { type: 'bar', data });
     });
-  }, []);
 
-  if (!Chart) {
-    return <div>Loading chart...</div>;
-  }
+    // Destroy the chart before the canvas is reused or removed
+    return () => {
+      cancelled = true;
+      chart?.destroy();
+    };
+  }, [data]);
 
-  return <canvas ref={(canvas) => new Chart(canvas, { data })} />;
+  return <canvas ref={canvasRef} />;
 }
 ```
 
@@ -229,20 +235,21 @@ function HomePage() {
 Always wrap lazy components in error boundaries to handle loading failures gracefully:
 
 ```tsx
-import { Component, ReactNode } from 'react';
+import { Component, Suspense, type ReactNode } from 'react';
 
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
 }
 
-class LazyErrorBoundary extends Component<Props> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false };
-  }
+interface State {
+  hasError: boolean;
+}
 
-  static getDerivedStateFromError() {
+class LazyErrorBoundary extends Component<Props, State> {
+  state: State = { hasError: false };
+
+  static getDerivedStateFromError(): State {
     return { hasError: true };
   }
 
@@ -299,13 +306,13 @@ function DashboardSkeleton() {
 Track these key metrics to measure your code-splitting success:
 
 - **Initial bundle size**: How much JavaScript loads on first visit
-- **Time to First Contentful Paint (FCP)**: When users see something useful
-- **Time to Interactive (TTI)**: When the page becomes fully interactive
+- **First Contentful Paint (FCP)**: When users see something useful
+- **Total Blocking Time (TBT) and Interaction to Next Paint (INP)**: How much main-thread work stands between the user and a responsive page
 - **Route transition speed**: How quickly lazy routes load
 
-### Using React DevTools Profiler
+### Using the `<Profiler>` Component
 
-The React DevTools Profiler can show you exactly how long components take to load and render:
+React's `<Profiler>` component reports how long a subtree takes to render. It measures render cost only—the time spent downloading a lazy chunk (while the `Suspense` fallback is showing) doesn't show up here, so check the Network panel for that:
 
 ```tsx
 import { Profiler } from 'react';

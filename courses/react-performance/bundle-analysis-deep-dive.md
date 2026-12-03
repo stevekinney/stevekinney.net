@@ -148,34 +148,43 @@ const analysisFindings = {
 // Custom webpack plugin to analyze bundle composition
 class BundleCompositionAnalyzer {
   apply(compiler) {
-    compiler.hooks.emit.tapAsync('BundleCompositionAnalyzer', (compilation, callback) => {
-      const stats = compilation.getStats().toJson();
+    const pluginName = 'BundleCompositionAnalyzer';
+    const { Compilation, sources } = compiler.webpack;
 
-      // Analyze chunk relationships
-      const chunkAnalysis = stats.chunks.map((chunk) => ({
-        name: chunk.names[0],
-        size: chunk.size,
-        modules: chunk.modules?.length || 0,
-        parents: chunk.parents,
-        children: chunk.children,
-        // Calculate module overlap between chunks
-        sharedModules: this.findSharedModules(chunk, stats.chunks),
-      }));
-
-      // Find optimization opportunities
-      const optimizationOpportunities = this.findOptimizations(chunkAnalysis);
-
-      // Generate detailed report
-      const report = this.generateReport(chunkAnalysis, optimizationOpportunities);
-
-      // Write to file
-      compilation.assets['bundle-composition.json'] = {
-        source: () => JSON.stringify(report, null, 2),
-        size: () => JSON.stringify(report).length,
-      };
-
-      callback();
+    compiler.hooks.thisCompilation.tap(pluginName, (compilation) => {
+      // Report stage: runs after every other asset has been added and optimized
+      compilation.hooks.processAssets.tap(
+        { name: pluginName, stage: Compilation.PROCESS_ASSETS_STAGE_REPORT },
+        () => this.emitReport(compilation, sources),
+      );
     });
+  }
+
+  emitReport(compilation, sources) {
+    const stats = compilation.getStats().toJson({ chunks: true, chunkModules: true });
+
+    // Analyze chunk relationships
+    const chunkAnalysis = stats.chunks.map((chunk) => ({
+      name: chunk.names[0],
+      size: chunk.size,
+      modules: chunk.modules?.length || 0,
+      parents: chunk.parents,
+      children: chunk.children,
+      // Calculate module overlap between chunks
+      sharedModules: this.findSharedModules(chunk, stats.chunks),
+    }));
+
+    // Find optimization opportunities
+    const optimizationOpportunities = this.findOptimizations(chunkAnalysis);
+
+    // Generate detailed report
+    const report = this.generateReport(chunkAnalysis, optimizationOpportunities);
+
+    // Write to file
+    compilation.emitAsset(
+      'bundle-composition.json',
+      new sources.RawSource(JSON.stringify(report, null, 2)),
+    );
   }
 
   findSharedModules(targetChunk, allChunks) {
@@ -446,11 +455,12 @@ class DependencyAnalyzer {
   }
 
   async findAlternatives(name, currentSize) {
-    // Database of known alternatives with size comparisons
+    // Illustrative table of alternatives. The ratios are rough placeholders—measure
+    // the real difference for the functions you actually import.
     const alternatives = {
       moment: [
-        { name: 'date-fns', sizeReduction: 0.7, note: '70% smaller, tree-shakable' },
-        { name: 'dayjs', sizeReduction: 0.9, note: '90% smaller, similar API' },
+        { name: 'date-fns', sizeReduction: 0.7, note: 'Much smaller, tree-shakable' },
+        { name: 'dayjs', sizeReduction: 0.9, note: 'Much smaller, similar API' },
       ],
       lodash: [
         { name: 'lodash-es', sizeReduction: 0.0, note: 'Tree-shakable version' },
@@ -458,11 +468,10 @@ class DependencyAnalyzer {
       ],
       axios: [
         { name: 'fetch (native)', sizeReduction: 1.0, note: 'No bundle impact' },
-        { name: 'ky', sizeReduction: 0.8, note: '80% smaller' },
+        { name: 'ky', sizeReduction: 0.8, note: 'Much smaller fetch wrapper' },
       ],
       'react-router': [
-        { name: '@reach/router', sizeReduction: 0.3, note: 'Smaller, now merged back' },
-        { name: 'wouter', sizeReduction: 0.9, note: '90% smaller for simple routing' },
+        { name: 'wouter', sizeReduction: 0.9, note: 'Much smaller for simple routing' },
       ],
     };
 
@@ -520,7 +529,7 @@ For detailed tree-shaking configuration and optimization, see [Tree Shaking Opti
 // React component with optimized code splitting
 import { lazy, Suspense, ComponentType } from 'react';
 
-// Lazy loading with error boundaries
+// Lazy loading that retries a failed chunk load with a one-time page refresh
 function lazyWithRetry<T extends ComponentType<any>>(
   componentImport: () => Promise<{ default: T }>,
 ): React.LazyExoticComponent<T> {
@@ -536,7 +545,9 @@ function lazyWithRetry<T extends ComponentType<any>>(
     } catch (error) {
       if (!pageHasAlreadyBeenForceRefreshed) {
         window.sessionStorage.setItem('page-has-been-force-refreshed', 'true');
-        return window.location.reload();
+        window.location.reload();
+        // Stay suspended until the reload replaces the page
+        return new Promise<{ default: T }>(() => {});
       }
       throw error;
     }
@@ -733,7 +744,6 @@ interface BundleMetrics {
   performance: {
     buildTime: number;
     firstLoad: number;
-    treeShakingEfficiency: number;
   };
 }
 
@@ -750,7 +760,6 @@ class BundleMetricsCollector {
       performance: {
         buildTime: stats.time,
         firstLoad: this.calculateFirstLoad(bundles),
-        treeShakingEfficiency: this.calculateTreeShakingEfficiency(stats),
       },
     };
   }
@@ -771,19 +780,6 @@ class BundleMetricsCollector {
       const bundle = bundles[name];
       return total + (bundle ? bundle.gzipSize : 0);
     }, 0);
-  }
-
-  calculateTreeShakingEfficiency(stats: any) {
-    // Measure how much code was eliminated
-    const totalImported = stats.modules.reduce((total: number, module: any) => {
-      return total + (module.size || 0);
-    }, 0);
-
-    const totalBundled = stats.assets.reduce((total: number, asset: any) => {
-      return total + (asset.size || 0);
-    }, 0);
-
-    return 1 - totalBundled / totalImported;
   }
 }
 ```
