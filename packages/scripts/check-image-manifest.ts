@@ -44,8 +44,14 @@ const notOnDisk: string[] = [];
 const notInManifest: string[] = [];
 const staleHash: string[] = [];
 
-// Files referenced in markdown but not found on disk
+// Image files are not in git. A referenced file that is absent here is fine when the manifest
+// describes it; one the manifest does not know is a broken reference.
+let knownFromManifestOnly = 0;
 for (const entry of missingFiles) {
+  if (entry.repositoryRelativePath && manifest.images[entry.repositoryRelativePath]) {
+    knownFromManifestOnly++;
+    continue;
+  }
   notOnDisk.push(
     `${toRepositoryPath(entry.resolvedPath)} (referenced from ${toRepositoryPath(entry.markdownFile)})`,
   );
@@ -70,7 +76,7 @@ const hasErrors = notOnDisk.length > 0 || notInManifest.length > 0 || staleHash.
 
 if (hasErrors) {
   if (notOnDisk.length > 0) {
-    console.error(`\n${notOnDisk.length} image(s) not found on disk:`);
+    console.error(`\n${notOnDisk.length} image(s) neither on disk nor in the manifest:`);
     for (const entry of notOnDisk) {
       console.error(`  - ${entry}`);
     }
@@ -94,4 +100,6 @@ if (hasErrors) {
   process.exit(1);
 }
 
-console.log(`Image manifest check passed: ${allImages.size} images verified.`);
+console.log(
+  `Image manifest check passed: ${allImages.size} images verified against local files, ${knownFromManifestOnly} known from the manifest only.`,
+);

@@ -5,7 +5,12 @@ import { describe, expect, test } from 'bun:test';
 
 const turboPath = path.resolve(import.meta.dirname, '../../turbo.json');
 
-type TurboTask = { inputs?: string[]; outputs?: string[]; dependsOn?: string[] };
+type TurboTask = {
+  inputs?: string[];
+  outputs?: string[];
+  dependsOn?: string[];
+  cache?: boolean;
+};
 
 const readTurboTasks = async (): Promise<Record<string, TurboTask>> => {
   const configuration = JSON.parse(await readFile(turboPath, 'utf8')) as {
@@ -82,19 +87,14 @@ describe('turbo generated asset graph', () => {
     );
   });
 
-  test('tracks every published attachment extension in cacheable image checks', async () => {
+  test('never caches the image checks, whose result depends on which image files are here', async () => {
+    // Image files are not in git, so two checkouts of one commit can hold different files.
     const tasks = await readTurboTasks();
-    const attachmentInputs = ['writing', 'courses', 'projects'].map(
-      (directory) =>
-        `../../${directory}/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}`,
-    );
-
     for (const taskName of [
       '@stevekinney/scripts#content:images:check',
       '@stevekinney/scripts#images:check',
     ]) {
-      const inputs = tasks[taskName]?.inputs ?? [];
-      expect(inputs).toEqual(expect.arrayContaining(attachmentInputs));
+      expect(tasks[taskName]?.cache).toBe(false);
     }
   });
 

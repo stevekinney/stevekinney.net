@@ -244,6 +244,9 @@ test('full LLM export contains every generated lesson body exactly once', async 
 
   const fullExport = await fullResponse.text();
   const sitemap = await sitemapResponse.text();
+  // Every content image is rewritten to its published URL. A relative path here means the
+  // export was built from a checkout that could not resolve the image.
+  expect(fullExport).not.toMatch(/\]\((?:\.\/)?assets\//);
   const headings: { depth: number; text: string }[] = [];
   visit(unified().use(remarkParse).parse(fullExport), 'heading', (node) => {
     headings.push({ depth: node.depth, text: toString(node) });

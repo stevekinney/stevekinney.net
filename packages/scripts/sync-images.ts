@@ -255,8 +255,11 @@ const processImage = async (
 
 const main = async (): Promise<void> => {
   console.log('Discovering image references...');
-  const { images: allImages } = await discoverAllImages(MARKDOWN_PATTERNS, REPOSITORY_ROOT);
-  console.log(`Found ${allImages.size} unique image references.`);
+  const { images: allImages, missing } = await discoverAllImages(
+    MARKDOWN_PATTERNS,
+    REPOSITORY_ROOT,
+  );
+  console.log(`Found ${allImages.size} referenced images on disk.`);
 
   console.log('Loading existing manifest...');
   const existingManifest = await loadExistingManifest();
@@ -271,6 +274,23 @@ const main = async (): Promise<void> => {
 
   // Build new manifest
   const newManifest = createEmptyImageManifest();
+
+  // Image files are not in git, so a referenced image can be absent here and still published.
+  // Its entry is kept as it is: only a Markdown reference going away removes an entry.
+  const unknownReferences: string[] = [];
+  let keptWithoutFile = 0;
+  for (const reference of missing) {
+    const key = reference.repositoryRelativePath;
+    const existingEntry = key ? existingManifest.images[key] : undefined;
+    if (key && existingEntry) {
+      newManifest.images[key] = existingEntry;
+      keptWithoutFile++;
+    } else {
+      unknownReferences.push(
+        `${reference.imageUrl} (referenced from ${path.relative(REPOSITORY_ROOT, reference.markdownFile)})`,
+      );
+    }
+  }
   let totalUploaded = 0;
   let totalSkipped = 0;
   let totalProcessed = 0;
@@ -284,8 +304,9 @@ const main = async (): Promise<void> => {
 
   // Entries whose image no Markdown file references any more. Their objects stay in the bucket:
   // a source is the only copy of its file, so nothing here ever deletes one.
-  const referencedKeys = new Set(allImages.keys());
-  const staleKeys = Object.keys(existingManifest.images).filter((key) => !referencedKeys.has(key));
+  const staleKeys = Object.keys(existingManifest.images).filter(
+    (key) => !(key in newManifest.images),
+  );
 
   if (staleKeys.length > 0) {
     console.log(`\nDropping ${staleKeys.length} stale manifest entries:`);
@@ -311,8 +332,17 @@ const main = async (): Promise<void> => {
   console.log(`  Processed: ${totalProcessed}`);
   console.log(`  Uploaded:  ${totalUploaded} objects`);
   console.log(`  Skipped:   ${totalSkipped} (unchanged)`);
+  console.log(`  Kept:      ${keptWithoutFile} (published, file not on disk)`);
   console.log(`  Pruned:    ${staleKeys.length} stale entries`);
   if (dryRun) console.log('  (dry run — no changes made)');
+
+  if (unknownReferences.length > 0) {
+    console.error(
+      `\n${unknownReferences.length} referenced image(s) are neither on disk nor in the manifest:`,
+    );
+    for (const reference of unknownReferences) console.error(`  - ${reference}`);
+    process.exitCode = 1;
+  }
 };
 
 try {

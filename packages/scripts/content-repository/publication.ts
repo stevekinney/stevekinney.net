@@ -103,8 +103,8 @@ export const buildPublicationIndex = async (
       if (!inside(repositoryRealPath, await realpath(filename)))
         throw new Error(`Manifest attachment escapes repository: ${sourcePath}`);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-      throw error;
+      // Image files are not in git: an entry whose file is absent is still published.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     attachments.push({
       sourcePath,

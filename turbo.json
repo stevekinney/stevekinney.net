@@ -73,25 +73,10 @@
       "cache": false
     },
     "@stevekinney/scripts#content:images:check": {
-      "inputs": [
-        "run-with-sharp-runtime.ts",
-        "validate-image-compatibility.ts",
-        "../../image-manifest.json",
-        "../../writing/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../courses/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../projects/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}"
-      ]
+      "cache": false
     },
     "@stevekinney/scripts#images:check": {
-      "inputs": [
-        "check-image-manifest.ts",
-        "../utilities/image-manifest.ts",
-        "../utilities/image-discovery.ts",
-        "../../image-manifest.json",
-        "../../writing/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../courses/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}",
-        "../../projects/**/*.{png,jpg,jpeg,svg,gif,avif,webp,mp4,mp3,wav,ogg,m4a,flac,pdf,ogv}"
-      ]
+      "cache": false
     },
     "@stevekinney/scripts#images:sync": {
       "cache": false,
@@ -151,7 +136,6 @@
       "dependsOn": [
         "@stevekinney/website#sync",
         "@stevekinney/scripts#content:build",
-        "@stevekinney/scripts#content:images:check",
         "@stevekinney/scripts#playgrounds:build",
         "@stevekinney/scripts#content-enhancements:build",
         "@stevekinney/scripts#open-graph:build"
