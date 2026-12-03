@@ -19,8 +19,12 @@ interface RUMData {
   // Core Web Vitals - Google's user experience metrics
   vitals: {
     LCP: number; // Largest Contentful Paint
-    FID: number; // First Input Delay
+    INP: number; // Interaction to Next Paint
     CLS: number; // Cumulative Layout Shift
+  };
+
+  // Supporting metrics - not Core Web Vitals, but useful for diagnosing them
+  diagnostics: {
     FCP: number; // First Contentful Paint
     TTFB: number; // Time to First Byte
   };
@@ -40,7 +44,7 @@ interface RUMData {
     sessionId: string;
     userAgent: string;
     viewport: { width: number; height: number };
-    connection: 'slow-2g' | '2g' | '3g' | '4g' | 'wifi';
+    connection: 'slow-2g' | '2g' | '3g' | '4g'; // navigator.connection.effectiveType
     deviceMemory?: number;
     hardwareConcurrency?: number;
   };
@@ -64,7 +68,7 @@ Unlike synthetic monitoring that runs in controlled environments, RUM captures t
 
 ```tsx
 // rum/web-vitals-collector.ts
-import { getLCP, getFID, getCLS, getFCP, getTTFB } from 'web-vitals';
+import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 
 interface WebVitalMetric {
   name: string;
@@ -96,7 +100,7 @@ class WebVitalsCollector {
 
   private setupCollection(): void {
     // Largest Contentful Paint
-    getLCP((metric) => {
+    onLCP((metric) => {
       this.collectMetric(metric);
 
       if (this.config.debug) {
@@ -104,13 +108,13 @@ class WebVitalsCollector {
       }
     });
 
-    // First Input Delay
-    getFID((metric) => {
+    // Interaction to Next Paint
+    onINP((metric) => {
       this.collectMetric(metric);
     });
 
     // Cumulative Layout Shift
-    getCLS((metric) => {
+    onCLS((metric) => {
       this.collectMetric(metric);
 
       if (this.config.debug) {
@@ -119,12 +123,12 @@ class WebVitalsCollector {
     });
 
     // First Contentful Paint
-    getFCP((metric) => {
+    onFCP((metric) => {
       this.collectMetric(metric);
     });
 
     // Time to First Byte
-    getTTFB((metric) => {
+    onTTFB((metric) => {
       this.collectMetric(metric);
     });
 
@@ -254,18 +258,20 @@ const webVitalsCollector = new WebVitalsCollector({
 
 ### React-Specific Performance Monitoring
 
+> [!WARNING]
+> `<Profiler>` is disabled in React's production build by default, so `onRender` never fires for real users unless you ship React's profiling build—alias `react-dom/client` to `react-dom/profiling` in your bundler. Profiling adds some overhead of its own, so weigh that before turning it on for everyone.
+
 ```tsx
 // rum/react-performance-monitor.ts
 import { Profiler, ProfilerOnRenderCallback } from 'react';
 
 interface ReactPerformanceData {
   componentName: string;
-  phase: 'mount' | 'update';
+  phase: 'mount' | 'update' | 'nested-update';
   actualDuration: number;
   baseDuration: number;
   startTime: number;
   commitTime: number;
-  interactions: Set<any>;
 }
 
 class ReactPerformanceMonitor {
@@ -285,7 +291,7 @@ class ReactPerformanceMonitor {
   }
 
   createProfilerCallback(componentName: string): ProfilerOnRenderCallback {
-    return (id, phase, actualDuration, baseDuration, startTime, commitTime, interactions) => {
+    return (id, phase, actualDuration, baseDuration, startTime, commitTime) => {
       const renderData: ReactPerformanceData = {
         componentName,
         phase,
@@ -293,7 +299,6 @@ class ReactPerformanceMonitor {
         baseDuration,
         startTime,
         commitTime,
-        interactions,
       };
 
       // Track render data
@@ -608,7 +613,6 @@ class PerformanceAwareErrorBoundary extends React.Component<
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     // Capture performance data at time of error
     const performanceData = {
-      renderTime: performance.now(), // Time since navigation start
       memoryUsage: (performance as any).memory?.usedJSHeapSize,
       networkSpeed: (navigator as any).connection?.effectiveType,
     };
@@ -651,7 +655,7 @@ class PerformanceAlertingSystem {
   private alerts: PerformanceAlert[] = [];
   private thresholds = {
     lcp: { good: 2500, poor: 4000 },
-    fid: { good: 100, poor: 300 },
+    inp: { good: 200, poor: 500 },
     cls: { good: 0.1, poor: 0.25 },
     renderTime: { good: 16, poor: 100 },
     memoryUsage: { good: 50 * 1024 * 1024, poor: 200 * 1024 * 1024 },
@@ -944,7 +948,7 @@ class PerformanceAnalytics {
           event_category: event.category,
           event_label: event.label,
           value: event.value,
-          custom_map: event.customDimensions,
+          ...event.customDimensions, // Custom parameters are sent as event params
         });
       });
     }
@@ -997,7 +1001,7 @@ const performanceAnalytics = new PerformanceAnalytics({
 interface DashboardData {
   webVitals: {
     lcp: { p50: number; p75: number; p95: number };
-    fid: { p50: number; p75: number; p95: number };
+    inp: { p50: number; p75: number; p95: number };
     cls: { p50: number; p75: number; p95: number };
   };
   reactMetrics: {
@@ -1040,10 +1044,10 @@ class PerformanceDashboard {
   private calculateWebVitalsScore(vitals: DashboardData['webVitals']): number {
     // Score based on Google's thresholds
     const lcpScore = vitals.lcp.p75 <= 2500 ? 100 : vitals.lcp.p75 <= 4000 ? 50 : 0;
-    const fidScore = vitals.fid.p75 <= 100 ? 100 : vitals.fid.p75 <= 300 ? 50 : 0;
+    const inpScore = vitals.inp.p75 <= 200 ? 100 : vitals.inp.p75 <= 500 ? 50 : 0;
     const clsScore = vitals.cls.p75 <= 0.1 ? 100 : vitals.cls.p75 <= 0.25 ? 50 : 0;
 
-    return (lcpScore + fidScore + clsScore) / 3;
+    return (lcpScore + inpScore + clsScore) / 3;
   }
 
   private calculateReactScore(reactMetrics: DashboardData['reactMetrics']): number {
@@ -1084,9 +1088,9 @@ class PerformanceDashboard {
       );
     }
 
-    if (data.webVitals.fid.p75 > 100) {
+    if (data.webVitals.inp.p75 > 200) {
       recommendations.push(
-        'Improve First Input Delay - reduce JavaScript execution time, use code splitting',
+        'Improve Interaction to Next Paint - break up long tasks, keep event handlers light',
       );
     }
 
@@ -1117,7 +1121,7 @@ class PerformanceDashboard {
     return {
       webVitals: {
         lcp: { p50: 0, p75: 0, p95: 0 },
-        fid: { p50: 0, p75: 0, p95: 0 },
+        inp: { p50: 0, p75: 0, p95: 0 },
         cls: { p50: 0, p75: 0, p95: 0 },
       },
       reactMetrics: {
@@ -1177,7 +1181,7 @@ function PerformanceDashboardComponent() {
       <div className="web-vitals">
         <h3>Core Web Vitals</h3>
         <div>LCP (p75): {data.webVitals.lcp.p75}ms</div>
-        <div>FID (p75): {data.webVitals.fid.p75}ms</div>
+        <div>INP (p75): {data.webVitals.inp.p75}ms</div>
         <div>CLS (p75): {data.webVitals.cls.p75}</div>
       </div>
 

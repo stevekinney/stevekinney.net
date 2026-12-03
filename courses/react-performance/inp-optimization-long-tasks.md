@@ -21,7 +21,7 @@ interface INPBreakdown {
   totalINP: number; // Sum of all three
 }
 
-// Good INP: < 200ms
+// Good INP: ≤ 200ms
 // Needs improvement: 200-500ms
 // Poor INP: > 500ms
 
@@ -122,6 +122,17 @@ const yieldToMain = (): Promise<void> => {
   });
 };
 
+// Yield only once we've used up a time slice. A timer on every call adds up fast:
+// nested timeouts are clamped to at least 4ms each
+let sliceStart = performance.now();
+
+const yieldIfNeeded = async (budget = 10): Promise<void> => {
+  if (performance.now() - sliceStart < budget) return;
+
+  await yieldToMain();
+  sliceStart = performance.now();
+};
+
 // Sort in chunks
 async function chunkSort<T>(
   array: T[],
@@ -134,7 +145,7 @@ async function chunkSort<T>(
   const left = array.slice(0, middle);
   const right = array.slice(middle);
 
-  await yieldToMain();
+  await yieldIfNeeded();
 
   const sortedLeft = await chunkSort(left, compareFn);
   const sortedRight = await chunkSort(right, compareFn);
@@ -316,19 +327,22 @@ const InteractiveComponent: React.FC = () => {
 // ✅ Use transitions for non-urgent updates
 const SearchWithTransition: React.FC = () => {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Item[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
 
   const handleSearch = (value: string) => {
     // Urgent - update input immediately
     setQuery(value);
 
-    // Non-urgent - search can be interrupted
+    // Non-urgent - only a cheap state update goes in here.
+    // React calls this function right away; what it defers is the re-render.
     startTransition(() => {
-      const filtered = performExpensiveSearch(value);
-      setResults(filtered);
+      setSearchQuery(value);
     });
   };
+
+  // The expensive search runs in the low-priority render, not in the keystroke handler
+  const results = useMemo(() => performExpensiveSearch(searchQuery), [searchQuery]);
 
   return (
     <>
@@ -343,6 +357,12 @@ const SearchWithTransition: React.FC = () => {
 };
 
 // ✅ Use deferred values for expensive renders
+// `memo` is what makes this work: during the urgent render `deferredItems` is still
+// the old array, so every item can skip re-rendering
+const ExpensiveItem = memo(function ExpensiveItem({ data }: { data: Item }) {
+  return <div>{/* expensive rendering */}</div>;
+});
+
 const ExpensiveList: React.FC<{ items: Item[] }> = ({ items }) => {
   const deferredItems = useDeferredValue(items);
   const isStale = items !== deferredItems;
@@ -357,41 +377,42 @@ const ExpensiveList: React.FC<{ items: Item[] }> = ({ items }) => {
 };
 ```
 
-### Event Delegation for Better Performance
+### Stable Handlers for Memoized Rows (React Already Delegates Events)
+
+React already does event delegation for you. It doesn't attach a DOM listener to every element with an `onClick` prop—it attaches one listener per event type at the root container. So there's no need to hand-roll delegation with `closest()` and `data-*` attributes to cut down on listeners. What an inline handler per row _does_ cost you is a brand-new function for every row on every render, and that only matters once the rows are memoized.
 
 ```typescript
-// ❌ Many event listeners
+const Row = memo(function Row({
+  item,
+  onSelect
+}: {
+  item: Item;
+  onSelect: (item: Item) => void;
+}) {
+  return <li onClick={() => onSelect(item)}>{item.name}</li>;
+});
+
+// ❌ A new closure per row on every render - memo on Row never gets to bail out
 const BadList: React.FC<{ items: Item[] }> = ({ items }) => {
   return (
     <ul>
       {items.map(item => (
-        <li key={item.id} onClick={() => handleClick(item)}>
-          {item.name}
-        </li>
+        <Row key={item.id} item={item} onSelect={() => handleClick(item)} />
       ))}
     </ul>
   );
 };
 
-// ✅ Single delegated listener
+// ✅ One stable handler - unchanged rows skip re-rendering
 const GoodList: React.FC<{ items: Item[] }> = ({ items }) => {
-  const handleListClick = (e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
-    const li = target.closest('li');
-
-    if (li) {
-      const id = li.dataset.itemId;
-      const item = items.find(i => i.id === id);
-      if (item) handleClick(item);
-    }
-  };
+  const handleSelect = useCallback((item: Item) => {
+    handleClick(item);
+  }, []);
 
   return (
-    <ul onClick={handleListClick}>
+    <ul>
       {items.map(item => (
-        <li key={item.id} data-item-id={item.id}>
-          {item.name}
-        </li>
+        <Row key={item.id} item={item} onSelect={handleSelect} />
       ))}
     </ul>
   );
@@ -478,7 +499,7 @@ const useOptimizedInput = (
   const [value, setValue] = useState('');
   const [isPending, setIsPending] = useState(false);
   const callbackRef = useRef(callback);
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     callbackRef.current = callback;
@@ -609,7 +630,8 @@ interface ValidationRule {
 ```typescript
 class INPMonitor {
   private observer: PerformanceObserver | null = null;
-  private interactions: InteractionEntry[] = [];
+  // Longest event duration seen for each interaction
+  private interactions = new Map<number, number>();
   private inp = 0;
 
   startMonitoring() {
@@ -617,24 +639,28 @@ class INPMonitor {
 
     this.observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        if (entry.entryType === 'event' || entry.entryType === 'first-input') {
-          this.processInteraction(entry as InteractionEntry);
-        }
+        this.processInteraction(entry as InteractionEntry);
       }
     });
 
     this.observer.observe({
       type: 'event',
       buffered: true,
-      durationThreshold: 0,
+      durationThreshold: 16, // The lowest the browser allows (the default is 104ms)
     });
   }
 
-  private processInteraction(entry: InteractionEntry) {
-    // Only consider interactions with duration
-    if (entry.duration === 0) return;
+  stopMonitoring() {
+    this.observer?.disconnect();
+  }
 
-    this.interactions.push(entry);
+  private processInteraction(entry: InteractionEntry) {
+    // Only events that belong to a user interaction have a non-zero interactionId
+    if (!entry.interactionId) return;
+
+    // One interaction fires several events (pointerdown, pointerup, click) - keep the longest
+    const longest = Math.max(this.interactions.get(entry.interactionId) ?? 0, entry.duration);
+    this.interactions.set(entry.interactionId, longest);
 
     // Calculate INP (98th percentile of interactions)
     this.calculateINP();
@@ -646,11 +672,12 @@ class INPMonitor {
   }
 
   private calculateINP() {
-    if (this.interactions.length === 0) return;
+    if (this.interactions.size === 0) return;
 
-    const sorted = [...this.interactions].sort((a, b) => b.duration - a.duration);
-    const index = Math.floor(sorted.length * 0.98);
-    this.inp = sorted[index].duration;
+    // Slowest first, then skip one outlier for every 50 interactions
+    const sorted = [...this.interactions.values()].sort((a, b) => b - a);
+    const index = Math.min(sorted.length - 1, Math.floor(sorted.length / 50));
+    this.inp = sorted[index];
   }
 
   private reportSlowInteraction(entry: InteractionEntry) {
@@ -658,7 +685,6 @@ class INPMonitor {
       type: entry.name,
       duration: entry.duration,
       startTime: entry.startTime,
-      target: entry.target,
       inp: this.inp,
       url: window.location.href,
       timestamp: Date.now(),
@@ -672,8 +698,8 @@ class INPMonitor {
     return this.inp;
   }
 
-  getInteractions(): InteractionEntry[] {
-    return this.interactions;
+  getInteractionCount(): number {
+    return this.interactions.size;
   }
 }
 
@@ -685,27 +711,28 @@ interface InteractionEntry extends PerformanceEntry {
 
 // React hook for INP monitoring
 const useINPMonitoring = () => {
-  const monitorRef = useRef<INPMonitor | null>(null);
   const [inp, setINP] = useState(0);
 
   useEffect(() => {
-    monitorRef.current = new INPMonitor();
-    monitorRef.current.startMonitoring();
+    const monitor = new INPMonitor();
+    monitor.startMonitoring();
 
     const interval = setInterval(() => {
-      if (monitorRef.current) {
-        setINP(monitorRef.current.getINP());
-      }
+      setINP(monitor.getINP());
     }, 5000);
 
     return () => {
       clearInterval(interval);
+      monitor.stopMonitoring();
     };
   }, []);
 
   return { inp };
 };
 ```
+
+> [!TIP]
+> This is a simplified version of what the [web-vitals](https://github.com/GoogleChrome/web-vitals) library does. For real production reporting, reach for its `onINP()`—it handles the edge cases for you.
 
 ## Best Practices Checklist
 
@@ -718,7 +745,7 @@ const useINPMonitoring = () => {
 ### Optimize event handlers
 
 - Debounce expensive operations
-- Use event delegation
+- Keep handlers stable for memoized rows
 - Process in chunks with yielding
 
 ### Avoid layout thrashing

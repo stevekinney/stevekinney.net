@@ -65,12 +65,11 @@ import { Profiler, ProfilerOnRenderCallback } from 'react';
 
 const onRenderCallback: ProfilerOnRenderCallback = (
   id, // the "id" prop of the Profiler tree that has just committed
-  phase, // either "mount" (if the tree just mounted) or "update"
+  phase, // "mount", "update", or "nested-update"
   actualDuration, // time spent rendering the committed update
   baseDuration, // estimated time to render the entire subtree without memoization
   startTime, // when React began rendering this update
   commitTime, // when React committed this update
-  interactions, // the Set of interactions belonging to this update
 ) => {
   // Log performance data for analysis
   console.table({
@@ -123,15 +122,17 @@ function FragmentedComponent() {
 
 // Pattern 3: Repeated patterns
 // Meaning: Same component re-rendering multiple times
-function RepeatingPattern() {
-  const [state, setState] = useState(0);
+function RepeatingPattern({ items }: { items: Item[] }) {
+  const [sortedItems, setSortedItems] = useState<Item[]>([]);
 
-  // ❌ Multiple state updates cause repeated renders
-  const handleClick = () => {
-    setState(1);
-    setState(2);
-    setState(3); // Each causes a render
-  };
+  // ❌ Setting state in an effect renders the component a second time
+  // whenever `items` changes
+  useEffect(() => {
+    setSortedItems([...items].sort(compareItems));
+  }, [items]);
+
+  // (Several setState calls in one event handler are fine—React batches
+  // them into a single render.)
 }
 
 // Pattern 4: Deep nesting
@@ -161,9 +162,12 @@ Use the Profiler's "Highlight updates" feature to spot excessive re-rendering:
 ```tsx
 // Custom hook to track why a component re-rendered
 function useWhyDidYouUpdate<T extends Record<string, any>>(name: string, props: T) {
-  const previousProps = useRef<T>();
+  const previousProps = useRef<T | undefined>(undefined);
 
   useEffect(() => {
+    // Only log in development
+    if (process.env.NODE_ENV !== 'development') return;
+
     if (previousProps.current) {
       const allKeys = Object.keys({ ...previousProps.current, ...props });
       const changedProps: Record<string, any> = {};
@@ -188,10 +192,8 @@ function useWhyDidYouUpdate<T extends Record<string, any>>(name: string, props: 
 
 // Use in suspect components
 function PotentiallyExpensiveComponent(props: Props) {
-  // Only in development!
-  if (process.env.NODE_ENV === 'development') {
-    useWhyDidYouUpdate('PotentiallyExpensiveComponent', props);
-  }
+  // Hooks can't be called conditionally—the development check lives inside the hook
+  useWhyDidYouUpdate('PotentiallyExpensiveComponent', props);
 
   return <div>{/* Component content */}</div>;
 }
@@ -204,10 +206,11 @@ When React DevTools isn't enough, the Chrome Performance tab provides deeper run
 ### Recording Performance Profiles
 
 ```tsx
-// Programmatically trigger performance recording
+// Add your own marks to a performance recording
+// (start recording in the Performance tab first—these show up in its timeline)
 function PerformanceRecorder() {
-  const startProfiling = async () => {
-    // Start Chrome performance recording
+  const measureInteraction = async () => {
+    // Log the elapsed time to the console
     console.time('user-interaction');
 
     // Mark the start of the interaction
@@ -219,17 +222,18 @@ function PerformanceRecorder() {
     // Mark the end
     performance.mark('interaction-end');
 
-    // Measure the duration
-    performance.measure('interaction-duration', 'interaction-start', 'interaction-end');
-
-    // Get the measurement
-    const measure = performance.getEntriesByName('interaction-duration')[0];
+    // Measure the duration—measure() returns the entry it just created
+    const measure = performance.measure(
+      'interaction-duration',
+      'interaction-start',
+      'interaction-end',
+    );
     console.log(`Interaction took ${measure.duration}ms`);
 
     console.timeEnd('user-interaction');
   };
 
-  return <button onClick={startProfiling}>Start Performance Recording</button>;
+  return <button onClick={measureInteraction}>Run Measured Interaction</button>;
 }
 ```
 
@@ -395,7 +399,6 @@ function SlowSearchComponent() {
     setSearchTerm(e.target.value);
   };
 
-  // ❌ Problem 3: Re-creating function on every render
   const handleItemClick = (id: string) => {
     console.log('Clicked:', id);
   };
@@ -404,7 +407,7 @@ function SlowSearchComponent() {
     <div>
       <input type="text" value={searchTerm} onChange={handleSearch} placeholder="Search..." />
       <div>
-        {/* ❌ Problem 4: Rendering all items */}
+        {/* ❌ Problem 3: Rendering all items */}
         {filteredItems.map((item) => (
           <SearchResult key={item.id} item={item} onClick={handleItemClick} />
         ))}
@@ -426,8 +429,8 @@ function ProfiledSearch() {
   );
 }
 
-// Results show:
-// - 200ms+ render time on each keystroke
+// What you'd typically see:
+// - A long render on every keystroke
 // - All child components re-rendering
 // - Main thread blocked during filtering
 ```
@@ -440,6 +443,7 @@ function OptimizedSearchComponent() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedTerm, setDebouncedTerm] = useState('');
   const [allItems] = useState(() => generateLargeDataset(10000));
+  const parentRef = useRef<HTMLDivElement>(null);
 
   // ✅ Fix 1: Memoize expensive filtering
   const filteredItems = useMemo(() => {
@@ -459,12 +463,11 @@ function OptimizedSearchComponent() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // ✅ Fix 3: Stable callback reference
-  const handleItemClick = useCallback((id: string) => {
+  const handleItemClick = (id: string) => {
     console.log('Clicked:', id);
-  }, []);
+  };
 
-  // ✅ Fix 4: Virtualize long lists
+  // ✅ Fix 3: Virtualize long lists
   const rowVirtualizer = useVirtualizer({
     count: filteredItems.length,
     getScrollElement: () => parentRef.current,
@@ -481,7 +484,7 @@ function OptimizedSearchComponent() {
         placeholder="Search..."
       />
       <div ref={parentRef} style={{ height: '400px', overflow: 'auto' }}>
-        <div style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
+        <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
           {rowVirtualizer.getVirtualItems().map((virtualRow) => (
             <SearchResult
               key={filteredItems[virtualRow.index].id}
@@ -503,7 +506,7 @@ function OptimizedSearchComponent() {
 }
 
 // Results after optimization:
-// - 16ms render time (92% improvement)
+// - Each keystroke renders in a fraction of the time
 // - Only visible items render
 // - Smooth typing experience
 // - No main thread blocking
@@ -583,21 +586,23 @@ function DebuggedComponent() {
 ### The N+1 Rendering Problem
 
 ```tsx
-// ❌ Bad: Each state update triggers cascade of renders
+// ❌ Bad: One state update per item
 function N1Problem() {
   const [users, setUsers] = useState<User[]>([]);
 
   useEffect(() => {
     fetchUsers().then((users) => {
       users.forEach((user) => {
-        // Each call triggers a render
+        // React 18+ batches these into one render, but you're still queueing
+        // N updates and copying the array N times. (Before React 18, each
+        // call inside a promise callback also triggered its own render.)
         setUsers((prev) => [...prev, user]);
       });
     });
   }, []);
 }
 
-// ✅ Good: Batch updates
+// ✅ Good: One update
 function N1Solution() {
   const [users, setUsers] = useState<User[]>([]);
 
@@ -675,28 +680,7 @@ Keep these snippets handy for quick debugging:
 ```javascript
 // Copy-paste these into Chrome DevTools Console
 
-// 1. Monitor React renders
-(() => {
-  const origCreateElement = React.createElement;
-  let renderCount = {};
-
-  React.createElement = function (type, ...args) {
-    if (typeof type === 'string' || typeof type === 'function') {
-      const name = typeof type === 'string' ? type : type.name || 'Unknown';
-      renderCount[name] = (renderCount[name] || 0) + 1;
-
-      if (renderCount[name] % 100 === 0) {
-        console.log(`Component ${name} rendered ${renderCount[name]} times`);
-      }
-    }
-
-    return origCreateElement.call(this, type, ...args);
-  };
-
-  console.log('React render monitoring enabled');
-})();
-
-// 2. Find components causing layouts
+// 1. Find components causing layouts
 (() => {
   const observer = new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
@@ -710,7 +694,7 @@ Keep these snippets handy for quick debugging:
   console.log('Layout shift monitoring enabled');
 })();
 
-// 3. Track long tasks
+// 2. Track long tasks
 (() => {
   const observer = new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
