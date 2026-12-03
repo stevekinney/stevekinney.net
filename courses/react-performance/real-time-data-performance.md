@@ -683,6 +683,12 @@ class SSEManager {
   // Like WebSocketManager, nothing connects until connect() is called
   connect(url: string) {
     this.close();
+
+    // The resume cursor only means something to the endpoint that issued it
+    if (url !== this.url) {
+      this.lastEventId = null;
+    }
+
     this.url = url;
     this.reconnectAttempts = 0;
     this.open();

@@ -266,7 +266,15 @@ export function useWebWorker<T = any>(
       setError(null);
       setProgress(0);
 
-      workerRef.current.postMessage(message);
+      try {
+        workerRef.current.postMessage(message);
+      } catch (cloneError) {
+        // postMessage() throws synchronously for values it can't clone, such as
+        // functions. Nothing was sent, so free the slot for the next request
+        pendingRef.current = null;
+        setIsProcessing(false);
+        reject(cloneError);
+      }
     });
   }, []);
 

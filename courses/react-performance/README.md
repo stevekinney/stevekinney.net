@@ -376,7 +376,7 @@ This could be _Not a Good Thing™_ if we're about to do something expensive.
 
 ### useDeferredValue
 
-`useDeferredValue()` is a hook that accepts a value and returns a new, _deferred_ version ofn that value. This deferred version will lag behind the original value during urgent updates.
+`useDeferredValue()` is a hook that accepts a value and returns a new, _deferred_ version of that value. This deferred version will lag behind the original value during urgent updates.
 
 When we use `useDeferredValue`, we're basically saying:
 
