@@ -8,6 +8,7 @@
     "./frontmatter": "./frontmatter.ts",
     "./image-discovery": "./image-discovery.ts",
     "./image-manifest": "./image-manifest.ts",
+    "./image-variants": "./image-variants.ts",
     "./open-graph-hash": "./open-graph-hash.ts",
     "./response-headers": "./response-headers.ts",
     "./routes": "./routes.ts",

@@ -106,6 +106,12 @@
         "@img/sharp-linux-x64": "0.35.4",
       },
     },
+    "applications/image-host": {
+      "name": "@stevekinney/image-host",
+      "dependencies": {
+        "@stevekinney/utilities": "workspace:*",
+      },
+    },
     "applications/website": {
       "name": "@stevekinney/website",
       "dependencies": {
@@ -157,6 +163,8 @@
         "validate-image-compatibility": "./validate-image-compatibility.ts",
         "sync-images": "./sync-images.ts",
         "check-image-manifest": "./check-image-manifest.ts",
+        "verify-image-sources": "./verify-image-sources.ts",
+        "pull-images": "./pull-images.ts",
         "check-build-budget": "./build-report/check-build-budget.ts",
         "check-content-metadata": "./check-content-metadata.ts",
         "open-graph-build": "./open-graph-build.ts",
@@ -837,6 +845,8 @@
     "@stevekinney/components": ["@stevekinney/components@workspace:packages/components"],
 
     "@stevekinney/content-enhancements": ["@stevekinney/content-enhancements@workspace:packages/content-enhancements"],
+
+    "@stevekinney/image-host": ["@stevekinney/image-host@workspace:applications/image-host"],
 
     "@stevekinney/markdown": ["@stevekinney/markdown@workspace:packages/markdown"],
 

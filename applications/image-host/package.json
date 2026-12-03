@@ -1,0 +1,12 @@
+{
+  "name": "@stevekinney/image-host",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bunx wrangler dev",
+    "deploy": "bunx wrangler deploy"
+  },
+  "dependencies": {
+    "@stevekinney/utilities": "workspace:*"
+  }
+}

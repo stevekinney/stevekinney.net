@@ -131,6 +131,8 @@
         "sync-generated-browser-assets.ts",
         "response-headers-build.ts",
         "image-storage.ts",
+        "image-sources.ts",
+        "../../applications/image-host/src/**/*.ts",
         "open-graph-build.ts",
         "open-graph/**/*.ts",
         "../../applications/website/src/lib/{metadata,index-pages,pagination}.ts",
