@@ -1,6 +1,6 @@
 name: Setup workspace
 description: >-
-  Install toolchains, restore caches, install dependencies, and sync
+  Install toolchains, restore the dependency cache, install dependencies, and sync
   SvelteKit types. Requires actions/checkout to have already run in the
   calling job.
 inputs:
@@ -31,14 +31,6 @@ runs:
         key: ${{ runner.os }}-bun-v2-${{ hashFiles('bun.lock') }}
         restore-keys: |
           ${{ runner.os }}-bun-v2-
-
-    - name: Cache image preprocessing outputs
-      uses: actions/cache@v6
-      with:
-        path: applications/website/.svelte-kit/process-images
-        key: ${{ runner.os }}-process-images-${{ hashFiles('applications/website/svelte.config.ts', 'packages/markdown/src/**/*.ts', 'writing/**/*.md', 'courses/**/*.md', 'writing/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4}', 'courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4}') }}
-        restore-keys: |
-          ${{ runner.os }}-process-images-
 
     - name: Install dependencies
       shell: bash

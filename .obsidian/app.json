@@ -11,7 +11,7 @@
     "packages",
     ".git",
     ".turbo",
-    ".vercel",
+    ".wrangler",
     ".svelte-kit",
     "build",
     "dist",

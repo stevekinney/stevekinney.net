@@ -4,7 +4,6 @@
 
 - Install Bun 1.3.2 and Node 24.x.
 - Run `bun install`.
-- If you work with large assets, run `git lfs install`.
 
 ## Development
 
@@ -29,11 +28,11 @@
 
 ## Integration tests (reuse a running server)
 
-If you already have a preview server running, you can skip the build step:
+If you already have a preview server running, you can skip the build step. The preview is `wrangler dev` serving the static build, so it takes wrangler's flags:
 
 ```bash
 bun run build
-bun run preview -- --host 127.0.0.1 --port 4445 --strictPort
+bun run preview -- --ip 127.0.0.1 --port 4445
 bun run test:integration:dev
 ```
 
@@ -53,15 +52,41 @@ Obsidian’s Templates command offers Writing Post, Course Landing, and Course L
 
 The pre-commit hook repairs staged content and validates it, including course READMEs. CI checks without editing files and reports `bun run content:fix` when repairable drift remains. Missing descriptions and prose that needs rewriting require editorial input; repairs never truncate descriptions. Missing titles can be recovered only from an unambiguous navigation title or leading H1, and missing publication dates require an initial Git addition or an authored value.
 
-Modification dates reflect committed changes to document bodies and retained metadata. Course dates also include navigation and lesson additions or removals. Dirty tracked files retain their committed timestamps. Untracked writing and course pages temporarily use their authored publication date; untracked lessons have no modification date. Full Git history is required. GitHub Actions checks out full history, and Vercel builds fetch it before Turbo starts.
+Modification dates reflect committed changes to document bodies and retained metadata. Course dates also include navigation and lesson additions or removals. Dirty tracked files retain their committed timestamps. Untracked writing and course pages temporarily use their authored publication date; untracked lessons have no modification date. Full Git history is required. GitHub Actions checks out full history, and the root commands refuse to run in a shallow clone.
 
 Run `bun run content:check` while drafting. Run `bun run content:validate` before submitting changes that affect content structure or links.
+
+## Images
+
+Content images live beside the Markdown that references them, but the site serves them from the R2 bucket `stevekinney-net-assets`. After adding or changing an image, run:
+
+```bash
+bun images:sync
+```
+
+It resizes rasters, uploads the original and its AVIF variants with `wrangler`, and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change, and `--prune` deletes objects the manifest no longer references. The pre-commit hook runs the sync when you stage an image.
+
+The manifest stores no URLs. The image host is one constant, `IMAGE_HOST` in `packages/utilities/image-manifest.ts`, and every published URL is derived from it. `bun run images:check` verifies the manifest without touching the network.
+
+## Deploying
+
+The site is fully static: `@sveltejs/adapter-static` prerenders every route into `applications/website/build`, and Cloudflare serves that directory as Workers static assets. There is no server code in production. `applications/website/wrangler.jsonc` is the whole host configuration.
+
+- `bun run preview` serves the build with `wrangler dev`, applying the same asset rules as production.
+- `bun run deploy` builds and runs `wrangler deploy` for the Worker `stevekinney-net`.
+- Pushes to `main` deploy from the `deploy` job in `.github/workflows/ci.yml`. It uploads the artifact the build job produced, runs only after the integration tests pass, and never runs for a pull request. It needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and skips with a notice when either is missing.
+
+Two files in the build tell Cloudflare how to serve it. `_headers` is generated at the end of every build from `packages/utilities/response-headers.ts`; change the policy there, never the file. `_redirects` is hand-written in `applications/website/static/_redirects`.
+
+Open Graph images are rendered at build time, one JPEG per page, into `applications/website/.generated/open-graph/`. Each file is named by a hash of the page's title and description and of everything that affects rendering, so an image is rendered only when its file is missing. CI keeps that directory between runs with `actions/cache`.
+
+Cloudflare Web Analytics is on only when `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` is set at build time. Copy `.env.example` to `.env.local` in the repository root to set it locally; CI reads a repository variable of the same name.
 
 ## Running individual tests
 
 - **Website unit tests (Vitest):** `bunx vitest run src/path/to/file.test.ts` from `applications/website/`
 - **Scripts unit tests (bun:test):** `cd packages/scripts && bun test content-repository.test.ts`
-- **Integration tests (Playwright):** start a preview server first, then `PLAYWRIGHT_WEB_SERVER=0 bunx playwright test tests/file.spec.ts`
+- **Integration tests (Playwright):** start a preview server first, then `PLAYWRIGHT_WEB_SERVER=0 bunx playwright test tests/file.spec.ts` from `applications/website/`
 
 ## Bundle stats
 

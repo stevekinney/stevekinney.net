@@ -1,4 +1,6 @@
 .generated/**
+.wrangler/**
+build/**
 .svelte-kit/**
 playwright-report/**
 test-results/**

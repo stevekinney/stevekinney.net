@@ -18,8 +18,8 @@ vite.config.ts.timestamp-*
 !**/.obsidian/hotkeys.json
 !**/.obsidian/templates.json
 !**/.obsidian/types.json
-.vercel
 .wrangler
+.dev.vars*
 meta-*
 *storybook.log
 **/.svelte-kit
