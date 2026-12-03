@@ -149,6 +149,7 @@ const ISSUES_QUERY = /* GraphQL */ `
           endCursor
         }
         nodes {
+          id
           identifier
           title
           description
@@ -166,6 +167,10 @@ const ISSUES_QUERY = /* GraphQL */ `
             }
           }
           inverseRelations(first: 25) {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
             nodes {
               type
               issue {
@@ -182,7 +187,34 @@ const ISSUES_QUERY = /* GraphQL */ `
   }
 `;
 
+const INCOMING_RELATIONS_QUERY = /* GraphQL */ `
+  query IssueRelations($issueId: String!, $after: String) {
+    issue(id: $issueId) {
+      inverseRelations(first: 25, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          type
+          issue {
+            identifier
+            state {
+              type
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+type PageInfo = { hasNextPage: boolean; endCursor: string | null };
+type Connection<T> = { pageInfo: PageInfo; nodes: T[] };
+type Relation = { type: string; issue: { identifier: string; state: { type: string } } };
+
 type Issue = {
+  id: string;
   identifier: string;
   title: string;
   description: string | null;
@@ -192,16 +224,22 @@ type Issue = {
   branchName: string;
   state: { name: string; type: string };
   labels: { nodes: { name: string }[] };
-  inverseRelations: {
-    nodes: { type: string; issue: { identifier: string; state: { type: string } } }[];
-  };
+  inverseRelations: Connection<Relation>;
 };
 
 type IssuesPage = {
   project: {
-    issues: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Issue[] };
+    issues: Connection<Issue>;
   };
 };
+
+type IncomingRelationsPage = { issue: { inverseRelations: Connection<Relation> } };
+
+function nextCursor(pageInfo: PageInfo): string | null {
+  if (!pageInfo.hasNextPage) return null;
+  if (!pageInfo.endCursor) throw new Error('Linear returned another page without an end cursor.');
+  return pageInfo.endCursor;
+}
 
 async function fetchIssues(): Promise<Issue[]> {
   const issues: Issue[] = [];
@@ -211,12 +249,26 @@ async function fetchIssues(): Promise<Issue[]> {
       project: PROJECT,
       after,
     });
-    issues.push(...project.issues.nodes);
-    after = project.issues.pageInfo.hasNextPage ? project.issues.pageInfo.endCursor : null;
+    for (const issue of project.issues.nodes) {
+      let relationAfter = nextCursor(issue.inverseRelations.pageInfo);
+      while (relationAfter) {
+        const { issue: relatedIssue }: IncomingRelationsPage = await linear<IncomingRelationsPage>(
+          INCOMING_RELATIONS_QUERY,
+          { issueId: issue.id, after: relationAfter },
+        );
+        const nextPage = relatedIssue.inverseRelations;
+        issue.inverseRelations.nodes.push(...nextPage.nodes);
+        relationAfter = nextCursor(nextPage.pageInfo);
+      }
+      issues.push(issue);
+    }
+    after = nextCursor(project.issues.pageInfo);
   } while (after);
   return issues;
 }
 ```
+
+The project issue list and each issue's incoming relations are separate connections, so both have their own cursor. The first query gets a bounded page of each; if an issue has more than 25 incoming relations, the second query fetches the remaining pages before we make a readiness decision. Linear's [pagination guide](https://linear.app/developers/pagination) describes the `first`/`after` pattern: keep passing `pageInfo.endCursor` until `hasNextPage` is false.
 
 `inverseRelations` first, because the direction is the kind of thing that's easy to get backwards. If issue A blocks issue B, Linear stores one relation of type `blocks` with A as the source. It shows up in A's `relations` and in B's `inverseRelations`. So "what's blocking me?" is my `inverseRelations` where the type is `blocks`. There's no handy `isBlocked` field on an issue; you derive it.
 
