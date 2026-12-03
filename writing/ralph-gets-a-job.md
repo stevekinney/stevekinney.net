@@ -807,7 +807,7 @@ That `switch` is there because of a detail in how `gh pr merge --auto` behaves t
 - **Conversation resolution**: review comments can't be ignored.
 - **No bypass for admins**: by default, branch protection doesn't apply to administrators, and the loop is running as you.
 
-If you've read [the post about getting a second opinion from Codex](/writing/codex-as-a-second-opinion), you can guess where I'd go with the reviewer: a different model family from the one that wrote the code. Claude builds, Codex reviews, or the other way around. Just know that most of the review bots don't produce a verdict a script can read off a status check. They leave comments. So "wait for the reviewer" in practice means "wait until there are no unresolved threads."
+If you've read [the post about getting a second opinion from Codex](/writing/codex-as-a-second-opinion), you can guess where I'd go with the reviewer: a different model family from the one that wrote the code. Claude builds, Codex reviews, or the other way around. Just know that most of the review bots don't produce a verdict a script can read off a status check. They leave comments. So "wait for the reviewer" in practice means "wait until there are no unresolved threads—and don't mistake a stale change request for new feedback."
 
 ### When the pull request needs work
 
@@ -815,11 +815,28 @@ That's what the sweep at the top of every pass is for. Before picking anything n
 
 ```typescript
 const REVIEW_THREADS = /* GraphQL */ `
-  query ($owner: String!, $name: String!, $branch: String!) {
+  query ($owner: String!, $name: String!, $branch: String!, $after: String) {
     repository(owner: $owner, name: $name) {
       pullRequests(headRefName: $branch, states: OPEN, first: 1) {
         nodes {
-          reviewThreads(first: 100) {
+          headRefOid
+          latestReviews(first: 100) {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+            nodes {
+              state
+              commit {
+                oid
+              }
+            }
+          }
+          reviewThreads(first: 100, after: $after) {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
             nodes {
               isResolved
               comments(last: 1) {
@@ -835,29 +852,64 @@ const REVIEW_THREADS = /* GraphQL */ `
   }
 `;
 
+type PullRequestReview = { state: string; commit: { oid: string } | null };
 type ReviewThread = { isResolved: boolean; comments: { nodes: { body: string }[] } };
+type PullRequestReviewPage = {
+  headRefOid: string;
+  latestReviews: Connection<PullRequestReview>;
+  reviewThreads: Connection<ReviewThread>;
+};
+type ReviewQuery = { data: { repository: { pullRequests: { nodes: PullRequestReviewPage[] } } } };
+
+async function fetchReviewPage(
+  branch: string,
+  after: string | null,
+): Promise<PullRequestReviewPage | undefined> {
+  const fields = ['-F', 'owner={owner}', '-F', 'name={repo}', '-f', `branch=${branch}`];
+  if (after) fields.push('-F', `after=${after}`);
+  const response: ReviewQuery = await $`gh api graphql ${fields} -f query=${REVIEW_THREADS}`.json();
+  return response.data.repository.pullRequests.nodes[0];
+}
 
 async function needsAttention(branch: string): Promise<boolean> {
   // --json exits 0 when checks fail. "No checks reported" (CI hasn't started) still exits 1.
   const checksRun = await $`gh pr checks ${branch} --json bucket`.quiet().nothrow();
   const checks: { bucket: string }[] = checksRun.exitCode === 0 ? checksRun.json() : [];
-  const { reviewDecision }: { reviewDecision: string } =
-    await $`gh pr view ${branch} --json reviewDecision`.json();
+  const firstPage = await fetchReviewPage(branch, null);
+  if (!firstPage) return checks.some(({ bucket }) => bucket === 'fail');
 
-  const fields = ['-F', 'owner={owner}', '-F', 'name={repo}', '-f', `branch=${branch}`];
-  const response = await $`gh api graphql ${fields} -f query=${REVIEW_THREADS}`.json();
-  const threads: ReviewThread[] = response.data.repository.pullRequests.nodes.flatMap(
-    (pullRequest: { reviewThreads: { nodes: ReviewThread[] } }) => pullRequest.reviewThreads.nodes,
-  );
+  const threads: ReviewThread[] = [];
+  let page = firstPage;
+  let after: string | null = null;
+  do {
+    if (page.headRefOid !== firstPage.headRefOid) return true;
+    threads.push(...page.reviewThreads.nodes);
+    after = nextCursor(page.reviewThreads.pageInfo);
+    if (after) {
+      const nextPage = await fetchReviewPage(branch, after);
+      if (!nextPage) return true;
+      page = nextPage;
+    }
+  } while (after);
+
   const unanswered = threads.filter(
     (thread) =>
       !thread.isResolved && !(thread.comments.nodes[0]?.body ?? '').startsWith('fix-pass:'),
   );
+  const changeRequestOnCurrentHead = page.latestReviews.nodes.some(
+    (review) => review.state === 'CHANGES_REQUESTED' && review.commit?.oid === page.headRefOid,
+  );
+  const reviewListIsTruncated = page.latestReviews.pageInfo.hasNextPage;
+
+  if (reviewListIsTruncated) {
+    console.error(`Review history for ${branch} exceeds one page; leaving it for a human.`);
+  }
 
   return (
     checks.some(({ bucket }) => bucket === 'fail') ||
     unanswered.length > 0 ||
-    reviewDecision === 'CHANGES_REQUESTED'
+    changeRequestOnCurrentHead ||
+    reviewListIsTruncated
   );
 }
 ```
@@ -865,6 +917,8 @@ async function needsAttention(branch: string): Promise<boolean> {
 If a pull request needs attention, that _is_ this pass's one thing. The script gathers the failing check output and the unresolved comments into a file, and calls the same `runAgent` against the same worktree, passing a fix-pass prompt in place of `PROMPT.md`: here's the feedback, fix it, don't do anything else. Then it calls `commitAndPush` with a message that starts with `fix-pass:`—no new pull request.
 
 What it doesn't do is resolve the threads. I just told you conversation resolution is one of the gates, and a loop that resolves its own review comments has quietly removed it. So the script replies on each thread it handed over with `fix-pass:` and the SHA of the fix, and leaves the resolving to whoever left the comment. That last-comment check in `needsAttention` is what keeps the next sweep from picking the same threads up again. If the reviewer isn't satisfied and says so, their reply becomes the last comment and the thread is live again.
+
+There's a second bit of state to watch: GitHub can leave the pull request's review decision at `CHANGES_REQUESTED` after the agent pushes a fix. Each latest review carries the commit it reviewed as `commit.oid` in [GitHub's GraphQL pull request review data](https://docs.github.com/en/graphql/reference/pulls). The sweep compares that value with `headRefOid` and only starts another fix pass when the change request is for the current head. After a fix pass, an old request waits for the reviewer to take another look. If either the review thread list or the latest-review list is incomplete, the script leaves the pull request for a human instead of treating a partial response as settled.
 
 One guard on all of that: `fixPass` notes `HEAD` before the agent runs. If `HEAD` hasn't moved afterward, nothing was fixed, so nothing gets a reply and the issue goes straight to `needs-human`.
 
