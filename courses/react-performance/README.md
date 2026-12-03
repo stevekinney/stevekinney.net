@@ -19,8 +19,7 @@ These are my notes for [my React Performance workshop](https://frontendmasters.c
 
 Alias the following in your production build:
 
-- `react-dom$` &rarr; `react-dom/profiling`
-- `scheduler/tracing` &rarr; `scheduler/tracing-profiling`
+- `react-dom/client` &rarr; `react-dom/profiling`
 
 **Rule #2**: At least pretend you're not using a very fast MacBook Pro on fiber internet.
 
@@ -103,7 +102,7 @@ In the Render Phase™, we process one Fiber at a time.
 
 1. Take the next Fiber.
 2. Run `beginWork(fiber, renderLanes)`. Basically, call the component function, derive the children.
-3. If there are children, descend. If not, bubble up via `completeWork` to finalize the node, update the DOM, and collect any effects.
+3. If there are children, descend. If not, bubble up via `completeWork` to finalize the node (creating any new DOM nodes off-screen) and bubble up its effect flags. Nothing on the page changes yet—that's the commit phase's job.
 4. But, along the way—ask "Should I yield?" If yes, pause for a moment and let the browser have the wheel back for a second.
 5. Pick up where you left off.
 
@@ -127,7 +126,7 @@ Once we've finished with our render, commit the changes to the DOM.
    - React applies all the changes it decided on during the render phase.
    - Creates, updates, or deletes DOM nodes.
    - Runs ref cleanup (ref = null) for removed nodes.
-   - Runs passive effect cleanups scheduled for this commit (from the previous render).
+   - Runs `useLayoutEffect` cleanups from the previous render.
 
 3. Layout phase (a.k.a. layout effects)
    - Now React calls useLayoutEffect callbacks (and class componentDidMount / componentDidUpdate).
@@ -135,11 +134,9 @@ Once we've finished with our render, commit the changes to the DOM.
    - Perfect for measuring DOM layout or adjusting scroll positions.
 
 4. Passive effect phase
-   - After the browser has painted, React schedules useEffect callbacks.
-   - These run asynchronously, so they don't block the paint.
+   - Typically after the browser has painted, React runs the `useEffect` cleanups from the previous render and then the new `useEffect` callbacks.
+   - These usually run asynchronously, so they don't block the paint.
    - Great for data fetching, subscriptions, logging, timers, etc.
-
-#### Tasting Notes
 
 #### Yielding Mechanics
 
@@ -233,8 +230,8 @@ const TransitionLane1 = 0b0000000000000000000000001000000; // Bit 7
 
 Here is a hand-wavy look at the priorities:
 
-- `SyncLane`: Immediate, blocking updates with (e.g. `flushSync`)
-- User actions (`InputContinuousLane`): Clicks, keypresses, dragging, scrolling.
+- `SyncLane`: Immediate, blocking updates—discrete user input like clicks and keypresses, plus `flushSync`.
+- `InputContinuousLane`: Continuous user input like dragging, scrolling, and mouse movement.
 - `DefaultLane`: The normal course of business.
 - `TransitionLanes`: Stuff explicitly put into a lower priority lane.
 - `RetryLanes`: Failed stuff that we're waiting to retry.
@@ -288,7 +285,7 @@ We have three main ways to memoize stuff in React:
 
 1. `React.memo()` is a higher-order components that precents a component from re-rendering if it's problems have not changed.
 2. `useMemo()` is a hook that memoizes the _result_ or an expensive calculation.
-3. `useCallback()` is a hook that memoizes a function definition, preventing child components that receiving it as a prop from re-rendering.
+3. `useCallback()` is a hook that memoizes a function definition, so that memoized child components receiving it as a prop can skip re-rendering.
 
 #### React.memo
 
@@ -334,15 +331,14 @@ With the React Compiler in place—we can get rid of a lot of the manual work, b
 
 ##### When you still need React.memo
 
-- **Impure components**: If your component has non-pure behavior (like reading from global state, using randomness, or depending on mutable objects outside props), the compiler can't safely assume purity. `React.memo` is your explicit guarantee to React that it's safe to skip re-rendering when props are shallow-equal.
 - **3rd-party interoperability**: For components from external libraries that weren't compiled with the React compiler, `React.memo` is still a tool to control their render frequency.
 - **Boundary control**: Sometimes you want to force a render boundary—let's say, you know a subtree should _only_ update when a specific prop changes, not when the parent re-renders for unrelated reasons. `React.memo` lets you pin that contract in place.
+- **Custom comparison logic**: Sometimes shallow equality isn't what you want. `React.memo` takes an optional second argument—an `arePropsEqual(oldProps, newProps)` function—and that's still the only place you get to supply your own comparison. If you write one, it has to compare every prop, functions included.
 
 ### When you still need useMemo
 
-- **Expensive computations**: The compiler doesn't magically cache arbitrary heavy calculations—it only optimizes what it can prove to be safe at the render level. If you're crunching a giant dataset, memoization around that computation is still your responsibility.
+- **Precise control over what gets memoized**: The compiler _does_ memoize expensive calculations inside components and hooks, so you rarely need `useMemo` for that anymore. It stays available as an escape hatch when you want to spell out exactly what's cached. Neither the compiler nor `useMemo` shares a cache between components, so if you're crunching the same giant dataset in several places, cache that work outside of React.
 - Referential stability for dependencies: When you need to pass a stable value into `useEffect`/`useCallback` dependencies, `useMemo` is still the way to lock it down. The compiler won't rewrite your dependency arrays.
-- **Custom equality logic**: Sometimes you don't want shallow equality--you want deep compare or specific heuristics. `useMemo` is still your hammer.
 
 #### When you still need useCallback
 
@@ -380,7 +376,7 @@ This could be _Not a Good Thing™_ if we're about to do something expensive.
 
 ### useDeferredValue
 
-`useDefferedValue()` is a hook that accepts a value and returns a new, _deferred_ version ofn that value. This deferred version will lag behind the original value during urgent updates.
+`useDeferredValue()` is a hook that accepts a value and returns a new, _deferred_ version ofn that value. This deferred version will lag behind the original value during urgent updates.
 
 When we use `useDeferredValue`, we're basically saying:
 
@@ -393,7 +389,7 @@ This involves a two-step process:
 1. When an urgent update occurs (e.g. the user types something), React immediately initiates a re-render. During this first render, the `deferredQuery` still holds its _previous_ value.
 2. After the urgent render completes React schedules a second, interruptible re-render in the background. In this second render, deferredQuery is updated to the latest value.
 
-### Comparing useTransition and useDeferredState
+### Comparing useTransition and useDeferredValue
 
 - `useTransition` wraps the _action_ or _cause_ of the update. You're explicitly wrapping the state-setting function (e.g. `setState`) inside of `startTransition`. This gives you direct control over the scheduling of a specific update.
 - `useDeferredValue` wraps the _result_ of an update. You hand it an existing value and it provides a deferred version of that value. This is useful when the state update itself is happening somewhere else (e.g. a parent component or a third-party library). It's useful for deferring the effect of a value that you _don't_ control.
@@ -408,7 +404,7 @@ Another difference is how we can determine if we have a pending transition.
 #### How to Choose
 
 - Prefer `useTransition()` when _you_ control the state update. `useTransition()` wraps the function that updates the state.
-- Prefer `useDeferredValue` when you _do not_ control the state update. `useDeferred()` wraps the value itself.
+- Prefer `useDeferredValue` when you _do not_ control the state update. `useDeferredValue()` wraps the value itself.
 
 ### useOptimistic
 
@@ -438,7 +434,7 @@ There is a whole bunch of interesting tidbits that we _probably_ won't get to to
 - [Optimizing Server-Side Rendering](optimizing-server-side-rendering.md)
 - [Streaming SSR Optimization](streaming-ssr-optimization.md)
 - [React Server Components (RSC)](react-server-components-rsc.md)
-- [Selective Hydration in React 19](selective-hydration-react-19.md)
+- [Selective Hydration](selective-hydration-react-19.md)
 
 ### Common Performance Patterns
 

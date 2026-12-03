@@ -29,11 +29,12 @@ function ProductCard({ product }: { product: Product }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
 
-  // This effect runs on every render
   useEffect(() => {
     if (showDetails && reviews.length === 0) {
       setIsLoadingReviews(true);
-      fetchReviews(product.id).then(setReviews);
+      fetchReviews(product.id)
+        .then(setReviews)
+        .finally(() => setIsLoadingReviews(false));
     }
   }, [showDetails, reviews.length, product.id]);
 
@@ -157,10 +158,19 @@ function ReviewsList({ productId }: { productId: string }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let ignore = false;
+    setIsLoading(true);
+
     fetchReviews(productId).then((reviews) => {
+      // Ignore a stale response if productId changed in the meantime
+      if (ignore) return;
       setReviews(reviews);
       setIsLoading(false);
     });
+
+    return () => {
+      ignore = true;
+    };
   }, [productId]);
 
   if (isLoading) return <div>Loading reviews...</div>;

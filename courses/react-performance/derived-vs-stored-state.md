@@ -2,10 +2,10 @@
 title: Derived vs Stored State
 description: >-
   Store less, derive more. Compute on demand to avoid desyncs, extra memory, and
-  unnecessary re-renders.
+  state you have to keep in sync by hand.
 ---
 
-State management in React often feels like a balancing act between "store everything" and "compute everything." But here's the thing—most developers lean too heavily toward storing state when they should be deriving it. When you store redundant state that can be computed from other values, you're signing up for synchronization bugs, extra memory usage, and unnecessary re-renders. Let's explore when to store state versus when to derive it, and how making the right choice can dramatically improve your app's performance and reliability.
+State management in React often feels like a balancing act between "store everything" and "compute everything." But here's the thing—most developers lean too heavily toward storing state when they should be deriving it. When you store redundant state that can be computed from other values, you're signing up for synchronization bugs, extra memory usage, and extra code to keep it all in sync. Let's explore when to store state versus when to derive it, and how making the right choice can dramatically improve your app's performance and reliability.
 
 The golden rule? **Store the minimal amount of state needed, then derive everything else.** Think of it like a well-designed database schema—you normalize your data to eliminate redundancy, then use queries (or in React's case, computations) to get the views you need.
 
@@ -34,7 +34,7 @@ function ShoppingCart() {
 This approach has several problems:
 
 1. **Synchronization bugs**: If you forget to update `total` or `itemCount` in any method, your UI becomes inconsistent
-2. **Extra re-renders**: Each `setState` call triggers a re-render, so adding one item causes three re-renders
+2. **Extra work**: Every method that touches `items` has to recompute and set the other two as well—and if you paper over that by syncing them in a `useEffect`, every change costs an extra render
 3. **Memory overhead**: You're storing data that could be computed on demand
 4. **Brittle code**: Every time you add a new computed value, you need to remember to update it everywhere
 
@@ -68,7 +68,7 @@ function ShoppingCart() {
 }
 ```
 
-Now you have a single source of truth (`items`), and everything else is computed from it. No synchronization bugs, fewer re-renders, and much simpler code to maintain.
+Now you have a single source of truth (`items`), and everything else is computed from it. No synchronization bugs, no temptation to sync state in an effect, and much simpler code to maintain.
 
 ## When to Store vs. When to Derive
 
@@ -79,7 +79,6 @@ Here's a practical framework for making the decision:
 - **It's user input**: Form fields, toggles, selections
 - **It's fetched from external sources**: API responses, local storage data
 - **It represents a distinct piece of application state**: Current user, active tab, modal open/closed
-- **Computing it is expensive**: Complex calculations that would hurt performance if run on every render
 
 ### Derive state when:
 
@@ -87,6 +86,7 @@ Here's a practical framework for making the decision:
 - **It's a transformation of existing data**: Formatted dates, uppercase text, validation results
 - **It's a boolean condition**: "Is the form valid?", "Are all items selected?"
 - **The computation is cheap**: Simple math, array operations, string manipulation
+- **The computation is expensive, too**: It stays derived—wrap it in `useMemo` instead of copying it into state
 
 ## Real-World Example: User Management
 
@@ -174,7 +174,7 @@ function UserManagement() {
   // Expensive filtering operation - memoize it
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
-      // Imagine this involves complex logic or API calls
+      // Imagine this involves complex, CPU-heavy matching logic
       const matchesSearch = performExpensiveSearchMatch(user, searchQuery);
       const matchesRole = selectedRole === 'all' || user.role === selectedRole;
       return matchesSearch && matchesRole;
@@ -301,6 +301,7 @@ function Dashboard({ user }: { user: User }) {
 For complex derived state logic, consider extracting it into custom hooks:
 
 ```tsx
+// `filterFn` is a dependency, so callers need to pass a stable function (see `useCallback` below)
 function useFilteredAndSortedData<T>(data: T[], filterFn: (item: T) => boolean, sortKey: keyof T) {
   return useMemo(() => {
     const filtered = data.filter(filterFn);
@@ -317,11 +318,13 @@ function ProductCatalog() {
   const [category, setCategory] = useState('all');
   const [sortBy, setSortBy] = useState<keyof Product>('name');
 
-  const filteredProducts = useFilteredAndSortedData(
-    products,
-    (product) => category === 'all' || product.category === category,
-    sortBy,
+  // Stable until `category` changes, so the hook's `useMemo` can actually reuse its result
+  const matchesCategory = useCallback(
+    (product: Product) => category === 'all' || product.category === category,
+    [category],
   );
+
+  const filteredProducts = useFilteredAndSortedData(products, matchesCategory, sortBy);
 
   return (
     <div>
@@ -340,7 +343,7 @@ function ProductCatalog() {
 **Pros:**
 
 - Single source of truth eliminates sync bugs
-- Fewer state updates mean fewer re-renders
+- No effects syncing one piece of state to another, so no extra renders
 - Less memory usage
 - Simpler, more maintainable code
 
@@ -354,7 +357,6 @@ function ProductCatalog() {
 
 **Pros:**
 
-- Control over when expensive computations run
 - Can optimize with techniques like debouncing
 - Immediate access to computed values
 
@@ -363,11 +365,11 @@ function ProductCatalog() {
 - Risk of synchronization bugs
 - More complex code to maintain
 - Higher memory usage
-- More re-renders from multiple state updates
+- Extra renders if you keep the copies in sync with effects
 
 ## Guidelines for Real-World Applications
 
-1. **Start with derived state by default**. Only move to stored state when you have a performance problem.
+1. **Start with derived state by default**. If a derived value turns out to be expensive, keep it derived and wrap it in `useMemo`—don't copy it into state.
 
 2. **Profile before optimizing**. Most computations are fast enough to run on every render.
 

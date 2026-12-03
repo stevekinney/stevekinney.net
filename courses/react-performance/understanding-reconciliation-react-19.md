@@ -470,19 +470,26 @@ Here are some patterns I've found effective in production React applications:
 
 ```tsx
 // ✅ Only render visible items
-import { FixedSizeList as List } from 'react-window';
+import { List, type RowComponentProps } from 'react-window';
 
-function VirtualizedList({ items }: { items: Item[] }) {
-  const Row = ({ index, style }: { index: number; style: React.CSSProperties }) => (
-    <div style={style}>
+// Defined at module scope so the row component type is stable across renders
+function Row({ index, style, ariaAttributes, items }: RowComponentProps<{ items: Item[] }>) {
+  return (
+    <div style={style} {...ariaAttributes}>
       <ItemComponent item={items[index]} />
     </div>
   );
+}
 
+function VirtualizedList({ items }: { items: Item[] }) {
   return (
-    <List height={600} itemCount={items.length} itemSize={50}>
-      {Row}
-    </List>
+    <List
+      style={{ height: 600 }}
+      rowComponent={Row}
+      rowCount={items.length}
+      rowHeight={50}
+      rowProps={{ items }}
+    />
   );
 }
 ```

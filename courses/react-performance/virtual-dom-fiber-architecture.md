@@ -44,10 +44,10 @@ function createElement(
   };
 }
 
-// What JSX compiles to
+// What JSX conceptually compiles to
 const jsxElement = <div className="card">Hello</div>;
 
-// Becomes:
+// Is roughly equivalent to (the modern JSX transform calls a `jsx()` helper instead):
 const virtualElement = createElement('div', { className: 'card' }, 'Hello');
 
 // Component Virtual DOM
@@ -184,7 +184,6 @@ interface FiberNode {
   // Time and priority
   lanes: Lanes; // Priority of this update
   childLanes: Lanes; // Priority of children
-  expirationTime: number; // When this work expires
 }
 
 // Work tags identify fiber type
@@ -212,7 +211,6 @@ enum Flags {
   PerformedWork = 0b0000000000000000001,
   Placement = 0b0000000000000000010,
   Update = 0b0000000000000000100,
-  Deletion = 0b0000000000000001000,
   ChildDeletion = 0b0000000000000010000,
   ContentReset = 0b0000000000000100000,
   Callback = 0b0000000000001000000,
@@ -229,15 +227,21 @@ enum Flags {
 
 ```tsx
 // Simplified Fiber work loop
+// React schedules this with its own `scheduler` package, not `requestIdleCallback`
+import {
+  unstable_scheduleCallback as scheduleCallback,
+  unstable_NormalPriority as NormalPriority,
+  unstable_shouldYield as shouldYield,
+} from 'scheduler';
+
 class FiberScheduler {
   private workInProgressRoot: FiberNode | null = null;
   private workInProgress: FiberNode | null = null;
-  private remainingExpirationTime: number = NoWork;
   private nextUnitOfWork: FiberNode | null = null;
 
   // Main work loop - can be interrupted
-  workLoop(deadline: IdleDeadline): void {
-    while (this.nextUnitOfWork !== null && (deadline.timeRemaining() > 0 || deadline.didTimeout)) {
+  workLoop(): void {
+    while (this.nextUnitOfWork !== null && !shouldYield()) {
       this.nextUnitOfWork = this.performUnitOfWork(this.nextUnitOfWork);
     }
 
@@ -246,7 +250,7 @@ class FiberScheduler {
       this.completeRoot();
     } else {
       // More work to do, schedule continuation
-      requestIdleCallback((deadline) => this.workLoop(deadline));
+      scheduleCallback(NormalPriority, () => this.workLoop());
     }
   }
 
@@ -322,13 +326,13 @@ class FiberScheduler {
       this.markPlacement(fiber);
     }
 
-    if (fiber.flags & Flags.Deletion) {
+    if (fiber.flags & Flags.ChildDeletion) {
       this.markDeletion(fiber);
     }
 
-    // Bubble up effects to parent
+    // Bubble up effects into the parent's subtreeFlags (never its own flags)
     if (fiber.return !== null) {
-      fiber.return.flags |= fiber.flags;
+      fiber.return.subtreeFlags |= fiber.flags;
       fiber.return.subtreeFlags |= fiber.subtreeFlags;
     }
   }
@@ -576,7 +580,8 @@ function SuspenseWithFiber() {
 }
 
 function AsyncComponent() {
-  const data = use(fetchData()); // Throws promise if not ready
+  // `fetchData` must return a cached promise—`use` can't work with one created fresh every render
+  const data = use(fetchData()); // Suspends if the promise hasn't resolved yet
 
   // Fiber will:
   // 1. Catch the promise
@@ -596,8 +601,7 @@ function AutoBatchingExample() {
   const [count, setCount] = useState(0);
   const [flag, setFlag] = useState(false);
 
-  // Before React 18: 2 renders
-  // React 18+: 1 render (automatic batching)
+  // 1 render: React has always batched updates inside its own event handlers
   const handleClick = () => {
     setCount((c) => c + 1);
     setFlag((f) => !f);
@@ -605,10 +609,12 @@ function AutoBatchingExample() {
   };
 
   // Even in async code!
+  // Before React 18: 2 renders (updates after an `await` weren't batched)
+  // React 18+: 1 render (automatic batching)
   const handleAsyncClick = async () => {
     const data = await fetchData();
 
-    // Still batched in React 18+
+    // Batched in React 18+
     setCount(data.count);
     setFlag(data.flag);
   };
@@ -639,27 +645,17 @@ function AutoBatchingExample() {
 ```tsx
 // Component structured for Fiber optimization
 function FiberOptimizedComponent({ data }: { data: Item[] }) {
-  // 1. Stable keys for efficient reconciliation
-  const items = useMemo(
-    () =>
-      data.map((item) => ({
-        ...item,
-        key: item.id, // Stable key
-      })),
-    [data],
-  );
-
-  // 2. Priority-aware updates
+  // 1. Priority-aware updates
   const [search, setSearch] = useState('');
-  const [deferredSearch] = useDeferredValue(search);
+  const deferredSearch = useDeferredValue(search);
 
-  // 3. Interrupt-friendly expensive computation
+  // 2. Interrupt-friendly expensive computation
   const filtered = useMemo(
-    () => items.filter((item) => item.name.toLowerCase().includes(deferredSearch.toLowerCase())),
-    [items, deferredSearch],
+    () => data.filter((item) => item.name.toLowerCase().includes(deferredSearch.toLowerCase())),
+    [data, deferredSearch],
   );
 
-  // 4. Leverage suspense for data fetching
+  // 3. Leverage suspense for data fetching
   return (
     <div>
       <input
@@ -699,14 +695,16 @@ const ExpensiveChild = memo(() => {
 
 ```tsx
 // Accessing Fiber internals (development only)
+// These are unsupported internals. They can change in any release—never ship code that reads them.
 function FiberDebugger({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'development') {
-      // Access fiber node
-      const fiberNode =
-        (ref.current as any)?._reactInternalFiber || (ref.current as any)?._reactInternalInstance;
+      // React DOM stores the fiber on the DOM node under a randomized `__reactFiber$...` key
+      const node = ref.current as any;
+      const fiberKey = node && Object.keys(node).find((key) => key.startsWith('__reactFiber$'));
+      const fiberNode = fiberKey ? node[fiberKey] : null;
 
       if (fiberNode) {
         console.group('Fiber Node Structure');
@@ -736,25 +734,6 @@ function traverseFiberTree(fiber: any, depth = 0) {
   while (child) {
     traverseFiberTree(child, depth + 1);
     child = child.sibling;
-  }
-}
-
-// Performance marks for Fiber phases
-function measureFiberPhases() {
-  if (typeof window !== 'undefined' && window.performance) {
-    // React adds marks during rendering
-    const marks = performance.getEntriesByType('mark');
-    const reactMarks = marks.filter(
-      (mark) => mark.name.startsWith('⚛') || mark.name.includes('React'),
-    );
-
-    console.table(
-      reactMarks.map((mark) => ({
-        name: mark.name,
-        startTime: mark.startTime,
-        duration: mark.duration,
-      })),
-    );
   }
 }
 ```
