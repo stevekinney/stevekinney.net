@@ -15,6 +15,11 @@ paths:
 
 ## Key invariants
 
+- **Media files are git-ignored** under `/courses/`, `/writing/` and `/projects/` (the extensions in `ALL_ASSET_EXTENSIONS`; keep `.gitignore`, that set, and the exclusions in `turbo.json` in step). The bucket is their only home besides the author's disk. Every check, the build and the tests must pass with no image file present; a file that is present is compared with the manifest.
+- **Turbo hashes git-ignored files that match `inputs`.** The content tasks exclude media extensions from their `writing/**`, `courses/**` and `projects/**` globs so a checkout with images and one without share cache keys. The manifest is the input that stands for the images.
+- **The pre-commit hook cannot see staged images**, because ignored files are never staged. It runs `check-image-manifest.ts` on every commit: exit 0 is in step, exit 2 means a file on disk is missing from the manifest or has a changed hash (the hook runs the sync and stages the manifest), exit 1 is a reference to an image neither on disk nor in the manifest, which the sync cannot fix.
+- **Moving Markdown changes manifest keys.** Without the image bytes on disk the sync cannot record the new path; run `bun images:pull` first.
+
 - **`image-manifest.json` is checked into git** and listed as an input of every Turbo task that reads it. Changes to the manifest invalidate those caches.
 - **The manifest stores no URLs.** An entry is a hash, dimensions, the AVIF widths, an LQIP, and a video MIME type where one applies. `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the image origin is written down; build every URL with the helpers beside it (`publishedImageUrl`, `resizedImageUrl`, `sourceImageUrl`, `avifSourceSet`). Never write the host anywhere else.
 - **The rehype plugin (`rehype-enhance-images`)** runs inside mdsvex during both dev and production builds. It does manifest lookups only — no sharp, no async work. Images not in the manifest are left unchanged (dev fallback via `serveContentAssets()` middleware).
@@ -32,7 +37,7 @@ paths:
 
 ## Sync script (`bun images:sync`)
 
-- Uploads and deletes shell out to `wrangler` (`packages/scripts/image-storage.ts`), which uses the developer's `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when set (loaded from `.env` / `.env.local` via `--env-file-if-exists`). Access is checked only when there is something to write, so an unchanged repository and `--dry-run` need no login; without access the script stops with instructions.
+- Uploads shell out to `wrangler` (`packages/scripts/image-storage.ts`), which uses the developer's `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when set (loaded from `.env` / `.env.local` via `--env-file-if-exists`). Access is checked only when there is something to write, so an unchanged repository and `--dry-run` need no login; without access the script stops with instructions.
 - Supports `--dry-run`, and `--backfill-sources` to check and upload the source of every entry, including unchanged ones.
 - Raster images (PNG/JPG) get AVIF widths of 480/960/1600 recorded (those no wider than the source), dimensions capped at 1600px, and a 24px WebP LQIP. Nothing is resized before upload, except that a source wider than 5120px is scaled down to 5120px on disk first, so the stored source still matches the local file.
 - SVG/GIF/WebP/AVIF, videos, audio and PDFs are served as stored.

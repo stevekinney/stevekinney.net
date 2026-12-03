@@ -72,33 +72,35 @@ for (const [key, source] of allImages) {
   }
 }
 
-const hasErrors = notOnDisk.length > 0 || notInManifest.length > 0 || staleHash.length > 0;
+/** Exit code for gaps `bun images:sync` closes: an image on disk the manifest lacks or has stale. */
+const NEEDS_SYNC_EXIT_CODE = 2;
 
-if (hasErrors) {
-  if (notOnDisk.length > 0) {
-    console.error(`\n${notOnDisk.length} image(s) neither on disk nor in the manifest:`);
-    for (const entry of notOnDisk) {
-      console.error(`  - ${entry}`);
-    }
-  }
-
-  if (notInManifest.length > 0) {
-    console.error(`\n${notInManifest.length} image(s) not in manifest:`);
-    for (const key of notInManifest) {
-      console.error(`  - ${key}`);
-    }
-  }
-
-  if (staleHash.length > 0) {
-    console.error(`\n${staleHash.length} image(s) with stale hashes:`);
-    for (const entry of staleHash) {
-      console.error(`  - ${entry}`);
-    }
-  }
-
-  console.error('\nRun `bun run images:sync` and commit the updated manifest.');
-  process.exit(1);
+if (notOnDisk.length > 0) {
+  console.error(`\n${notOnDisk.length} image(s) neither on disk nor in the manifest:`);
+  for (const entry of notOnDisk) console.error(`  - ${entry}`);
+  console.error(
+    '\nFix the reference or add the file. If you moved or renamed a Markdown file or an image ' +
+      'whose bytes are not on disk, run `bun images:pull` first so the sync can record the new path.',
+  );
 }
+
+if (notInManifest.length > 0) {
+  console.error(`\n${notInManifest.length} image(s) not in manifest:`);
+  for (const key of notInManifest) console.error(`  - ${key}`);
+}
+
+if (staleHash.length > 0) {
+  console.error(`\n${staleHash.length} image(s) with stale hashes:`);
+  for (const entry of staleHash) console.error(`  - ${entry}`);
+}
+
+if (notInManifest.length > 0 || staleHash.length > 0) {
+  console.error('\nRun `bun images:sync` and commit the updated manifest.');
+}
+
+// A broken reference needs a person; the sync cannot fix it, so it takes precedence.
+if (notOnDisk.length > 0) process.exit(1);
+if (notInManifest.length > 0 || staleHash.length > 0) process.exit(NEEDS_SYNC_EXIT_CODE);
 
 console.log(
   `Image manifest check passed: ${allImages.size} images verified against local files, ${knownFromManifestOnly} known from the manifest only.`,

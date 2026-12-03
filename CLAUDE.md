@@ -83,7 +83,11 @@ runtime routes. Anything that needs a server is produced at build time or does n
 
 ## Images
 
-Content images are not served from the repository. `bun images:sync` uploads each image's
+Content images, videos, audio and PDFs are not in git: `.gitignore` excludes them under
+`courses/`, `writing/` and `projects/`, and a fresh clone builds from `image-manifest.json`
+alone. `bun images:pull` downloads the files to their manifest paths (no credential needed);
+run it in a new checkout or worktree before editing images or moving Markdown. The pre-commit
+hook runs the sync when a referenced file on disk is new or changed. `bun images:sync` uploads each image's
 source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
 `image-manifest.json`. The image host Worker in `applications/image-host` serves the bucket
 and renders smaller sizes on request (`?w=960&format=avif`), storing each one the first time.

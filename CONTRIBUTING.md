@@ -58,15 +58,25 @@ Run `bun run content:check` while drafting. Run `bun run content:validate` befor
 
 ## Images
 
-Content images live beside the Markdown that references them, but the site serves them from the R2 bucket `stevekinney-net-assets`. After adding or changing an image, run:
+Content images, videos, audio and PDFs are not in git. Their files live beside the Markdown that references them (`assets/` next to the note, so Obsidian previews them), but `.gitignore` excludes them under `courses/`, `writing/` and `projects/`. The R2 bucket `stevekinney-net-assets` is their home, and `image-manifest.json` records each one. A fresh clone has no image files and builds without them. To get them:
+
+```bash
+bun images:pull
+```
+
+It downloads every file to the path the manifest lists, needs no credential, and never overwrites a file. Pass paths to pull part of the tree (`bun images:pull courses/figma`). Run it after pulling a commit that removed the files from git, and before moving or renaming Markdown whose images you do not have.
+
+After adding or changing an image, run:
 
 ```bash
 bun images:sync
 ```
 
-It uploads each image's source file with `wrangler` (the image host Worker in `applications/image-host` renders every smaller size on request) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change, and `--prune` deletes objects the manifest no longer references. The pre-commit hook runs the sync when you stage an image.
+It uploads each image's source file with `wrangler` (the image host Worker in `applications/image-host` renders every smaller size on request) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change. Nothing deletes an object from the bucket.
 
-The manifest stores no URLs. The image host is one constant, `IMAGE_HOST` in `packages/utilities/image-manifest.ts`, and every published URL is derived from it. `bun run images:check` verifies the manifest without touching the network.
+The pre-commit hook does this for you. Image files are never staged, so on every commit it compares the images the Markdown references with the manifest; when a file on disk is new or changed it runs the sync and stages `image-manifest.json`. A reference to an image that is neither on disk nor in the manifest fails the commit. A file nothing references is never uploaded and exists only on your machine.
+
+The manifest stores no URLs. The image host is one constant, `IMAGE_HOST` in `packages/utilities/image-manifest.ts`, and every published URL is derived from it. `bun run images:check` verifies the manifest without touching the network, and `bun images:verify` downloads every source and checks its hash.
 
 ## Deploying
 
