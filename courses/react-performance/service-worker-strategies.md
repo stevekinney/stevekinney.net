@@ -48,52 +48,76 @@ interface ServiceWorkerCapabilities {
 function ServiceWorkerProvider({ children }: { children: ReactNode }) {
   const [swStatus, setSwStatus] = useState<'idle' | 'installing' | 'active' | 'error'>('idle');
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const updateRequestedRef = useRef(false);
 
   useEffect(() => {
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      registerServiceWorker();
-    }
+    if (!('serviceWorker' in navigator) || process.env.NODE_ENV !== 'production') return;
+
+    let cancelled = false;
+    let updateTimer: ReturnType<typeof setInterval> | undefined;
+
+    // Reload once the new worker has taken control—but only if the user asked for the update
+    const handleControllerChange = () => {
+      if (updateRequestedRef.current) {
+        window.location.reload();
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((registration) => {
+        if (cancelled) return;
+
+        registrationRef.current = registration;
+        setSwStatus(registration.active ? 'active' : 'installing');
+
+        // A new version may already be waiting from an earlier visit
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          setUpdateAvailable(true);
+        }
+
+        const track = (worker: ServiceWorker | null) => {
+          worker?.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              // Installed behind an existing worker: this is an update, and it's waiting
+              setUpdateAvailable(true);
+            } else if (worker.state === 'activated') {
+              setSwStatus('active');
+            }
+          });
+        };
+
+        // An update may already be installing, so its updatefound event has come and gone
+        track(registration.installing);
+        registration.addEventListener('updatefound', () => track(registration.installing));
+
+        // Check for updates periodically
+        updateTimer = setInterval(
+          () => {
+            registration.update();
+          },
+          60 * 60 * 1000,
+        ); // Every hour
+      })
+      .catch((error) => {
+        console.error('Service Worker registration failed:', error);
+        setSwStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+      clearInterval(updateTimer);
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+    };
   }, []);
 
-  const registerServiceWorker = async () => {
-    try {
-      const registration = await navigator.serviceWorker.register('/sw.js', {
-        scope: '/',
-      });
-
-      setSwStatus('installing');
-
-      registration.addEventListener('updatefound', () => {
-        const newWorker = registration.installing;
-
-        newWorker?.addEventListener('statechange', () => {
-          if (newWorker.state === 'activated') {
-            setSwStatus('active');
-
-            // Check if this is an update
-            if (navigator.serviceWorker.controller) {
-              setUpdateAvailable(true);
-            }
-          }
-        });
-      });
-
-      // Check for updates periodically
-      setInterval(
-        () => {
-          registration.update();
-        },
-        60 * 60 * 1000,
-      ); // Every hour
-    } catch (error) {
-      console.error('Service Worker registration failed:', error);
-      setSwStatus('error');
-    }
-  };
-
   const skipWaiting = () => {
-    navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' });
-    window.location.reload();
+    // Message the *waiting* worker—`navigator.serviceWorker.controller` is the old one
+    updateRequestedRef.current = true;
+    registrationRef.current?.waiting?.postMessage({ type: 'SKIP_WAITING' });
   };
 
   return (
@@ -137,8 +161,15 @@ self.addEventListener('install', (event) => {
     }),
   );
 
-  // Force waiting SW to become active
-  self.skipWaiting();
+  // No self.skipWaiting() here: a new version waits until a user accepts the update.
+  // Other open tabs switch to the new worker at that moment without reloading.
+});
+
+// The page sends this when the user accepts the update
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 // Activate event - clean up old caches
@@ -177,8 +208,8 @@ self.addEventListener('fetch', (event) => {
     // Cache first for images
     event.respondWith(cacheFirst(request, CACHE_NAMES.images));
   } else if (url.pathname.startsWith('/static/')) {
-    // Cache only for static assets
-    event.respondWith(cacheOnly(request, CACHE_NAMES.static));
+    // Cache first for static assets
+    event.respondWith(cacheFirst(request, CACHE_NAMES.static));
   } else {
     // Stale while revalidate for HTML
     event.respondWith(staleWhileRevalidate(request, CACHE_NAMES.dynamic));
@@ -239,14 +270,6 @@ async function staleWhileRevalidate(request, cacheName) {
 
   return cached || fetchPromise;
 }
-
-// Cache-only strategy
-async function cacheOnly(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-
-  return cached || fetch(request);
-}
 ```
 
 ## Advanced Caching with Workbox
@@ -257,13 +280,18 @@ Workbox simplifies Service Worker implementation:
 // sw.js with Workbox
 import { precacheAndRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
-import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { BackgroundSyncPlugin } from 'workbox-background-sync';
 
 // Precache manifest (injected by build tool)
 precacheAndRoute(self.__WB_MANIFEST);
+
+// The page sends this when the user accepts the update
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
 
 // Cache images with size/age limits
 registerRoute(
@@ -283,11 +311,8 @@ registerRoute(
   }),
 );
 
-// API routes with background sync
-const bgSyncPlugin = new BackgroundSyncPlugin('api-queue', {
-  maxRetentionTime: 24 * 60, // Retry for up to 24 hours
-});
-
+// API reads: network first, falling back to the cache
+// (routes match GET requests unless you say otherwise)
 registerRoute(
   ({ url }) => url.pathname.startsWith('/api/'),
   new NetworkFirst({
@@ -298,9 +323,21 @@ registerRoute(
         maxEntries: 50,
         maxAgeSeconds: 5 * 60, // 5 minutes
       }),
-      bgSyncPlugin,
     ],
   }),
+);
+
+// API writes: queue failed POSTs and replay them when connectivity returns
+const bgSyncPlugin = new BackgroundSyncPlugin('api-queue', {
+  maxRetentionTime: 24 * 60, // Retry for up to 24 hours (specified in minutes)
+});
+
+registerRoute(
+  ({ url }) => url.pathname.startsWith('/api/'),
+  new NetworkOnly({
+    plugins: [bgSyncPlugin],
+  }),
+  'POST',
 );
 
 // Handle offline page
@@ -400,14 +437,20 @@ function useBackgroundSync() {
 
   useEffect(() => {
     // Listen for sync complete messages
-    navigator.serviceWorker?.addEventListener('message', (event) => {
+    const handleMessage = (event: MessageEvent) => {
       if (event.data.type === 'SYNC_COMPLETE') {
         setSyncQueue((prev) => prev.filter((i) => i.id !== event.data.id));
       }
-    });
+    };
+
+    navigator.serviceWorker?.addEventListener('message', handleMessage);
 
     // Load existing queue
     getAllSyncItems().then(setSyncQueue);
+
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', handleMessage);
+    };
   }, []);
 
   return {
@@ -429,6 +472,7 @@ async function syncData() {
   const db = await openDB('sync-store', 1);
   const tx = db.transaction('sync-items', 'readonly');
   const items = await tx.objectStore('sync-items').getAll();
+  let failures = 0;
 
   for (const item of items) {
     try {
@@ -438,23 +482,32 @@ async function syncData() {
         body: JSON.stringify(item),
       });
 
-      if (response.ok) {
-        // Remove from store
-        const deleteTx = db.transaction('sync-items', 'readwrite');
-        await deleteTx.objectStore('sync-items').delete(item.id);
-
-        // Notify client
-        const clients = await self.clients.matchAll();
-        clients.forEach((client) => {
-          client.postMessage({
-            type: 'SYNC_COMPLETE',
-            id: item.id,
-          });
-        });
+      if (!response.ok) {
+        throw new Error(`Sync responded with ${response.status}`);
       }
+
+      // Remove from store
+      const deleteTx = db.transaction('sync-items', 'readwrite');
+      await deleteTx.objectStore('sync-items').delete(item.id);
+
+      // Notify client
+      const clients = await self.clients.matchAll();
+      clients.forEach((client) => {
+        client.postMessage({
+          type: 'SYNC_COMPLETE',
+          id: item.id,
+        });
+      });
     } catch (error) {
+      failures++;
       console.error('Sync failed:', error);
     }
+  }
+
+  // Reject so the browser knows this sync failed and can retry it later.
+  // If we swallowed the errors, the sync would look like a success.
+  if (failures > 0) {
+    throw new Error(`${failures} sync item(s) failed`);
   }
 }
 ```
@@ -586,66 +639,87 @@ function useOfflineData<T>(
     };
   }, []);
 
+  // Keep the latest fetcher and TTL without re-running the effect for them
+  const fetcherRef = useRef(fetcher);
+  const ttlRef = useRef(options?.ttl);
+  const [reloadCount, setReloadCount] = useState(0);
+
   useEffect(() => {
-    loadData();
-  }, [key, isOnline]);
+    fetcherRef.current = fetcher;
+    ttlRef.current = options?.ttl;
+  });
 
-  const loadData = async () => {
-    setIsLoading(true);
-    setError(null);
+  useEffect(() => {
+    // Set by the cleanup, so a slow response for an old key can't overwrite a newer one
+    let ignore = false;
 
-    // Try cache first
-    const cached = await getCachedData<T>(key);
+    const loadData = async () => {
+      setIsLoading(true);
+      setError(null);
 
-    if (cached && isDataFresh(cached, options?.ttl)) {
-      setData(cached.data);
-      setIsLoading(false);
+      // Try cache first
+      const cached = await getCachedData<T>(key);
+      if (ignore) return;
 
-      // Revalidate in background if online
-      if (isOnline) {
-        revalidateData();
-      }
-      return;
-    }
+      if (cached && isDataFresh(cached, ttlRef.current)) {
+        setData(cached.data);
+        setIsLoading(false);
 
-    // No fresh cache, fetch if online
-    if (isOnline) {
-      try {
-        const fresh = await fetcher();
-        setData(fresh);
-        await cacheData(key, fresh);
-      } catch (err) {
-        setError(err as Error);
+        // Revalidate in background if online
+        if (isOnline) {
+          try {
+            const fresh = await fetcherRef.current();
+            if (ignore) return;
 
-        // Fall back to stale cache if available
-        if (cached) {
-          setData(cached.data);
+            // Update if data changed
+            if (JSON.stringify(fresh) !== JSON.stringify(cached.data)) {
+              setData(fresh);
+              await cacheData(key, fresh);
+            }
+          } catch (err) {
+            console.error('Background revalidation failed:', err);
+          }
         }
+        return;
       }
-    } else if (cached) {
-      // Offline: use stale cache
-      setData(cached.data);
-    } else {
-      // Offline with no cache
-      setError(new Error('No cached data available offline'));
-    }
 
-    setIsLoading(false);
-  };
+      // No fresh cache, fetch if online
+      if (isOnline) {
+        try {
+          const fresh = await fetcherRef.current();
+          if (ignore) return;
 
-  const revalidateData = async () => {
-    try {
-      const fresh = await fetcher();
+          setData(fresh);
+          await cacheData(key, fresh);
+        } catch (err) {
+          if (ignore) return;
 
-      // Update if data changed
-      if (JSON.stringify(fresh) !== JSON.stringify(data)) {
-        setData(fresh);
-        await cacheData(key, fresh);
+          setError(err as Error);
+
+          // Fall back to stale cache if available
+          if (cached) {
+            setData(cached.data);
+          }
+        }
+      } else if (cached) {
+        // Offline: use stale cache
+        setData(cached.data);
+      } else {
+        // Offline with no cache
+        setError(new Error('No cached data available offline'));
       }
-    } catch (err) {
-      console.error('Background revalidation failed:', err);
-    }
-  };
+
+      if (!ignore) {
+        setIsLoading(false);
+      }
+    };
+
+    loadData();
+
+    return () => {
+      ignore = true;
+    };
+  }, [key, isOnline, reloadCount]);
 
   const mutate = async (updater: (prev: T) => T) => {
     const updated = updater(data!);
@@ -666,7 +740,7 @@ function useOfflineData<T>(
     error,
     isOnline,
     mutate,
-    revalidate: loadData,
+    revalidate: () => setReloadCount((count) => count + 1),
   };
 }
 
@@ -825,41 +899,63 @@ function ServiceWorkerUpdatePrompt() {
   const [showPrompt, setShowPrompt] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
 
+  const updateRequestedRef = useRef(false);
+
   useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+
+    let cancelled = false;
+
     const onServiceWorkerUpdate = (registration: ServiceWorkerRegistration) => {
       setShowPrompt(true);
       setWaitingWorker(registration.waiting);
     };
 
     // Check for waiting worker
-    navigator.serviceWorker?.ready.then((registration) => {
+    navigator.serviceWorker.ready.then((registration) => {
+      if (cancelled) return;
+
       if (registration.waiting) {
         onServiceWorkerUpdate(registration);
       }
 
       // Listen for new waiting workers
-      registration.addEventListener('updatefound', () => {
-        const newWorker = registration.installing;
-
-        newWorker?.addEventListener('statechange', () => {
-          if (newWorker.state === 'installed' && registration.waiting) {
+      const track = (worker: ServiceWorker | null) => {
+        worker?.addEventListener('statechange', () => {
+          // `controller` is only set if an older worker is already running this page
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
             onServiceWorkerUpdate(registration);
           }
         });
-      });
+      };
+
+      // An update may already be installing, so its updatefound event has come and gone
+      track(registration.installing);
+      registration.addEventListener('updatefound', () => track(registration.installing));
     });
+
+    // Listen for the controlling service worker to change. Register this up front:
+    // added after the click, it can miss the event and the page never reloads.
+    const handleControllerChange = () => {
+      if (updateRequestedRef.current) {
+        window.location.reload();
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+
+    return () => {
+      cancelled = true;
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+    };
   }, []);
 
   const handleUpdate = () => {
     if (!waitingWorker) return;
 
-    // Tell waiting worker to skip waiting
+    // Tell waiting worker to skip waiting (sw.js handles this message)
+    updateRequestedRef.current = true;
     waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-
-    // Listen for controlling service worker to change
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      window.location.reload();
-    });
   };
 
   if (!showPrompt) return null;

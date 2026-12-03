@@ -7,7 +7,7 @@ description: >-
 
 Your React app loads. Eventually. First the HTML, then the CSS, then the JavaScript, then the fonts, then the images, then more JavaScript, then the API calls... By the time your user sees anything useful, they've already mentally composed their resignation letter to your app. The browser is doing its best, but it's guessing at what's important. What if you could tell it exactly what to prioritize?
 
-Enter the world of resource hints and priority loading—your secret weapons for orchestrating the perfect loading symphony. These aren't just `<link>` tags you sprinkle around hoping for the best. They're precision instruments that, when used correctly, can cut your Time to Interactive in half.
+Enter the world of resource hints and priority loading—your secret weapons for orchestrating the perfect loading symphony. These aren't just `<link>` tags you sprinkle around hoping for the best. They're precision instruments that, when used correctly, can noticeably shorten the wait before your user sees something useful.
 
 Let's dive into how modern browsers load resources and how you can take control of that process to deliver lightning-fast React applications.
 
@@ -34,7 +34,7 @@ interface BrowserPrioritySystem {
 
 ## Priority Hints with fetchpriority
 
-The `fetchpriority` attribute lets you override the browser's default priorities:
+The `fetchpriority` attribute lets you override the browser's default priorities. In JSX—and on DOM elements in JavaScript—it's camelCased as `fetchPriority`:
 
 ```typescript
 // ❌ Browser guesses importance
@@ -55,17 +55,17 @@ const OptimizedHero: React.FC = () => {
       <img
         src="/hero.jpg"
         alt="Hero"
-        fetchpriority="high"  // Load this first!
+        fetchPriority="high"  // Load this first!
       />
       <img
         src="/thumbnail1.jpg"
         alt="Thumb 1"
-        fetchpriority="low"   // Load after critical content
+        fetchPriority="low"   // Load after critical content
       />
       <img
         src="/thumbnail2.jpg"
         alt="Thumb 2"
-        fetchpriority="low"
+        fetchPriority="low"
       />
     </div>
   );
@@ -74,88 +74,61 @@ const OptimizedHero: React.FC = () => {
 
 ### Dynamic Priority Management
 
-Adjust priorities based on user behavior:
+Decide the priority while rendering, based on the image's role on the page:
 
 ```typescript
-const useDynamicPriority = () => {
-  const [priority, setPriority] = useState<'high' | 'low' | 'auto'>('auto');
-
-  useEffect(() => {
-    // Detect slow connection
-    const connection = (navigator as any).connection;
-    if (connection?.effectiveType === '2g' || connection?.saveData) {
-      setPriority('low');
-      return;
-    }
-
-    // High priority for fast connections
-    if (connection?.effectiveType === '4g') {
-      setPriority('high');
-    }
-  }, []);
-
-  return priority;
-};
-
-const AdaptiveImage: React.FC<{ src: string; critical?: boolean }> = ({
+const ProductImage: React.FC<{ src: string; alt: string; index: number }> = ({
   src,
-  critical = false
+  alt,
+  index
 }) => {
-  const priority = useDynamicPriority();
+  // The first image is the likely LCP element; the rest can wait
+  const critical = index === 0;
 
   return (
     <img
       src={src}
-      fetchpriority={critical ? 'high' : priority}
+      alt={alt}
+      fetchPriority={critical ? 'high' : 'auto'}
       loading={critical ? 'eager' : 'lazy'}
     />
   );
 };
 ```
 
+> [!WARNING]
+> The hint has to be on the element before the request starts, so don't set it from an effect—by then the image is already queued at its default priority. And priority is relative: mark every image `high` and you've told the browser nothing.
+
 ## Preload Critical Resources
 
 Tell the browser about critical resources before it discovers them naturally. For React 19's new resource preloading APIs (`preload`, `preinit`, `prefetchDNS`), see [resource-preloading-apis.md](./resource-preloading-apis.md).
 
+A preload only helps if the browser hears about it early. Injecting `<link>` tags from a `useEffect` is too late for anything truly critical—effects run after the HTML has been parsed, the bundle has downloaded, and React has mounted. Put critical hints in the server-rendered `<head>`, or call React's resource APIs during render so that server rendering emits them with the initial HTML:
+
 ```typescript
+import { preinit, preload } from 'react-dom';
+
 // React component for managing preloads
 const ResourcePreloader: React.FC = () => {
-  useEffect(() => {
-    // Preload critical font
-    const fontLink = document.createElement('link');
-    fontLink.rel = 'preload';
-    fontLink.as = 'font';
-    fontLink.type = 'font/woff2';
-    fontLink.href = '/fonts/main.woff2';
-    fontLink.crossOrigin = 'anonymous';
-    document.head.appendChild(fontLink);
+  // Preload critical font
+  preload('/fonts/main.woff2', {
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  });
 
-    // Preload critical CSS
-    const cssLink = document.createElement('link');
-    cssLink.rel = 'preload';
-    cssLink.as = 'style';
-    cssLink.href = '/critical.css';
-    cssLink.onload = function () {
-      this.rel = 'stylesheet';
-    };
-    document.head.appendChild(cssLink);
+  // Load critical CSS
+  preinit('/critical.css', { as: 'style', precedence: 'high' });
 
-    // Preload hero image
-    const imgLink = document.createElement('link');
-    imgLink.rel = 'preload';
-    imgLink.as = 'image';
-    imgLink.href = '/hero.webp';
-    imgLink.fetchpriority = 'high';
-    document.head.appendChild(imgLink);
-
-    return () => {
-      // Cleanup if needed
-    };
-  }, []);
+  // Preload hero image
+  preload('/hero.webp', { as: 'image', fetchPriority: 'high' });
 
   return null;
 };
 ```
+
+> [!NOTE]
+> If you do build a `<link>` element by hand, the DOM property is `link.fetchPriority`. Lowercase `fetchpriority` is only the HTML attribute name—assigning to `link.fetchpriority` silently does nothing.
 
 ### Smart Preloading Based on Routes
 
@@ -204,19 +177,22 @@ Establish connections early to reduce latency:
 const ConnectionOptimizer: React.FC = () => {
   useEffect(() => {
     const connections = [
-      { href: 'https://api.example.com', type: 'preconnect' },
+      { href: 'https://api.example.com', type: 'preconnect', crossOrigin: 'anonymous' }, // fetch() calls are CORS requests
       { href: 'https://cdn.example.com', type: 'preconnect' },
       { href: 'https://analytics.example.com', type: 'dns-prefetch' },
       { href: 'https://fonts.googleapis.com', type: 'preconnect' },
+      // Font files are fetched in anonymous mode, so this one needs crossOrigin
+      { href: 'https://fonts.gstatic.com', type: 'preconnect', crossOrigin: 'anonymous' },
     ];
 
-    connections.forEach(({ href, type }) => {
+    connections.forEach(({ href, type, crossOrigin }) => {
       const link = document.createElement('link');
       link.rel = type;
       link.href = href;
 
-      if (type === 'preconnect') {
-        link.crossOrigin = 'anonymous';
+      // Match how the resources will actually be requested
+      if (crossOrigin) {
+        link.crossOrigin = crossOrigin;
       }
 
       document.head.appendChild(link);
@@ -227,6 +203,8 @@ const ConnectionOptimizer: React.FC = () => {
 };
 ```
 
+These run in an effect, so they only help connections needed _after_ hydration. For origins the first render depends on, put `<link rel="preconnect">` in the server-rendered `<head>` or call `preconnect()` from `react-dom` during render.
+
 ### Intelligent Connection Management
 
 Only preconnect to domains you'll actually use:
@@ -235,7 +213,7 @@ Only preconnect to domains you'll actually use:
 class ConnectionManager {
   private connected = new Set<string>();
   private pending = new Map<string, number>();
-  private maxConnections = 6; // Browser limit
+  private maxConnections = 6; // Keep it small: every preconnect competes for bandwidth
 
   preconnect(origin: string, priority: number = 0) {
     if (this.connected.has(origin)) return;
@@ -259,14 +237,14 @@ class ConnectionManager {
     const link = document.createElement('link');
     link.rel = 'preconnect';
     link.href = origin;
-    link.crossOrigin = 'anonymous';
+    // Set link.crossOrigin = 'anonymous' for origins whose resources load in CORS mode (fonts, fetch()/XHR calls, module scripts)
     document.head.appendChild(link);
 
     // Track connection lifecycle
     setTimeout(() => {
       this.connected.delete(origin);
       this.processPending();
-    }, 10000); // Connections typically timeout after 10s
+    }, 10000); // Browsers close a preconnected connection that goes unused for 10s
   }
 }
 
@@ -287,6 +265,8 @@ const useConnectionManager = () => {
 Load resources for likely future navigation:
 
 ```typescript
+import { preload } from 'react-dom';
+
 // ❌ No prefetching
 const BasicLink: React.FC<{ href: string }> = ({ href, children }) => {
   return <Link to={href}>{children}</Link>;
@@ -306,11 +286,8 @@ const SmartLink: React.FC<{ href: string }> = ({ href, children }) => {
     link.as = 'script';
     document.head.appendChild(link);
 
-    // Prefetch route data
-    fetch(`/api/preload${href}`, {
-      method: 'HEAD',
-      priority: 'low'
-    });
+    // Prefetch route data (a real GET the route's fetch() can reuse)
+    preload(`/api${href}`, { as: 'fetch', crossOrigin: 'anonymous' });
 
     setPrefetched(true);
   }, [href, prefetched]);
@@ -432,8 +409,9 @@ Optimize code-split bundles with modulepreload:
 ```typescript
 const ModulePreloader: React.FC = () => {
   useEffect(() => {
-    // Preload critical modules
-    const modules = ['/js/vendor.chunk.js', '/js/framework.chunk.js', '/js/main.chunk.js'];
+    // Preload modules for a likely next step. The entry chunks belong in the
+    // server-rendered <head>—by the time this effect runs, they've already executed.
+    const modules = ['/js/checkout.chunk.js', '/js/payment-form.chunk.js'];
 
     modules.forEach((module) => {
       const link = document.createElement('link');
@@ -566,9 +544,15 @@ const useAdaptiveLoading = () => {
     setStrategy(determineStrategy());
 
     // Listen for changes
-    connection?.addEventListener('change', () => {
+    const handleChange = () => {
       setStrategy(determineStrategy());
-    });
+    };
+
+    connection?.addEventListener('change', handleChange);
+
+    return () => {
+      connection?.removeEventListener('change', handleChange);
+    };
   }, []);
 
   return strategy;

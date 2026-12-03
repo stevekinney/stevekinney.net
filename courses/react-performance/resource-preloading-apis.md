@@ -56,10 +56,10 @@ function ProductList() {
 The `as` parameter tells the browser what type of resource this is, which helps with caching and prioritization. Common values include:
 
 - `'image'` - For images
-- `'font'` - For web fonts (add `crossOrigin: 'anonymous'` for cross-origin fonts)
+- `'font'` - For web fonts (add `crossOrigin: 'anonymous'`—fonts are always fetched in anonymous CORS mode, even from your own origin)
 - `'script'` - For JavaScript files
 - `'style'` - For CSS files
-- `'fetch'` - For API calls or other fetch requests
+- `'fetch'` - For API calls or other fetch requests (`crossOrigin` is required here, even for same-origin URLs)
 
 ### Preloading API Data
 
@@ -126,16 +126,18 @@ While `preload` downloads resources without executing them, `preinit` goes furth
 
 ### Preinitializing Stylesheets
 
-This is particularly useful for stylesheets that you know you'll need:
+This is particularly useful for stylesheets that you know you'll need. Keep in mind that a preinited stylesheet is inserted into the document and goes into effect right away, and that `precedence` is required—it tells React where to insert the stylesheet relative to the others. For a stylesheet that shouldn't apply yet (like the theme the user _isn't_ using), reach for `preload` instead:
 
 ```tsx
-import { preinit } from 'react-dom';
+import { preinit, preload } from 'react-dom';
 
 function SettingsPage() {
+  // The settings styles should apply as soon as this page renders
+  preinit('/styles/settings.css', { as: 'style', precedence: 'medium' });
+
   useEffect(() => {
-    // Preinit the theme switcher styles since users often toggle themes
-    preinit('/styles/themes/dark-mode.css', { as: 'style' });
-    preinit('/styles/themes/light-mode.css', { as: 'style' });
+    // Users often toggle themes, so download the dark theme—but don't apply it yet
+    preload('/styles/themes/dark-mode.css', { as: 'style' });
   }, []);
 
   return (
@@ -172,7 +174,7 @@ function PaymentForm() {
 ```
 
 > [!WARNING]
-> Be cautious with `preinit` for scripts—they'll execute immediately when downloaded. Only preinit scripts you're confident you'll need and that are safe to run early.
+> Be cautious with `preinit`—scripts execute as soon as they finish downloading, and stylesheets apply as soon as they're inserted. Only preinit resources you're confident you'll need and that are safe to run early.
 
 ## Real World Use Cases™
 
@@ -190,7 +192,7 @@ function ProductCard({ product }: { product: Product }) {
     preload(`/images/products/${product.id}/gallery.jpg`, { as: 'image' });
 
     // Preload the product details API call
-    preload(`/api/products/${product.id}`, { as: 'fetch' });
+    preload(`/api/products/${product.id}`, { as: 'fetch', crossOrigin: 'anonymous' });
   };
 
   return (
@@ -206,7 +208,7 @@ function ProductCard({ product }: { product: Product }) {
 ### Multi-step Forms
 
 ```tsx
-import { preload, preinit } from 'react-dom';
+import { preload, preinit, prefetchDNS } from 'react-dom';
 
 function OnboardingFlow() {
   const [step, setStep] = useState(1);
@@ -218,10 +220,10 @@ function OnboardingFlow() {
 
     // Preload resources for likely next steps
     if (step === 1) {
-      preload('/api/validate-business', { as: 'fetch' });
+      preload('/api/validate-business', { as: 'fetch', crossOrigin: 'anonymous' });
     } else if (step === 2) {
       preinit('https://js.stripe.com/v3/', { as: 'script' });
-      preload('/api/payment-methods', { as: 'fetch' });
+      preload('/api/payment-methods', { as: 'fetch', crossOrigin: 'anonymous' });
     }
   }, [step]);
 
@@ -246,8 +248,8 @@ function Dashboard() {
     prefetchDNS('https://api.analytics.com');
 
     // Preload data for tabs users commonly switch between
-    preload('/api/dashboard/analytics', { as: 'fetch' });
-    preload('/api/dashboard/reports', { as: 'fetch' });
+    preload('/api/dashboard/analytics', { as: 'fetch', crossOrigin: 'anonymous' });
+    preload('/api/dashboard/reports', { as: 'fetch', crossOrigin: 'anonymous' });
 
     // Preload chart rendering library (but don't preinit it)
     preload('/scripts/chart-library.js', { as: 'script' });
@@ -319,7 +321,7 @@ function ProductGrid() {
 
   const handleProductHover = (productId: string) => {
     if (shouldPreload) {
-      preload(`/api/products/${productId}`, { as: 'fetch' });
+      preload(`/api/products/${productId}`, { as: 'fetch', crossOrigin: 'anonymous' });
     }
   };
 
@@ -334,7 +336,7 @@ One of the great things about React's preloading functions is that they're smart
 ```tsx
 function ComponentA() {
   useEffect(() => {
-    preload('/api/user-data', { as: 'fetch' });
+    preload('/api/user-data', { as: 'fetch', crossOrigin: 'anonymous' });
   }, []);
 
   return <div>Component A</div>;
@@ -343,7 +345,7 @@ function ComponentA() {
 function ComponentB() {
   useEffect(() => {
     // This won't trigger another download - React knows this resource is already preloaded
-    preload('/api/user-data', { as: 'fetch' });
+    preload('/api/user-data', { as: 'fetch', crossOrigin: 'anonymous' });
   }, []);
 
   return <div>Component B</div>;
@@ -358,7 +360,7 @@ function ComponentB() {
 // ❌ This preloads immediately when the app starts, potentially wasting bandwidth
 function App() {
   useEffect(() => {
-    preload('/api/premium-features', { as: 'fetch' }); // Most users might never need this
+    preload('/api/premium-features', { as: 'fetch', crossOrigin: 'anonymous' }); // Most users might never need this
   }, []);
 
   return <Router />;
@@ -367,29 +369,34 @@ function App() {
 // ✅ Better - preload when there's user intent
 function PricingPage() {
   const handleUpgradeHover = () => {
-    preload('/api/premium-features', { as: 'fetch' }); // Now we know they're interested
+    preload('/api/premium-features', { as: 'fetch', crossOrigin: 'anonymous' }); // Now we know they're interested
   };
 
   return <button onMouseEnter={handleUpgradeHover}>Upgrade to Premium</button>;
 }
 ```
 
-### Forgetting CORS for Cross-Origin Resources
+### Forgetting `crossOrigin` on Fetch Preloads
+
+`crossOrigin` is required whenever `as` is `'fetch'`—same-origin URLs included. The preload has to be made in the same CORS and credentials mode as the request that will eventually use it:
 
 ```tsx
-// ❌ This might fail for cross-origin requests
-preload('https://api.external.com/data', { as: 'fetch' });
+// ❌ Missing crossOrigin
+preload('/api/dashboard/summary', { as: 'fetch' });
 
-// ✅ Include CORS headers when needed
+// ✅ Matches a plain fetch('/api/dashboard/summary')
+preload('/api/dashboard/summary', { as: 'fetch', crossOrigin: 'anonymous' });
+
+// ✅ Matches a cross-origin fetch(url, { credentials: 'include' })
 preload('https://api.external.com/data', {
   as: 'fetch',
-  crossOrigin: 'anonymous',
+  crossOrigin: 'use-credentials',
 });
 ```
 
 ### Not Considering Cache Headers
 
-Make sure your server is setting appropriate cache headers for preloaded resources. If your API responses have `Cache-Control: no-cache`, preloading them won't help much since they can't be cached.
+Make sure your server is setting appropriate cache headers for preloaded resources. If your API responses have `Cache-Control: no-store`, preloading them won't help much since they can't be stored for reuse. (`no-cache` is different: the response _is_ stored, but it has to be revalidated with the server before each reuse.)
 
 ```tsx
 // Your API endpoint should include proper cache headers
@@ -410,5 +417,5 @@ Here's a quick checklist for using resource preloading effectively:
 - ✅ Test on slow networks to ensure you're actually improving performance
 - ✅ Monitor your loading metrics to verify preloading is helping
 - ❌ Don't preload resources "just in case"—be strategic
-- ❌ Don't forget CORS headers for cross-origin resources
+- ❌ Don't forget `crossOrigin` on `as: 'fetch'` (and font) preloads
 - ❌ Don't preload large resources unless you're confident they'll be needed
