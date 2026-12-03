@@ -60,7 +60,8 @@ Efficient WebSocket setup with reconnection and backpressure:
 // Advanced WebSocket manager
 class WebSocketManager {
   private ws: WebSocket | null = null;
-  private url: string;
+  private url = '';
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private messageQueue: any[] = [];
   private subscribers: Map<string, Set<MessageHandler>> = new Map();
   private reconnectAttempts = 0;
@@ -76,12 +77,15 @@ class WebSocketManager {
     disconnects: 0,
   };
 
-  constructor(url: string) {
+  // The constructor has no side effects—nothing opens until connect() is called
+  connect(url: string) {
+    this.close();
     this.url = url;
-    this.connect();
+    this.reconnectAttempts = 0;
+    this.open();
   }
 
-  private connect() {
+  private open() {
     try {
       this.ws = new WebSocket(this.url);
       this.setupEventHandlers();
@@ -216,9 +220,10 @@ class WebSocketManager {
 
     this.reconnectAttempts++;
 
-    setTimeout(() => {
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
       console.log(`Reconnecting... (attempt ${this.reconnectAttempts})`);
-      this.connect();
+      this.open();
     }, delay);
   }
 
@@ -232,16 +237,33 @@ class WebSocketManager {
   }
 
   close() {
-    this.ws?.close();
+    // Cancel any pending reconnect
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+
+    if (!this.ws) return;
+
+    // Detach the handlers first—otherwise our own onclose would schedule a reconnect
+    this.ws.onopen = null;
+    this.ws.onmessage = null;
+    this.ws.onerror = null;
+    this.ws.onclose = null;
+    this.ws.close();
     this.ws = null;
+
+    this.isConnected = false;
+    this.emit('connection', { status: 'disconnected' });
   }
 }
 
 // React hook for WebSocket
 export function useWebSocket(url: string) {
-  const [manager] = useState(() => new WebSocketManager(url));
+  // Creating the manager is side-effect free; the socket itself is opened in the effect
+  const [manager] = useState(() => new WebSocketManager());
   const [isConnected, setIsConnected] = useState(false);
-  const [stats, setStats] = useState(manager.getStats());
+  const [stats, setStats] = useState(() => manager.getStats());
 
   useEffect(() => {
     const unsubscribe = manager.subscribe('connection', ({ status }) => {
@@ -253,19 +275,23 @@ export function useWebSocket(url: string) {
       setStats(manager.getStats());
     }, 1000);
 
+    manager.connect(url);
+
     return () => {
+      manager.close();
       unsubscribe();
       clearInterval(interval);
-      manager.close();
     };
-  }, [manager]);
+  }, [manager, url]);
 
-  return {
-    subscribe: manager.subscribe.bind(manager),
-    send: manager.send.bind(manager),
-    isConnected,
-    stats,
-  };
+  const subscribe = useCallback(
+    (event: string, handler: MessageHandler) => manager.subscribe(event, handler),
+    [manager],
+  );
+
+  const send = useCallback((data: any) => manager.send(data), [manager]);
+
+  return { subscribe, send, isConnected, stats };
 }
 ```
 
@@ -346,24 +372,40 @@ class UpdateBatcher<T> {
   }
 }
 
+// Defined once at module scope so the default keeps the same identity between renders
+const DEFAULT_BATCH_OPTIONS = {
+  maxBatchSize: 100,
+  maxWaitTime: 100,
+  throttleMs: 16, // One frame
+};
+
 // React hook for batched updates
 export function useBatchedUpdates<T>(
   processor: (batch: T[]) => void,
-  options = {
-    maxBatchSize: 100,
-    maxWaitTime: 100,
-    throttleMs: 16, // One frame
-  },
+  { maxBatchSize, maxWaitTime, throttleMs } = DEFAULT_BATCH_OPTIONS,
 ) {
   const batcherRef = useRef<UpdateBatcher<T> | null>(null);
 
+  // Always call the latest processor without re-creating the batcher when it changes
+  const processorRef = useRef(processor);
   useEffect(() => {
-    batcherRef.current = new UpdateBatcher(processor, options);
+    processorRef.current = processor;
+  });
+
+  useEffect(() => {
+    const batcher = new UpdateBatcher<T>((batch) => processorRef.current(batch), {
+      maxBatchSize,
+      maxWaitTime,
+      throttleMs,
+    });
+    batcherRef.current = batcher;
 
     return () => {
-      batcherRef.current?.destroy();
+      batcher.destroy();
+      batcherRef.current = null;
     };
-  }, [processor, options]);
+    // Primitives, not the options object—an inline `{...}` is a new object every render
+  }, [maxBatchSize, maxWaitTime, throttleMs]);
 
   const add = useCallback((item: T) => {
     batcherRef.current?.add(item);
@@ -376,41 +418,40 @@ export function useBatchedUpdates<T>(
 export function useThrottledState<T>(
   initialValue: T,
   throttleMs = 100,
-): [T, (value: T) => void, T] {
-  const [value, setValue] = useState(initialValue);
+): [T, (value: T) => void, () => T] {
   const [displayValue, setDisplayValue] = useState(initialValue);
+  // The raw value lives in a ref—putting it in state would re-render on every update
+  const latestValueRef = useRef(initialValue);
   const lastUpdateRef = useRef(0);
-  const pendingValueRef = useRef<T | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const throttledSetValue = useCallback(
     (newValue: T) => {
-      setValue(newValue);
-      pendingValueRef.current = newValue;
+      latestValueRef.current = newValue;
 
-      const now = Date.now();
-      const timeSinceLastUpdate = now - lastUpdateRef.current;
+      const timeSinceLastUpdate = Date.now() - lastUpdateRef.current;
 
       if (timeSinceLastUpdate >= throttleMs) {
         // Update immediately
+        if (timerRef.current) {
+          clearTimeout(timerRef.current);
+          timerRef.current = null;
+        }
         setDisplayValue(newValue);
-        lastUpdateRef.current = now;
-        pendingValueRef.current = null;
-      } else {
-        // Schedule update
-        if (timerRef.current) clearTimeout(timerRef.current);
-
+        lastUpdateRef.current = Date.now();
+      } else if (!timerRef.current) {
+        // Schedule one trailing update with whatever the latest value is by then
         timerRef.current = setTimeout(() => {
-          if (pendingValueRef.current !== null) {
-            setDisplayValue(pendingValueRef.current);
-            lastUpdateRef.current = Date.now();
-            pendingValueRef.current = null;
-          }
+          timerRef.current = null;
+          setDisplayValue(latestValueRef.current);
+          lastUpdateRef.current = Date.now();
         }, throttleMs - timeSinceLastUpdate);
       }
     },
     [throttleMs],
   );
+
+  const getLatestValue = useCallback(() => latestValueRef.current, []);
 
   useEffect(() => {
     return () => {
@@ -418,7 +459,21 @@ export function useThrottledState<T>(
     };
   }, []);
 
-  return [displayValue, throttledSetValue, value];
+  return [displayValue, throttledSetValue, getLatestValue];
+}
+
+// Usage: render the throttled value, read the latest one on demand
+function PriceTicker({ symbol }: { symbol: string }) {
+  const [price, setPrice, getLatestPrice] = useThrottledState(0, 250);
+  const { subscribe } = useWebSocket('wss://stream.example.com');
+
+  useEffect(() => subscribe(`price:${symbol}`, setPrice), [subscribe, symbol, setPrice]);
+
+  return (
+    <button onClick={() => console.log('Latest price:', getLatestPrice())}>
+      {symbol}: {price}
+    </button>
+  );
 }
 ```
 
@@ -564,18 +619,20 @@ class SelectiveUpdateManager {
   }
 }
 
+// One shared store for the whole app. Whatever receives your messages calls
+// realTimeStore.update(path, value), and only the cells reading that path re-render.
+export const realTimeStore = new SelectiveUpdateManager();
+
 // React hook for selective updates
 export function useSelectiveUpdate<T>(path: string, initialValue: T): T {
-  const manager = useRef(new SelectiveUpdateManager());
-  const [value, setValue] = useState<T>(() => manager.current.get(path) ?? initialValue);
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => realTimeStore.subscribe(path, onStoreChange),
+    [path],
+  );
 
-  useEffect(() => {
-    return manager.current.subscribe(path, () => {
-      setValue(manager.current.get(path));
-    });
-  }, [path]);
+  const value = useSyncExternalStore(subscribe, () => realTimeStore.get(path));
 
-  return value;
+  return value ?? initialValue;
 }
 
 // Memoized real-time component
@@ -612,13 +669,19 @@ class SSEManager {
   private eventSource: EventSource | null = null;
   private subscribers: Map<string, Set<(data: any) => void>> = new Map();
   private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private lastEventId: string | null = null;
+  private url = '';
 
-  constructor(private url: string) {
-    this.connect();
+  // Like WebSocketManager, nothing connects until connect() is called
+  connect(url: string) {
+    this.close();
+    this.url = url;
+    this.reconnectAttempts = 0;
+    this.open();
   }
 
-  private connect() {
+  private open() {
     const url = new URL(this.url);
 
     if (this.lastEventId) {
@@ -635,6 +698,7 @@ class SSEManager {
 
     this.eventSource.onerror = (error) => {
       console.error('SSE error:', error);
+      this.emit('error', error);
 
       if (this.eventSource?.readyState === EventSource.CLOSED) {
         this.reconnect();
@@ -704,13 +768,19 @@ class SSEManager {
     const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
     this.reconnectAttempts++;
 
-    setTimeout(() => {
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
       console.log(`SSE reconnecting... (attempt ${this.reconnectAttempts})`);
-      this.connect();
+      this.open();
     }, delay);
   }
 
   close() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+
     this.eventSource?.close();
     this.eventSource = null;
   }
@@ -718,7 +788,7 @@ class SSEManager {
 
 // React hook for SSE
 export function useSSE(url: string) {
-  const [manager] = useState(() => new SSEManager(url));
+  const [manager] = useState(() => new SSEManager());
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
@@ -730,17 +800,22 @@ export function useSSE(url: string) {
       setIsConnected(false);
     });
 
+    manager.connect(url);
+
     return () => {
+      manager.close();
       unsubConnect();
       unsubError();
-      manager.close();
+      setIsConnected(false);
     };
-  }, [manager]);
+  }, [manager, url]);
 
-  return {
-    subscribe: manager.subscribe.bind(manager),
-    isConnected,
-  };
+  const subscribe = useCallback(
+    (event: string, handler: (data: any) => void) => manager.subscribe(event, handler),
+    [manager],
+  );
+
+  return { subscribe, isConnected };
 }
 ```
 
@@ -935,23 +1010,25 @@ class RealTimePerformanceMonitor {
 
 // React component for monitoring
 function RealTimeMonitor() {
-  const monitor = useRef(new RealTimePerformanceMonitor());
-  const [metrics, setMetrics] = useState(monitor.current.getMetrics());
+  const [monitor] = useState(() => new RealTimePerformanceMonitor());
+  const [metrics, setMetrics] = useState(() => monitor.getMetrics());
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setMetrics(monitor.current.getMetrics());
+      setMetrics(monitor.getMetrics());
     }, 1000);
 
-    const frameInterval = setInterval(() => {
-      monitor.current.trackFrame();
-    }, 16);
+    // Frames come from requestAnimationFrame—a 16ms timer would measure timer jitter
+    let frameId = requestAnimationFrame(function onFrame() {
+      monitor.trackFrame();
+      frameId = requestAnimationFrame(onFrame);
+    });
 
     return () => {
       clearInterval(interval);
-      clearInterval(frameInterval);
+      cancelAnimationFrame(frameId);
     };
-  }, []);
+  }, [monitor]);
 
   return (
     <div className="realtime-monitor">

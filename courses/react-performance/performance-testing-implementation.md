@@ -12,7 +12,7 @@ This implementation guide covers advanced performance testing techniques includi
 ### Lighthouse CI Integration
 
 ```typescript
-// lighthouse-ci.config.js
+// lighthouserc.js
 module.exports = {
   ci: {
     collect: {
@@ -24,7 +24,6 @@ module.exports = {
       startServerCommand: 'npm run start',
       numberOfRuns: 5,
       settings: {
-        preset: 'perf',
         chromeFlags: '--no-sandbox --headless',
       },
     },
@@ -35,12 +34,12 @@ module.exports = {
         'categories:best-practices': ['error', { minScore: 0.9 }],
         'categories:seo': ['error', { minScore: 0.9 }],
 
-        // Core Web Vitals
-        'first-contentful-paint': ['error', { maxNumericValue: 2000 }],
+        // Core Web Vitals that Lighthouse can measure in the lab
         'largest-contentful-paint': ['error', { maxNumericValue: 2500 }],
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
 
-        // Custom metrics
+        // Supporting lab metrics
+        'first-contentful-paint': ['error', { maxNumericValue: 2000 }],
         'speed-index': ['warn', { maxNumericValue: 3000 }],
         interactive: ['error', { maxNumericValue: 3000 }],
         'total-blocking-time': ['error', { maxNumericValue: 300 }],
@@ -48,25 +47,18 @@ module.exports = {
         // Resource optimization
         'unused-javascript': ['error', { maxLength: 0 }],
         'unused-css-rules': ['warn', { maxLength: 1 }],
-        'uses-optimized-images': 'error',
-        'uses-webp-images': 'error',
-        'uses-text-compression': 'error',
       },
     },
     upload: {
       target: 'temporary-public-storage',
     },
-    server: {
-      port: 9001,
-      storage: './lighthouse-reports',
-    },
   },
 };
 
 // Custom Lighthouse audit
-const fs = require('fs');
-const lighthouse = require('lighthouse');
-const chromeLauncher = require('chrome-launcher');
+import fs from 'node:fs/promises';
+import lighthouse from 'lighthouse';
+import * as chromeLauncher from 'chrome-launcher';
 
 class PerformanceTestSuite {
   async runLighthouseAudit(url: string, options = {}) {
@@ -92,7 +84,7 @@ class PerformanceTestSuite {
     const { lhr } = result;
     const violations = [];
 
-    // Check Core Web Vitals
+    // Check lab metrics (LCP and CLS are Core Web Vitals; FCP and TBT support them)
     const fcp = lhr.audits['first-contentful-paint'].numericValue;
     const lcp = lhr.audits['largest-contentful-paint'].numericValue;
     const cls = lhr.audits['cumulative-layout-shift'].numericValue;
@@ -162,19 +154,25 @@ class PerformanceTestSuite {
 
   private generateRecommendations(results: any[]): string[] {
     const recommendations = [];
-    const avgResult = results[0]; // Use first result for audit analysis
+    const { audits } = results[0].lhr; // Use first result for audit analysis
+
+    // Audit IDs change between Lighthouse versions, and a score can be null
+    const needsWork = (id: string, threshold = 1) => {
+      const score = audits[id]?.score;
+      return typeof score === 'number' && score < threshold;
+    };
 
     // Analyze common issues
-    if (avgResult.lhr.audits['unused-javascript'].score < 0.9) {
+    if (needsWork('unused-javascript', 0.9)) {
       recommendations.push('Remove unused JavaScript to reduce bundle size');
     }
 
-    if (avgResult.lhr.audits['uses-optimized-images'].score < 1) {
-      recommendations.push('Optimize images using modern formats (WebP, AVIF)');
+    if (needsWork('unused-css-rules')) {
+      recommendations.push('Remove unused CSS rules');
     }
 
-    if (avgResult.lhr.audits['uses-text-compression'].score < 1) {
-      recommendations.push('Enable gzip/brotli compression for text resources');
+    if (needsWork('unminified-javascript')) {
+      recommendations.push('Minify JavaScript');
     }
 
     return recommendations;
@@ -186,7 +184,7 @@ class PerformanceTestSuite {
 
 ```typescript
 // Custom E2E performance testing with Playwright
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Browser, Page } from '@playwright/test';
 
 interface PerformanceMetrics {
   fcp: number;
@@ -200,57 +198,74 @@ interface PerformanceMetrics {
 }
 
 class PlaywrightPerformanceTester {
-  async measurePagePerformance(page: Page): Promise<PerformanceMetrics> {
-    // Start performance monitoring
-    await page.addInitScript(() => {
-      window.performanceMetrics = {
-        navigationStart: performance.timeOrigin,
-        measurements: [],
-      };
-
-      // Observe Web Vitals
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          window.performanceMetrics.measurements.push({
-            name: entry.name,
-            value: entry.value,
-            startTime: entry.startTime,
-          });
-        }
-      }).observe({ entryTypes: ['measure', 'navigation', 'paint'] });
-    });
-
+  async measurePagePerformance(page: Page, url: string): Promise<PerformanceMetrics> {
     // Navigate and wait for load
-    await page.goto(page.url());
+    await page.goto(url);
     await page.waitForLoadState('networkidle');
 
     // Calculate metrics
     const metrics = await page.evaluate(() => {
-      const navigation = performance.getEntriesByType(
-        'navigation',
-      )[0] as PerformanceNavigationTiming;
-      const paintEntries = performance.getEntriesByType('paint');
+      return new Promise<PerformanceMetrics>((resolve) => {
+        let lcp = 0;
+        let cls = 0;
+        const longTasks: PerformanceEntry[] = [];
 
-      const fcp =
-        paintEntries.find((entry) => entry.name === 'first-contentful-paint')?.startTime || 0;
+        // One `type` per observer, with `buffered: true` to get the entries that
+        // were recorded before this script ran
+        new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          lcp = entries[entries.length - 1].startTime;
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
 
-      return {
-        fcp,
-        lcp: 0, // Will be measured via Web Vitals library
-        cls: 0, // Will be measured via Web Vitals library
-        tbt: 0, // Calculated from long tasks
-        loadTime: navigation.loadEventEnd - navigation.navigationStart,
-        domContentLoaded: navigation.domContentLoadedEventEnd - navigation.navigationStart,
-        resourceCount: performance.getEntriesByType('resource').length,
-        transferSize: navigation.transferSize || 0,
-      };
+        // Simplified CLS: add up every shift that wasn't caused by user input
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (!(entry as any).hadRecentInput) {
+              cls += (entry as any).value;
+            }
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+
+        new PerformanceObserver((list) => {
+          longTasks.push(...list.getEntries());
+        }).observe({ type: 'longtask', buffered: true });
+
+        // Buffered entries arrive asynchronously, so wait a moment before reading
+        setTimeout(() => {
+          const navigation = performance.getEntriesByType(
+            'navigation',
+          )[0] as PerformanceNavigationTiming;
+          const paintEntries = performance.getEntriesByType('paint');
+
+          const fcp =
+            paintEntries.find((entry) => entry.name === 'first-contentful-paint')?.startTime || 0;
+
+          // Approximate TBT: the part of each long task beyond 50ms, after FCP
+          const tbt = longTasks
+            .filter((task) => task.startTime > fcp)
+            .reduce((total, task) => total + Math.max(0, task.duration - 50), 0);
+
+          resolve({
+            fcp,
+            lcp,
+            cls,
+            tbt,
+            // Navigation timestamps are already relative to the start of the navigation
+            loadTime: navigation.loadEventEnd,
+            domContentLoaded: navigation.domContentLoadedEventEnd,
+            resourceCount: performance.getEntriesByType('resource').length,
+            transferSize: navigation.transferSize || 0,
+          });
+        }, 1000);
+      });
     });
 
     return metrics;
   }
 
   async runPerformanceTest(
-    page: Page,
+    browser: Browser,
+    url: string,
     testName: string,
     budget: Partial<PerformanceMetrics>,
     runs: number = 3,
@@ -258,14 +273,14 @@ class PlaywrightPerformanceTester {
     const results = [];
 
     for (let i = 0; i < runs; i++) {
-      // Clear cache between runs for consistency
-      await page.context().clearCookies();
+      // A fresh context per run starts with an empty cache, cookies, and storage
+      const context = await browser.newContext();
+      const page = await context.newPage();
 
-      const metrics = await this.measurePagePerformance(page);
+      const metrics = await this.measurePagePerformance(page, url);
       results.push(metrics);
 
-      // Small delay between runs
-      await page.waitForTimeout(1000);
+      await context.close();
     }
 
     // Calculate averages
@@ -330,7 +345,7 @@ test.describe('Performance Tests', () => {
     perfTester = new PlaywrightPerformanceTester();
   });
 
-  test('Homepage performance', async ({ page }) => {
+  test('Homepage performance', async ({ browser }) => {
     const budget = {
       fcp: 2000,
       lcp: 2500,
@@ -338,14 +353,18 @@ test.describe('Performance Tests', () => {
       loadTime: 3000,
     };
 
-    const result = await perfTester.runPerformanceTest(page, 'Homepage Load', budget, 5);
+    const result = await perfTester.runPerformanceTest(
+      browser,
+      'http://localhost:3000/',
+      'Homepage Load',
+      budget,
+      5,
+    );
 
     expect(result.passed).toBe(true);
   });
 
-  test('Product page performance', async ({ page }) => {
-    await page.goto('/products/example');
-
+  test('Product page performance', async ({ browser }) => {
     const budget = {
       fcp: 2500,
       lcp: 3000,
@@ -353,7 +372,13 @@ test.describe('Performance Tests', () => {
       loadTime: 4000,
     };
 
-    const result = await perfTester.runPerformanceTest(page, 'Product Page Load', budget, 3);
+    const result = await perfTester.runPerformanceTest(
+      browser,
+      'http://localhost:3000/products/example',
+      'Product Page Load',
+      budget,
+      3,
+    );
 
     expect(result.passed).toBe(true);
   });
@@ -489,12 +514,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
@@ -514,11 +539,12 @@ jobs:
         run: npm run test:performance
 
       - name: Upload performance results
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: performance-results
+          include-hidden-files: true
           path: |
-            lighthouse-reports/
+            .lighthouseci/
             performance-results.json
 `;
 ```
@@ -610,7 +636,7 @@ export class PerformanceTestUtils {
   }
 
   static calculatePerformanceScore(metrics: PerformanceMetrics): number {
-    // Simplified scoring based on Core Web Vitals
+    // Simplified scoring based on FCP, LCP, and CLS
     const fcpScore = metrics.fcp <= 1800 ? 100 : Math.max(0, 100 - (metrics.fcp - 1800) / 10);
     const lcpScore = metrics.lcp <= 2500 ? 100 : Math.max(0, 100 - (metrics.lcp - 2500) / 20);
     const clsScore = metrics.cls <= 0.1 ? 100 : Math.max(0, 100 - (metrics.cls - 0.1) * 1000);
