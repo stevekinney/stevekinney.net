@@ -9,7 +9,7 @@ description: Learn what AGENTS.md, SOUL.md, USER.md, and MEMORY.md each do, what
 | ------------- | ------------------------------- | ------------------------------------------------------- |
 | `AGENTS.md`   | How should I operate?           | Rules, procedures, and decision-making                  |
 | `SOUL.md`     | How should I behave?            | Personality, tone, values, and boundaries               |
-| `IDENTITY.md` | Who am I?                       | Name, role, avatar, and identity                        |
+| `IDENTITY.md` | Who am I?                       | Name, vibe, emoji, and avatar                           |
 | `USER.md`     | Who am I helping?               | Your preferences, background, and working style         |
 | `TOOLS.md`    | How does this environment work? | Legacy file, now consolidated into `AGENTS.md`          |
 | `MEMORY.md`   | What have I learned?            | Persistent knowledge, decisions, and historical context |

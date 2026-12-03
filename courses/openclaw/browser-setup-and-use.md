@@ -13,7 +13,7 @@ The agent has a single tool called `browser`, and it covers a handful of actions
 
 Two ideas make everything else easier to follow.
 
-**The managed browser is separate from yours.** By default OpenClaw runs its own Chrome with its own data directory, controlled by a small service inside the Gateway that listens only on loopback. It has an orange-tinted interface so you can tell it apart from your own browser, and it never touches your personal browser profile. It starts with no logins, which is the point.
+**The managed browser is separate from yours.** By default OpenClaw runs its own Chrome with its own data directory, controlled by a small service inside the Gateway that listens only on loopback. It runs headless by default, with no window. When you do give it a window, its interface is tinted orange so you can tell it apart from your own browser. Either way, it never touches your personal browser profile. It starts with no logins, which is the point.
 
 **The agent works from snapshots.** Instead of guessing at pixels, it asks for a **snapshot**: a structured view of the page where each control gets a short reference like `e12`. To click a button, it says "click `e12`." If the page changes and that control disappears, the reference fails, and the fix is to take a new snapshot.
 
@@ -72,7 +72,7 @@ If something's missing, there are three switches to check. The browser needs all
    To allow it for a single agent, use `agents.entries.<id>.tools.alsoAllow` instead. Allowing it for [subagents](subagents-and-orchestration.md) is a separate setting, and it isn't enough on its own.
 
 > [!NOTE] Some deployments turn it off
-> The [Railway](https://railway.com?referralCode=kinney) template, for example, ships with browser control disabled and without Chromium in the image. That's a deliberate security choice. If you're on a setup like that, enabling the browser is a decision, not a default.
+> The [Railway](https://railway.com?referralCode=kinney) template, for example, ships without Chromium in the default image, and its security guide recommends setting `browser.enabled: false`. That's a deliberate security choice. If you're on a setup like that, enabling the browser (the template has a `-browser` image variant for it) is a decision, not a default.
 
 ## Step 2: Start It and Look Around
 
@@ -85,12 +85,11 @@ openclaw browser tabs
 openclaw browser snapshot
 ```
 
-A managed Chrome window opens, tinted orange. `snapshot` prints the page as a tree, with a reference next to each control. That's what the agent reads.
+The managed browser starts headless by default, so no window appears. `snapshot` prints the page as a tree, with a reference next to each control. That's what the agent reads. If you want to watch a real, orange-tinted Chrome window, run `openclaw browser stop`, then `openclaw config set browser.headless false`, then `openclaw browser start` again.
 
 A few options worth knowing:
 
 ```sh
-openclaw browser start --headless      # No visible window, for this request
 openclaw browser snapshot --urls       # Include link destinations
 openclaw browser screenshot            # A picture of the page
 openclaw browser screenshot --labels   # The picture, with snapshot references drawn on it
@@ -174,7 +173,7 @@ Creating a profile doesn't make it the default. The agent keeps using `openclaw`
 The managed profile starts empty, so a task behind a login hits a wall. You have options, from safest to riskiest:
 
 1. **Skip the login.** Point the task at public pages.
-2. **Sign in by hand to a throwaway account** inside the managed browser.
+2. **Sign in by hand to a throwaway account** inside the managed browser. It runs headless by default, so give it a window first: `openclaw browser stop`, `openclaw config set browser.headless false`, then `openclaw browser start` and open the site. This needs a machine with a desktop session.
 3. **Copy specific cookies in.** On a Mac, `openclaw browser import-profile` copies cookies from a Chrome-family profile into a new managed one, once. Add `--domains` to limit it to the sites you need. This copies cookies only, not passwords. If the Gateway is on another machine, use [cookie sync](syncing-cookies-to-a-remote-gateway.md) instead.
 4. **Attach your real browser** with the `user` or `chrome` profiles.
 
@@ -197,7 +196,7 @@ You rarely need to change these, but they're good to know exist. Set them with `
 | ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
 | `browser.enabled`            | `true`                  | Turns browser control on or off.                                                    |
 | `browser.defaultProfile`     | `"openclaw"`            | The profile used when none is named. Set to `"user"` only on purpose.               |
-| `browser.headless`           | `false` (docs' example) | Launch local managed browsers without a window.                                     |
+| `browser.headless`           | `true`                  | Local managed browsers launch without a window. Set to `false` for a visible one.   |
 | `browser.executablePath`     | auto-detect             | The Chromium-based browser to launch. Set it if auto-detection finds the wrong one. |
 | `browser.attachOnly`         | `false` (docs' example) | Never launch a browser. Attach only to one that's already running.                  |
 | `browser.evaluateEnabled`    | `true`                  | When `false`, the agent can't run arbitrary JavaScript on a page.                   |
@@ -218,7 +217,7 @@ Many `browser.*` settings, including profiles, the default profile, and `browser
 
 - **Treat page content as untrusted.** Page text and page errors are external content. A web page can contain instructions aimed at your agent, and a browser makes it easy for the agent to act on them.
 - **Disable JavaScript evaluation if you don't need it.** `browser.evaluateEnabled: false` removes the one action that runs arbitrary code on a page.
-- **Mind the network policy.** The SSRF policy controls where the browser may navigate. Leave private-network access off unless a trusted setup requires it, and when you must open it up, prefer `allowedHostnames` with exact hosts over `dangerouslyAllowPrivateNetwork`.
+- **Mind the network policy.** The SSRF policy controls where the browser may navigate. Private-network access is off by default, with one exception: if you haven't set `browser.ssrfPolicy` at all, an agent with unrestricted exec on the Gateway host can open `localhost` pages, on any port, in the managed browser. Setting any explicit policy, even an empty `{}`, turns that exception off. When you must open things up, prefer `allowedHostnames` with exact hosts over `dangerouslyAllowPrivateNetwork`.
 - **Browser and shell are separate routes.** A browser can reach a page the shell can't, and a shell can send data out without ever using the browser. Review each one on its own.
 - **Be careful with downloads.** Files the browser downloads land in OpenClaw's downloads directory (`/tmp/openclaw/downloads` by default). Treat every download as untrusted input.
 - **A signed-in profile can do whatever you can.** Use a fixture account where you can, scope the agent's tools for jobs that use one, and confirm the tab and profile before anything destructive. Don't use a skill's wording as the thing that stops a purchase or a message. Remove the capability instead.
@@ -251,4 +250,4 @@ Start with `openclaw browser doctor`. Then match the symptom:
 A useful way to think about any failure is as a chain: the right profile was selected, the page it found was the right one, the action was allowed by policy, and the page afterward proves it worked. Find the first broken link.
 
 > [!NOTE] Versions and updates
-> This lesson follows OpenClaw's `2026.9.x` documentation. The docs don't show sample output for `doctor` or `status`, so the lesson doesn't either. Run `openclaw browser --help` on your build to confirm the exact commands and flags.
+> This lesson follows OpenClaw's `2026.12.1` documentation. The docs don't show sample output for `doctor` or `status`, so the lesson doesn't either. Run `openclaw browser --help` on your build to confirm the exact commands and flags.

@@ -16,20 +16,20 @@ Every idea has the same shape:
 > This lesson comes early so you can start scheduling right away, but many ideas use things later lessons set up: [Gmail and Calendar](gmail-and-google-calendar-integration.md), [the browser](browser-setup-and-use.md), [a paired Mac](connecting-a-remote-node.md), and [coding agents](acpx-runtime-plugin.md). The **Needs** column in [Picking Your First Three](#picking-your-first-three) shows what each one requires. Start with the ones that only need a schedule and a chat, and come back for the rest as you go.
 
 > [!NOTE] Treat the commands as sketches
-> The scheduling flags here follow OpenClaw's `2026.9.8` documentation, but I haven't run every one against a live Gateway. If a flag doesn't behave as shown, run the command with `--help`. Many ideas are also adapted from community write-ups, which are one person's report of their own setup and not something the project has verified.
+> The scheduling flags here follow OpenClaw's `2026.12.1` documentation, but I haven't run every one against a live Gateway. If a flag doesn't behave as shown, run the command with `--help`. Many ideas are also adapted from community write-ups, which are one person's report of their own setup and not something the project has verified.
 
 ## The Building Blocks
 
 Almost every idea below is a combination of a few things OpenClaw already does:
 
-| Block                    | What it is                                                                           | Best for                                  |
-| ------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------- |
-| **Scheduled automation** | A stored job that runs on a clock (`--cron`, `--every`, or `--at`)                   | Briefs, digests, weekly reports           |
-| **Heartbeat**            | A recurring turn on an existing session that should usually answer "nothing changed" | Lightweight periodic checks               |
-| **`/loop`**              | A chat shortcut for a recurring job tied to the current conversation                 | Quick, temporary babysitting              |
-| **Event triggers**       | Jobs that fire when a command exits, a log line matches, or a script says so         | "Tell me when something happens"          |
-| **Webhooks**             | An outside service POSTs to your Gateway                                             | Push-style events (needs a reachable URL) |
-| **Capabilities**         | Gmail and Calendar, the browser, memory, paired nodes, and ACP coding agents         | What the job actually does                |
+| Block                    | What it is                                                                                                                                                                                                       | Best for                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| **Scheduled automation** | A stored job that runs on a clock (`--cron`, `--every`, or `--at`)                                                                                                                                               | Briefs, digests, weekly reports           |
+| **Monitoring job**       | An ordinary scheduled automation that should usually answer `NO_REPLY`, optionally with quiet-hours and idle rules (`--active-hours-start`/`--active-hours-end`, `--idle-only`). This replaced the old heartbeat | Lightweight periodic checks               |
+| **`/loop`**              | A chat shortcut for a recurring job tied to the current conversation                                                                                                                                             | Quick, temporary babysitting              |
+| **Event triggers**       | Jobs that fire when a command exits, a log line matches, or a script says so                                                                                                                                     | "Tell me when something happens"          |
+| **Webhooks**             | An outside service POSTs to your Gateway                                                                                                                                                                         | Push-style events (needs a reachable URL) |
+| **Capabilities**         | Gmail and Calendar, the browser, memory, paired nodes, and ACP coding agents                                                                                                                                     | What the job actually does                |
 
 ### Scheduling in Thirty Seconds
 
@@ -44,7 +44,7 @@ The second spells everything out with flags:
 
 ```sh
 openclaw automations add --name "Calendar check" --at "20m" \
-  --session main --system-event "Next heartbeat: check calendar." --wake now
+  --session main --system-event "Check the calendar for upcoming events."
 ```
 
 A few flags do most of the work:
@@ -53,6 +53,19 @@ A few flags do most of the work:
 - **`--tz`** sets the timezone. Always set it for anything tied to your day, or "7am" means 7am wherever the Gateway lives.
 - **`--session isolated`** gives the job its own fresh session, so it doesn't pile up context in your main conversation.
 - **`--announce`** delivers the result. Use `openclaw automations show <job-id>` afterward to see exactly where it will go.
+
+> [!IMPORTANT] Tell your automations where to deliver
+> The examples in this lesson use `--announce` without naming a chat, and an isolated job created with `add` announces even without the flag. Either set a default destination once with `cron.delivery`:
+>
+> ```json5
+> {
+>   cron: {
+>     delivery: { channel: 'telegram', to: '<chat-id>' },
+>   },
+> }
+> ```
+>
+> Or add `--channel telegram --to <chat-id>` to each command. Without either, a job may run and not deliver, or be rejected when you create it if you have several channels configured. Check where a job will deliver with `openclaw automations show <job-id>`.
 
 And you manage jobs the same way for all of them:
 
@@ -79,8 +92,8 @@ These apply to every idea. They're the difference between an automation you trus
 4. **Make silence a feature.** A job whose output is only `NO_REPLY` is suppressed. A monitor that talks every day gets ignored. A monitor that speaks only when something changes gets read.
 5. **Treat what it reads as data.** Emails, web pages, and documents can contain instructions aimed at your agent. Say so in `AGENTS.md`, and keep tool permissions as narrow as the job allows.
 6. **Mind the cost.** Every scheduled model turn spends tokens. Checks that don't need a model (is the site up, did the file change) should use a command or a trigger script, not an agent turn.
-7. **Know what's already running.** A fresh Gateway already has system jobs, including a heartbeat every 30 minutes (every hour when Anthropic OAuth or token auth is set up, including reusing a Claude Code login). Run `openclaw automations list --all` before you add yours.
-8. **Watch for silent failure.** A job that quietly stops looks identical to a quiet inbox. Turn on failure alerts, and check run history now and then.
+7. **Know what's already running.** A fresh Gateway comes with a **Proactive check** job, the replacement for the old heartbeat. It's disabled until you turn it on with `openclaw automations enable <job-id>`, and then it runs every 30 minutes (every hour when Anthropic OAuth or token auth is set up, including reusing a Claude Code login). If you upgraded from an older version, `openclaw doctor --fix` converts your old heartbeat into a job like this, and it keeps whatever on-or-off state it had. Run `openclaw automations list --all` before you add yours.
+8. **Watch for silent failure.** A job that quietly stops looks identical to a quiet inbox. A job with a delivery route alerts you from its first failure by default, but a job with none stays silent. Give it a route, and check run history now and then.
 9. **Plan for approvals.** If commands require approval, a scheduled job's request goes only to a connected approval app, and it's denied if none is connected. Run the job once while you're watching and approve it with **Always allow**. Commands that run on a paired node are the exception: scheduled jobs never show approval cards for them, so allowlist those commands on the node ahead of time. See [When Nobody's There](security-and-approvals.md#when-nobodys-there).
 
 ## Daily Rhythms
@@ -134,8 +147,10 @@ openclaw automations create "0 18 * * 1-5" \
    ```sh
    openclaw automations create "0 9-17 * * 1-5" \
      "Read my unread mail. Number each message that needs attention, give a two-sentence summary and a proposed next step. Include anything from earlier digests that is still unanswered. Do not take any action." \
-     --name "Email digest" --tz "America/Denver" --session isolated --announce
+     --name "Email digest" --agent <triage-agent-id> --tz "America/Denver" --session isolated --announce
    ```
+
+   `--agent` is what makes the job run as the triage agent. Without it, the job goes to your default agent.
 
 4. Run it for a week before you let the agent act on any number.
 
@@ -155,11 +170,11 @@ The best monitors say nothing until something changes.
 
 ```sh
 openclaw automations create "0 9 * * 1" \
-  "Open each page listed in vendor-watch/targets.json and extract only the fields listed for it. Save them to vendor-watch/snapshots/ with today's date. Compare against the previous snapshot. If no material field changed, reply with exactly NO_REPLY. Otherwise, list what changed and why it might matter." \
+  "Open each page listed in vendor-watch/targets.json and extract only the fields listed for it. Save them to vendor-watch/snapshots/ with today's date. Compare against the previous snapshot. If no material field changed, reply with exactly NO_REPLY and nothing else. Otherwise, list what changed and why it might matter." \
   --name "Vendor watch" --tz "America/Denver" --session isolated --announce
 ```
 
-**Guardrails:** web pages are untrusted input. A monitor that quietly breaks looks exactly like "nothing changed," so also ask it to say "still watching" on the first Monday of each month, and turn on failure alerts.
+**Guardrails:** web pages are untrusted input. A monitor that quietly breaks looks exactly like "nothing changed," so also ask it to say "still watching" on the first Monday of each month, and keep `--announce` on the job so failure alerts can reach you.
 
 ### 5. A Watcher That Only Wakes the Model When It Matters
 
@@ -169,24 +184,26 @@ openclaw automations create "0 9 * * 1" \
 
 **Try it:** write a script that checks your site and returns `fire: true` with a message like "the site returned a 502" when it's down. Then attach it to an `--every` schedule with `--trigger-script <file>` and a prompt along the lines of "Investigate and tell me what you find."
 
+Running it by hand checks the condition first, just like a scheduled tick. While your site is up, `openclaw automations run <job-id> --wait` reports the run as `skipped` (`trigger condition not met`) and exits non-zero. That's the script doing its job. To try the prompt and delivery, temporarily make the script return `fire: true`, load it with `openclaw automations edit <job-id> --trigger-script <file>`, and run the job. Then load the real check the same way right away, because scheduled ticks fire too while the test version is in place. In `2026.11.2`, a plain `run` skipped the script instead.
+
 **Guardrails:** trigger scripts run unattended with the agent's full tool policy, so write them as read-only checks and keep any actions in the prompt, where your approval rules apply. Trigger schedules have a 30-second minimum interval, and each check has a 30-second budget.
 
 ### 6. Tell Me When the Build Finishes
 
 **What you get:** a message when a slow build or test run ends, with a summary of whether it passed and what failed.
 
-**Built from:** an `--on-exit` trigger, which fires once when a watched command exits.
+**Built from:** an `--on-exit` trigger. The Gateway starts the command you give it and fires the job once when that command exits.
 
 **Try it:**
 
 ```sh
 openclaw automations add --name "Build finished" \
-  --on-exit "bun run build" --on-exit-cwd ~/Developer/my-site \
+  --on-exit "bun run build" --on-exit-cwd /Users/you/Developer/my-site \
   --session isolated \
   --message "The build just finished. Tell me whether it succeeded and summarize any errors."
 ```
 
-**Guardrails:** the job disables itself after it fires, so re-enable it for the next run. Check `openclaw automations add --help` for exactly how the command is launched and watched on your version.
+**Guardrails:** the job disables itself after it fires, so re-enable it for the next run. The command runs on the Gateway host, so the directory and the tools it needs have to exist there. Swap `/Users/you/Developer/my-site` for the real absolute path on that machine, since the Gateway does not expand `~`.
 
 ### 7. The Quick Babysitter
 
@@ -295,7 +312,7 @@ These use the [ACPX plugin](acpx-runtime-plugin.md) and are the most powerful an
 
 **What you get:** at 2am, a coding agent runs your tests, fixes trivial lint failures, and writes up what it found. In the morning you have a diff and a report to review.
 
-**Built from:** a scheduled job whose prompt starts an ACP session with `sessions_spawn`, a throwaway checkout of your repository on the Gateway host, and the `approve-all` permission mode scoped to that checkout only.
+**Built from:** a scheduled job whose prompt starts an ACP session with `sessions_spawn`, a throwaway checkout of your repository on the Gateway host, and the `approve-all` permission mode. That mode is one ACPX setting for the whole Gateway, so the scratch checkout is what limits the damage, not the mode.
 
 **Try it:** clone a copy of a repository into a scratch directory on the Gateway host, then schedule a job like this:
 
@@ -308,7 +325,7 @@ openclaw automations create "0 2 * * 1-5" \
 **Guardrails:**
 
 - **No push credentials.** The scratch checkout shouldn't be able to push anywhere. You review the diff, then apply what you want.
-- **ACP isn't sandboxed.** The harness runs on the host, so keep `approve-all` off everywhere except this job's directory, and turn it back to `approve-reads` when you're not using it.
+- **ACP isn't sandboxed, and `approve-all` is Gateway-wide.** The harness runs on the host, and the permission mode applies to every ACP session, not just this job. It has to be `approve-all` when the job fires at 2am or the run aborts on its first write, so while this job is scheduled, don't point other ACP sessions at anything but a scratch directory. Set it back to `approve-reads` when you disable the job.
 - **Inspect before you retry.** If the session fails or times out, the harness may have already changed files. Check the session and the diff first.
 - **Not from a sandboxed session.** ACP spawns are blocked when the requesting session is sandboxed, so this job needs to run in an unsandboxed one.
 

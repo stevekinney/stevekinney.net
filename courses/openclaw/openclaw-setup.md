@@ -14,7 +14,7 @@ The first thing we're going to want to do is set up which models we're going to 
 **Optional**: Out of the box, OpenClaw has full access to run commands. One thing you _might_ want to consider doing is to have it ask you for permission before running anything that isn't on an allowlist.
 
 ```bash
-openclaw exec-policy preset cautious
+openclaw config set tools.exec.mode ask
 ```
 
-Run this on the machine where the Gateway runs. [Security and Approvals](security-and-approvals.md) explains what it changes, how approval requests reach you, and the rest of OpenClaw's safety controls.
+Run this where the Gateway runs. It works while the Gateway is running, and the command tells you whether a restart is needed. [Security and Approvals](security-and-approvals.md) explains what it changes, how approval requests reach you, and the rest of OpenClaw's safety controls.

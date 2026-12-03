@@ -103,8 +103,12 @@ You don't call Lobster directly. Your agent does, using the `lobster` tool:
 | `maxStdoutBytes`        | `512000`  | How much output a run may produce                                      |
 | `token` or `approvalId` | —         | Which paused run to resume                                             |
 | `approve`               | —         | `true` to continue, `false` to cancel                                  |
+| `responseJson`          | —         | Your answer, as a JSON string, when a run paused with `needs_input`    |
+| `cancel`                | —         | `true` to cancel a paused run without deciding                         |
 
-In practice, you ask in plain language: "Use the lobster tool to run `~/.openclaw/workspace/workflows/tidy-scratch.lobster`."
+A resume takes exactly one of `approve`, `responseJson`, or `cancel`. `responseJson` is for workflows that pause to ask you a question (a status of `needs_input`) instead of asking for a yes or no.
+
+In practice, you ask in plain language: "Use the lobster tool to run `/Users/you/.openclaw/workspace/workflows/tidy-scratch.lobster`."
 
 ### How Approval Works
 
@@ -123,12 +127,12 @@ This isn't the same as an [exec approval](security-and-approvals.md#layer-3-exec
 - **Steps run on the Gateway host with the Gateway's environment.** That includes any API keys in it. The docs don't say that Lobster's shell steps go through exec approvals, so treat a workflow file like a script you'd run yourself: only run ones you've read.
 - **`openclaw.invoke` doesn't work reliably inside the plugin.** Lobster has a command for calling OpenClaw tools from a pipeline, but the embedded plugin doesn't pass along the Gateway's address or credentials. Until that's fixed, keep tool calls (including [LLM Task](llm-task.md)) outside your workflows and have the agent make them directly.
 - **No automatic retries.** If a step fails after doing something, Lobster won't run it again, because it can't tell whether the side effect already happened.
-- **Paths.** `cwd` must be a relative path inside the Gateway's working directory. A workflow file path can be absolute, which is the simplest option. Use absolute paths inside commands too, since you may not know the Gateway's working directory.
+- **Paths.** `cwd` must be a relative path inside the Gateway's working directory. A workflow file path can be absolute, which is the simplest option. Use absolute paths inside commands too, since you may not know the Gateway's working directory. Lobster doesn't expand `~`, so write the path out in full.
 - **Timeouts.** The default is 20 seconds per run. Raise `timeoutMs` for anything slow.
 
 ## Try It Out
 
-Run these against your real Gateway. On the [Railway](https://railway.com?referralCode=kinney) template, run the shell commands through `railway ssh --service openclaw -- ...`, and remember that `/tmp` there is inside the container.
+Run these against your real Gateway. On the [Railway](https://railway.com?referralCode=kinney) template, run the shell commands as the Gateway's user through `railway ssh --service openclaw -- as-node ...`. A plain `railway ssh` shell is root, and the workflow can't delete files that root created. Remember that `/tmp` there is inside the container.
 
 ### 1. Install and Smoke-Test
 
@@ -149,13 +153,13 @@ mkdir -p /tmp/lobster-lab
 touch /tmp/lobster-lab/a.tmp /tmp/lobster-lab/b.tmp /tmp/lobster-lab/keep.txt
 ```
 
-Save the `tidy-scratch` workflow from above as `~/.openclaw/workspace/workflows/tidy-scratch.lobster`. You can also paste it to your agent and ask it to save the file there.
+Save the `tidy-scratch` workflow from above as `workflows/tidy-scratch.lobster` in your agent's workspace. That's `~/.openclaw/workspace/workflows/tidy-scratch.lobster` on a normal install and `/data/.openclaw/workspace/workflows/tidy-scratch.lobster` on the Railway template. You can also paste it to your agent and ask it to save the file there. The `lobster` tool doesn't expand `~`, so the prompts below use the full path. Swap in your own.
 
 ### 3. Approve a Run
 
 Ask your agent:
 
-> Use the lobster tool to run the workflow at `~/.openclaw/workspace/workflows/tidy-scratch.lobster`. If it pauses for approval, show me the preview and wait for my answer.
+> Use the lobster tool to run the workflow at `/Users/you/.openclaw/workspace/workflows/tidy-scratch.lobster`. If it pauses for approval, show me the preview and wait for my answer.
 
 You should see a preview listing `a.tmp` and `b.tmp`, but not `keep.txt`. Reply that you approve. The agent resumes the run, and `ls /tmp/lobster-lab` should show only `keep.txt`.
 
@@ -175,13 +179,17 @@ Create an automation that runs the workflow every evening and announces the resu
 
 ```sh
 openclaw automations create "0 21 * * *" \
-  "Use the lobster tool to run ~/.openclaw/workspace/workflows/tidy-scratch.lobster. If it needs approval, tell me what it found and include the approval ID." \
+  "Use the lobster tool to run /Users/you/.openclaw/workspace/workflows/tidy-scratch.lobster. If it needs approval, tell me what it found and include the approval ID." \
   --name "Tidy scratch" --tz "America/Denver" --session isolated --announce
 ```
 
-Use `openclaw automations run <job-id> --wait` to try it now instead of waiting. You should get a Telegram message with the preview and an approval ID. Reply in your main chat asking the agent to resume that approval ID. Then check whether the files are gone.
+The command doesn't name a channel or chat. If you've set a default destination for automations in your config (`cron.delivery`), `--announce` delivers there. Without one, don't count on getting a message: OpenClaw can refuse to send an isolated job like this to a chat it only knows as your main session's last recipient, and with more than one channel configured it rejects the job outright. To pin it to your Telegram chat, add `--channel telegram --to <chat-id>` when you create the job. For a direct message, the chat ID is your Telegram user ID, which was in the pairing message. Use `openclaw automations show <job-id>` to check where it will go.
 
-This is worth testing rather than assuming. The run that found the files is finished by the time you answer, so the resume happens in a different conversation. The saved state lives on the Gateway host, not in the conversation, so this should work, but confirm it on your setup before relying on it.
+Use `openclaw automations run <job-id> --wait` to try it now instead of waiting. If you pinned the chat or set a default destination, you should get a Telegram message with the preview and an approval ID. Reply in your main chat asking the agent to resume that approval ID. Then check whether the files are gone.
+
+If you turned on sandboxing with `non-main` or `all`, this isolated run is sandboxed and won't have the `lobster` tool, so skip this step or ask for the run from your main chat instead.
+
+The run that found the files is finished by the time you answer, so the resume happens in a different conversation. That works because the saved state lives on the Gateway host, not in the conversation, and resume tokens aren't tied to a user or a session. Any conversation that can use the `lobster` tool can resume the run. Nothing lists paused runs for you, though, so keep the approval ID from the message.
 
 ### 7. Find Out How Lobster Meets Your Exec Policy
 
@@ -203,4 +211,4 @@ Delete `/tmp/lobster-lab` and `/tmp/lobster-other`, and disable the automation w
 | `lobster runtime failed`                 | Check `openclaw logs` on the Gateway host                           |
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8` and the `@openclaw/lobster` plugin as of that release. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1` and the `@openclaw/lobster` plugin as of that release. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).

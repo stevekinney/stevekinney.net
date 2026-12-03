@@ -28,7 +28,7 @@ Everything from the subagents lesson about tool policy still applies. A collecto
 
 Swarms are on by default. The friendly way to write one, the `agents.run()` function, needs **Code Mode** to be active for the run.
 
-**Code Mode** is an experimental feature that changes how your agent uses tools. Instead of calling tools one at a time, the model writes a small JavaScript program that calls them as functions. That's what lets it start twenty children in one go.
+**Code Mode** changes how your agent uses tools. Instead of calling tools one at a time, the model writes a small JavaScript program that calls them as functions. That's what lets it start twenty children in one go.
 
 Code Mode's default is `"auto"`, which turns it on only for models OpenClaw has marked as working well with it. That list includes recent Claude Opus and Sonnet models and recent GPT models, among others. It doesn't include smaller models like Haiku, local Ollama models, or custom endpoints.
 
@@ -41,14 +41,15 @@ openclaw agent --agent main --session-key agent:main:code-mode-check \
 
 `"codeModeEngaged": true` means you're set. If it's `false`, you can turn Code Mode on:
 
-- **In the Control UI:** **Settings → System → Labs → Code Mode**. It applies to the next run, with no restart.
 - **For all agents:** `openclaw config set tools.codeMode true`
 - **For one agent:** `openclaw config set agents.entries.main.tools.codeMode true`
+
+There's also a switch in the Control UI at **Settings → Agents → Agent defaults → Tools → Code Mode**. It only chooses between Auto and Off, so it restores the default if someone turned Code Mode off. It won't force Code Mode on for a model outside the preferred list. Changes apply to the next run, with no restart.
 
 `true` forces it on for every model, and `"auto"` returns to the default. If you ever write `tools.codeMode` as an object, include `enabled`. An object without `enabled` turns Code Mode **off**.
 
 > [!NOTE] Code Mode changes how your agent works in general
-> Code Mode affects every tool call, not just swarms, and it's still experimental. If your agent gets worse at everyday tasks after you force it on, turn it on for a separate agent instead and use that one for fan-out work.
+> Code Mode affects every tool call, not just swarms, and `true` forces it onto models OpenClaw hasn't marked as good at it. If your agent gets worse at everyday tasks after you force it on, turn it on for a separate agent instead and use that one for fan-out work.
 
 > [!NOTE] On OpenAI models, check your runtime
 > OpenAI models run through the Codex harness by default, which has its own Code Mode and never uses OpenClaw's. Swarms still work there, but tools are called as `tools.<name>` inside scripts and the setup differs. This lesson assumes OpenClaw's own runtime.
@@ -59,7 +60,7 @@ Once Code Mode is active, your agent has three extra functions:
 
 ```typescript
 agents.run(prompt, options?)   // start one collector and wait for its result
-phase(title)                   // label a stage, shown in the progress widget
+phase(title)                   // label a stage, used to group children in progress views
 log(message)                   // post a short progress note
 ```
 
@@ -79,7 +80,7 @@ const reviewSchema = {
   additionalProperties: false,
 };
 
-const files = ['AGENTS.md', 'SOUL.md', 'USER.md', 'TOOLS.md', 'MEMORY.md'];
+const files = ['AGENTS.md', 'SOUL.md', 'USER.md', 'IDENTITY.md', 'MEMORY.md'];
 phase('Review workspace files');
 
 const settled = await Promise.allSettled(
@@ -141,9 +142,9 @@ The second line stops the researcher from starting swarms of its own. The target
 
 ## Watching and Stopping
 
-Keep the conversation open in the **Control UI** (or the macOS, iOS, or Android app) while a swarm runs. A progress widget appears above the message box with queued, running, completed, and failed-or-stopped counts. Click **Child details** to see each child and how long it took. Collectors also have their own transcripts, but they don't get rows in the session sidebar.
+Keep the conversation open in the **Control UI** while a swarm runs. Open the side panel and choose **Subagents** (or click the subagent count in the transcript) to follow the swarm's workers, grouped into running and finished, and select one to open its transcript. The turn that launched the swarm also keeps the launch and the collected results in its activity. The macOS, iOS, and Android apps show a grid of active children between the transcript and the message box instead. Collectors also have their own transcripts, but they don't get rows in the session sidebar.
 
-Telegram and other chat apps don't show the widget. If you started the swarm there, open the same session in the Control UI to watch it.
+Telegram and other chat apps don't show swarm progress. If you started the swarm there, open the same session in the Control UI and use the **Subagents** panel to watch it.
 
 To stop a swarm, click **Stop** in the parent conversation. That cancels the swarm's children and anything they started. Like other subagents, collectors that have already started **keep running** if the parent simply finishes or times out, so stop them explicitly.
 
@@ -157,17 +158,19 @@ If you can't or don't want to turn on Code Mode, the same machinery is available
 
 ### 1. Check Whether Code Mode Is Active
 
-Run the `codeModeEngaged` check from above. If it says `false`, turn on Code Mode with the Labs switch or `openclaw config set tools.codeMode true`, and check again.
+Run the `codeModeEngaged` check from above. If it says `false`, force Code Mode on with `openclaw config set tools.codeMode true`, and check again.
 
 ### 2. Run Your First Swarm
 
 Ask your agent:
 
-> Use Swarm. Write a Code Mode script that calls `agents.run` once for each of these workspace files: AGENTS.md, SOUL.md, USER.md, TOOLS.md, and MEMORY.md. Each child reads its file and returns `{ file, purpose, suggestion }` using a schema. Use `Promise.allSettled`. Then give me a table of the results and list any failures.
+> Use Swarm. Write a Code Mode script that calls `agents.run` once for each of these workspace files: AGENTS.md, SOUL.md, USER.md, IDENTITY.md, and MEMORY.md. Each child reads its file and returns `{ file, purpose, suggestion }` using a schema. Use `Promise.allSettled`. Then give me a table of the results and list any failures.
 
-Open the conversation in the Control UI and watch the widget while it runs. When it's done, you should have one row per file, with a suggestion for each. The suggestions themselves are useful; consider acting on one.
+Open the conversation in the Control UI, open **Subagents** from the side panel, and watch the children while it runs. When it's done, you should have one row per file, with a suggestion for each. The suggestions themselves are useful; consider acting on one.
 
 ![The Control UI chat after a five-child swarm, with the results table above a Parallel tasks widget listing five completed review children and how long each took](assets/openclaw-swarm-parallel-tasks-widget.png)
+
+This screenshot is from an earlier release, which listed the children in a widget in the transcript. Current versions show them in the **Subagents** panel.
 
 ### 3. Make One Child Fail
 
@@ -187,7 +190,7 @@ openclaw config unset tools.swarm.defaultAgentId
 
 ### 6. Stop One Partway Through
 
-Ask for a swarm of ten children that each research a different topic in depth, so they take a while. While the widget shows children running, click **Stop**. The counts should move to failed-or-stopped, and the agent should report only partial results.
+Ask for a swarm of ten children that each research a different topic in depth, so they take a while. While the **Subagents** panel shows children running, click **Stop** in the parent conversation. The running children should show as stopped, and the agent should report only partial results.
 
 ### 7. Decide What to Keep
 
@@ -200,10 +203,10 @@ If you forced Code Mode on just for these exercises, decide whether to keep it. 
 | The agent says `agents.run` isn't available         | Whether Code Mode is engaged (`codeModeEngaged`), and that `tools.swarm` isn't `false` |
 | `codeModeEngaged` is `false` even with Code Mode on | Your model runs on a harness with its own tools, such as Codex for OpenAI models       |
 | Code Mode is set but turned itself off              | A `tools.codeMode` object without `enabled` means off                                  |
-| A child "failed" but its answer looks fine          | Its JSON didn't match the schema. Check the error for `schemaError`                    |
+| A child "failed" but its answer looks fine          | Its JSON didn't match the schema. The error's `message` says what failed validation    |
 | Spawns to another agent are rejected                | That agent must be in your agent's `subagents.allowAgents`                             |
 | A spawn fails with a config key in the message      | The swarm hit `maxChildrenPerGroup` or `maxTotalPerGroup`                              |
 | Every child reports a denied command                | Collectors never ask for approval. Make the task read-only or run it outside the swarm |
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. Code Mode is experimental, so expect it to change. If something doesn't behave as described, check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, check the [OpenClaw documentation](https://docs.openclaw.ai).

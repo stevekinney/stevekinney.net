@@ -50,7 +50,7 @@ Do not answer based solely on our conversation history. If you cannot access or 
 
 ![The Control UI chat showing the agent reading MEMORY.md back from disk after the Project Magpie request](assets/openclaw-memory-write-and-verify.png)
 
-Depending on how your agent is configured, it might store the information in `MEMORY.md`, a dated Markdown file under `memory/`, or another configured memory backend.
+Depending on how your agent is configured, it might store the information in `MEMORY.md`, put the preferences in `USER.md`, write a dated Markdown file under `memory/`, or use another configured memory backend.
 
 ## Step 3: Start a completely new session
 
@@ -100,7 +100,7 @@ Search your persistent memory for relevant information. Don't guess if you can't
 
 Ideally, it should recover the project name, technical stack, and burnt-orange preference.
 
-OpenClaw's `memory_search` can retrieve relevant memories semantically, while `memory_get` can read their original content.
+OpenClaw's `memory_search` can retrieve relevant memories semantically when an embedding provider is configured; without one, it only matches keywords. Run `openclaw configure --section memory` to set one up. `memory_get` reads the original content.
 
 ## Step 5: Inspect memory independently
 

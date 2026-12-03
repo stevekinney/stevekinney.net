@@ -14,7 +14,7 @@ Every OpenClaw install can do this. There's nothing to turn on. Ask your agent t
 
 1. **Spawn.** Your agent calls `sessions_spawn` with a task. The call returns immediately with an ID; it doesn't wait for the child to finish.
 2. **Run.** The child works in its own session, with a key like `agent:main:subagent:<uuid>`. It starts with a fresh context: the task, plus your `AGENTS.md`. It does **not** get `SOUL.md`, `USER.md`, `IDENTITY.md`, or `MEMORY.md`, so put anything the child needs to know in the task itself.
-3. **Announce.** When the child finishes, its final answer is sent back to the parent with a status (`ok`, `error`, or `timeout`) and a stats line with runtime, tokens, and an estimated cost if you've configured model pricing. The status comes from what actually happened to the run, not from what the child said about itself.
+3. **Announce.** When the child finishes, its final answer is sent back to the parent with a status (`ok`, `error`, `timeout`, or `unknown`) and a stats line with runtime, tokens, and an estimated cost if you've configured model pricing. The status comes from what actually happened to the run, not from what the child said about itself.
 4. **Archive.** The child's session is archived 60 minutes later by default.
 
 While children run, the parent waits for their announcements instead of checking in on them over and over. A run ends, but its session sticks around until it's archived, so you can still read what it did.
@@ -33,23 +33,23 @@ Then look at what happened:
 /subagents log 1 tools
 ```
 
-`list` shows active and recent children. `info` shows a child's status, timing, session ID, and transcript path. `log` shows its recent turns, and adding `tools` includes the tool calls it made. You can refer to a child by its number in the list or by its ID.
+`list` shows active and recent children. `info` shows a child's status, timing, session ID, and cleanup policy, plus what it's doing right now if it's still running. `log` shows its recent turns, and adding `tools` includes the tool calls it made. You can refer to a child by its number in the list or by its ID.
 
-`/subagents` only lets you look. To stop work, send `/stop`, which stops the current run **and all of its children**. You can also click **Stop** in the Control UI. There's no `/subagents kill`.
+`/subagents` only lets you look. To stop work, send `/stop`, which stops the current run **and the session's whole tree of children**, including ones an earlier turn started. The **Stop** button in the Control UI is narrower: it stops the turn that's running and the children that turn started, and leaves children from earlier, finished turns alone. There's no `/subagents kill`.
 
 > [!WARNING] Children outlive their parents
 > A child isn't cancelled when the parent finishes its turn. If you start something big and change your mind, use `/stop`, or the children will keep working and spending tokens.
 
 ## What a Subagent Can't Do
 
-Every subagent, no matter how it's configured, loses these tools:
+Every ordinary (hidden) subagent, no matter how its agent is configured, loses these tools:
 
 - `message`: it can't message you or anyone else directly
 - `cron` (automations): it can't schedule anything
 - `gateway`: it can't change the Gateway's configuration
 - `sessions_send`, `agents_list`, `session_status`, `progress_card`, and the `conversations_*` tools
 
-You can't add these back. So a subagent can't text you at 3 a.m., leave a scheduled job behind, or reconfigure the Gateway.
+You can't add these back with `allow` or `alsoAllow`. So an ordinary subagent can't text you at 3 a.m., leave a scheduled job behind, or reconfigure the Gateway. The one exception is a child your agent spawns as a separate visible session (`visible: true`), which is a persistent session you can open and steer yourself. It counts as a normal interactive session and keeps these tools. `tools.subagents.tools` still applies to it, so deny `message` or `cron` there if you want the guarantee to hold everywhere.
 
 **Everything else is inherited.** A subagent of your main agent gets the main agent's tool policy. If your main agent can run shell commands, so can its children, and nothing in the task text changes that. "Don't use the shell" in a prompt is a request. Tool policy is a guarantee.
 
@@ -71,17 +71,29 @@ This is blunt. It applies to every child, and any skill that shells out will sto
 
 ### Lever 2: A Dedicated Agent for Risky Work
 
-The better tool is a **separately configured agent** that your main agent is allowed to spawn. A child spawned as another agent gets that agent's tool policy, workspace, model, and sandbox, not the parent's. That's the only way to give different children different powers.
+The better tool is a **separately configured agent** that your main agent is allowed to spawn. A child spawned as another agent runs with that agent's tool policy, workspace, model, and sandbox instead of a copy of the parent's. That's the only way to give different children different powers. It narrows by default: tools the parent's own `tools.deny` removes stay removed for the child unless you also list the target in the parent's `subagents.delegateToolsTo`.
 
 Here's a `researcher` that can read and search the web but can't run commands, write files, or drive the browser.
 
 **Step 1: Create the agent.** The `researcher` role comes with operating instructions suited to the job:
 
+Creating an agent from a role only works while the Gateway is stopped, because the command takes exclusive ownership of OpenClaw's state while it writes the workspace and config. Run this on the machine where the Gateway runs. If the Mac app runs the Gateway itself (**Keep OpenClaw running when the app is closed** is off), quit the app, run the `agents add` command, and open the app again. Otherwise it's a background service, so use the commands below.
+
 ```sh
+openclaw gateway stop
 openclaw agents add researcher --role researcher --non-interactive
+openclaw gateway start
 ```
 
 A role sets up the agent's workspace files and identity. **It doesn't restrict any tools.** That's the next step.
+
+On the [Railway](https://railway.com?referralCode=kinney) template, the Gateway is always running, so `--role` isn't available. Create the agent without a role instead, then edit its `AGENTS.md` (in `/data/.openclaw/workspace-researcher`) yourself:
+
+```sh
+railway ssh --service openclaw -- openclaw agents add researcher --workspace /data/.openclaw/workspace-researcher --non-interactive
+```
+
+Run the `openclaw config` commands in the next two steps inside the container too: open a shell with `railway ssh --service openclaw` and run them there.
 
 **Step 2: Give it a narrow tool policy.**
 
@@ -163,7 +175,7 @@ Two of these are worth changing:
 - **A timeout** is a safety control as much as a cost control. There's no time limit by default.
 - **A cheaper model** suits most delegated work, like reading, searching, and summarizing. Each child has its own context, so a fan-out of five children costs roughly five times as much as one.
 
-Most of these can only be set in `defaults`. Per agent, you can set `model`, `thinking`, `allowAgents`, `delegationMode`, and `requireAgentId`.
+Most of these can only be set in `defaults`. Per agent, you can set `model`, `thinking`, `allowAgents`, `delegateToolsTo`, `delegationMode`, and `requireAgentId`.
 
 ## How Much Your Agent Delegates
 
@@ -204,14 +216,18 @@ Have the [researcher](#lever-2-a-dedicated-agent-for-risky-work) read anything u
 
 OpenClaw can create a ready-made team: a coordinator plus a researcher, a writer, and a reviewer.
 
+Like `agents add --role`, team creation only runs while the Gateway is stopped. That rules out `agents team create` on the Railway template.
+
 ```sh
+openclaw gateway stop
 openclaw agents team create --prefix team --non-interactive
+openclaw gateway start
 openclaw agent --agent team-coordinator --message "Research the tradeoffs of SQLite vs. Postgres for a personal project and write a one-page recommendation."
 ```
 
 The `--prefix` gives the four agents names like `team-researcher`, so they don't collide with the `researcher` you made above. If any of the names already exist, the command adds nothing.
 
-The coordinator is allowed to spawn the three specialists and is told to prefer delegating. The specialists can't spawn anyone, so they can't loop on each other. The team doesn't change any tool policies, so give each specialist its own `tools` block as in [Lever 2](#lever-2-a-dedicated-agent-for-risky-work). Talk to the coordinator directly rather than spawning it, because it relies on tools that subagents don't get.
+The coordinator is allowed to spawn the three specialists and is told to prefer delegating. The specialists can't spawn any other agent, so they can't loop on each other. They're also told not to delegate at all, but that part is an instruction. To enforce it, deny `sessions_spawn` in each specialist's `tools` block. The team doesn't change any tool policies, so give each specialist its own `tools` block as in [Lever 2](#lever-2-a-dedicated-agent-for-risky-work). Talk to the coordinator directly rather than spawning it, because it relies on tools that subagents don't get.
 
 ### Writer and Critic
 
@@ -251,4 +267,4 @@ Have one child draft and another review against a checklist, with you or the par
 | Spawns fail after deleting an agent                        | `openclaw doctor --fix` to remove stale `allowAgents` entries                                     |
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).

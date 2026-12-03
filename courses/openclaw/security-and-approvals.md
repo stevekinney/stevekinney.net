@@ -36,7 +36,7 @@ openclaw sandbox explain
 openclaw security audit
 ```
 
-- `exec-policy show` prints the command approval policy you asked for, what the host approvals file says, and the effective result. On a fresh install, the one-line summary reads something like `auto · full · no approval prompts · fallback deny`. The `auto` there is the host the command runs on, not a mode.
+- `exec-policy show` tells you whether the agent has the terminal tools at all, then summarizes the command approval policy. On a fresh install, the one-line summary reads something like `auto · full · no approval prompts · fallback deny`. The `auto` there is the host the command runs on, not a mode. Add `--verbose` to see what you asked for, what the host's approvals say, and the effective result side by side.
 - `sandbox explain` shows whether this session is sandboxed (by default, `mode: off`), which tools the sandbox would allow, and the config keys that control each one.
 - `security audit` checks the whole configuration for known footguns. It gets [its own section](#run-the-security-audit) below.
 
@@ -109,19 +109,21 @@ The policy is set with `tools.exec.mode`:
 
 Older guides set `tools.exec.security` and `tools.exec.ask` instead. Those still work, and `ask` mode is the same as `security: allowlist` plus `ask: on-miss`. Just don't set `mode` and the older pair in the same place, because OpenClaw rejects the combination. `openclaw doctor --fix` migrates the old form.
 
-**We recommend `ask`.** The easiest way to get there is a preset, which updates the config and the host's approvals file together:
+**We recommend `ask`.** With the Gateway running, set the mode in config:
 
 ```sh
-openclaw exec-policy preset cautious
+openclaw config set tools.exec.mode ask
 openclaw exec-policy show
 ```
 
-`cautious` sets `ask` mode with a fallback of `deny`: if a command needs approval and nobody can be asked, it doesn't run. The other presets are `yolo` (no prompts) and `deny-all`.
+The fallback already defaults to `deny`: if a command needs approval and nobody can be asked, it doesn't run.
 
-`exec-policy` only changes the machine you run it on. On a remote Gateway, run it there. On the [Railway](https://railway.com?referralCode=kinney) template, that's `railway ssh --service openclaw -- openclaw exec-policy preset cautious`.
+There's also a preset, `openclaw exec-policy preset cautious`, which sets the config and the host's approvals together. The other presets are `yolo` (no prompts) and `deny-all`. The catch is that `exec-policy preset` and `exec-policy set` refuse to run while a Gateway is running on that machine. To use one, stop the Gateway, run the preset, and start the Gateway again.
+
+`exec-policy` only reads and changes the machine you run it on. On a remote Gateway, run these commands there. On the [Railway](https://railway.com?referralCode=kinney) template, the Gateway is always running, so use the config route: `railway ssh --service openclaw -- openclaw config set tools.exec.mode ask`, then `railway ssh --service openclaw -- openclaw exec-policy show` to confirm.
 
 > [!WARNING] Nodes have their own policy
-> A [paired node](connecting-a-remote-node.md) starts with the same no-prompts default as the Gateway, and the Gateway's preset doesn't change it. That's why the node lesson sets the Mac's approvals policy _before_ pairing.
+> A [paired node](connecting-a-remote-node.md) starts with the same no-prompts default as the Gateway, and setting the mode on the Gateway doesn't change the node's own approvals. That's why the node lesson sets the Mac's approvals policy _before_ pairing.
 
 ### Answer an Approval
 
@@ -159,7 +161,7 @@ openclaw approvals allowlist add --agent main rg
 openclaw approvals get
 ```
 
-Like `exec-policy`, this edits the local machine's approvals by default. Add `--gateway` to edit the Gateway's copy from another computer, or `--node <id>` for a node.
+This edits the local machine's approvals by default, and unlike `exec-policy preset`, it works while the Gateway is running. Add `--gateway` to edit the Gateway's copy from another computer, or `--node <id>` for a node.
 
 How matching works:
 
@@ -174,7 +176,7 @@ How matching works:
 
 Approvals assume someone is around to answer. Two situations change that.
 
-**Interactive conversations** use the fallback. If a prompt is needed and no approval surface is reachable, the fallback decides, and with `cautious` that's `deny`.
+**Interactive conversations** use the fallback. If a prompt is needed and no approval surface is reachable, the fallback decides, and by default that's `deny`.
 
 **Scheduled automations** are stricter. Their approval requests go only to connected approval apps: the Control UI, the macOS app, and the iOS and Android apps. They never go to chat channels, and the terminal UI doesn't show them. **If no approval app is connected, the request is denied immediately.**
 
@@ -205,24 +207,28 @@ The `security` and `ask` settings apply only to that message, and only senders y
 
 ## Session Permission Modes
 
-The Control UI adds one more dial per conversation. In the chat composer, the **Execution permissions** menu sets a **permission mode** for that session:
+The Control UI adds one more dial per conversation. In the chat composer, the **Permissions** menu sets a **permission mode** for that session:
 
 | Mode        | Files                            | Commands outside the allowlist      |
 | ----------- | -------------------------------- | ----------------------------------- |
-| Read Only   | Read inside the session's folder | Denied                              |
-| Guarded     | Read and write inside the folder | Ask a human                         |
-| Workspace   | Read and write inside the folder | An AI reviewer decides, or asks you |
-| Full Access | Anywhere                         | Run without asking                  |
+| Read only   | Read inside the session's folder | Denied                              |
+| Ask me      | Read and write inside the folder | Ask a human                         |
+| Auto-review | Read and write inside the folder | An AI reviewer decides, or asks you |
+| Full access | Anywhere                         | Run without asking                  |
+
+In config and the API, these modes are `read-only`, `guarded`, `workspace`, and `full`.
 
 ![The Execution permissions menu in the chat composer, listing Default, Read Only, Guarded, Workspace, and Full Access](assets/openclaw-execution-permissions-menu.png)
 
+This screenshot is from an earlier release, where the menu was called **Execution permissions**, and **Ask me** and **Auto-review** were labeled **Guarded** and **Workspace**.
+
 A session with no mode uses your global policy. The menu's **Default** entry follows that policy, and its label spells out what the policy currently allows, such as **Default (Full Access)**. Without any of the settings in this lesson, the default is full access.
 
-Choosing **Full Access** needs admin rights on the Gateway, and it overrides the host's approval rules for that session. Changing the mode partway through a task cancels anything waiting for approval. It doesn't undo anything that already ran.
+Choosing **Full access** needs admin rights on the Gateway, and it overrides the host's approval rules for that session. Changing the mode partway through a task cancels anything waiting for approval. It doesn't undo anything that already ran.
 
 ## Layer 4: Sandboxing
 
-Sandboxing runs the agent's tools inside a container instead of directly on the Gateway host. The Gateway itself stays on the host. **It's off by default**, and it needs Docker or Podman on the Gateway host. The Railway template, for example, doesn't have either.
+Sandboxing runs the agent's tools inside a container instead of directly on the Gateway host. The Gateway itself stays on the host. **It's off by default.** The default backend needs Docker on the Gateway host (Podman works too). There are also remote backends, such as SSH, for hosts that can't run containers, but they're beyond this lesson. The Railway template, for example, doesn't have Docker or Podman.
 
 The main setting is `agents.defaults.sandbox.mode`:
 
@@ -239,8 +245,8 @@ The Docker sandbox has no network access and a read-only filesystem by default. 
 A few cautions:
 
 - **Mounts grant access.** Mounting a host folder into the sandbox gives the agent that folder, even if it has no shell.
-- **The `exec-policy` presets pin commands to the host.** They set `tools.exec.host` to `gateway`, which keeps commands out of the sandbox even when one is active. After turning sandboxing on, run `openclaw exec-policy set --host auto`.
-- **Config changes don't affect running containers.** Run `openclaw sandbox recreate --all` after changing sandbox settings.
+- **The `exec-policy` presets pin commands to the host.** They set `tools.exec.host` to `gateway`, which keeps commands out of the sandbox even when one is active. If you used a preset, run `openclaw config set tools.exec.host auto` after turning sandboxing on.
+- **Config changes don't affect running containers.** After changing sandbox settings, stop the Gateway, run `openclaw sandbox recreate --all`, and start the Gateway again. The command refuses while the Gateway is running.
 - **Elevated mode** lets a sandboxed agent run a command on the host instead. It needs an explicit per-channel allowlist under `tools.elevated.allowFrom`, which is empty by default. Leave it that way unless you know exactly who needs it.
 - **Some features won't run from a sandbox.** For example, sandboxed sessions can't start [ACP coding sessions](acpx-runtime-plugin.md).
 
@@ -314,7 +320,7 @@ If a finding is intentional, you can suppress it with a reason under `security.a
 For a personal assistant that you reach through a chat app:
 
 1. **Lock the front door.** Use `allowlist` DM policies, as in [Choosing a DM Policy](choosing-a-dm-policy.md), and keep the Gateway private, as in [the Tailscale lesson](connecting-securely-with-tailscale.md).
-2. **Make commands ask.** Run `openclaw exec-policy preset cautious` on the Gateway host.
+2. **Make commands ask.** Run `openclaw config set tools.exec.mode ask` on the Gateway host.
 3. **Connect an approval app.** Keep the Control UI, the macOS app, or the phone app signed in so approvals have somewhere to go. Without one, automation commands are denied.
 4. **Set approvers.** Make sure `commands.ownerAllowFrom` names only you.
 5. **Lock down nodes before pairing them.** Follow the steps in [the node lesson](connecting-a-remote-node.md).
@@ -329,11 +335,23 @@ Then **test the negative case**. Ask your agent to run `uname -a`. You should ge
 If you think a token leaked, a stranger got in, or the agent did something it shouldn't have:
 
 1. **Contain it.** Stop the Gateway, or set every channel's `dmPolicy` to `disabled`. Turn off Tailscale Funnel or Serve if you use them.
-2. **Find out what happened before you rotate.** Look at `openclaw logs`, the session transcripts under `~/.openclaw/agents/<agentId>/sessions/`, and the activity log with `openclaw audit`. Rotating first can erase the clues about which credential was used.
+2. **Find out what happened before you rotate.** Look at `openclaw logs`, your session transcripts, and the activity log with `openclaw audit`. Rotating first can erase the clues about which credential was used.
+
+   By default, transcripts live in each agent's database, `~/.openclaw/agents/<agentId>/agent/openclaw-agent.sqlite`. Don't delete anything in the `~/.openclaw/agents/<agentId>/sessions/` folder. It holds archives of deleted sessions, and it can hold the only copy of chats that have been idle for 30 days.
+
+   To export a transcript, find its session key and then export it. Run both commands on the Gateway host:
+
+   ```sh
+   openclaw sessions --all-agents --limit all --json
+   openclaw sessions export-trajectory --session-key "<key>"
+   ```
+
+   Both work with the Gateway stopped. The export writes a redacted bundle to `.openclaw/trajectory-exports/` in your current directory, so review it before you share it. `openclaw audit` is different because it needs a running Gateway. If you want the activity log right away, contain the problem by disabling channels instead of stopping the Gateway.
+
 3. **Rotate credentials.** Rotate the Gateway token, then model provider keys and channel tokens.
 4. **Re-audit.** Run `openclaw security audit --deep` and fix what it finds before reopening anything.
 
 The activity log is worth knowing about before you need it. `openclaw audit` lists agent runs and tool actions from the last 30 days. It records who did what and whether it succeeded, but never the content. `openclaw audit --kind tool_action --limit 50` is a good place to start. A missing entry doesn't prove nothing happened, though, so treat it as a lead, not a verdict.
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).

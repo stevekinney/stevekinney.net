@@ -125,7 +125,7 @@ One side effect to be aware of: the agent's ability to recall things across your
 
 **Use `pairing` to get in, then switch to `allowlist` and leave it there.**
 
-Pairing is a bootstrap step, not a permanent policy. If you leave it on after you've approved yourself, every stranger who messages the bot receives the same pairing prompt for as long as the bot exists. That's an invitation to try to socially engineer your approval.
+Pairing is a bootstrap step, not a permanent policy. If you leave it on after you've approved yourself, strangers who message the bot keep getting pairing prompts for as long as the bot exists. (OpenClaw holds at most three pending requests per channel account and ignores the rest until one expires or is approved.) That's an invitation to try to socially engineer your approval.
 
 Here's the sequence:
 
@@ -150,12 +150,13 @@ Here's the sequence:
    }
    ```
 
-5. Check the file, then restart the Gateway:
+5. Check the file:
 
    ```sh
    openclaw config validate
-   openclaw gateway restart
    ```
+
+   You don't need to restart the Gateway. By default it picks up config changes on its own, and on Telegram a new `dmPolicy` or `allowFrom` applies to the next incoming message.
 
 6. **Test the negative case.** Message the bot from a second account that isn't on the list and confirm it gets nowhere.
 
@@ -174,4 +175,4 @@ Then adjust for your situation:
 And whichever you pick, keep the second layer in place. A tight DM policy plus an agent that asks before running commands is much safer than either one alone. If you haven't already, set that up as described in [Security and Approvals](security-and-approvals.md).
 
 > [!NOTE] Commands and flags change
-> This lesson matches OpenClaw `2026.9.8`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
+> This lesson matches OpenClaw `2026.12.1`. If something doesn't behave as described, run the command with `--help` and check the [OpenClaw documentation](https://docs.openclaw.ai).
