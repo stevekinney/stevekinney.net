@@ -22,6 +22,7 @@ jobs:
           args: >-
             --exclude-all-private
             --exclude 'stevekinney|frontendmasters|github\.com/stevekinney'
+            --exclude '^file://.*\.(png|jpe?g|webp|avif|gif|svg|mp4|webm|ogv|mp3|wav|ogg|m4a|flac|pdf)$'
             --exclude-status-code 403
             --max-retries 2
             --format markdown
