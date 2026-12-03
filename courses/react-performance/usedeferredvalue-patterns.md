@@ -55,14 +55,14 @@ function App() {
 Here's what happens: When you type rapidly, `query` updates immediately (keeping the input responsive), but `deferredQuery` only updates when React determines it's safe to do so without blocking more urgent updates. The expensive search computation gets the deferred value, so it doesn't interfere with typing.
 
 > [!TIP]
-> Always pair `useDeferredValue` with `useMemo` or `useCallback`—otherwise, your components will still re-render on every change, defeating the purpose.
+> `useDeferredValue` doesn't skip any work on its own. Pair it with `memo` on the slow child that receives the deferred value (or `useMemo` around the expensive calculation) so the urgent render can skip that work—otherwise it runs on every keystroke anyway, defeating the purpose.
 
 ## Real-World Search Interface
 
 Let's build a more complete search interface that demonstrates several patterns working together:
 
 ```tsx
-import { useDeferredValue, useState, useMemo, useTransition, Suspense } from 'react';
+import { memo, useDeferredValue, useState, useMemo, Suspense } from 'react';
 
 interface Product {
   id: string;
@@ -75,7 +75,6 @@ interface Product {
 function ProductSearch() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
-  const [isPending, startTransition] = useTransition();
 
   // Defer the expensive filtering operation
   const deferredQuery = useDeferredValue(query);
@@ -98,11 +97,8 @@ function ProductSearch() {
     });
   }, [deferredQuery, deferredCategory]);
 
-  const handleCategoryChange = (newCategory: string) => {
-    startTransition(() => {
-      setCategory(newCategory);
-    });
-  };
+  // Results are stale while either deferred value lags behind
+  const isStale = query !== deferredQuery || category !== deferredCategory;
 
   return (
     <div className="product-search">
@@ -117,7 +113,7 @@ function ProductSearch() {
 
         <select
           value={category}
-          onChange={(e) => handleCategoryChange(e.target.value)}
+          onChange={(e) => setCategory(e.target.value)}
           className="category-filter"
         >
           <option value="all">All Categories</option>
@@ -128,15 +124,18 @@ function ProductSearch() {
       </div>
 
       <Suspense fallback={<div>Loading...</div>}>
-        <ProductList products={filteredProducts} isStale={isPending || query !== deferredQuery} />
+        <div className={isStale ? 'product-list stale' : 'product-list'}>
+          <ProductList products={filteredProducts} />
+        </div>
       </Suspense>
     </div>
   );
 }
 
-function ProductList({ products, isStale }: { products: Product[]; isStale: boolean }) {
+// memo lets the urgent render skip the list while `products` is unchanged
+const ProductList = memo(function ProductList({ products }: { products: Product[] }) {
   return (
-    <div className={`product-list ${isStale ? 'stale' : ''}`}>
+    <>
       {products.map((product) => (
         <div key={product.id} className="product-card">
           <h3>{product.name}</h3>
@@ -144,33 +143,33 @@ function ProductList({ products, isStale }: { products: Product[]; isStale: bool
           <p className="price">${product.price}</p>
         </div>
       ))}
-    </div>
+    </>
   );
-}
+});
 ```
 
 This example combines several powerful patterns:
 
 - **Deferred values** for both search query and category filter
-- **Transitions** for category changes (since they're typically less urgent than typing)
-- **Visual feedback** when results are stale (notice the `isStale` prop)
-- **Memoized computation** to prevent unnecessary filtering
+- **Urgent updates for the controls** so the input and the select always show what the user just picked
+- **Visual feedback** when results are stale (notice the `stale` class that `isStale` adds to the wrapper)
+- **Memoized computation and a memoized list** so the urgent render skips the filtering _and_ the list
 
 ## Advanced Pattern: Cascading Deferrals
 
 Sometimes you have multiple levels of expensive computation. Here's a pattern for handling cascading deferrals:
 
 ```tsx
-function DataDashboard() {
+function DataDashboard({ analyticsData }: { analyticsData: DataPoint[] }) {
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [filters, setFilters] = useState<FilterOptions>({});
 
-  // First level: defer the raw data fetching
+  // First level: defer slicing the raw data by date range
   const deferredDateRange = useDeferredValue(dateRange);
 
   const rawData = useMemo(() => {
-    return fetchAnalyticsData(deferredDateRange);
-  }, [deferredDateRange]);
+    return selectDateRange(analyticsData, deferredDateRange);
+  }, [analyticsData, deferredDateRange]);
 
   // Second level: defer the filtering of that data
   const deferredFilters = useDeferredValue(filters);
@@ -179,7 +178,7 @@ function DataDashboard() {
     return applyFilters(rawData, deferredFilters);
   }, [rawData, deferredFilters]);
 
-  // Third level: defer the expensive chart calculations
+  // Third level: the expensive chart calculations follow the deferred data
   const chartData = useMemo(() => {
     return generateChartData(filteredData);
   }, [filteredData]);
@@ -194,7 +193,10 @@ function DataDashboard() {
 }
 ```
 
-Each level of deferral protects the more urgent updates above it. Date range changes won't block filter updates, and filter changes won't block the chart rendering.
+Each level of deferral protects the more urgent updates above it. The pickers update immediately, and each `useMemo` only reruns once its own deferred input catches up.
+
+> [!NOTE]
+> Keep these steps synchronous. `useDeferredValue` doesn't prevent extra network requests on its own, and a `useMemo` callback is no place to start a fetch.
 
 ## Handling Loading States
 
@@ -291,38 +293,38 @@ function AnalyticsDashboard() {
 ```tsx
 function ModernSearchApp() {
   const [query, setQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('relevance');
   const [isPending, startTransition] = useTransition();
   const deferredQuery = useDeferredValue(query);
 
   const results = useMemo(() => {
-    return searchDatabase(deferredQuery);
-  }, [deferredQuery]);
+    return searchDatabase(deferredQuery, sortOrder);
+  }, [deferredQuery, sortOrder]);
 
-  const handleQueryChange = (newQuery: string) => {
-    setQuery(newQuery); // High priority - updates immediately
-
-    // Low priority updates can be wrapped in transitions
+  const handleSortChange = (newSortOrder: SortOrder) => {
+    // Not a text input, so the update itself can be a transition
     startTransition(() => {
-      updateRecentSearches(newQuery);
-      logSearchAnalytics(newQuery);
+      setSortOrder(newSortOrder);
     });
   };
 
+  const isStale = isPending || query !== deferredQuery;
+
   return (
     <div>
-      <input
-        value={query}
-        onChange={(e) => handleQueryChange(e.target.value)}
-        placeholder="Search..."
-      />
+      {/* The input's state stays urgent—useDeferredValue handles the lag */}
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search..." />
+      <SortButtons onChange={handleSortChange} />
 
-      <Suspense fallback={<SearchSkeleton />}>
-        <SearchResults results={results} isLoading={isPending || query !== deferredQuery} />
-      </Suspense>
+      <div className={isStale ? 'results stale' : 'results'}>
+        <SearchResults results={results} />
+      </div>
     </div>
   );
 }
 ```
+
+Reach for a transition when you own the state update and it doesn't drive a text input. Reach for `useDeferredValue` when the value must update urgently somewhere else (like the input) or arrives as a prop.
 
 ## Performance Tips
 
@@ -382,17 +384,20 @@ function useDeferredSearch<T>(
   return { results, isStale };
 }
 
-// Usage
+// Usage: define the search function outside the component so its identity is stable.
+// An inline arrow function would be new on every render and defeat the useMemo.
+const searchByName = (products: Product[], q: string) => products.filter((p) => p.name.includes(q));
+
 function ProductSearch() {
   const [query, setQuery] = useState('');
-  const { results, isStale } = useDeferredSearch(products, query, (products, q) =>
-    products.filter((p) => p.name.includes(q)),
-  );
+  const { results, isStale } = useDeferredSearch(products, query, searchByName);
 
   return (
     <div>
       <input value={query} onChange={(e) => setQuery(e.target.value)} />
-      <ProductList products={results} isStale={isStale} />
+      <div className={isStale ? 'product-list stale' : 'product-list'}>
+        <ProductList products={results} />
+      </div>
     </div>
   );
 }
@@ -403,7 +408,7 @@ function ProductSearch() {
 ### Gotcha #1: Missing Memoization
 
 ```tsx
-// ❌ Still re-renders on every change
+// ❌ Still recomputes on every render—including the urgent one
 function BadExample({ query }: { query: string }) {
   const deferredQuery = useDeferredValue(query);
 
@@ -413,7 +418,7 @@ function BadExample({ query }: { query: string }) {
   return <div>{results}</div>;
 }
 
-// ✅ Properly memoized
+// ✅ Memoized: the urgent render reuses the previous result
 function GoodExample({ query }: { query: string }) {
   const deferredQuery = useDeferredValue(query);
 
@@ -451,3 +456,9 @@ function GoodExample({ items, query }: { items: Item[]; query: string }) {
 ## Wrapping Up
 
 `useDeferredValue` is a powerful tool for building responsive UIs that handle expensive operations gracefully. The key principles to remember:
+
+- **Defer the input, not the output**: pass the raw value to `useDeferredValue` and derive everything expensive from the deferred copy.
+- **Give React something to skip**: wrap the slow child in `memo` or the slow calculation in `useMemo`, keyed on the deferred value.
+- **Keep controls urgent**: inputs and selects read the real value; only the expensive UI reads the deferred one.
+- **Show staleness**: compare the value with its deferred copy to dim or label outdated results.
+- **Measure first**: reach for it when profiling shows a slow render, not by default.

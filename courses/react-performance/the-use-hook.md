@@ -41,13 +41,13 @@ With `use()` and Suspense, this becomes dramatically simpler:
 
 ```tsx
 // ✅ The new way: direct resource consumption
-function UserProfile({ userId }: { userId: string }) {
-  const user = use(fetchUser(userId));
+function UserProfile({ userPromise }: { userPromise: Promise<User> }) {
+  const user = use(userPromise);
   return <div>{user.name}</div>;
 }
 ```
 
-The loading states and error handling are now handled by Suspense boundaries higher up in your component tree, leading to better separation of concerns and more declarative code.
+The loading states and error handling are now handled by Suspense boundaries higher up in your component tree, leading to better separation of concerns and more declarative code. Notice that the component _receives_ a promise rather than creating one—where that promise comes from matters a lot, and we'll get to it shortly.
 
 ## Basic Promise Usage
 
@@ -63,9 +63,19 @@ async function fetchUserData(id: string): Promise<User> {
   return response.json();
 }
 
+// Cache the promise so every render reads the same instance
+const userCache = new Map<string, Promise<User>>();
+
+function getUser(id: string): Promise<User> {
+  if (!userCache.has(id)) {
+    userCache.set(id, fetchUserData(id));
+  }
+  return userCache.get(id)!;
+}
+
 function UserCard({ userId }: { userId: string }) {
   // use() unwraps the promise and gives you the resolved value
-  const user = use(fetchUserData(userId));
+  const user = use(getUser(userId));
 
   return (
     <div className="user-card">
@@ -85,7 +95,7 @@ function App() {
 }
 ```
 
-When `UserCard` renders, `use(fetchUserData(userId))` will:
+When `UserCard` renders, `use(getUser(userId))` will:
 
 1. Suspend the component on the first render while the promise is pending
 2. Show the Suspense fallback until the promise resolves
@@ -142,19 +152,31 @@ function BadExample({ userId }: { userId: string }) {
 
 Instead, you need to ensure promise stability. Here are several approaches:
 
-### Promise Memoization
+### Passing the Promise as a Prop
+
+Create the promise _before_ rendering the component that reads it—in a Server Component, a route loader, or an event handler—and pass it down:
 
 ```tsx
-import { use, useMemo, Suspense } from 'react';
+// page.tsx (Server Component): start the request, but don't await it
+export default function Page({ userId }: { userId: string }) {
+  const userPromise = fetchUser(userId);
 
-function UserProfile({ userId }: { userId: string }) {
-  // Memoize the promise to prevent recreation on every render
-  const userPromise = useMemo(() => fetchUser(userId), [userId]);
+  return (
+    <Suspense fallback={<div>Loading user…</div>}>
+      <UserProfile userPromise={userPromise} />
+    </Suspense>
+  );
+}
 
+// user-profile.tsx (Client Component, marked with 'use client')
+export function UserProfile({ userPromise }: { userPromise: Promise<User> }) {
   const user = use(userPromise);
   return <div>{user.name}</div>;
 }
 ```
+
+> [!WARNING]
+> `useMemo` is not a promise cache. When a component suspends before it has mounted, React throws away everything from that render attempt—memoized values included—and starts over. `useMemo(() => fetchUser(userId), [userId])` creates a brand-new promise on every retry, which puts you right back in the loop.
 
 ### External Promise Management
 
@@ -180,7 +202,6 @@ function UserProfile({ userId }: { userId: string }) {
 Libraries like SWR, React Query, or Relay already handle promise caching for you:
 
 ```tsx
-import { use } from 'react';
 import useSWR from 'swr';
 
 function UserProfile({ userId }: { userId: string }) {
@@ -191,28 +212,18 @@ function UserProfile({ userId }: { userId: string }) {
   // No need for use() here - SWR handles it
   return <div>{data.name}</div>;
 }
-
-// Or if you want to use use() directly with a cached promise:
-function UserProfileWithUse({ userId }: { userId: string }) {
-  const userPromise = useMemo(
-    () => mutate(`/api/users/${userId}`), // Returns the cached promise
-    [userId],
-  );
-
-  const user = use(userPromise);
-  return <div>{user.name}</div>;
-}
 ```
 
 ## Error Handling
 
-Error handling with `use()` follows React's standard error boundary pattern. When a promise rejects, the error is thrown during render and caught by the nearest error boundary:
+Error handling with `use()` follows React's standard error boundary pattern. When a promise rejects, the error is thrown during render and caught by the nearest error boundary. React doesn't export an `ErrorBoundary` component—you write one as a class component or use a package like `react-error-boundary`:
 
 ```tsx
-import { use, Suspense, ErrorBoundary } from 'react';
+import { use, Suspense } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 
 function UserProfile({ userId }: { userId: string }) {
-  const user = use(fetchUser(userId)); // Throws if promise rejects
+  const user = use(getCachedUserPromise(userId)); // Throws if promise rejects
   return <div>{user.name}</div>;
 }
 
@@ -239,8 +250,9 @@ async function fetchUserSafely(userId: string): Promise<User | null> {
   }
 }
 
-function UserProfile({ userId }: { userId: string }) {
-  const user = use(fetchUserSafely(userId));
+// userPromise was created with fetchUserSafely() outside of render and passed in
+function UserProfile({ userPromise }: { userPromise: Promise<User | null> }) {
+  const user = use(userPromise);
 
   if (!user) {
     return <div>User not found</div>;
@@ -258,10 +270,15 @@ One of `use()`'s strengths is composing multiple async resources cleanly:
 
 ```tsx
 function UserDashboard({ userId }: { userId: string }) {
-  // These can resolve in parallel or in sequence
-  const user = use(fetchUser(userId));
-  const posts = use(fetchUserPosts(userId));
-  const stats = use(fetchUserStats(userId));
+  // Kick off (or look up) all three requests before reading any of them.
+  // Each helper returns a cached promise, like getCachedUserPromise above.
+  const userPromise = getCachedUserPromise(userId);
+  const postsPromise = getCachedPostsPromise(userId);
+  const statsPromise = getCachedStatsPromise(userId);
+
+  const user = use(userPromise);
+  const posts = use(postsPromise);
+  const stats = use(statsPromise);
 
   return (
     <div>
@@ -284,21 +301,21 @@ function App() {
 
 ### Waterfall vs Parallel Loading
 
-Be mindful of how you structure your async calls. Sequential `use()` calls create waterfalls:
+Be mindful of how you structure your async calls. `use()` suspends the component right where it's called, so nothing below that line runs until the promise resolves. If a later request only _starts_ below that line, you've built a waterfall:
 
 ```tsx
 // ❌ Waterfall: second request waits for first
 function UserWithPosts({ userId }: { userId: string }) {
-  const user = use(fetchUser(userId));
-  const posts = use(fetchUserPosts(user.id)); // Waits for user to resolve
+  const user = use(getCachedUserPromise(userId));
+  const posts = use(getCachedPostsPromise(user.id)); // Not even requested until user resolves
 
   return <UserPostsList user={user} posts={posts} />;
 }
 
-// ✅ Parallel: both requests start immediately
+// ✅ Parallel: both requests start before the first use()
 function UserWithPosts({ userId }: { userId: string }) {
-  const userPromise = useMemo(() => fetchUser(userId), [userId]);
-  const postsPromise = useMemo(() => fetchUserPosts(userId), [userId]);
+  const userPromise = getCachedUserPromise(userId);
+  const postsPromise = getCachedPostsPromise(userId);
 
   const user = use(userPromise);
   const posts = use(postsPromise);
@@ -356,39 +373,27 @@ function UserProfile({ userId }: { userId: string }) {
   return <div>{user?.name}</div>;
 }
 
-// After: use() + Suspense
+// After: use() + Suspense, reading from a promise cache
 function UserProfile({ userId }: { userId: string }) {
-  const userPromise = useMemo(() => fetchUser(userId), [userId]);
-  const user = use(userPromise);
+  const user = use(getCachedUserPromise(userId));
   return <div>{user.name}</div>;
 }
 ```
 
 ### From Data Fetching Libraries
 
-Many data fetching libraries already support Suspense mode, making migration straightforward:
+Many data fetching libraries already support Suspense, making migration straightforward:
 
 ```tsx
-// With React Query
+// With TanStack Query (React Query)
+import { useSuspenseQuery } from '@tanstack/react-query';
+
 function UserProfile({ userId }: { userId: string }) {
-  const { data: user } = useQuery({
+  const { data: user } = useSuspenseQuery({
     queryKey: ['user', userId],
     queryFn: () => fetchUser(userId),
-    suspense: true, // Enable Suspense integration
   });
 
-  return <div>{user.name}</div>;
-}
-
-// Or using use() directly with React Query's promise
-function UserProfile({ userId }: { userId: string }) {
-  const queryClient = useQueryClient();
-  const userPromise = useMemo(
-    () => queryClient.fetchQuery(['user', userId], () => fetchUser(userId)),
-    [userId, queryClient],
-  );
-
-  const user = use(userPromise);
   return <div>{user.name}</div>;
 }
 ```
@@ -410,18 +415,17 @@ Stick with traditional hooks when you need:
 - **Legacy compatibility**: Working with older React versions
 - **Fine-grained loading UX**: Different loading states for different parts of your UI
 
-### Bundle Size and Tree Shaking
+### Bundle Size and Conditional Reads
 
-`use()` is part of React's core bundle, so there's no additional weight. However, be mindful of how you structure your data fetching to avoid including unnecessary code:
+`use()` is part of React's core bundle, so there's no additional weight. And because it can be called conditionally, a component only has to wait for the resources it actually needs:
 
 ```tsx
-// ✅ Good: conditional imports
-function UserProfile({ userId, includeAnalytics }: Props) {
-  const user = use(fetchUser(userId));
+// ✅ Good: only read the analytics promise when it was requested
+function UserProfile({ userPromise, analyticsPromise }: Props) {
+  const user = use(userPromise);
 
-  const analytics = includeAnalytics
-    ? use(import('./analytics').then((m) => m.fetchAnalytics(userId)))
-    : null;
+  // The parent only creates analyticsPromise when analytics are enabled
+  const analytics = analyticsPromise ? use(analyticsPromise) : null;
 
   return (
     <div>
@@ -434,7 +438,7 @@ function UserProfile({ userId, includeAnalytics }: Props) {
 
 ## Looking Forward
 
-The `use()` hook represents React's vision for simpler, more declarative async programming. Combined with React Server Components and the upcoming cache APIs, it enables patterns like:
+The `use()` hook represents React's vision for simpler, more declarative async programming. Combined with React Server Components and the `cache` API, it enables patterns like:
 
 - **Automatic deduplication**: The same promise used across components resolves once
 - **Streaming SSR**: Server-rendered content can stream in progressively

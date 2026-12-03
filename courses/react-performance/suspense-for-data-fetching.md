@@ -9,7 +9,7 @@ React Suspense fundamentally changes how we think about loading states and data 
 
 The real power comes from how Suspense boundaries work together with modern data fetching patterns to create streaming UIs that reveal content as soon as it's ready, rather than blocking the entire page on the slowest data dependency.
 
-> See also: [The use Hook](./the-use-hook.md) for `use()`-specific patterns, basic Suspense composition, and error handling. This page focuses on Suspense-centric data fetching patterns, cache mechanics (throwing promises), and common pitfalls.
+> See also: [The use Hook](./the-use-hook.md) for `use()`-specific patterns, basic Suspense composition, and error handling. This page focuses on Suspense-centric data fetching patterns, cache mechanics (keeping promises stable), and common pitfalls.
 
 ## Setting Up `Suspense` Boundaries
 
@@ -17,11 +17,13 @@ This guide assumes familiarity with basic boundary composition. For a primer and
 
 ## Data Fetching Patterns with `Suspense`
 
-To work with Suspense, your data fetching needs to follow the "render-as-you-fetch" pattern. Here's how to implement a suspense-compatible data fetching hook:
+To work with Suspense, your data fetching needs to hand React a promise it can wait on—and it has to be the _same_ promise on every render. Here's how to implement a suspense-compatible data fetching hook with a small cache and `use()`:
 
 ```tsx
-// Simple cache to store promises and results
-const cache = new Map<string, Promise<any> | any>();
+import { use } from 'react';
+
+// Simple cache: one promise per key
+const cache = new Map<string, Promise<User>>();
 
 function fetchUser(userId: string): Promise<User> {
   return fetch(`/api/users/${userId}`).then((response) => {
@@ -30,39 +32,32 @@ function fetchUser(userId: string): Promise<User> {
   });
 }
 
-function useUser(userId: string): User {
+function getUser(userId: string): Promise<User> {
   const cacheKey = `user-${userId}`;
 
-  if (cache.has(cacheKey)) {
-    const cached = cache.get(cacheKey);
-
-    // If it's a promise, the request is in flight - throw it for Suspense
-    if (cached instanceof Promise) {
-      throw cached;
-    }
-
-    // If it's data, return it
-    return cached;
+  // No cache entry - start the request and remember the promise
+  if (!cache.has(cacheKey)) {
+    cache.set(cacheKey, fetchUser(userId));
   }
 
-  // No cache entry - start the request
-  const promise = fetchUser(userId).then((user) => {
-    // Replace promise with actual data in cache
-    cache.set(cacheKey, user);
-    return user;
-  });
+  // Always hand back the same promise for the same user
+  return cache.get(cacheKey)!;
+}
 
-  // Cache the promise and throw it
-  cache.set(cacheKey, promise);
-  throw promise;
+function useUser(userId: string): User {
+  // Suspends while the promise is pending, returns the data once it
+  // resolves, and throws to the nearest error boundary if it rejects
+  return use(getUser(userId));
 }
 ```
 
 This pattern ensures that:
 
-1. First render throws a promise → Suspense shows fallback
+1. First render reads a pending promise → Suspense shows fallback
 2. When promise resolves → Component re-renders with data
-3. Subsequent renders use cached data immediately
+3. Subsequent renders get the same cached promise and read its value without suspending again
+
+As written, the request starts the first time a component calls `useUser`—that's "fetch-on-render." We'll move the start of the request earlier in a moment.
 
 > [!TIP]
 > In production, use libraries like [SWR](https://swr.vercel.app/), [TanStack Query](https://tanstack.com/query), or [Relay](https://relay.dev/) that have built-in Suspense support instead of rolling your own cache.
@@ -80,9 +75,9 @@ See progressive composition examples in [The use Hook](./the-use-hook.md). Below
 The key to good Suspense UX is starting data requests before you render the components that need them:
 
 ```tsx
-// ❌ Don't start fetch inside component render
+// On its own, this starts the fetch when UserProfile first renders
 function UserProfile({ userId }: { userId: string }) {
-  const user = useUser(userId); // Starts fetch on first render
+  const user = useUser(userId);
   return <div>{user.name}</div>;
 }
 
@@ -90,25 +85,25 @@ function UserProfile({ userId }: { userId: string }) {
 function App() {
   const [userId, setUserId] = useState('123');
 
-  // Warm the cache before rendering UserProfile
-  useEffect(() => {
-    warmCache(userId);
-  }, [userId]);
+  const selectUser = (nextUserId: string) => {
+    // Warm the cache in the event handler, before UserProfile renders
+    getUser(nextUserId);
+    setUserId(nextUserId);
+  };
 
   return (
-    <Suspense fallback={<Skeleton />}>
-      <UserProfile userId={userId} />
-    </Suspense>
+    <>
+      {/* Hovering is an even earlier hint: start loading before the click */}
+      <UserPicker onSelect={selectUser} onHover={getUser} />
+      <Suspense fallback={<Skeleton />}>
+        <UserProfile userId={userId} />
+      </Suspense>
+    </>
   );
 }
-
-function warmCache(userId: string) {
-  // This puts the promise in cache before component renders
-  if (!cache.has(`user-${userId}`)) {
-    cache.set(`user-${userId}`, fetchUser(userId));
-  }
-}
 ```
+
+Because `getUser` caches the promise, `UserProfile` picks up the request that's already in flight instead of starting its own. If the data has already arrived by the time it renders, React can skip the fallback entirely.
 
 ## Advanced: Concurrent Features
 
