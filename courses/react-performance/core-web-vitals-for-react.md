@@ -1,38 +1,38 @@
 ---
 title: Core Web Vitals for React Applications
 description: >-
-  Master LCP, FID, and CLS optimization in React apps. Practical techniques to
+  Master LCP, INP, and CLS optimization in React apps. Practical techniques to
   improve user experience and search rankings.
 ---
 
-Core Web Vitals aren't just Google's latest SEO ranking factor—they're a measurement of real user frustration. That 4-second Largest Contentful Paint means users are staring at a blank screen. The 300ms First Input Delay means clicks feel broken. The 0.25 Cumulative Layout Shift means content is jumping around like a bouncy castle. For React developers, optimizing these metrics requires understanding how React's rendering behavior affects user experience.
+Core Web Vitals aren't just Google's latest SEO ranking factor—they're a measurement of real user frustration. That 4-second Largest Contentful Paint means users are staring at a blank screen. The 500ms Interaction to Next Paint means clicks feel broken. The 0.25 Cumulative Layout Shift means content is jumping around like a bouncy castle. For React developers, optimizing these metrics requires understanding how React's rendering behavior affects user experience.
 
-Unlike synthetic performance metrics that vary wildly between testing environments, Core Web Vitals reflect what actual users experience on actual devices with actual network conditions. Master these three metrics—LCP, FID (now INP), and CLS—and you'll have users who stay engaged and search engines that love your site.
+Unlike synthetic performance metrics that vary wildly between testing environments, Core Web Vitals reflect what actual users experience on actual devices with actual network conditions. Master these three metrics—LCP, INP, and CLS—and you'll have users who stay engaged and search engines that love your site.
 
 ## Understanding Core Web Vitals
 
 The three Core Web Vitals measure different aspects of user experience:
 
 - **Largest Contentful Paint (LCP)**: How quickly the largest element renders (loading performance)
-- **First Input Delay (FID)** / **Interaction to Next Paint (INP)**: How quickly the page responds to user interactions (interactivity)
+- **Interaction to Next Paint (INP)**: How quickly the page responds to user interactions (interactivity). INP replaced First Input Delay (FID) as a Core Web Vital in 2024.
 - **Cumulative Layout Shift (CLS)**: How much content shifts around during loading (visual stability)
 
 Here's what good scores look like:
 
 ```tsx
+// Modern measurement with the web-vitals library
+import { onCLS, onINP, onLCP } from 'web-vitals';
+
 // Target scores for Core Web Vitals
 const goodScores = {
   largestContentfulPaint: 2500, // ≤ 2.5 seconds
-  interactionToNextPaint: 200, // ≤ 200ms (replaces FID in 2024)
-  cumulativeLayoutShift: 0.1, // ≤ 0.1 (10% of viewport)
+  interactionToNextPaint: 200, // ≤ 200ms (replaced FID in 2024)
+  cumulativeLayoutShift: 0.1, // ≤ 0.1 (a unitless score)
 };
 
-// How to measure in React
+// How to measure in React: call this once when your app starts
 function measureWebVitals() {
-  // Modern measurement with web-vitals library
-  import { getLCP, getFID, getCLS, getFCP, getTTFB } from 'web-vitals';
-
-  getLCP((metric) => {
+  onLCP((metric) => {
     console.log('LCP:', metric);
     // Send to your analytics service
     gtag('event', 'web_vitals', {
@@ -42,16 +42,16 @@ function measureWebVitals() {
     });
   });
 
-  getFID((metric) => {
-    console.log('FID:', metric);
+  onINP((metric) => {
+    console.log('INP:', metric);
     gtag('event', 'web_vitals', {
       event_category: 'Performance',
-      event_label: 'FID',
+      event_label: 'INP',
       value: Math.round(metric.value),
     });
   });
 
-  getCLS((metric) => {
+  onCLS((metric) => {
     console.log('CLS:', metric);
     gtag('event', 'web_vitals', {
       event_category: 'Performance',
@@ -75,26 +75,31 @@ LCP measures when the largest element in the viewport finishes rendering. In Rea
 // Hook to identify LCP element in development
 function useLCPDetection() {
   useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
-      let lcpElement: Element | null = null;
+    if (process.env.NODE_ENV !== 'development') return;
 
-      new PerformanceObserver((list) => {
-        const entries = list.getEntries();
-        const lastEntry = entries[entries.length - 1] as any;
+    let lcpElement: Element | null = null;
 
-        if (lastEntry && lastEntry.element) {
-          // Highlight the LCP element
-          if (lcpElement) {
-            (lcpElement as HTMLElement).style.outline = '';
-          }
+    const observer = new PerformanceObserver((list) => {
+      const entries = list.getEntries();
+      const lastEntry = entries[entries.length - 1] as any;
 
-          lcpElement = lastEntry.element;
-          (lcpElement as HTMLElement).style.outline = '3px solid red';
-
-          console.log('LCP Element:', lcpElement, 'Time:', lastEntry.startTime);
+      if (lastEntry && lastEntry.element) {
+        // Highlight the LCP element
+        if (lcpElement) {
+          (lcpElement as HTMLElement).style.outline = '';
         }
-      }).observe({ entryTypes: ['largest-contentful-paint'] });
-    }
+
+        lcpElement = lastEntry.element;
+        (lcpElement as HTMLElement).style.outline = '3px solid red';
+
+        console.log('LCP Element:', lcpElement, 'Time:', lastEntry.startTime);
+      }
+    });
+
+    // `buffered: true` delivers LCP entries from before this effect ran
+    observer.observe({ type: 'largest-contentful-paint', buffered: true });
+
+    return () => observer.disconnect();
   }, []);
 }
 
@@ -289,33 +294,45 @@ function SlowButton({ items }: { items: Item[] }) {
   return <button onClick={handleClick}>Process Items</button>;
 }
 
-// ✅ Good: Using transitions to keep interactions responsive
+// ✅ Good: Keep the handler cheap and let React render the result at low priority
 function ResponsiveButton({ items }: { items: Item[] }) {
+  const [showResults, setShowResults] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleClick = () => {
-    // Keep the click response immediate
-    setLoadingState('processing');
-
-    // Defer the expensive work
+    // Only a cheap state update goes in here—React runs this callback immediately
     startTransition(() => {
-      const result = items
-        .map((item) => expensiveCalculation(item))
-        .sort((a, b) => a.value - b.value)
-        .slice(0, 10);
-
-      setResults(result);
-      setLoadingState('complete');
+      setShowResults(true);
     });
   };
 
   return (
-    <button onClick={handleClick} disabled={isPending}>
-      {isPending ? 'Processing...' : 'Process Items'}
-    </button>
+    <>
+      <button onClick={handleClick} disabled={isPending}>
+        {isPending ? 'Processing...' : 'Process Items'}
+      </button>
+      {showResults && <TopResults items={items} />}
+    </>
   );
 }
+
+// The expensive work happens while React renders the transition, not inside the click handler
+function TopResults({ items }: { items: Item[] }) {
+  const results = useMemo(
+    () =>
+      items
+        .map((item) => expensiveCalculation(item))
+        .sort((a, b) => a.value - b.value)
+        .slice(0, 10),
+    [items],
+  );
+
+  return <ResultsList results={results} />;
+}
 ```
+
+> [!WARNING]
+> `startTransition` doesn't defer the code inside its callback—React calls that function immediately. What becomes low priority is the _render_ caused by the state updates you make in there. So keep the callback to a cheap `setState` and do the heavy lifting during that render. And a single calculation that takes hundreds of milliseconds is still one long task whenever it runs—chunk it or move it to a worker, as shown below.
 
 ### Advanced INP Optimization
 
@@ -717,6 +734,8 @@ function AnimatedContent({ show }: { show: boolean }) {
 
 ```tsx
 // Comprehensive Web Vitals monitoring
+import { onCLS, onINP, onLCP, type Metric } from 'web-vitals';
+
 class WebVitalsMonitor {
   private metrics: Map<string, number> = new Map();
 
@@ -725,40 +744,17 @@ class WebVitalsMonitor {
   }
 
   private setupObservers(): void {
-    // LCP Observer
-    new PerformanceObserver((list) => {
-      const entries = list.getEntries();
-      const lastEntry = entries[entries.length - 1];
+    // Let web-vitals do the bookkeeping: buffered entries, CLS session windows,
+    // grouping events into interactions for INP, and reporting when the page is hidden
+    onLCP((metric) => this.handleMetric(metric));
+    onINP((metric) => this.handleMetric(metric));
+    onCLS((metric) => this.handleMetric(metric));
+  }
 
-      this.metrics.set('LCP', lastEntry.startTime);
-      this.reportMetric('LCP', lastEntry.startTime);
-    }).observe({ entryTypes: ['largest-contentful-paint'] });
-
-    // FID/INP Observer
-    new PerformanceObserver((list) => {
-      list.getEntries().forEach((entry: any) => {
-        if (entry.name === 'first-input') {
-          this.metrics.set('FID', entry.processingStart - entry.startTime);
-          this.reportMetric('FID', entry.processingStart - entry.startTime);
-        }
-      });
-    }).observe({ entryTypes: ['first-input'] });
-
-    // CLS Observer
-    let clsValue = 0;
-    new PerformanceObserver((list) => {
-      list.getEntries().forEach((entry: any) => {
-        if (!entry.hadRecentInput) {
-          clsValue += entry.value;
-          this.metrics.set('CLS', clsValue);
-        }
-      });
-
-      // Report final CLS on page unload
-      window.addEventListener('beforeunload', () => {
-        this.reportMetric('CLS', clsValue);
-      });
-    }).observe({ entryTypes: ['layout-shift'] });
+  private handleMetric(metric: Metric): void {
+    // INP and CLS can be reported more than once per page—the latest value wins
+    this.metrics.set(metric.name, metric.value);
+    this.reportMetric(metric.name, metric.value);
   }
 
   private reportMetric(name: string, value: number): void {
@@ -781,6 +777,7 @@ class WebVitalsMonitor {
         url: location.href,
         timestamp: Date.now(),
       }),
+      keepalive: true, // Let the request outlive the page—metrics often arrive as it's hidden
     }).catch(() => {
       // Fail silently to avoid affecting user experience
     });
@@ -805,27 +802,30 @@ function WebVitalsDevTools() {
   useEffect(() => {
     if (process.env.NODE_ENV === 'development') {
       // Import web-vitals in development
-      import('web-vitals').then(({ getLCP, getFID, getCLS }) => {
-        getLCP((metric) => {
+      import('web-vitals').then(({ onLCP, onINP, onCLS }) => {
+        // By default these only report once the value is final (often when the tab is
+        // hidden). `reportAllChanges` keeps a debugging overlay up to date as you go.
+        const options = { reportAllChanges: true };
+
+        onLCP((metric) => {
           setMetrics((prev) => ({ ...prev, LCP: metric.value }));
 
           // Highlight LCP element
-          if (metric.entries.length > 0) {
-            const lcpElement = (metric.entries[0] as any).element;
-            if (lcpElement) {
-              lcpElement.style.outline = '3px solid orange';
-              lcpElement.setAttribute('data-lcp', 'true');
-            }
+          const lcpElement = (metric.entries.at(-1) as any)?.element;
+          if (lcpElement) {
+            lcpElement.style.outline = '3px solid orange';
+            lcpElement.setAttribute('data-lcp', 'true');
           }
-        });
+        }, options);
 
-        getFID((metric) => {
-          setMetrics((prev) => ({ ...prev, FID: metric.value }));
-        });
+        // INP only shows up after you've interacted with the page
+        onINP((metric) => {
+          setMetrics((prev) => ({ ...prev, INP: metric.value }));
+        }, options);
 
-        getCLS((metric) => {
+        onCLS((metric) => {
           setMetrics((prev) => ({ ...prev, CLS: metric.value }));
-        });
+        }, options);
       });
     }
   }, []);
@@ -849,7 +849,7 @@ function WebVitalsDevTools() {
       }}
     >
       <div>LCP: {metrics.LCP?.toFixed(0)}ms</div>
-      <div>FID: {metrics.FID?.toFixed(0)}ms</div>
+      <div>INP: {metrics.INP?.toFixed(0)}ms</div>
       <div>CLS: {metrics.CLS?.toFixed(3)}</div>
     </div>
   );
@@ -861,32 +861,36 @@ function WebVitalsDevTools() {
 ### Pitfall: Optimizing for Lab Data Only
 
 ```tsx
-// ❌ Bad: Only testing with fast connections
-// Lighthouse with default settings doesn't represent real users
+// ❌ Bad: Treating one Lighthouse run as the whole story
+// Lighthouse's default mobile run is already throttled (simulated Slow 4G, 4x CPU slowdown),
+// but it's still a single cold load on a simulated device—not your real users
 
-// ✅ Good: Test with realistic conditions
-const puppeteer = require('puppeteer');
+// ✅ Good: Also test conditions rougher than the default
+import puppeteer, { PredefinedNetworkConditions } from 'puppeteer';
 
 async function testRealWorldConditions() {
   const browser = await puppeteer.launch();
   const page = await browser.newPage();
 
-  // Simulate slow 3G
-  await page.emulateNetworkConditions({
-    offline: false,
-    downloadThroughput: (1.6 * 1024 * 1024) / 8, // 1.6 Mbps
-    uploadThroughput: (750 * 1024) / 8, // 750 Kbps
-    latency: 150, // 150ms RTT
-  });
+  // Slow 3G is a slower profile than Lighthouse's default Slow 4G
+  await page.emulateNetworkConditions(PredefinedNetworkConditions['Slow 3G']);
 
   // Simulate low-end mobile CPU
   await page.emulateCPUThrottling(6); // 6x slower than normal
 
   await page.goto('http://localhost:3000');
 
-  // Measure performance
-  const metrics = await page.metrics();
-  console.log('Real-world metrics:', metrics);
+  // Read LCP from the page (`buffered` returns entries from before the observer existed)
+  const lcp = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          resolve(entries[entries.length - 1].startTime);
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+      }),
+  );
+  console.log('LCP under throttling:', `${Math.round(lcp)}ms`);
 
   await browser.close();
 }

@@ -36,12 +36,12 @@ Add this script to your `package.json`:
 ```json
 {
   "scripts": {
-    "analyze": "npm run build && npx webpack-bundle-analyzer build/static/js/*.js"
+    "analyze": "webpack --profile --json > stats.json && webpack-bundle-analyzer stats.json dist"
   }
 }
 ```
 
-This visual breakdown shows you exactly which libraries are consuming the most space. Look for:
+The CLI reads a webpack stats file (that's what `--profile --json` generates), plus the directory your bundles were written to (`dist` here). This visual breakdown shows you exactly which libraries are consuming the most space. Look for:
 
 - Large libraries used for small features
 - Multiple libraries that do similar things
@@ -186,20 +186,17 @@ const api = {
 
 ## Maximizing Tree-Shaking
 
-Tree-shaking eliminates dead code from your bundle, but it only works when libraries are built with ES modules and your imports are specific:
+Tree-shaking eliminates dead code from your bundle, but it only works when libraries are built with ES modules. How the package is published matters more than how you write the import:
 
 ```tsx
-// ❌ Bad: Entire library gets bundled
-import * as utils from 'my-utils';
-
-// ❌ Bad: May not tree-shake properly
+// ❌ Bad: lodash ships as CommonJS, so this may not tree-shake properly
 import { debounce } from 'lodash';
 
-// ✅ Good: Specific import that tree-shakes well
+// ✅ Good: Import the one module you need
 import debounce from 'lodash/debounce';
 
-// ✅ Good: Import only what you need
-import { useState, useEffect } from 'react';
+// ✅ Good: lodash-es ships ES modules, so named imports tree-shake
+import { debounce } from 'lodash-es';
 ```
 
 ### Webpack Configuration for Better Tree-Shaking
@@ -211,13 +208,22 @@ Ensure your webpack configuration supports tree-shaking:
 module.exports = {
   mode: 'production',
   optimization: {
-    usedExports: true,
-    sideEffects: false, // Only if you're sure no modules have side effects
+    usedExports: true, // Already the default in production mode
+    sideEffects: true, // Honor each package's "sideEffects" flag (also a production default)
   },
   resolve: {
     mainFields: ['es2015', 'module', 'main'], // Prefer ES modules
   },
 };
+```
+
+The "this code has no side effects" declaration itself lives in a package's own `package.json`, not in your webpack config. If you publish a library—or have internal packages in a monorepo—that's where it goes:
+
+```json
+{
+  "name": "my-utils",
+  "sideEffects": false
+}
 ```
 
 ## Building Your Own Utilities

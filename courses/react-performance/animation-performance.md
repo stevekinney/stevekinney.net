@@ -122,17 +122,17 @@ const modalStyles = `
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0);
+  background-color: rgba(0, 0, 0, 0.5);
 
-  /* Hardware acceleration - Force GPU layer */
-  transform: translateZ(0);
+  /* Fade the whole overlay with opacity instead of animating background-color */
+  opacity: 0;
 
   transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
   pointer-events: none;
 }
 
 .modal-overlay--visible {
-  background-color: rgba(0, 0, 0, 0.5);
+  opacity: 1;
   pointer-events: auto;
 }
 
@@ -160,7 +160,7 @@ const modalStyles = `
 ### List Animation with Transforms
 
 ```tsx
-// Performant list animations avoiding layout thrashing
+// Performant list animations that never animate layout properties
 interface AnimatedListItem {
   id: string;
   content: React.ReactNode;
@@ -286,20 +286,15 @@ interface SpringCardProps {
 }
 
 function SpringCard({ isHovered, onClick, children }: SpringCardProps) {
-  // Spring animation with optimized config
+  // Only spring compositor-friendly properties—a springing box-shadow repaints every frame
   const springProps = useSpring({
     transform: isHovered ? 'translateY(-8px) scale(1.02)' : 'translateY(0px) scale(1)',
-    boxShadow: isHovered ? '0 20px 40px rgba(0, 0, 0, 0.15)' : '0 2px 10px rgba(0, 0, 0, 0.1)',
 
-    // Optimized spring config for performance
     config: {
       tension: 300, // Stiffness of spring
       friction: 30, // Damping
       mass: 1, // Mass of object
     },
-
-    // Optimize by skipping intermediate values
-    immediate: false,
   });
 
   return (
@@ -416,7 +411,8 @@ function DraggableCard({ onDismiss }: { onDismiss: () => void }) {
 // Animation performance monitor
 class AnimationPerformanceMonitor {
   private frameCount = 0;
-  private lastTime = performance.now();
+  private lastTime: number | null = null;
+  private frameId = 0;
   private frameRates: number[] = [];
   private isMonitoring = false;
   private onSlowFrame?: (fps: number) => void;
@@ -439,39 +435,43 @@ class AnimationPerformanceMonitor {
     this.isMonitoring = true;
     this.onSlowFrame = onSlowFrame;
     this.frameCount = 0;
-    this.lastTime = performance.now();
+    this.lastTime = null;
     this.frameRates = [];
 
-    this.measureFrame();
+    this.frameId = requestAnimationFrame(this.measureFrame);
   }
 
   stopMonitoring(): void {
     this.isMonitoring = false;
+    cancelAnimationFrame(this.frameId);
   }
 
-  private measureFrame = (): void => {
+  private measureFrame = (currentTime: number): void => {
     if (!this.isMonitoring) return;
 
-    const currentTime = performance.now();
-    const frameDuration = currentTime - this.lastTime;
+    // The first callback only records a baseline—there's no previous frame to
+    // measure against yet, and a bogus first sample would skew every average.
+    if (this.lastTime !== null) {
+      const frameDuration = currentTime - this.lastTime;
+
+      // Calculate instantaneous FPS
+      const fps = 1000 / frameDuration;
+      this.frameRates.push(fps);
+
+      // Keep only recent samples
+      if (this.frameRates.length > this.config.sampleSize!) {
+        this.frameRates.shift();
+      }
+
+      // Check for slow frames
+      if (fps < this.config.warningThreshold! && this.onSlowFrame) {
+        this.onSlowFrame(fps);
+      }
+    }
+
     this.lastTime = currentTime;
-
-    // Calculate instantaneous FPS
-    const fps = 1000 / frameDuration;
-    this.frameRates.push(fps);
-
-    // Keep only recent samples
-    if (this.frameRates.length > this.config.sampleSize!) {
-      this.frameRates.shift();
-    }
-
-    // Check for slow frames
-    if (fps < this.config.warningThreshold! && this.onSlowFrame) {
-      this.onSlowFrame(fps);
-    }
-
     this.frameCount++;
-    requestAnimationFrame(this.measureFrame);
+    this.frameId = requestAnimationFrame(this.measureFrame);
   };
 
   getAverageFPS(): number {
@@ -739,7 +739,6 @@ function GoodSlider({ items }: { items: Item[] }) {
   const slideStyle = {
     transform: `translateX(-${currentIndex * 100}%)`, // ✅ Uses transform
     transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-    willChange: 'transform', // Hint to browser for optimization
   };
 
   return (
@@ -772,7 +771,7 @@ function BadAccordion({ isExpanded }: { isExpanded: boolean }) {
     <div
       className="accordion-content"
       style={{
-        height, // ❌ Animating height causes layout thrashing
+        height, // ❌ Animating height triggers layout on every frame
         transition: 'height 0.3s ease',
         overflow: 'hidden',
       }}
@@ -783,8 +782,11 @@ function BadAccordion({ isExpanded }: { isExpanded: boolean }) {
   );
 }
 
-// ✅ Good: Using transforms with fixed heights
-function GoodAccordion({ isExpanded }: { isExpanded: boolean }) {
+// ⚠️ Trade-off: A transform-only panel skips per-frame layout, but it can't push
+// siblings around. The container below always reserves the full content height,
+// so this only suits panels that reveal into space that's already set aside.
+// If the content below has to move, you're paying for layout one way or another.
+function TransformOnlyAccordion({ isExpanded }: { isExpanded: boolean }) {
   const [maxHeight, setMaxHeight] = useState<number>(0);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -810,7 +812,6 @@ function GoodAccordion({ isExpanded }: { isExpanded: boolean }) {
         style={{
           transform: isExpanded ? 'translateY(0)' : `translateY(-${maxHeight}px)`,
           transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          willChange: 'transform',
         }}
       >
         <div>Content that might be very long...</div>
@@ -860,6 +861,7 @@ function GoodAnimatedCounter({ target }: { target: number }) {
   useEffect(() => {
     startTime.current = performance.now();
     countRef.current = 0;
+    let frameId = 0;
 
     const animate = (currentTime: number) => {
       const elapsed = currentTime - startTime.current;
@@ -883,51 +885,17 @@ function GoodAnimatedCounter({ target }: { target: number }) {
       }
 
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        frameId = requestAnimationFrame(animate);
       }
     };
 
-    requestAnimationFrame(animate);
+    frameId = requestAnimationFrame(animate);
+
+    // Stop the loop on unmount, or before restarting for a new target
+    return () => cancelAnimationFrame(frameId);
   }, [target]);
 
   return <div className="counter">{displayCount}</div>;
-}
-
-// ✅ Better: CSS-based counter animation
-function CSSAnimatedCounter({ target }: { target: number }) {
-  const counterRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (counterRef.current) {
-      // Use CSS custom properties for animation
-      counterRef.current.style.setProperty('--target', target.toString());
-      counterRef.current.style.setProperty('--start', '0');
-    }
-  }, [target]);
-
-  return (
-    <div
-      ref={counterRef}
-      className="css-counter"
-      style={{
-        // CSS counter animation (hardware accelerated)
-        counterReset: 'counter calc(var(--start) * 1)',
-        animation: 'countUp 2s cubic-bezier(0.4, 0, 0.2, 1)',
-      }}
-    >
-      &lt;style>{`
-        @keyframes countUp {
-          to {
-            counter-reset: counter calc(var(--target) * 1);
-          }
-        }
-
-        .css-counter::after {
-          content: counter(counter);
-        }
-      `}&lt;/style>
-    </div>
-  );
 }
 ```
 

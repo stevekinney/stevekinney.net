@@ -121,6 +121,15 @@ const config = useMemo(
 Operations like `.filter()`, `.map()`, and `.slice()` always return new arrays, even if the contents are identical:
 
 ```tsx
+// A stable array only helps because this child is memoized
+const ExpensiveCompletedList = React.memo(function ExpensiveCompletedList({
+  todos,
+}: {
+  todos: Todo[];
+}) {
+  return <ul>{/* ...expensive rendering */}</ul>;
+});
+
 function TodoList({ todos }: { todos: Todo[] }) {
   // ❌ Creates new array every render, even if no todos are completed
   const completedTodos = todos.filter((todo) => todo.completed);
@@ -137,7 +146,16 @@ function TodoList({ todos }: { todos: Todo[] }) {
 Functions defined inside components are recreated every render:
 
 ```tsx
-// ❌ New function every render
+// Function identity only matters here because SortableTable is memoized
+const SortableTable = React.memo(function SortableTable({
+  onSort,
+}: {
+  onSort: (field: string) => void;
+}) {
+  return <table>{/* ...expensive table rendering */}</table>;
+});
+
+// ❌ New function every render, so SortableTable's memo never gets to skip
 function SearchResults({ query }: { query: string }) {
   const handleSort = (field: string) => {
     // sorting logic
@@ -146,7 +164,7 @@ function SearchResults({ query }: { query: string }) {
   return <SortableTable onSort={handleSort} />;
 }
 
-// ✅ Stable callback
+// ✅ Stable callback, so SortableTable can skip re-rendering
 function SearchResults({ query }: { query: string }) {
   const handleSort = useCallback((field: string) => {
     // sorting logic
@@ -221,7 +239,7 @@ Use `useCallback` when the function identity affects child component rendering:
 function DataTable({ data }: { data: TableRow[] }) {
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
-  // ✅ Function identity stable unless data changes
+  // ✅ Function identity is stable for the life of the component
   const handleRowToggle = useCallback((rowId: string) => {
     setSelectedRows((prev) => {
       const next = new Set(prev);
@@ -251,44 +269,41 @@ function DataTable({ data }: { data: TableRow[] }) {
 
 ### Extract Child Components
 
-Sometimes the cleanest solution is to pull complex JSX into separate components:
+Sometimes the cleanest solution is to pull the state that changes often into its own component, so the parent—and every object it creates inline—stops re-rendering in the first place:
 
 ```tsx
-// ❌ Recreates complex config object every render
+// ❌ Every keystroke re-renders Dashboard, which recreates the config and re-renders UserChart
 function Dashboard({ user }: { user: User }) {
+  const [query, setQuery] = useState('');
+
   return (
-    <UserChart
-      user={user}
-      config={{
-        showTooltips: true,
-        animationDuration: 300,
-        colors: ['#ff6b6b', '#4ecdc4', '#45b7d1'],
-        legend: { position: 'bottom', fontSize: 12 },
-      }}
-    />
+    <div>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} />
+      <UserChart user={user} config={{ showTooltips: true, animationDuration: 300 }} />
+    </div>
   );
 }
 
-// ✅ Stable component with stable config
-const CHART_CONFIG = {
-  showTooltips: true,
-  animationDuration: 300,
-  colors: ['#ff6b6b', '#4ecdc4', '#45b7d1'],
-  legend: { position: 'bottom' as const, fontSize: 12 },
-};
+// ✅ The state lives in SearchBox, so typing never re-renders Dashboard or UserChart
+function SearchBox() {
+  const [query, setQuery] = useState('');
 
-function UserChartSection({ user }: { user: User }) {
-  return <UserChart user={user} config={CHART_CONFIG} />;
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
 }
 
 function Dashboard({ user }: { user: User }) {
-  return <UserChartSection user={user} />;
+  return (
+    <div>
+      <SearchBox />
+      <UserChart user={user} config={{ showTooltips: true, animationDuration: 300 }} />
+    </div>
+  );
 }
 ```
 
 ## Context Value Patterns
 
-Context is where identity stability matters most, because unstable values cause every consumer to re-render. Here are patterns that work:
+Context is where identity stability matters most, because unstable values cause every consumer to re-render. Here are patterns that work. One thing they all share: the provider component takes `children` instead of rendering the rest of the app itself. If the component that owns the state also renders the whole tree directly, every state change re-renders that tree anyway and a stable value saves you nothing.
 
 ### Split Context by Update Frequency
 
@@ -307,7 +322,7 @@ const UserContext = createContext<{
   updateUser: (data: Partial<User>) => void;
 }>(null!);
 
-function App() {
+function AppProviders({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [user, setUser] = useState<User | null>(null);
 
@@ -331,9 +346,7 @@ function App() {
 
   return (
     <ThemeContext.Provider value={themeValue}>
-      <UserContext.Provider value={userValue}>
-        <Dashboard />
-      </UserContext.Provider>
+      <UserContext.Provider value={userValue}>{children}</UserContext.Provider>
     </ThemeContext.Provider>
   );
 }
@@ -341,7 +354,7 @@ function App() {
 
 ### Use Reducers for Complex State
 
-When context manages complex state with multiple update patterns, reducers provide stable dispatch functions:
+When context manages complex state with multiple update patterns, reducers provide stable dispatch functions. Put `dispatch` in its own context and components that only _send_ actions never re-render when the state changes:
 
 ```tsx
 type AppState = {
@@ -371,6 +384,9 @@ function appReducer(state: AppState, action: AppAction): AppState {
   }
 }
 
+const AppStateContext = createContext<AppState>(null!);
+const AppDispatchContext = createContext<Dispatch<AppAction>>(null!);
+
 function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, {
     user: null,
@@ -379,15 +395,12 @@ function AppProvider({ children }: { children: ReactNode }) {
   });
 
   // ✅ dispatch is always stable - no useMemo needed!
-  const value = useMemo(
-    () => ({
-      ...state,
-      dispatch,
-    }),
-    [state],
+  // `state` only gets a new identity when the reducer actually returns new state
+  return (
+    <AppDispatchContext.Provider value={dispatch}>
+      <AppStateContext.Provider value={state}>{children}</AppStateContext.Provider>
+    </AppDispatchContext.Provider>
   );
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 ```
 
@@ -414,7 +427,7 @@ If you're just passing memoized values as props, you might not need the memoizat
 ```tsx
 // ❌ Memoizing just to pass down immediately
 function Parent({ data }: { data: Item[] }) {
-  const sortedData = useMemo(() => data.sort((a, b) => a.name.localeCompare(b.name)), [data]);
+  const sortedData = useMemo(() => [...data].sort((a, b) => a.name.localeCompare(b.name)), [data]);
 
   return <Child data={sortedData} />;
 }
@@ -425,7 +438,8 @@ function Parent({ data }: { data: Item[] }) {
 }
 
 const Child = React.memo(({ data }: { data: Item[] }) => {
-  const sortedData = useMemo(() => data.sort((a, b) => a.name.localeCompare(b.name)), [data]);
+  // Copy before sorting—`sort` mutates in place, and props must never be mutated
+  const sortedData = useMemo(() => [...data].sort((a, b) => a.name.localeCompare(b.name)), [data]);
 
   return <div>{/* render sorted data */}</div>;
 });
@@ -556,7 +570,9 @@ function cartReducer(state: CartState, action: CartAction): CartState {
   }
 }
 
-function ShoppingApp() {
+const CartDispatchContext = createContext<Dispatch<CartAction>>(null!);
+
+function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, {
     items: [],
     user: null,
@@ -574,21 +590,30 @@ function ShoppingApp() {
     [state.discounts],
   );
 
-  // ✅ Stable context value
+  // ✅ Only changes when the cart state actually changes
   const contextValue = useMemo(
     () => ({
       ...state,
       total,
       activeDiscounts,
-      dispatch,
     }),
     [state, total, activeDiscounts],
   );
 
+  // ✅ dispatch is stable, so it gets its own context—components that only
+  // dispatch actions (like an "Add to cart" button) never re-render on cart changes
   return (
-    <CartContext.Provider value={contextValue}>
+    <CartDispatchContext.Provider value={dispatch}>
+      <CartContext.Provider value={contextValue}>{children}</CartContext.Provider>
+    </CartDispatchContext.Provider>
+  );
+}
+
+function ShoppingApp() {
+  return (
+    <CartProvider>
       <ShoppingCart />
-    </CartContext.Provider>
+    </CartProvider>
   );
 }
 ```

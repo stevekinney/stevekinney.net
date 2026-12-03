@@ -171,32 +171,45 @@ describe('UserList Performance', () => {
     // Larger lists should still be reasonable
     expect(metrics).toRenderWithinTime(200);
 
-    // Memory usage shouldn't be excessive
+    // The un-memoized cost of the whole subtree should stay reasonable too
     expect(metrics.baseDuration).toBeLessThan(500);
   });
+});
 
-  it('should minimize re-renders when props change', async () => {
-    const users = generateUsers(50);
-    let renderCount = 0;
+// components/__tests__/UserList.rerender.test.tsx
+import { render } from '@testing-library/react';
+import { UserList } from '../UserList';
+import { UserListItem } from '../UserListItem';
 
-    const TestWrapper = ({ extraProp }: { extraProp: string }) => {
-      const onRender = () => {
-        renderCount++;
-      };
+// Replace the row component with a spy so we can count how often rows actually render.
+// (This lives in its own file so the mock doesn't skew the timing tests above.)
+jest.mock('../UserListItem', () => ({ UserListItem: jest.fn(() => null) }));
 
-      return (
-        <Profiler id="rerender-test" onRender={onRender}>
-          <UserList users={users} />
-        </Profiler>
-      );
-    };
+describe('UserList re-renders', () => {
+  it('should not re-render rows when an unrelated prop changes', () => {
+    const users = Array.from({ length: 50 }, (_, i) => ({
+      id: i.toString(),
+      name: `User ${i}`,
+      email: `user${i}@example.com`,
+      role: 'user',
+    }));
+
+    const TestWrapper = ({ extraProp }: { extraProp: string }) => (
+      <section data-extra={extraProp}>
+        <UserList users={users} />
+      </section>
+    );
 
     const { rerender } = render(<TestWrapper extraProp="initial" />);
+    const rendersAfterMount = (UserListItem as jest.Mock).mock.calls.length;
 
-    // Changing unrelated prop shouldn't cause re-render if memoized properly
+    expect(rendersAfterMount).toBe(users.length); // proves the mock is actually what UserList renders
+
+    // `users` keeps the same identity, so this only passes if UserList is wrapped in React.memo
     rerender(<TestWrapper extraProp="changed" />);
 
-    expect(renderCount).toHaveMaxReRenders(1);
+    const reRenders = (UserListItem as jest.Mock).mock.calls.length - rendersAfterMount;
+    expect(reRenders).toHaveMaxReRenders(0);
   });
 });
 ```
@@ -217,24 +230,20 @@ describe('useExpensiveCalculation Performance', () => {
       initialProps: { data: largeDataset },
     });
 
-    // First render - should do the calculation
-    const startTime1 = performance.now();
     const result1 = result.current;
-    const endTime1 = performance.now();
-    const firstRenderTime = endTime1 - startTime1;
 
     // Second render with same data - should be memoized
-    const startTime2 = performance.now();
     rerender({ data: largeDataset });
     const result2 = result.current;
-    const endTime2 = performance.now();
-    const memoizedRenderTime = endTime2 - startTime2;
 
-    // Results should be identical (same reference due to memoization)
-    expect(result1).toBe(result2);
+    // Same reference means the calculation did not run again—this assumes the hook returns
+    // an object or array; for a primitive result, spy on the calculation function instead.
+    // (Timing the two renders against each other is flaky.)
+    expect(result2).toBe(result1);
 
-    // Memoized render should be significantly faster
-    expect(memoizedRenderTime).toBeLessThan(firstRenderTime * 0.1);
+    // New data should produce a new result
+    rerender({ data: [...largeDataset, 10000] });
+    expect(result.current).not.toBe(result1);
   });
 
   it('should handle large datasets efficiently', () => {
@@ -345,11 +354,14 @@ describe('Page Performance Integration', () => {
     browser = await chromium.launch();
     page = await browser.newPage();
 
-    // Simulate slow 3G network
-    await page.context().setNetworkConditions({
+    // Playwright has no built-in network throttling. In Chromium, you can ask for it
+    // through a Chrome DevTools Protocol session. (CDP now marks this command deprecated in favor of the still-experimental Network.emulateNetworkConditionsByRule; it continues to work.)
+    // This is a "fast 3G"-style profile.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.emulateNetworkConditions', {
       offline: false,
-      downloadThroughput: (1.6 * 1024 * 1024) / 8, // 1.6 Mbps
-      uploadThroughput: (750 * 1024) / 8, // 750 Kbps
+      downloadThroughput: (1.6 * 1024 * 1024) / 8, // 1.6 Mbps, in bytes per second
+      uploadThroughput: (750 * 1024) / 8, // 750 Kbps, in bytes per second
       latency: 150, // 150ms RTT
     });
   });
@@ -373,46 +385,36 @@ describe('Page Performance Integration', () => {
   it('should achieve good Core Web Vitals scores', async () => {
     await page.goto('http://localhost:3000');
 
-    // Collect Web Vitals
+    // Collect LCP and CLS. Each observer takes a single `type` so it can ask for
+    // `buffered: true` and receive the entries recorded before this script ran.
     const webVitals = await page.evaluate(() => {
-      return new Promise((resolve) => {
-        const vitals: any = {};
+      return new Promise<{ lcp: number; cls: number }>((resolve) => {
+        let lcp = 0;
+        let cls = 0;
 
-        // LCP
+        // LCP: the last candidate wins
         new PerformanceObserver((list) => {
           const entries = list.getEntries();
-          vitals.lcp = entries[entries.length - 1]?.startTime;
-        }).observe({ entryTypes: ['largest-contentful-paint'] });
+          lcp = entries[entries.length - 1].startTime;
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
 
-        // FID
-        new PerformanceObserver((list) => {
-          const entries = list.getEntries();
-          if (entries.length > 0) {
-            vitals.fid = entries[0].processingStart - entries[0].startTime;
-          }
-        }).observe({ entryTypes: ['first-input'] });
-
-        // CLS
-        let clsValue = 0;
+        // CLS (simplified): add up every shift that wasn't caused by user input
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
             if (!(entry as any).hadRecentInput) {
-              clsValue += (entry as any).value;
+              cls += (entry as any).value;
             }
           }
-          vitals.cls = clsValue;
-        }).observe({ entryTypes: ['layout-shift'] });
+        }).observe({ type: 'layout-shift', buffered: true });
 
-        // Resolve after collecting metrics
-        setTimeout(() => resolve(vitals), 5000);
+        // Give the page a moment to settle, then report whatever we have
+        setTimeout(() => resolve({ lcp, cls }), 2000);
       });
     });
 
-    expect((webVitals as any).lcp).toBeLessThan(2500); // 2.5s
-    expect((webVitals as any).cls).toBeLessThan(0.1); // 0.1
-    if ((webVitals as any).fid) {
-      expect((webVitals as any).fid).toBeLessThan(100); // 100ms
-    }
+    expect(webVitals.lcp).toBeGreaterThan(0);
+    expect(webVitals.lcp).toBeLessThan(2500); // 2.5s
+    expect(webVitals.cls).toBeLessThan(0.1); // 0.1
   });
 
   it('should handle user interactions within 200ms', async () => {
@@ -432,6 +434,27 @@ describe('Page Performance Integration', () => {
     const responseTime = Date.now() - startTime;
 
     expect(responseTime).toBeLessThan(200);
+
+    // INP—the Core Web Vital that replaced FID—only exists once someone interacts.
+    // Read the click's duration from the Event Timing API (200ms or less is "good").
+    // Only events of 104ms or more are buffered, so 0 here means the click was fast.
+    const interactionDuration = await page.evaluate(() => {
+      return new Promise<number>((resolve) => {
+        let longest = 0;
+
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if ((entry as any).interactionId) {
+              longest = Math.max(longest, entry.duration);
+            }
+          }
+        }).observe({ type: 'event', buffered: true });
+
+        setTimeout(() => resolve(longest), 500);
+      });
+    });
+
+    expect(interactionDuration).toBeLessThanOrEqual(200);
   });
 });
 ```
@@ -532,12 +555,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
@@ -560,10 +583,11 @@ jobs:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 
       - name: Upload Lighthouse results
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-results
           path: .lighthouseci
+          include-hidden-files: true
 ```
 
 ```javascript
@@ -578,15 +602,10 @@ module.exports = {
       ],
       numberOfRuns: 3,
       settings: {
-        // Simulate mobile device
-        emulatedFormFactor: 'mobile',
-        // Throttle network to slow 3G
+        // These are Lighthouse's defaults, spelled out: score as a mobile device and
+        // simulate "Slow 4G" (150ms latency, 1.6 Mbps down) with a 4x CPU slowdown
+        formFactor: 'mobile',
         throttlingMethod: 'simulate',
-        throttling: {
-          rttMs: 300,
-          throughputKbps: 1638.4,
-          cpuSlowdownMultiplier: 4,
-        },
       },
     },
 
@@ -596,10 +615,12 @@ module.exports = {
         'categories:performance': ['error', { minScore: 0.8 }],
         'categories:accessibility': ['error', { minScore: 0.9 }],
 
-        // Core Web Vitals
-        'first-contentful-paint': ['error', { maxNumericValue: 2000 }],
+        // Core Web Vitals that Lighthouse can measure in the lab
         'largest-contentful-paint': ['error', { maxNumericValue: 2500 }],
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
+
+        // Supporting lab metrics (not Core Web Vitals)
+        'first-contentful-paint': ['error', { maxNumericValue: 2000 }],
         'total-blocking-time': ['error', { maxNumericValue: 300 }],
 
         // Resource budgets
@@ -629,7 +650,6 @@ interface PerformanceMetrics {
   paintTiming: PerformanceEntry[];
   webVitals: {
     lcp: number;
-    fid?: number;
     cls: number;
     fcp: number;
     ttfb: number;
@@ -669,18 +689,24 @@ class PerformanceTestSuite {
 
       const page = await context.newPage();
 
-      // Network throttling
-      if (options?.network) {
+      // Network throttling (Chromium only—it goes through the DevTools Protocol). (CDP now marks this command deprecated in favor of the still-experimental Network.emulateNetworkConditionsByRule; it continues to work.)
+      if (options?.network === 'offline') {
+        await context.setOffline(true);
+      } else if (options?.network) {
+        // Kbps down, Kbps up, ms of latency
         const networkProfiles = {
           fast3G: { download: 1600, upload: 750, latency: 150 },
           slow3G: { download: 400, upload: 400, latency: 300 },
         };
 
         const profile = networkProfiles[options.network];
-        if (profile) {
-          await page.context().setOffline(false);
-          await page.context().setNetworkConditions(profile);
-        }
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.emulateNetworkConditions', {
+          offline: false,
+          downloadThroughput: (profile.download * 1024) / 8, // bytes per second
+          uploadThroughput: (profile.upload * 1024) / 8,
+          latency: profile.latency,
+        });
       }
 
       // Navigate and collect metrics
@@ -688,69 +714,46 @@ class PerformanceTestSuite {
 
       const metrics = await page.evaluate(() => {
         return new Promise<PerformanceMetrics>((resolve) => {
-          const webVitals: any = {};
-          let observersCompleted = 0;
-          const totalObservers = 4;
+          let lcp = 0;
+          let cls = 0;
 
-          function checkCompletion() {
-            observersCompleted++;
-            if (observersCompleted === totalObservers) {
-              resolve({
-                navigationTiming: performance.getEntriesByType(
-                  'navigation',
-                )[0] as PerformanceNavigationTiming,
-                resourceTiming: performance.getEntriesByType(
-                  'resource',
-                ) as PerformanceResourceTiming[],
-                paintTiming: performance.getEntriesByType('paint'),
-                webVitals,
-              });
-            }
-          }
-
-          // Largest Contentful Paint
+          // One `type` per observer, with `buffered: true` to get the entries that
+          // were recorded before this script ran
           new PerformanceObserver((list) => {
             const entries = list.getEntries();
-            webVitals.lcp = entries[entries.length - 1]?.startTime || 0;
-            checkCompletion();
-          }).observe({ entryTypes: ['largest-contentful-paint'] });
+            lcp = entries[entries.length - 1].startTime;
+          }).observe({ type: 'largest-contentful-paint', buffered: true });
 
-          // First Input Delay
-          new PerformanceObserver((list) => {
-            const entries = list.getEntries();
-            if (entries.length > 0) {
-              webVitals.fid = entries[0].processingStart - entries[0].startTime;
-            }
-            checkCompletion();
-          }).observe({ entryTypes: ['first-input'] });
-
-          // Cumulative Layout Shift
-          let clsValue = 0;
+          // Simplified CLS: add up every shift that wasn't caused by user input
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries()) {
               if (!(entry as any).hadRecentInput) {
-                clsValue += (entry as any).value;
+                cls += (entry as any).value;
               }
             }
-            webVitals.cls = clsValue;
-            checkCompletion();
-          }).observe({ entryTypes: ['layout-shift'] });
+          }).observe({ type: 'layout-shift', buffered: true });
 
-          // Paint timing
-          const paintEntries = performance.getEntriesByType('paint');
-          webVitals.fcp =
-            paintEntries.find((entry) => entry.name === 'first-contentful-paint')?.startTime || 0;
-          webVitals.ttfb =
-            (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)
-              ?.responseStart || 0;
-          checkCompletion();
-
-          // Timeout after 10 seconds
+          // Buffered entries arrive asynchronously. Wait a moment, then report
+          // whatever we have—don't wait on a callback that may never fire.
           setTimeout(() => {
-            if (observersCompleted < totalObservers) {
-              checkCompletion();
-            }
-          }, 10000);
+            const navigation = performance.getEntriesByType(
+              'navigation',
+            )[0] as PerformanceNavigationTiming;
+            const paintTiming = performance.getEntriesByType('paint');
+
+            // Performance entries don't survive the trip out of the page as-is
+            resolve({
+              navigationTiming: navigation.toJSON(),
+              resourceTiming: performance.getEntriesByType('resource').map((e) => e.toJSON()),
+              paintTiming: paintTiming.map((e) => e.toJSON()),
+              webVitals: {
+                lcp,
+                cls,
+                fcp: paintTiming.find((e) => e.name === 'first-contentful-paint')?.startTime || 0,
+                ttfb: navigation.responseStart,
+              },
+            });
+          }, 1000);
         });
       });
 

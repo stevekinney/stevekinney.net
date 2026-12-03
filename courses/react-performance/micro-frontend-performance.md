@@ -227,6 +227,9 @@ class ModuleFederationLoader {
     }
 
     if (!window[scope].__initialized) {
+      // Fill the default share scope with this build's shared modules first...
+      await __webpack_init_sharing__('default');
+      // ...then hand it to the remote so it can reuse them (e.g. a single React)
       await window[scope].init(__webpack_share_scopes__.default);
       window[scope].__initialized = true;
     }
@@ -510,11 +513,29 @@ class MicroFrontendStateManager {
   }
 }
 
+// One bus and one store per page. Every micro-frontend has to reach the same
+// instances, so create them once and hang them on `window`.
+function getEventBus(): MicroFrontendEventBus {
+  window.__mfeEventBus ??= new MicroFrontendEventBus();
+  return window.__mfeEventBus;
+}
+
+function getStateManager(): MicroFrontendStateManager {
+  window.__mfeStateManager ??= new MicroFrontendStateManager();
+  return window.__mfeStateManager;
+}
+
+// The shell calls this once its initial micro-frontends have mounted and
+// subscribed. Until then, emitted events wait in the queue.
+export function markMicroFrontendsReady() {
+  getEventBus().ready();
+}
+
 // React hooks for micro-frontend communication
+// Pass a stable `handler` (useCallback), or this re-subscribes on every render
 export function useMicroFrontendEvent(event: string, handler: (data: any) => void) {
   useEffect(() => {
-    const eventBus = window.__mfeEventBus || new MicroFrontendEventBus();
-    return eventBus.on(event, handler);
+    return getEventBus().on(event, handler);
   }, [event, handler]);
 }
 
@@ -523,24 +544,28 @@ export function useMicroFrontendState<T>(
   key: string,
   initialValue: T,
 ): [T, (value: T) => void] {
-  const stateManager = useRef(window.__mfeStateManager || new MicroFrontendStateManager());
+  const stateManager = getStateManager();
 
   const [value, setValue] = useState<T>(() => {
-    const existing = stateManager.current.getState(namespace, key);
+    const existing = stateManager.getState(namespace, key);
     return existing !== undefined ? existing : initialValue;
   });
 
   useEffect(() => {
-    return stateManager.current.subscribe(namespace, key, (newValue) => {
-      setValue(newValue);
-    });
-  }, [namespace, key]);
+    const sync = () => {
+      const current = stateManager.getState(namespace, key);
+      if (current !== undefined) setValue(current);
+    };
+
+    sync(); // Catch anything that changed before we subscribed
+    return stateManager.subscribe(namespace, key, sync);
+  }, [stateManager, namespace, key]);
 
   const updateValue = useCallback(
     (newValue: T) => {
-      stateManager.current.setState(namespace, key, newValue);
+      stateManager.setState(namespace, key, newValue);
     },
-    [namespace, key],
+    [stateManager, namespace, key],
   );
 
   return [value, updateValue];
@@ -682,22 +707,32 @@ class MicroFrontendPerformanceTracker {
   }
 }
 
-// React component for tracking
+// One tracker for the whole page, so the report covers every micro-frontend
+const performanceTracker = new MicroFrontendPerformanceTracker();
+
+// Load time: measure around the actual fetch of the remote
+async function loadTrackedRemote(loader: ModuleFederationLoader, config: RemoteConfig) {
+  const startTime = performance.now();
+  const module = await loader.loadRemote(config);
+  performanceTracker.trackMicroFrontendLoad(config.scope, startTime);
+  return module;
+}
+
+// Render time: <Profiler> reports how long React spent rendering the subtree.
+// Profiling is disabled in production builds unless you ship the profiling build.
 function MicroFrontendTracker({ name, children }: { name: string; children: React.ReactNode }) {
-  const tracker = useRef(new MicroFrontendPerformanceTracker());
-  const startTime = useRef(performance.now());
-
-  useEffect(() => {
-    tracker.current.trackMicroFrontendLoad(name, startTime.current);
-
-    // Track render time
-    const renderTime = performance.now() - startTime.current;
-    tracker.current.trackMicroFrontendRender(name, renderTime);
-  }, [name]);
+  const handleRender = useCallback(
+    (_id: string, _phase: string, actualDuration: number) => {
+      performanceTracker.trackMicroFrontendRender(name, actualDuration);
+    },
+    [name],
+  );
 
   return (
-    <ErrorBoundary onError={(error) => tracker.current.trackMicroFrontendError(name, error)}>
-      {children}
+    <ErrorBoundary onError={(error) => performanceTracker.trackMicroFrontendError(name, error)}>
+      <Profiler id={name} onRender={handleRender}>
+        {children}
+      </Profiler>
     </ErrorBoundary>
   );
 }
@@ -715,16 +750,15 @@ const CompressionPlugin = require('compression-webpack-plugin');
 module.exports = {
   optimization: {
     moduleIds: 'deterministic',
-    runtimeChunk: 'single',
+    // Leave runtimeChunk at its default so each entry (including a remote's
+    // remoteEntry.js) carries its own webpack runtime
+    // Don't force node_modules into one "vendors" chunk here: libraries listed in
+    // ModuleFederationPlugin's "shared" already get their own chunks, and a catch-all
+    // vendors chunk can pull their fallback copies into a chunk that loads even when the
+    // host provides them. Check your build output if you add one.
     splitChunks: {
-      chunks: 'all',
+      chunks: 'async',
       cacheGroups: {
-        vendor: {
-          test: /[\\/]node_modules[\\/]/,
-          name: 'vendors',
-          priority: 10,
-          reuseExistingChunk: true,
-        },
         common: {
           minChunks: 2,
           priority: 5,

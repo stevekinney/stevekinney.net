@@ -1,5 +1,5 @@
 ---
-title: The React 19 Compiler
+title: The React Compiler
 description: >-
   Master the React Compiler from basics to advanced patterns. Migrate from
   manual optimizations, handle edge cases, and measure real-world improvements.
@@ -9,10 +9,10 @@ The React Compiler represents the biggest shift in React performance optimizatio
 
 But here's the thing: the compiler isn't magic. It's a sophisticated static analysis tool that understands React's rules and patterns. It can't optimize code that breaks those rules, and it won't save you from fundamental architectural problems. This guide shows you exactly how the compiler works, how to prepare your codebase for it, what it can and can't do, and how to measure whether it's actually helping your specific application.
 
-> [!WARNING] The React Compiler is still in pre-release.
-> As of this writing—October 1, 2025, The React Compiler moved from “beta” to Release Candidate (RC) in April 2025. The [React team says the release candidate is “stable and near-final” and safe to try in production][1], though it isn’t the final “stable” tag yet.
+> [!NOTE] The React Compiler is stable.
+> [React Compiler 1.0 shipped on October 7, 2025][1], and the React team calls it production-ready. Despite how often the two get mentioned together, it isn't part of React 19: it's a separate build-time plugin that works with React 17 and up (React 17 and 18 need the `react-compiler-runtime` package and the `target` option).
 >
-> So, we're going to talk about it, but with the disclaimer that things _might_ change slightly.
+> Its lint rules now ship in `eslint-plugin-react-hooks`, so you can check your codebase against them before you ever turn the compiler on.
 
 **Nota bene**: the React Compiler is great, but not magic. It's worth enabling for most teams writing idiomatic React—just treat it like a guardrail for memoization, not a universal fix.
 
@@ -62,9 +62,10 @@ function ProductCard({ product, onAddToCart }: ProductCardProps) {
   );
 }
 
-// What the compiler generates (optimized but equivalent)
+// What the compiler generates, conceptually. (The real output stores values in a
+// cache from `react/compiler-runtime` instead of calling these hooks.)
 function ProductCard({ product, onAddToCart }: ProductCardProps) {
-  // Compiler adds memoization for expensive computations
+  // Values are cached, keyed on the inputs they read
   const discount = useMemo(
     () => product.price * product.discountRate,
     [product.price, product.discountRate],
@@ -94,37 +95,29 @@ function ProductCard({ product, onAddToCart }: ProductCardProps) {
 }
 ```
 
-### The Compiler's Decision Tree
+### What the Compiler Chooses to Compile
 
-The compiler uses sophisticated heuristics to decide what to optimize:
+The compiler doesn't profile your code or weigh how expensive a computation is. It memoizes values and JSX based on the inputs they read, using its own analysis and heuristics. What you _can_ predict is which functions it compiles at all. In the default `infer` mode, that's anything that looks like a component or a hook:
 
 ```tsx
-// Compiler optimization decision flowchart
-interface CompilerDecisionCriteria {
-  // Will optimize
-  willOptimize: {
-    expensiveComputations: 'Operations with high computational cost';
-    stableReferences: 'Functions and objects passed as props';
-    pureComponents: 'Components without side effects';
-    staticElements: 'JSX that rarely changes';
-  };
+// ✅ Compiled: Named like a component and returns JSX
+function Button({ label }: { label: string }) {
+  return <button>{label}</button>;
+}
 
-  // Won't optimize
-  wontOptimize: {
-    trivialOperations: 'Simple property access or arithmetic';
-    alwaysChanging: 'Values that change on every render';
-    sideEffects: 'Operations with external dependencies';
-    dynamicCode: 'Code patterns it cannot analyze statically';
-  };
+// ✅ Compiled: Named like a hook and calls other hooks
+function useCounter() {
+  const [count, setCount] = useState(0);
+  return [count, setCount] as const;
+}
 
-  // Context-dependent
-  contextual: {
-    listItems: 'Optimizes based on list size and complexity';
-    conditionals: 'Analyzes branch likelihood';
-    hooks: 'Considers hook dependencies and frequency';
-  };
+// ❌ Not compiled: A plain function, not a component or hook
+function calculateTotal(items: number[]) {
+  return items.reduce((a, b) => a + b, 0);
 }
 ```
+
+Beyond that, the compiler skips any component or hook where it detects a Rules of React violation, and anything you opt out with the `'use no memo'` directive.
 
 ## Pre-Migration Preparation
 
@@ -133,7 +126,8 @@ Before enabling the compiler, your codebase needs to follow React's rules strict
 ### Step 1: Enable Strict Mode Everywhere
 
 ```tsx
-// The compiler requires Strict Mode for safety checks
+// Strict Mode isn't a compiler requirement, but its extra development-only render
+// surfaces the impure code that the compiler assumes you don't have
 // In your app root:
 import { StrictMode } from 'react';
 
@@ -145,10 +139,10 @@ function App() {
   );
 }
 
-// Strict Mode catches:
-// - Components with side effects during render
-// - Deprecated lifecycle methods
-// - Unsafe practices the compiler can't optimize
+// Strict Mode helps you find:
+// - Bugs caused by impure rendering
+// - Effects and ref callbacks that are missing cleanup
+// - Usage of deprecated APIs
 ```
 
 ### Step 2: Audit Your Current Optimizations
@@ -343,61 +337,67 @@ Note: This guide focuses on Vite setup. Webpack and other bundlers are out of sc
 ### Installation and Configuration
 
 ```bash
-# Install the compiler
-npm install --save-dev @react/compiler
+# Install the compiler (pinned to an exact version)
+npm install --save-dev --save-exact babel-plugin-react-compiler@latest
+```
+
+With version 6 or later of `@vitejs/plugin-react`, the compiler runs through `@rolldown/plugin-babel`:
+
+```bash
+npm install --save-dev @rolldown/plugin-babel
 ```
 
 ```typescript
 // vite.config.ts
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
 
 export default defineConfig({
   plugins: [
-    react({
-      babel: {
-        plugins: [
-          [
-            'babel-plugin-react-compiler',
-            {
-              compilationMode: 'opt-in',
-              enableDebugInfo: true,
-            },
-          ],
-        ],
-      },
+    react(),
+    babel({
+      presets: [reactCompilerPreset()],
     }),
   ],
 });
 ```
 
+On older versions of `@vitejs/plugin-react`, add `'babel-plugin-react-compiler'` to the inline `react({ babel: { plugins: [...] } })` option instead. Either way, the compiler needs to run first in your Babel plugin pipeline.
+
 ### Gradual Migration Strategy
 
-Start with opt-in mode and gradually expand:
+By default the compiler compiles every component and hook it finds. To start smaller, pass it `compilationMode: 'annotation'`, which only compiles functions you mark:
+
+```typescript
+// vite.config.ts — the preset takes the compiler's options
+babel({
+  presets: [reactCompilerPreset({ compilationMode: 'annotation' })],
+});
+```
+
+Then use directives to control compilation per function or per file:
 
 ```tsx
-// Use directives to control compilation per file
-
-// Option 1: Opt-in specific components
-'use compiler';
-
+// Option 1: Opt in a specific component (needed in annotation mode)
 function OptimizedComponent() {
-  // This component will be compiled
+  'use memo';
+
   return <div>Optimized by compiler</div>;
 }
 
-// Option 2: Opt-out specific components
-('use no-compiler');
-
+// Option 2: Opt out a specific component (works in every mode)
 function LegacyComponent() {
-  // This component won't be compiled
-  // Useful for components with complex patterns
+  'use no memo';
+
+  // Useful as a temporary fence around a component that misbehaves when compiled
   return <div>Manual optimizations preserved</div>;
 }
+```
 
-// Option 3: File-level configuration
-// At the top of the file
-('use compiler');
+```tsx
+// Option 3: File-level directive, at the very top of the file
+'use memo';
 
 // All components in this file will be compiled
 export function Component1() {
@@ -406,10 +406,9 @@ export function Component1() {
 export function Component2() {
   /* ... */
 }
-export function Component3() {
-  /* ... */
-}
 ```
+
+Once you trust the results, drop `compilationMode` to go back to the default and keep `'use no memo'` for the stragglers.
 
 ## Measuring Compiler Impact
 
@@ -506,12 +505,12 @@ class RealUserMetrics {
 
   trackCoreWebVitals() {
     // Using web-vitals library
-    import('web-vitals').then(({ getCLS, getFID, getLCP, getFCP, getTTFB }) => {
-      getCLS((metric) => this.sendMetric('CLS', metric.value));
-      getFID((metric) => this.sendMetric('FID', metric.value));
-      getLCP((metric) => this.sendMetric('LCP', metric.value));
-      getFCP((metric) => this.sendMetric('FCP', metric.value));
-      getTTFB((metric) => this.sendMetric('TTFB', metric.value));
+    import('web-vitals').then(({ onCLS, onINP, onLCP, onFCP, onTTFB }) => {
+      onCLS((metric) => this.sendMetric('CLS', metric.value));
+      onINP((metric) => this.sendMetric('INP', metric.value));
+      onLCP((metric) => this.sendMetric('LCP', metric.value));
+      onFCP((metric) => this.sendMetric('FCP', metric.value));
+      onTTFB((metric) => this.sendMetric('TTFB', metric.value));
     });
   }
 
@@ -553,105 +552,69 @@ metrics.trackCoreWebVitals();
 
 Understanding the compiler's limitations is crucial:
 
-### Dynamic Code Patterns
+### Plain Functions and Shared Work
 
 ```tsx
-// ❌ Compiler can't optimize dynamic property access
-function DynamicComponent({ data, fields }: Props) {
-  const values = fields.map((field) => {
-    // Dynamic property access prevents optimization
-    return data[field];
-  });
-
-  return <div>{values.join(', ')}</div>;
+// ❌ Not memoized by the compiler: This is neither a component nor a hook
+function expensivelyProcessItems(items: Item[]) {
+  /* ... */
 }
 
-// ✅ Better: Explicit property access when possible
-function ExplicitComponent({ data }: Props) {
-  // Compiler can track these dependencies
-  const { name, email, phone } = data;
+// ✅ The *call* is memoized here, because TableContainer is a component
+function TableContainer({ items }: { items: Item[] }) {
+  const data = expensivelyProcessItems(items);
 
-  return (
-    <div>
-      {name}, {email}, {phone}
-    </div>
-  );
+  return <Table data={data} />;
 }
 ```
 
-### External Dependencies
+That cache belongs to `TableContainer`. If ten different components call `expensivelyProcessItems` with the same items, the work runs ten times—the compiler's memoization isn't shared across components or hooks. For work that's truly expensive, profile first, then consider memoizing the function itself outside of React.
+
+### Incompatible Libraries
 
 ```tsx
-// ❌ Compiler can't optimize external library calls
-function ExternalLibComponent() {
-  // Lodash operations aren't optimized by React compiler
-  const result = _.debounce(() => {
-    console.log('Debounced');
-  }, 300);
+// ❌ Skipped: The compiler's lint rules flag this API as incompatible with memoization
+function Form() {
+  const { watch } = useForm();
 
-  return <button onClick={result}>Click</button>;
+  // `watch` keeps hidden state behind a stable reference, so a memoized read never updates
+  const name = watch('name');
+
+  return <div>Name: {name}</div>;
 }
+```
 
-// ✅ Better: Use React patterns the compiler understands
-function OptimizableComponent() {
-  const [value, setValue] = useState('');
-  const [debouncedValue, setDebouncedValue] = useState('');
+Some libraries hand you objects or functions that change internally while their reference stays the same. Memoization—manual or automatic—can't see those changes. The [`incompatible-library` lint rule][5] flags the known offenders, and the compiler skips components that use them, so those components keep working but don't get optimized.
+
+### Memoization You Depend On for Correctness
+
+```tsx
+// ⚠️ Careful: The explicit useMemo is the only thing keeping this effect from re-running
+function ChatRoom({ roomId }: { roomId: string }) {
+  const options = useMemo(() => ({ roomId, retries: 3 }), [roomId]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedValue(value);
-    }, 300);
+    const connection = createConnection(options);
+    connection.connect();
+    return () => connection.disconnect();
+  }, [options]);
 
-    return () => clearTimeout(timer);
-  }, [value]);
+  return <div>Connected to {roomId}</div>;
+}
 
-  return <input value={value} onChange={(e) => setValue(e.target.value)} />;
+// ✅ Sturdier: The effect depends on the value it actually needs
+function SturdyChatRoom({ roomId }: { roomId: string }) {
+  useEffect(() => {
+    const connection = createConnection({ roomId, retries: 3 });
+    connection.connect();
+    return () => connection.disconnect();
+  }, [roomId]);
+
+  return <div>Connected to {roomId}</div>;
 }
 ```
 
-### Complex State Logic
-
-```tsx
-// ❌ Compiler struggles with complex reducer logic
-function ComplexReducerComponent() {
-  const [state, dispatch] = useReducer(complexReducer, initialState);
-
-  // Complex reducer with many cases
-  function complexReducer(state: State, action: Action) {
-    switch (action.type) {
-      case 'COMPLEX_MUTATION':
-        // Nested object updates
-        return {
-          ...state,
-          nested: {
-            ...state.nested,
-            deep: {
-              ...state.nested.deep,
-              value: action.payload,
-            },
-          },
-        };
-      // Many more cases...
-    }
-  }
-
-  return <div>{/* Component JSX */}</div>;
-}
-
-// ✅ Better: Simpler state patterns
-function SimplerStateComponent() {
-  // Break down complex state into smaller pieces
-  const [basicState, setBasicState] = useState(initialBasic);
-  const [nestedState, setNestedState] = useState(initialNested);
-
-  // Compiler can optimize these simpler patterns
-  const updateNested = useCallback((value: string) => {
-    setNestedState((prev) => ({ ...prev, value }));
-  }, []);
-
-  return <div>{/* Component JSX */}</div>;
-}
-```
+The compiler may memoize differently than you did by hand. If an effect only works because an object's identity stays put, that difference can show up as effects over-firing or looping—especially once someone deletes the "redundant" `useMemo`. Depend on primitives where you can. Where you can't, keep the explicit `useMemo` or `useCallback`: they still work as an escape hatch for exactly this.
 
 ## Migration Patterns and Best Practices
 
@@ -759,56 +722,57 @@ function CompilerFriendly({ user, posts }: Props) {
   );
 }
 
-// ❌ Compiler-hostile: Too much indirection
-function CompilerHostile({ data }: Props) {
-  // Complex property chains
-  const value = data?.nested?.deep?.maybe?.exists || fallback;
+// ❌ Compiler-hostile: Breaks the Rules of React
+let renderCount = 0;
 
-  // Dynamic method calls
-  const processor = processors[data.type];
-  const result = processor?.(data);
+function CompilerHostile({ posts }: Props) {
+  // Mutates a variable that lives outside the component during render
+  renderCount++;
 
-  // Unclear dependencies
-  return <div>{result}</div>;
+  // Mutates a prop
+  posts.reverse();
+
+  return (
+    <div>
+      <p>Render #{renderCount}</p>
+      <PostList posts={posts} />
+    </div>
+  );
 }
 ```
 
 ## Debugging Compiler Issues
 
-When things don't work as expected:
+When things don't work as expected, start with the tools the compiler actually gives you:
+
+- **React DevTools**: Components the compiler optimized show a "Memo ✨" badge. If the badge is missing, the component most likely wasn't compiled—check the lint rules and the `logger` output below to find out why.
+- **The lint rules**: `eslint-plugin-react-hooks` reports the Rules of React violations that make the compiler skip a component.
+- **`'use no memo'`**: Add it to a misbehaving component. If the bug disappears, you're most likely looking at a Rules of React violation in that component.
+- **The `logger` option**: Have the compiler tell you what it skipped, and why.
 
 ```tsx
-// Enable compiler debug mode
-const CompilerDebugger = () => {
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
-      // @ts-ignore
-      if (window.__REACT_COMPILER_DEBUG__) {
-        console.log('Compiler Debug Info:', window.__REACT_COMPILER_DEBUG__);
-      }
-    }
-  }, []);
-
-  return null;
-};
-
-// Add compiler hints for edge cases
-function HintedComponent({ complexProp }: Props) {
-  // Compiler hint: This is expensive
-  /* @compiler-expensive */
-  const result = veryExpensiveOperation(complexProp);
-
-  // Compiler hint: Don't optimize this
-  /* @compiler-skip */
-  const dynamic = dynamicOperation();
-
-  // Compiler hint: These are stable
-  /* @compiler-stable */
-  const config = { ...defaultConfig, ...userConfig };
+// Step 1: Isolate the problem
+function SuspiciousComponent() {
+  'use no memo'; // TODO: Remove once the underlying issue is fixed
 
   return <div>{/* Component content */}</div>;
 }
 ```
+
+```javascript
+// Step 2: Log what the compiler skips (pass this as the compiler's options)
+const ReactCompilerConfig = {
+  logger: {
+    logEvent(filename, event) {
+      if (event.kind === 'CompileError') {
+        console.error(`Skipped ${filename}: ${event.detail.reason}`);
+      }
+    },
+  },
+};
+```
+
+If the build itself fails with a compiler error, that's most likely a compiler bug rather than a problem in your code—the compiler is designed to skip what it can't handle.
 
 ## Performance Comparison Dashboard
 
@@ -918,9 +882,9 @@ interface MigrationChecklist {
   };
 
   implementation: {
-    gradual: 'Start with opt-in mode';
+    gradual: 'Start with one directory or annotation mode';
     measure: 'Compare metrics after each phase';
-    debug: 'Enable debug mode in development';
+    debug: 'Check the DevTools Memo ✨ badge and the lint rules';
     monitor: 'Watch for runtime errors or warnings';
   };
 
@@ -942,7 +906,7 @@ interface MigrationChecklist {
 
 ## Adoption Guidance That Won't Bite You
 
-Start with the official “incremental adoption” playbook: enable the Babel plugin, gate to a directory or feature flag, and lean on directives. Prefer the default inference mode; explicitly opt out hot spots with a directive while you fix code smells. ([React][7])
+Start with the official “incremental adoption” playbook: enable the Babel plugin, gate to a directory or feature flag, and lean on directives. Prefer the default inference mode; explicitly opt out hot spots with a directive while you fix code smells. ([React][9])
 
 ```tsx
 function HotPathPanel() {
@@ -951,11 +915,9 @@ function HotPathPanel() {
 }
 ```
 
-The documentation recommend this as a temporary fence; there’s also [a `'use memo'` directive][8], but you rarely need it outside annotation mode.
+The documentation recommends this as a temporary fence; there’s also [a `'use memo'` directive][8], but you rarely need it outside annotation mode.
 
 Turn it on—deliberately. The compiler will erase a lot of memo boilerplate and prevent entire classes of accidental re-renders, but it won't paper over architectural issues or effect misuse. Adopt incrementally, measure, and keep an easy escape hatch for the few places where it conflicts with your current patterns. Then let it do its thing.
-
-I can generate a short “enable → gate → measure → expand” checklist tailored to your stack (Next + Vite + Tailwind + TS) whenever you're ready.
 
 ## Wrapping Up
 
@@ -965,12 +927,12 @@ Start with a gradual migration, measure everything, and don't be afraid to keep 
 
 Remember: the best performance optimization is the one you don't have to think about. The React Compiler gets us closer to that ideal, letting us write clean, simple React code while getting optimized performance automatically.
 
-[1]: https://react.dev/blog/2025/04/21/react-compiler-rc 'React Compiler RC'
+[1]: https://react.dev/blog/2025/10/07/react-compiler-1 'React Compiler v1.0'
 [2]: https://react.dev/learn/react-compiler 'React Compiler'
 [3]: https://react.dev/reference/rules 'Rules of React'
 [4]: https://react.dev/learn/react-compiler/debugging 'Debugging and Troubleshooting – React'
 [5]: https://react.dev/reference/eslint-plugin-react-hooks/lints/incompatible-library 'incompatible-library'
 [6]: https://nextjs.org/docs/app/api-reference/config/next-config-js/reactCompiler 'next.config.js: reactCompiler'
 [7]: https://react.dev/learn/react-compiler/installation 'Installation'
-[8]: https://react.dev/reference/react-compiler/directives/use-no-memo "'use no memo' directive"
+[8]: https://react.dev/reference/react-compiler/directives 'Directives'
 [9]: https://react.dev/learn/react-compiler/incremental-adoption 'Incremental Adoption'

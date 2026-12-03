@@ -343,7 +343,7 @@ function ProductSection() {
 To put this in perspective, here's what happens in a typical component tree:
 
 ```tsx
-// ❌ State at root causes 100+ component re-renders
+// ❌ State at the root re-renders the entire tree on every keystroke
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -361,7 +361,7 @@ function App() {
   );
 }
 
-// ✅ Colocated state causes 3-5 component re-renders
+// ✅ Colocated state re-renders only the search section
 function MainContent() {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -374,7 +374,7 @@ function MainContent() {
 }
 ```
 
-The difference becomes exponentially more important as your component tree grows. A change that triggers 5 re-renders instead of 100 is a 95% performance improvement!
+The difference matters more as your component tree grows: the root version re-renders every component in the app, while the colocated version re-renders a handful no matter how big the rest of the tree gets. How much time that actually saves depends on how expensive those components are—measure with the Profiler.
 
 ## Testing Benefits
 

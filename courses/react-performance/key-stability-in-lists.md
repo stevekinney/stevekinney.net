@@ -158,24 +158,19 @@ function CommentList({ comments }: { comments: Comment[] }) {
 
 ## Keys and Component State Preservation
 
-Keys control when React preserves component state and when it creates fresh instances. This is crucial for components with internal state:
+Keys control when React preserves component state and when it creates fresh instances. As long as a component keeps the same key at the same position, React keeps its state. Change the key and React throws the old instance away and mounts a new one. This is crucial for components with internal state:
 
 ```tsx
-function TabPanel({ activeTab }: { activeTab: string }) {
-  return (
-    <div>
-      {activeTab === 'profile' && <ProfileForm key="profile" />}
-      {activeTab === 'settings' && <SettingsForm key="settings" />}
-      {activeTab === 'billing' && <BillingForm key="billing" />}
-    </div>
-  );
+function ProfileEditor({ userId }: { userId: string }) {
+  // A different userId means a different key, so React resets the form
+  // instead of leaking one user's half-typed edits into another's
+  return <ProfileForm key={userId} userId={userId} />;
 }
 
-function ProfileForm() {
+function ProfileForm({ userId }: { userId: string }) {
   const [formData, setFormData] = useState({ name: '', email: '' });
 
-  // This state is preserved when switching tabs and coming back
-  // because the key stays the same ('profile')
+  // This state survives every re-render for as long as the key stays the same
 
   return (
     <form>
@@ -190,7 +185,10 @@ function ProfileForm() {
 }
 ```
 
-Without stable keys, switching tabs would reset form state every time. With stable keys, React knows to reuse the same component instance.
+Without the key, switching users would reuse the same `ProfileForm` instance, stale form state and all. With it, each user gets a fresh form.
+
+> [!WARNING]
+> A key can't keep state alive for a component that isn't rendered. If you conditionally render a form—`{activeTab === 'profile' && <ProfileForm />}`—React destroys its state the moment it leaves the tree, key or no key. To hold on to that state, lift it up to the parent, keep the component mounted and hide it, or persist the draft somewhere else.
 
 ## Keys and Performance
 
@@ -219,7 +217,7 @@ function ExpensiveItem({ item }: { item: Item }) {
   const [processedData, setProcessedData] = useState(null);
 
   useEffect(() => {
-    // This runs every time the component mounts
+    // This runs on mount and again whenever this instance is handed different item.data
     const result = expensiveDataProcessing(item.data);
     setProcessedData(result);
   }, [item.data]);
@@ -228,7 +226,7 @@ function ExpensiveItem({ item }: { item: Item }) {
 }
 ```
 
-With index keys, adding an item at the beginning causes every component to remount, re-running all the expensive computations. With stable keys, only the new item needs processing.
+With index keys, adding an item at the beginning doesn't remount anything—every existing instance is reused but handed a different item, so every `item.data` effect re-runs and all of the expensive computations happen again. With stable keys, only the new item needs processing.
 
 ## Advanced Key Scenarios
 

@@ -374,7 +374,8 @@ const areEqual = (prev: DataVisualizationProps, next: DataVisualizationProps): b
 
   for (let i = 0; i < visiblePrev.length; i++) {
     if (visiblePrev[i].id !== visibleNext[i].id) return false;
-    // Values array comparison could be optimized further based on your needs
+    // Compare the values by reference—this assumes immutable updates
+    if (visiblePrev[i].values !== visibleNext[i].values) return false;
   }
 
   // Styling comparison
@@ -449,17 +450,19 @@ Skip custom equality when:
 
 ## Integration with Other Hooks
 
-Custom equality isn't just for `React.memo()`. You can apply similar patterns with other hooks:
+Custom equality functions are a `React.memo()` feature. `useMemo` and `useCallback` don't accept a comparator—React compares each dependency with `Object.is`. You can get a similar effect by pulling out the narrow values you care about and using only those inside the callback:
 
 ```tsx
-// Custom comparison in useMemo
+// Depend on the specific fields—and read only those fields inside
+const { id, version } = data;
 const expensiveValue = useMemo(() => {
-  return processData(data);
-}, [data.id, data.version]); // Only depend on relevant properties
+  return processData(id, version);
+}, [id, version]);
 
-// Custom comparison function for useCallback
+// Same idea for useCallback: every value the function reads is a dependency
+const currentUserId = currentUser?.id;
 const memoizedCallback = useCallback(
-  (id: string) => handleUserAction(id),
-  [currentUser?.id], // Only recreate when current user changes
+  (actionId: string) => handleUserAction(currentUserId, actionId),
+  [currentUserId], // Only recreate when the current user changes
 );
 ```

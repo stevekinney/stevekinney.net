@@ -60,23 +60,11 @@ const lazyAnimationStyles = `
   transform: translateY(50px);
   transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
               transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  will-change: opacity, transform;
 }
 
 .animated-card--visible {
   opacity: 1;
   transform: translateY(0);
-}
-
-/* Remove will-change after animation completes */
-.animated-card--visible {
-  animation: removeWillChange 0.6s forwards;
-}
-
-@keyframes removeWillChange {
-  to {
-    will-change: auto;
-  }
 }
 `;
 ```
@@ -198,17 +186,18 @@ class AnimationTester {
 
     // Setup performance monitoring
     const monitor = new AnimationPerformanceMonitor();
-    const frameRates: number[] = [];
     let frameDrops = 0;
 
+    // The callback only fires for slow frames (below warningThreshold), so use it to count drops—
+    // the monitor keeps its own rolling window of recent samples (120 by default) for the average.
     monitor.startMonitoring((fps) => {
-      frameRates.push(fps);
       if (fps < 30) frameDrops++;
     });
 
+    const root = ReactDOM.createRoot(container);
+
     try {
       // Render component
-      const root = ReactDOM.createRoot(container);
       root.render(React.createElement(component, props));
 
       // Wait for initial render
@@ -222,7 +211,7 @@ class AnimationTester {
 
       monitor.stopMonitoring();
 
-      const averageFPS = frameRates.reduce((sum, fps) => sum + fps, 0) / frameRates.length;
+      const averageFPS = monitor.getAverageFPS();
       const grade = monitor.getPerformanceGrade();
 
       const recommendations = this.generateRecommendations(averageFPS, frameDrops);
@@ -234,6 +223,8 @@ class AnimationTester {
         recommendations,
       };
     } finally {
+      monitor.stopMonitoring();
+      root.unmount();
       document.body.removeChild(container);
     }
   }
@@ -260,18 +251,35 @@ class AnimationTester {
   }
 }
 
-// Jest integration for animation testing
+// A small harness so the test has something to click
+function ModalHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button data-testid="open-modal" onClick={() => setIsOpen(true)}>
+        Open
+      </button>
+      <PerformantModal isOpen={isOpen} onClose={() => setIsOpen(false)}>
+        Modal content
+      </PerformantModal>
+    </>
+  );
+}
+
+// Run this in a real browser. jsdom has no layout, paint, or compositor—its
+// requestAnimationFrame is just a timer—so a frame rate measured there says
+// nothing about how the animation actually performs.
 describe('Animation Performance', () => {
   const tester = new AnimationTester();
 
-  it('should maintain 60fps during modal animation', async () => {
+  it('should stay above 45fps during the modal animation', async () => {
     const results = await tester.testAnimationPerformance(
-      PerformantModal,
-      { isOpen: false, onClose: () => {} },
+      ModalHarness,
+      {},
       () => {
         // Trigger modal open
-        const button = document.querySelector('[data-testid="open-modal"]');
-        button?.click();
+        document.querySelector<HTMLButtonElement>('[data-testid="open-modal"]')?.click();
       },
       500, // 500ms animation
     );

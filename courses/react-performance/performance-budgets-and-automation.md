@@ -30,7 +30,8 @@ interface PerformanceBudgets {
     fcp: 1800; // First Contentful Paint (ms)
     lcp: 2500; // Largest Contentful Paint (ms)
     tti: 3800; // Time to Interactive (ms)
-    fid: 100; // First Input Delay (ms)
+    inp: 200; // Interaction to Next Paint (ms) - measured in the field
+    tbt: 200; // Total Blocking Time (ms) - the lab proxy for INP
     cls: 0.1; // Cumulative Layout Shift
   };
 
@@ -115,8 +116,8 @@ export class PerformanceBaseliner {
         measurements.map((m) => m.tti),
         75,
       ),
-      fid: this.percentile(
-        measurements.map((m) => m.fid),
+      tbt: this.percentile(
+        measurements.map((m) => m.tbt),
         75,
       ),
       cls: this.percentile(
@@ -147,7 +148,8 @@ export class PerformanceBaseliner {
       fcp: audits['first-contentful-paint'].numericValue,
       lcp: audits['largest-contentful-paint'].numericValue,
       tti: audits['interactive'].numericValue,
-      fid: audits['max-potential-fid'].numericValue,
+      // Lighthouse can't measure INP (there's no user), so use Total Blocking Time
+      tbt: audits['total-blocking-time'].numericValue,
       cls: audits['cumulative-layout-shift'].numericValue,
     };
   }
@@ -170,7 +172,7 @@ export class PerformanceBaseliner {
       fcp: Math.ceil(results.loading.fcp * 1.1),
       lcp: Math.ceil(results.loading.lcp * 1.1),
       tti: Math.ceil(results.loading.tti * 1.1),
-      fid: Math.min(100, Math.ceil(results.loading.fid * 1.1)),
+      tbt: Math.min(200, Math.ceil(results.loading.tbt * 1.1)),
       cls: Math.min(0.1, results.loading.cls * 1.1),
     };
 
@@ -381,14 +383,17 @@ on:
 jobs:
   performance:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
@@ -401,50 +406,64 @@ jobs:
         run: npm run budget:check
 
       - name: Run Lighthouse CI
-        uses: treosh/lighthouse-ci-action@v10
+        id: lighthouse
+        uses: treosh/lighthouse-ci-action@v12
         with:
-          urls: |
-            http://localhost:3000
-            http://localhost:3000/dashboard
-          budgetPath: './budget.json'
+          # lighthouserc.js serves the build output (staticDistDir) and holds the budget assertions
+          configPath: './lighthouserc.js'
           temporaryPublicStorage: true
 
       - name: Upload performance artifacts
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: performance-results
+          include-hidden-files: true
           path: |
             .lighthouseci/
             performance-report.json
             bundle-stats.json
 
       - name: Comment PR with results
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         if: github.event_name == 'pull_request'
+        env:
+          LHCI_MANIFEST: ${{ steps.lighthouse.outputs.manifest }}
         with:
           script: |
             const fs = require('fs');
-            const report = JSON.parse(fs.readFileSync('performance-report.json'));
+            const report = JSON.parse(fs.readFileSync('performance-report.json', 'utf8'));
 
-            const comment = `## Performance Report
+            // The manifest lists every Lighthouse run; use the representative (median) one
+            const manifest = JSON.parse(process.env.LHCI_MANIFEST);
+            const run = manifest.find((entry) => entry.isRepresentativeRun) ?? manifest[0];
+            const { audits } = JSON.parse(fs.readFileSync(run.jsonPath, 'utf8'));
 
-            ### Bundle Sizes
-            - Main: ${filesize(report.bundles.main)}
-            - Vendor: ${filesize(report.bundles.vendor)}
-            - Total: ${filesize(report.total)}
+            const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+            const ms = (id) => `${Math.round(audits[id].numericValue)}ms`;
 
-            ### Lighthouse Scores
-            - Performance: ${report.lighthouse.performance}
-            - FCP: ${report.lighthouse.fcp}ms
-            - LCP: ${report.lighthouse.lcp}ms
-            - TTI: ${report.lighthouse.tti}ms
-            `;
+            const bundleLines = Object.entries(report.bundles)
+              .filter(([name]) => name.endsWith('.js'))
+              .map(([name, size]) => `- ${name}: ${kb(size)}`);
 
-            github.rest.issues.createComment({
+            const comment = [
+              '## Performance Report',
+              '',
+              '### Bundle Sizes',
+              ...bundleLines,
+              `- Total: ${kb(report.total)}`,
+              '',
+              '### Lighthouse',
+              `- Performance: ${Math.round(run.summary.performance * 100)}`,
+              `- FCP: ${ms('first-contentful-paint')}`,
+              `- LCP: ${ms('largest-contentful-paint')}`,
+              `- TBT: ${ms('total-blocking-time')}`,
+            ].join('\n');
+
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: comment
+              body: comment,
             });
 ```
 
@@ -471,7 +490,7 @@ module.exports = {
         'largest-contentful-paint': ['error', { maxNumericValue: 2500 }],
         interactive: ['error', { maxNumericValue: 3800 }],
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
-        'max-potential-fid': ['warn', { maxNumericValue: 100 }],
+        'total-blocking-time': ['warn', { maxNumericValue: 200 }],
         'uses-responsive-images': 'warn',
         'uses-optimized-images': 'warn',
         'uses-text-compression': 'error',
@@ -612,24 +631,27 @@ test.describe('Performance E2E Tests', () => {
     await page.goto('/');
 
     // Collect performance metrics
-    const metrics = await page.evaluate(() => {
+    const metrics = await page.evaluate(async () => {
       const navigation = performance.getEntriesByType(
         'navigation',
       )[0] as PerformanceNavigationTiming;
       const paint = performance.getEntriesByType('paint');
 
+      // `buffered: true` delivers LCP entries from before this observer existed
+      const lcp = await new Promise<number>((resolve) => {
+        new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          const lastEntry = entries[entries.length - 1];
+          resolve(lastEntry.startTime);
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+      });
+
       return {
-        domContentLoaded:
-          navigation.domContentLoadedEventEnd - navigation.domContentLoadedEventStart,
-        loadComplete: navigation.loadEventEnd - navigation.loadEventStart,
+        // Both are measured from the start of the navigation
+        domContentLoaded: navigation.domContentLoadedEventEnd,
+        loadComplete: navigation.loadEventEnd,
         fcp: paint.find((p) => p.name === 'first-contentful-paint')?.startTime,
-        lcp: new Promise((resolve) => {
-          new PerformanceObserver((list) => {
-            const entries = list.getEntries();
-            const lastEntry = entries[entries.length - 1];
-            resolve(lastEntry.startTime);
-          }).observe({ entryTypes: ['largest-contentful-paint'] });
-        }),
+        lcp,
       };
     });
 
@@ -637,7 +659,7 @@ test.describe('Performance E2E Tests', () => {
     expect(metrics.domContentLoaded).toBeLessThan(1000);
     expect(metrics.loadComplete).toBeLessThan(3000);
     expect(metrics.fcp).toBeLessThan(1800);
-    expect(await metrics.lcp).toBeLessThan(2500);
+    expect(metrics.lcp).toBeLessThan(2500);
   });
 
   test('should handle interactions within budget', async ({ page }) => {
@@ -732,7 +754,7 @@ test.describe('Performance E2E Tests', () => {
     "budget:check": "size-limit",
     "budget:why": "size-limit --why",
     "performance:test": "jest --testMatch='**/*.perf.test.{ts,tsx}'",
-    "lighthouse": "lighthouse http://localhost:3000 --budget-path=./budget.json --output=json --output-path=./lighthouse-report.json",
+    "lighthouse": "lighthouse http://localhost:3000 --output=json --output-path=./lighthouse-report.json",
     "performance:baseline": "node scripts/generateBaseline.js",
     "performance:report": "node scripts/performanceReport.js"
   },
@@ -741,13 +763,15 @@ test.describe('Performance E2E Tests', () => {
       "path": "build/static/js/*.js",
       "limit": "200 KB"
     }
-  ],
-  "husky": {
-    "hooks": {
-      "pre-push": "npm run budget:check"
-    }
-  }
+  ]
 }
+```
+
+To run the budget check before every push, add a [husky](https://typicode.github.io/husky/) hook. Hooks live in files under `.husky/`:
+
+```shell
+# .husky/pre-push
+npm run budget:check
 ```
 
 ## Performance Dashboard Integration

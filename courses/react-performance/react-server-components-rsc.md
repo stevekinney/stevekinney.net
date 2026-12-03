@@ -65,8 +65,10 @@ Problems with this approach:
 ### Server Components Approach
 
 ```tsx
+// product-page.tsx
 // ✅ Server Component - runs only on the server
 import { getProduct } from '@/lib/db';
+import { AddToCartButton } from './add-to-cart-button';
 
 export default async function ProductPage({ productId }: { productId: string }) {
   // Direct database access - no API layer needed
@@ -95,11 +97,17 @@ function ProductDetails({ product }: { product: Product }) {
     </div>
   );
 }
+```
 
-// Client Component - needs onClick handler
-('use client');
+The interactive piece lives in its own file, with the directive on the very first line:
+
+```tsx
+// add-to-cart-button.tsx
+'use client';
+
 import { useState } from 'react';
 
+// Client Component - needs onClick handler
 export function AddToCartButton({ productId }: { productId: string }) {
   const [isAdding, setIsAdding] = useState(false);
 
@@ -121,7 +129,7 @@ With Server Components:
 
 - No loading states needed—data is available immediately
 - Direct database queries without API endpoints
-- Smaller client bundle—only `AddToCartButton` ships to the client
+- Smaller client bundle—of your own components, only `AddToCartButton` (and whatever it imports) ships to the client
 - Better SEO and initial paint performance
 
 ## The "use client" Directive
@@ -131,8 +139,10 @@ The `'use client'` directive is your explicit opt-in to client-side rendering. B
 Here's how to think about the boundary:
 
 ```tsx
+// dashboard.tsx
 // Server Component (default)
 import { getUser } from '@/lib/auth';
+import { InteractiveChart } from './interactive-chart';
 
 export default async function Dashboard() {
   const user = await getUser();
@@ -157,11 +167,16 @@ function UserProfile({ user }: { user: User }) {
     </div>
   );
 }
+```
+
+```tsx
+// interactive-chart.tsx
+'use client';
+
+import { useState } from 'react';
+import { Chart } from './chart';
 
 // Client Component - needs interactivity
-('use client');
-import { useState } from 'react';
-
 export function InteractiveChart({ data }: { data: AnalyticsData }) {
   const [timeRange, setTimeRange] = useState('7d');
 
@@ -177,8 +192,43 @@ export function InteractiveChart({ data }: { data: AnalyticsData }) {
 }
 ```
 
+The directive has to be the very first thing in the file—above the imports—which is why the client component gets its own module. It marks that _module_ and everything it imports as client code. In the example above, `Chart` is pulled into the client bundle because `interactive-chart.tsx` imports it.
+
 > [!TIP]
-> Once you add `'use client'` to a component, all of its children become Client Components too. Design your component boundaries thoughtfully to minimize what needs to run on the client.
+> The boundary follows the import graph, not the render tree. Every module a `'use client'` file imports ends up in the client bundle, but components that a Server Component passes in as `children` (or any other JSX prop) stay Server Components. Design your component boundaries thoughtfully to minimize what needs to run on the client.
+
+```tsx
+// collapsible.tsx
+'use client';
+
+import { useState, type ReactNode } from 'react';
+
+export function Collapsible({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <section>
+      <button onClick={() => setOpen((current) => !current)}>{open ? 'Hide' : 'Show'}</button>
+      {open && children}
+    </section>
+  );
+}
+```
+
+```tsx
+// page.tsx (Server Component)
+import { Collapsible } from './collapsible';
+import { OrderHistory } from './order-history';
+
+export default function Page() {
+  return (
+    <Collapsible>
+      {/* Still a Server Component: Collapsible never imports it */}
+      <OrderHistory />
+    </Collapsible>
+  );
+}
+```
 
 ## Common Patterns and Best Practices
 
@@ -260,9 +310,15 @@ export default async function ProductList({ category }: { category: string }) {
     </div>
   );
 }
+```
+
+```tsx
+// filter-controls.tsx
+'use client';
+
+import { useState } from 'react';
 
 // Client Component adds filtering without page reloads
-('use client');
 export function FilterControls({ category }: { category: string }) {
   const [filters, setFilters] = useState({});
   const router = useRouter();
@@ -281,11 +337,11 @@ export function FilterControls({ category }: { category: string }) {
 
 ### The Good
 
-**Smaller JavaScript bundles**: Only interactive components ship to the client. In our product page example, instead of shipping React, your entire app code, and data fetching logic, you only ship the `AddToCartButton` component.
+**Smaller JavaScript bundles**: Only interactive components ship to the client. In our product page example, you still ship React and the framework's runtime, but of your own code only the `AddToCartButton` component (and what it imports) is sent—not the page, the product details, or the data fetching logic.
 
 **Faster initial page loads**: Server Components render immediately on the server—no network requests needed for initial data.
 
-**Better Core Web Vitals**: Less JavaScript means faster Time to Interactive (TTI) and better Cumulative Layout Shift (CLS) scores.
+**Better Core Web Vitals**: Less JavaScript means less main-thread work, which helps Interaction to Next Paint (INP) and often Largest Contentful Paint (LCP).
 
 **Direct server access**: No need to create API endpoints just to fetch data for initial rendering.
 
@@ -351,10 +407,16 @@ export default async function BlogPost({ slug }: { slug: string }) {
     </article>
   );
 }
+```
+
+```tsx
+// like-button.tsx
+'use client';
+
+import { useState } from 'react';
 
 // Client Component - only ships interactive code
-('use client');
-function LikeButton({ postId, initialLikes }: { postId: string; initialLikes: number }) {
+export function LikeButton({ postId, initialLikes }: { postId: string; initialLikes: number }) {
   const [likes, setLikes] = useState(initialLikes);
   const [isLiking, setIsLiking] = useState(false);
 
@@ -406,7 +468,9 @@ export default function Page() {
     </div>
   );
 }
+```
 
+```tsx
 // ✅ Only client components need the directive
 export default function Page() {
   // Server Component
@@ -432,15 +496,21 @@ import { db } from '@/lib/database'; // Server-only import
 export function ClientComponent() {
   // This won't work - db access is server-only
 }
+```
 
+```tsx
 // ✅ Pass data from Server Component
 export default async function ServerWrapper() {
   const data = await db.getUser(); // Server-only
   return <ClientComponent data={data} />;
 }
+```
 
-('use client');
-function ClientComponent({ data }: { data: User }) {
+```tsx
+// client-component.tsx
+'use client';
+
+export function ClientComponent({ data }: { data: User }) {
   // Use the pre-fetched data
 }
 ```

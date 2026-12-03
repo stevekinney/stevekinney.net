@@ -13,6 +13,9 @@ Let's fix that. Let's build React apps that navigate so fast, users think they'r
 
 ## Understanding Speculation Rules API
 
+> [!NOTE]
+> Speculation rules work on _document_ navigations—a full page load of another URL. That makes them a fit for multi-page setups: server-rendered or statically generated React pages, a marketing site that links into your app, or separate apps living under one domain. A client-side route change in React Router isn't a document navigation, so there's nothing for the browser to prerender or activate. Inside a single-page app, use your router's own prefetching for route code and data instead.
+
 The Speculation Rules API lets you tell the browser which pages to prerender or prefetch:
 
 ```typescript
@@ -47,7 +50,7 @@ const addSpeculationRules = (rules: SpeculationRules) => {
 
 ### Static Speculation Rules
 
-Define rules for common navigation patterns:
+Define rules for common navigation patterns. (If the rules never change, you can also put the same JSON directly in a `<script type="speculationrules">` tag in your server-rendered HTML.)
 
 ```typescript
 const StaticSpeculation: React.FC = () => {
@@ -99,90 +102,103 @@ const StaticSpeculation: React.FC = () => {
 Predict and prerender based on user patterns:
 
 ```typescript
+type NavigationPatterns = Record<string, Record<string, number>>;
+
+const STORAGE_KEY = 'navigationPatterns';
+
+// Every navigation is a fresh page load, so the counts live in localStorage
 class NavigationPredictor {
-  private history: string[] = [];
-  private patterns: Map<string, Map<string, number>> = new Map();
+  private patterns: NavigationPatterns;
+
+  constructor() {
+    try {
+      this.patterns = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    } catch {
+      this.patterns = {};
+    }
+  }
 
   recordNavigation(from: string, to: string) {
-    this.history.push(to);
-    if (this.history.length > 100) {
-      this.history.shift();
-    }
+    const destinations = (this.patterns[from] ??= {});
+    destinations[to] = (destinations[to] ?? 0) + 1;
 
-    // Update patterns
-    if (!this.patterns.has(from)) {
-      this.patterns.set(from, new Map());
-    }
-
-    const destinations = this.patterns.get(from)!;
-    destinations.set(to, (destinations.get(to) || 0) + 1);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.patterns));
   }
 
   predictNext(currentPage: string, threshold: number = 0.3): string[] {
-    const destinations = this.patterns.get(currentPage);
-    if (!destinations) return [];
+    const destinations = Object.entries(this.patterns[currentPage] ?? {});
+    const total = destinations.reduce((sum, [, count]) => sum + count, 0);
 
-    const total = Array.from(destinations.values()).reduce((a, b) => a + b, 0);
-    const predictions: Array<[string, number]> = [];
-
-    for (const [url, count] of destinations) {
-      const probability = count / total;
-      if (probability >= threshold) {
-        predictions.push([url, probability]);
-      }
-    }
-
-    return predictions.sort((a, b) => b[1] - a[1]).map(([url]) => url);
+    return destinations
+      .filter(([, count]) => count / total >= threshold)
+      .sort((a, b) => b[1] - a[1])
+      .map(([url]) => url);
   }
 }
 
+const isPrerendering = (): boolean =>
+  (document as Document & { prerendering?: boolean }).prerendering === true;
+
+// Runs once per page load
 const usePredictiveSpeculation = () => {
-  const location = useLocation();
-  const predictorRef = useRef(new NavigationPredictor());
   const [speculating, setSpeculating] = useState<string[]>([]);
 
   useEffect(() => {
-    const predictor = predictorRef.current;
-    const currentPath = location.pathname;
+    let script: HTMLScriptElement | undefined;
 
-    // Record navigation
-    const previousPath = sessionStorage.getItem('previousPath');
-    if (previousPath) {
-      predictor.recordNavigation(previousPath, currentPath);
-    }
-    sessionStorage.setItem('previousPath', currentPath);
+    const run = () => {
+      const predictor = new NavigationPredictor();
+      const currentPath = window.location.pathname;
 
-    // Predict next pages
-    const predictions = predictor.predictNext(currentPath);
+      // Record navigation
+      const previousPath = sessionStorage.getItem('previousPath');
+      if (previousPath && previousPath !== currentPath) {
+        predictor.recordNavigation(previousPath, currentPath);
+      }
+      sessionStorage.setItem('previousPath', currentPath);
 
-    if (predictions.length > 0 && HTMLScriptElement.supports?.('speculationrules')) {
-      // Remove old speculation rules
-      document.querySelectorAll('script[type="speculationrules"]').forEach((s) => s.remove());
+      // Predict next pages
+      const predictions = predictor.predictNext(currentPath);
 
-      // Add new rules
-      const script = document.createElement('script');
+      if (predictions.length === 0 || !HTMLScriptElement.supports?.('speculationrules')) {
+        return;
+      }
+
+      // List rules default to `immediate` eagerness, which is what we want here
+      script = document.createElement('script');
       script.type = 'speculationrules';
       script.textContent = JSON.stringify({
         prerender: [
           {
             source: 'list',
             urls: predictions.slice(0, 2), // Prerender top 2 predictions
-            eagerness: 'moderate',
           },
         ],
         prefetch: [
           {
             source: 'list',
             urls: predictions.slice(2, 5), // Prefetch next 3
-            eagerness: 'conservative',
           },
         ],
       });
       document.head.appendChild(script);
 
       setSpeculating(predictions);
+    };
+
+    // If this page is itself being prerendered, nobody has visited it yet—
+    // wait until it's actually shown before counting the navigation
+    if (isPrerendering()) {
+      document.addEventListener('prerenderingchange', run, { once: true });
+    } else {
+      run();
     }
-  }, [location]);
+
+    return () => {
+      document.removeEventListener('prerenderingchange', run);
+      script?.remove();
+    };
+  }, []);
 
   return { speculating };
 };
@@ -203,14 +219,14 @@ const BfcacheBlocker: React.FC = () => {
       console.log('Page unloading');
     });
 
-    // Open connections block bfcache
+    // An open WebSocket blocks bfcache in some browsers (not Chrome or Safari)
     const ws = new WebSocket('wss://example.com');
 
-    // IndexedDB transactions can block
+    // An open IndexedDB connection can block in some browsers too
     const request = indexedDB.open('mydb');
   }, []);
 
-  return <div>This component blocks bfcache!</div>;
+  return <div>This component can block bfcache!</div>;
 };
 
 // ✅ bfcache-friendly implementation
@@ -219,8 +235,8 @@ const BfcacheFriendly: React.FC = () => {
     // Use pagehide instead of unload
     const handlePageHide = (e: PageTransitionEvent) => {
       if (e.persisted) {
-        // Page is being cached
-        console.log('Page entering bfcache');
+        // Page might be going into bfcache
+        console.log('Page may be entering bfcache');
       }
     };
 
@@ -249,7 +265,7 @@ const BfcacheFriendly: React.FC = () => {
 
 ### Managing WebSocket Connections
 
-Close connections properly for bfcache:
+Some browsers won't cache a page that still has an open WebSocket, so close the connection when the page is hidden and reconnect when it's restored:
 
 ```typescript
 const useBfcacheWebSocket = (url: string) => {
@@ -302,242 +318,119 @@ const useBfcacheWebSocket = (url: string) => {
 };
 ```
 
-### Handling Timers and Intervals
+### Handling Timers and Stale Data
 
-Pause and resume timers for bfcache:
+You don't need to stop your timers to stay eligible—browsers pause pending timers and unresolved promises for pages in bfcache and resume them on restore. What you do need to handle is staleness: a restored page shows exactly what it showed when the user left, however long ago that was. Refresh on `pageshow`:
 
 ```typescript
-const useBfcacheTimer = (callback: () => void, delay: number) => {
-  const savedCallback = useRef(callback);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
+const useBfcacheRestore = (onRestore: () => void) => {
+  const savedCallback = useRef(onRestore);
 
   useEffect(() => {
-    savedCallback.current = callback;
-  }, [callback]);
-
-  const start = useCallback(() => {
-    if (intervalRef.current) return;
-
-    intervalRef.current = setInterval(() => {
-      savedCallback.current();
-    }, delay);
-    setIsPaused(false);
-  }, [delay]);
-
-  const stop = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-      setIsPaused(true);
-    }
-  }, []);
+    savedCallback.current = onRestore;
+  }, [onRestore]);
 
   useEffect(() => {
-    start();
-
-    const handlePageHide = (e: PageTransitionEvent) => {
-      if (e.persisted) {
-        stop(); // Pause timer when entering bfcache
-      }
-    };
-
     const handlePageShow = (e: PageTransitionEvent) => {
       if (e.persisted) {
-        start(); // Resume timer when restored
+        // Restored from bfcache - whatever is on screen may be out of date
+        savedCallback.current();
       }
     };
 
-    window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('pageshow', handlePageShow);
 
     return () => {
-      stop();
-      window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [start, stop]);
-
-  return { isPaused, start, stop };
+  }, []);
 };
 ```
 
+Call it with whatever refreshes the component's data—`useBfcacheRestore(refetch)`, for example. Any polling you already have picks back up on its own; this covers the gap right after the restore.
+
 ## Testing bfcache Eligibility
 
-Build tools to test and monitor bfcache:
+You can't reliably detect blockers by poking at the page from JavaScript—listeners added with `addEventListener` aren't visible on `window.onunload`, for one. Ask the browser instead.
+
+In Chrome DevTools, open **Application → Back/forward cache** and click **Run Test**. DevTools navigates away and back, then tells you whether the page was restored and, if not, why.
+
+For real users, the `notRestoredReasons` property on the navigation timing entry reports why a back/forward navigation _couldn't_ use bfcache. It's still experimental, so treat it as a progressive enhancement:
 
 ```typescript
-class BfcacheAnalyzer {
-  private blockers: string[] = [];
-
-  analyze(): { eligible: boolean; blockers: string[] } {
-    this.blockers = [];
-
-    // Check for unload handlers
-    if (window.onunload !== null) {
-      this.blockers.push('unload event handler');
-    }
-
-    // Check for beforeunload handlers
-    if (window.onbeforeunload !== null) {
-      this.blockers.push('beforeunload event handler');
-    }
-
-    // Check for open IndexedDB connections
-    this.checkIndexedDB();
-
-    // Check for active WebSockets
-    this.checkWebSockets();
-
-    // Check for pending network requests
-    this.checkPendingRequests();
-
-    return {
-      eligible: this.blockers.length === 0,
-      blockers: this.blockers
-    };
-  }
-
-  private checkIndexedDB() {
-    // Check if any IndexedDB databases are open
-    if ('databases' in indexedDB) {
-      indexedDB.databases().then(databases => {
-        if (databases.length > 0) {
-          this.blockers.push(`Open IndexedDB: ${databases.map(db => db.name).join(', ')}`);
-        }
-      });
-    }
-  }
-
-  private checkWebSockets() {
-    // Monitor WebSocket constructor
-    const originalWebSocket = window.WebSocket;
-    let activeConnections = 0;
-
-    window.WebSocket = new Proxy(originalWebSocket, {
-      construct(target, args) {
-        activeConnections++;
-        const ws = new target(...args);
-
-        const originalClose = ws.close;
-        ws.close = function(...args) {
-          activeConnections--;
-          return originalClose.apply(this, args);
-        };
-
-        return ws;
-      }
-    });
-
-    if (activeConnections > 0) {
-      this.blockers.push(`${activeConnections} active WebSocket connections`);
-    }
-  }
-
-  private checkPendingRequests() {
-    // Check for pending fetch requests
-    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-    const pending = resources.filter(r => r.responseEnd === 0);
-
-    if (pending.length > 0) {
-      this.blockers.push(`${pending.length} pending network requests`);
-    }
-  }
-}
-
 // React component for monitoring
 const BfcacheMonitor: React.FC = () => {
-  const [analysis, setAnalysis] = useState<{ eligible: boolean; blockers: string[] } | null>(null);
+  const [blockers, setBlockers] = useState<string[]>([]);
 
   useEffect(() => {
-    const analyzer = new BfcacheAnalyzer();
+    const [navigation] = performance.getEntriesByType('navigation') as any[];
 
-    const check = () => {
-      const result = analyzer.analyze();
-      setAnalysis(result);
-    };
+    // undefined: not supported. null: this wasn't a history navigation.
+    const notRestored = navigation?.notRestoredReasons;
+    if (!notRestored) return;
 
-    check();
-    const interval = setInterval(check, 1000);
-
-    return () => clearInterval(interval);
+    setBlockers((notRestored.reasons ?? []).map((r: { reason: string }) => r.reason));
   }, []);
 
-  if (!analysis) return null;
+  if (blockers.length === 0) return null;
 
   return (
-    <div className={`bfcache-monitor ${analysis.eligible ? 'eligible' : 'blocked'}`}>
-      <h3>bfcache Status: {analysis.eligible ? '✅ Eligible' : '❌ Blocked'}</h3>
-      {analysis.blockers.length > 0 && (
-        <ul>
-          {analysis.blockers.map((blocker, i) => (
-            <li key={i}>{blocker}</li>
-          ))}
-        </ul>
-      )}
+    <div className="bfcache-monitor blocked">
+      <h3>bfcache Status: ❌ Blocked on the last back/forward navigation</h3>
+      <ul>
+        {blockers.map((blocker) => (
+          <li key={blocker}>{blocker}</li>
+        ))}
+      </ul>
     </div>
   );
 };
 ```
 
+This only runs when the page had to be loaded from scratch. When bfcache works, the page is restored as-is, nothing remounts, and you get a `pageshow` event with `persisted` set to `true` instead.
+
 ## Monitoring Speculation Success
 
-Track whether speculation is working:
+Track whether speculation is working. A page can tell whether it was prerendered, which is the number you care about.
+
+`document.prerendering`, the `prerenderingchange` event, and `activationStart` are experimental and Chromium-only for now; in other browsers this reports every load as a miss.
 
 ```typescript
-class SpeculationMonitor {
-  private speculatedUrls = new Set<string>();
-  private hits = 0;
-  private misses = 0;
+const isPrerendering = (): boolean =>
+  (document as Document & { prerendering?: boolean }).prerendering === true;
 
-  recordSpeculation(urls: string[]) {
-    urls.forEach((url) => this.speculatedUrls.add(url));
-  }
+// Did this page load come from a prerender?
+const wasPrerendered = (): boolean => {
+  const [navigation] = performance.getEntriesByType('navigation') as any[];
 
-  recordNavigation(url: string) {
-    if (this.speculatedUrls.has(url)) {
-      this.hits++;
-      console.log(`✅ Speculation hit: ${url}`);
-    } else {
-      this.misses++;
-      console.log(`❌ Speculation miss: ${url}`);
-    }
-  }
+  return isPrerendering() || navigation?.activationStart > 0;
+};
 
-  getMetrics() {
-    const total = this.hits + this.misses;
-    return {
-      hits: this.hits,
-      misses: this.misses,
-      hitRate: total > 0 ? this.hits / total : 0,
-      speculatedCount: this.speculatedUrls.size,
-    };
-  }
-}
-
-const useSpeculationMonitor = () => {
-  const monitorRef = useRef(new SpeculationMonitor());
-  const location = useLocation();
-
+const SpeculationMonitor: React.FC = () => {
   useEffect(() => {
-    // Record navigation
-    monitorRef.current.recordNavigation(location.pathname);
-
-    // Report metrics
-    const metrics = monitorRef.current.getMetrics();
-    if (metrics.hits + metrics.misses > 10) {
-      console.log('Speculation metrics:', metrics);
-
+    const report = () => {
       // Send to analytics
-      if (metrics.hitRate < 0.5) {
-        console.warn('Low speculation hit rate - consider adjusting strategy');
-      }
-    }
-  }, [location]);
+      console.log(
+        wasPrerendered()
+          ? `✅ Speculation hit: ${window.location.pathname}`
+          : `❌ Speculation miss: ${window.location.pathname}`,
+      );
+    };
 
-  return monitorRef.current;
+    // A prerendering page isn't being viewed yet - wait until it's activated
+    if (isPrerendering()) {
+      document.addEventListener('prerenderingchange', report, { once: true });
+      return () => document.removeEventListener('prerenderingchange', report);
+    }
+
+    report();
+  }, []);
+
+  return null;
 };
 ```
+
+On the server, speculative requests arrive with a `Sec-Purpose: prefetch` header (`prefetch;prerender` for prerenders), so you can count how many speculative loads you're paying for and compare that to the hits.
 
 ## Advanced Speculation Patterns
 
@@ -580,7 +473,7 @@ const useViewportSpeculation = () => {
         {
           source: 'list',
           urls: visibleLinks.slice(0, 10), // Limit to 10
-          eagerness: 'conservative',
+          // No eagerness: list rules default to `immediate`
         },
       ],
     });
@@ -597,31 +490,24 @@ const useViewportSpeculation = () => {
 Increase speculation eagerness over time:
 
 ```typescript
+type Eagerness = 'conservative' | 'moderate' | 'eager';
+
 const useProgressiveSpeculation = () => {
-  const [timeOnPage, setTimeOnPage] = useState(0);
-  const location = useLocation();
+  const [eagerness, setEagerness] = useState<Eagerness>('conservative');
 
   useEffect(() => {
-    const startTime = Date.now();
-    const interval = setInterval(() => {
-      setTimeOnPage(Date.now() - startTime);
-    }, 1000);
+    const moderateTimer = setTimeout(() => setEagerness('moderate'), 3000);
+    const eagerTimer = setTimeout(() => setEagerness('eager'), 10000);
 
-    return () => clearInterval(interval);
-  }, [location]);
+    return () => {
+      clearTimeout(moderateTimer);
+      clearTimeout(eagerTimer);
+    };
+  }, []);
 
+  // Only swaps the rules when the eagerness actually changes
   useEffect(() => {
     if (!HTMLScriptElement.supports?.('speculationrules')) return;
-
-    let eagerness: 'conservative' | 'moderate' | 'eager';
-
-    if (timeOnPage < 3000) {
-      eagerness = 'conservative';
-    } else if (timeOnPage < 10000) {
-      eagerness = 'moderate';
-    } else {
-      eagerness = 'eager';
-    }
 
     const script = document.createElement('script');
     script.type = 'speculationrules';
@@ -638,48 +524,31 @@ const useProgressiveSpeculation = () => {
     document.head.appendChild(script);
 
     return () => script.remove();
-  }, [timeOnPage]);
+  }, [eagerness]);
 };
 ```
 
-## Integration with React Router
+## Speculation Rules and Client-Side Routing
 
-Integrate speculation with React Router:
+Speculation rules and a client-side router solve the same problem at different layers, and they don't overlap. When React Router handles a link click, the document never changes, so a prerendered copy of that URL would never be used—and route patterns like `/products/:id` aren't URLs the browser could fetch anyway.
+
+That leaves a simple division of labor:
+
+- **Navigations that load a new document**—between server-rendered pages, from your marketing site into the app, from one app to another on the same origin—are where speculation rules pay off.
+- **Navigations inside the single-page app** should lean on the router: prefetch the route's code and data when a link is hovered or scrolled into view.
+
+If your app has both kinds of links, scope the rules to the ones that really are full page loads:
 
 ```typescript
-const SpeculativeRouter: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [routes, setRoutes] = useState<string[]>([]);
-
-  useEffect(() => {
-    // Extract all routes from React Router
-    const extractRoutes = (element: React.ReactElement): string[] => {
-      const paths: string[] = [];
-
-      React.Children.forEach(element.props.children, (child) => {
-        if (React.isValidElement(child) && child.props.path) {
-          paths.push(child.props.path);
-        }
-      });
-
-      return paths;
-    };
-
-    // Add speculation rules for all routes
-    if (HTMLScriptElement.supports?.('speculationrules')) {
-      const script = document.createElement('script');
-      script.type = 'speculationrules';
-      script.textContent = JSON.stringify({
-        prefetch: [{
-          source: 'list',
-          urls: routes,
-          eagerness: 'moderate'
-        }]
-      });
-      document.head.appendChild(script);
-    }
-  }, [routes]);
-
-  return <>{children}</>;
+const rules = {
+  prerender: [
+    {
+      source: 'document',
+      // Only the server-rendered sections, not the SPA's own routes
+      where: { href_matches: ['/docs/*', '/blog/*'] },
+      eagerness: 'moderate',
+    },
+  ],
 };
 ```
 
@@ -689,11 +558,12 @@ const SpeculativeRouter: React.FC<{ children: React.ReactNode }> = ({ children }
 
 - Use pagehide/pageshow instead of unload
 - Close connections before caching
-- Pause timers and intervals
+- Avoid `Cache-Control: no-store` on pages you want restored
 - Clear sensitive data
 
 ✅ **Implement smart speculation:**
 
+- Use them for full page loads, not client-side route changes
 - Start conservative, increase eagerness
 - Base on user behavior patterns
 - Respect device capabilities

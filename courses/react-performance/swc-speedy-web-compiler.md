@@ -23,7 +23,7 @@ SWC excels at:
 
 ## Setting Up SWC with React
 
-Let's start with the most common scenario: integrating SWC into an existing React project. If you're using a tool like Vite, you might already be using SWC under the hood without knowing it (Vite uses SWC for dependency pre-bundling). But let's see how to configure it explicitly.
+Let's start with the most common scenario: integrating SWC into an existing React project. Some tools ship with SWC built in—Next.js has used it by default since version 12—while others make you opt in: with Vite, that means swapping in `@vitejs/plugin-react-swc`. Let's see how to configure it explicitly.
 
 ### Installing SWC
 
@@ -35,9 +35,6 @@ npm install -D @swc/core @swc/cli
 
 # If you're using webpack
 npm install -D swc-loader
-
-# If you're using TypeScript
-npm install -D @swc/plugin-transform-imports
 ```
 
 ### Basic SWC Configuration
@@ -161,7 +158,7 @@ SWC gives you fine-grained control over JSX transformation. Here are the key opt
 - `refresh`: Enables React Fast Refresh for hot module replacement
 
 > [!TIP]
-> Use different configurations for development vs. production by creating separate config files and switching between them based on `NODE_ENV`.
+> Use different configurations for development vs. production by creating separate config files, or by building the options object based on the build mode.
 
 ### Environment-Specific Configs
 
@@ -202,29 +199,30 @@ You can create separate SWC configs for different environments:
 }
 ```
 
-Then switch between them in your build scripts:
+Then pick one with the SWC CLI's `--config-file` flag in your build scripts:
 
 ```json
 {
   "scripts": {
-    "dev": "SWCRC=.swcrc.development webpack serve",
-    "build": "SWCRC=.swcrc.production webpack build"
+    "dev": "swc src -d dist --config-file .swcrc.development",
+    "build": "swc src -d dist --config-file .swcrc.production"
   }
 }
 ```
 
+If you're going through webpack instead, build the `swc-loader` options from the build mode—the custom webpack setup later in this guide does exactly that.
+
 ## SWC vs. Babel: Performance Comparison
 
-Let's look at some Real World Numbers™. In a medium-sized React TypeScript project (~500 components, ~50k lines of code), here's what you might expect:
+To give you a feel for the difference, here's the kind of gap you might see in a medium-sized React TypeScript project (~500 components, ~50k lines of code). These numbers are illustrative, not a benchmark—measure your own project:
 
-| Task                       | Babel  | SWC  | Speed Improvement |
-| -------------------------- | ------ | ---- | ----------------- |
-| Initial compilation        | 45s    | 3.2s | ~14x faster       |
-| Hot reload (single file)   | 800ms  | 45ms | ~18x faster       |
-| Production build           | 2m 15s | 8.5s | ~16x faster       |
-| TypeScript type-checking\* | N/A    | 12s  | N/A               |
+| Task                     | Babel  | SWC  | Speed Improvement |
+| ------------------------ | ------ | ---- | ----------------- |
+| Initial compilation      | 45s    | 3.2s | ~14x faster       |
+| Hot reload (single file) | 800ms  | 45ms | ~18x faster       |
+| Production build         | 2m 15s | 8.5s | ~16x faster       |
 
-\*SWC can strip TypeScript types but doesn't do type-checking. You'll still need `tsc --noEmit` for that.
+Neither column includes type-checking: SWC strips TypeScript types but doesn't check them. You'll still need `tsc --noEmit` for that.
 
 > [!NOTE]
 > Your mileage will vary based on project size, complexity, and hardware. Larger projects tend to see even more dramatic improvements.
@@ -233,7 +231,11 @@ Let's look at some Real World Numbers™. In a medium-sized React TypeScript pro
 
 ### Custom Import Transformations
 
-One killer feature is SWC's ability to transform imports, similar to `babel-plugin-import`. This is especially useful for tree-shaking large UI libraries:
+One killer feature is SWC's ability to transform imports, similar to `babel-plugin-import`. This is especially useful for tree-shaking large UI libraries. It's a separate plugin, so install it first:
+
+```bash
+npm install -D @swc/plugin-transform-imports
+```
 
 ```json
 {
@@ -308,8 +310,8 @@ SWC includes a built-in minifier that's faster than Terser and produces similarl
         "pure_funcs": ["console.log", "console.info"]
       },
       "mangle": {
-        "keepClassName": false,
-        "keepFnName": false,
+        "keepClassNames": false,
+        "keepFnNames": false,
         "keepPrivateProps": false,
         "reserved": []
       }
@@ -327,31 +329,28 @@ Next.js 12+ uses SWC by default, but you can customize it:
 ```js
 // next.config.js
 module.exports = {
-  experimental: {
-    swcMinify: true, // Use SWC for minification
-  },
-  swcMinify: true,
-  compiler: {
-    // React strict mode
-    reactStrictMode: true,
+  // React strict mode (a top-level option, not a compiler one)
+  reactStrictMode: true,
 
-    // Remove console.log in production
+  compiler: {
+    // Remove console.* calls in production
     removeConsole: process.env.NODE_ENV === 'production',
 
-    // Custom JSX import source
+    // Emotion support
     emotion: {
       sourceMap: true,
       autoLabel: 'dev-only',
       labelFormat: '[local]',
-      cssPropOptimization: true,
     },
   },
 };
 ```
 
+There's no minification switch to flip: SWC has been the default minifier since Next.js 13, and the old `swcMinify` flag was removed in v15.
+
 ### Vite with SWC
 
-Vite can use SWC instead of esbuild for transformations:
+Vite can use SWC for its React transforms through `@vitejs/plugin-react-swc`:
 
 ```js
 // vite.config.js
@@ -360,7 +359,6 @@ import react from '@vitejs/plugin-react-swc';
 
 export default defineConfig({
   plugins: [react()],
-  esbuild: false, // Disable esbuild to use SWC
 });
 ```
 
@@ -464,20 +462,6 @@ module.exports = {
 };
 ```
 
-### Memory Usage
-
-SWC generally uses less memory than Babel, but very large projects might still hit memory limits. You can tune the worker count:
-
-```json
-{
-  "jsc": {
-    "experimental": {
-      "cacheRoot": ".swc"
-    }
-  }
-}
-```
-
 ## Migration Strategy
 
 ### Gradual Migration from Babel
@@ -493,8 +477,8 @@ You don't have to switch everything at once. Here's a pragmatic approach:
 
 Create a simple test to verify your SWC setup works:
 
-```ts
-// test-swc.ts
+```tsx
+// test-swc.tsx
 import React from 'react';
 
 interface Props {
@@ -517,7 +501,7 @@ export default TestComponent;
 Compile it with SWC:
 
 ```bash
-npx swc test-swc.ts -o test-swc.js
+npx swc test-swc.tsx -o test-swc.js
 ```
 
 The output should be clean, properly transformed JavaScript.
@@ -529,5 +513,3 @@ While SWC is excellent for most React projects, there are some scenarios where s
 - **Heavy plugin dependencies**: If your build relies on specific Babel plugins that don't have SWC equivalents
 - **Experimental JavaScript features**: Babel sometimes supports cutting-edge proposals before SWC
 - **Legacy project constraints**: If you're in a complex monorepo setup where changing the build tool would require extensive coordination
-
-## Next Steps

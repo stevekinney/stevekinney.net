@@ -7,7 +7,7 @@ description: >-
 
 Tree shaking is the process of eliminating dead code from your bundle—code that's imported but never actually used. In theory, it sounds simple: if you import a function but never call it, don't include it in the final bundle. In practice, JavaScript's dynamic nature, CommonJS modules, and side effects make tree shaking a complex optimization that requires understanding how bundlers analyze your code dependencies.
 
-The stakes are high: a single poorly optimized library import can bloat your bundle by hundreds of kilobytes. Import the entire Lodash library when you only need `debounce`? That's 70KB of unused code. Import all Material-UI icons when you only use five? That's 500KB+ of waste. Master tree shaking, and you'll ship only the code your users actually need.
+The stakes are high: a single poorly optimized library import can bloat your bundle by hundreds of kilobytes. Import the entire Lodash library when you only need `debounce`? That's 70KB of unused code. Look icons up by name on a namespace import when you only use five? Every icon in the set ships. Master tree shaking, and you'll ship only the code your users actually need.
 
 ## How Tree Shaking Works
 
@@ -64,32 +64,42 @@ const eliminatedExports = [
 ```
 
 > [!TIP]
-> Tree shaking only works with ES6 modules (import/export). CommonJS modules (require/module.exports) cannot be statically analyzed, so they're always included in full.
+> Tree shaking works best with ES6 modules (import/export). CommonJS modules (require/module.exports) are much harder to analyze statically, so bundlers usually keep the whole module—webpack 5 can prune some simple patterns, but don't count on it.
 
 ## Common Tree Shaking Failures
 
-### Problem 1: Side Effect Imports
+### Problem 1: Modules with Side Effects
 
 ```tsx
-// ❌ This prevents tree shaking of the entire module
-import 'some-library'; // Side effect import
+// ❌ This module does work just by being imported
+// some-library/index.js
+import './polyfills'; // Patches globals
+window.someLibrary = { version: '1.0.0' }; // Runs at import time
+
+export function specificFunction() {}
+export function otherFunction() {}
+
+// main.ts
 import { specificFunction } from 'some-library';
 
-// Even though you only need specificFunction, the entire library
-// is included because of the side effect import
+// The unused otherFunction can still be dropped, but the bundler has to keep
+// the module's top-level code (and everything it imports), because running it
+// might matter. Without a "sideEffects" declaration in the package's
+// package.json, the bundler has to work that out statement by statement.
 
-// ✅ Better: Only import what you need
-import { specificFunction } from 'some-library';
+// ✅ Better: a library whose modules only export things, and says so
+// some-library/package.json
+// { "sideEffects": false }
 
-// ✅ Or if you need side effects, be explicit
+// ✅ And if you do need a side effect, import that file explicitly
 import 'some-library/styles.css'; // Specific side effect
 import { specificFunction } from 'some-library';
 ```
 
-### Problem 2: Default Exports and Barrel Files
+### Problem 2: Barrel Files
 
 ```tsx
-// ❌ Barrel files can prevent tree shaking
+// ❌ Barrel files can pull in more than you asked for
 // components/index.ts
 export { default as Button } from './Button';
 export { default as Input } from './Input';
@@ -99,15 +109,17 @@ export { default as DataTable } from './DataTable'; // Large component
 // main.ts
 import { Button } from './components'; // Might import everything!
 
-// ✅ Better: Direct imports
-import { Button } from './components/Button';
+// Importing from the barrel evaluates index.ts, which imports every module it
+// re-exports. The bundler can only skip DataTable if it knows that module has
+// no side effects. Whether the re-exports are default or named makes no difference.
 
-// ✅ Or properly configured barrel exports
-// components/index.ts - with proper tree shaking setup
-export { Button } from './Button';
-export { Input } from './Input';
-export { Modal } from './Modal';
-export { DataTable } from './DataTable';
+// ✅ Better: Direct imports
+import Button from './components/Button';
+
+// ✅ Or keep the barrel and declare which files have side effects, so the
+// bundler knows everything else is safe to skip
+// package.json
+// { "sideEffects": ["*.css"] }
 ```
 
 ### Problem 3: Class Instantiation
@@ -151,74 +163,42 @@ import { debounce } from 'es-toolkit'; // Modern, smaller alternative
 ### Material-UI / MUI Optimization
 
 ```tsx
-// ❌ Imports entire component library
+// ⚠️ Barrel imports: fine for production size (modern bundlers tree-shake
+// them), but slower dev startup and rebuilds because the whole barrel loads
 import { Button, TextField, Dialog } from '@mui/material';
 
-// ✅ Individual component imports
+// ✅ Path imports skip the barrel entirely
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Dialog from '@mui/material/Dialog';
 
-// ✅ With babel plugin for automatic optimization
-// babel.config.js
-module.exports = {
-  plugins: [
-    [
-      'babel-plugin-import',
-      {
-        libraryName: '@mui/material',
-        libraryDirectory: '',
-        camel2DashComponentName: false,
-      },
-    ],
-  ],
-};
-
-// ✅ Icons optimization
+// ✅ Icons: the barrel is far bigger here, so the dev-time cost is too
 // Instead of:
-import { Home, Settings, User } from '@mui/icons-material';
+import { Home, Settings, Person } from '@mui/icons-material';
 
 // Use individual imports:
 import HomeIcon from '@mui/icons-material/Home';
 import SettingsIcon from '@mui/icons-material/Settings';
-import UserIcon from '@mui/icons-material/User';
+import PersonIcon from '@mui/icons-material/Person';
 ```
+
+> [!NOTE]
+> MUI's own guidance is that production bundles are already tree-shaken—the reason to prefer path imports is development speed. Next.js 13.5+ rewrites barrel imports for you through its `optimizePackageImports` option.
 
 ### React Icons Optimization
 
 ```tsx
-// ❌ Bad: Imports all icon sets
-import { FaHome, MdSettings } from 'react-icons/fa';
+// ❌ Bad: A namespace import with a computed lookup keeps every icon in the set
+import * as FaIcons from 'react-icons/fa';
 
-// ✅ Good: Import from specific icon sets
+const IconComponent = FaIcons[iconName];
+
+// ✅ Good: Static named imports from the specific icon set
 import { FaHome } from 'react-icons/fa';
 import { MdSettings } from 'react-icons/md';
-
-// ✅ Even better: Use a custom icon component
-import { Icon } from './components/Icon';
-
-// components/Icon.tsx - Lazy load icons
-import { lazy } from 'react';
-
-const iconMap = {
-  home: lazy(() => import('react-icons/fa').then((icons) => ({ default: icons.FaHome }))),
-  settings: lazy(() => import('react-icons/md').then((icons) => ({ default: icons.MdSettings }))),
-};
-
-export function Icon({ name, ...props }: { name: keyof typeof iconMap }) {
-  const IconComponent = iconMap[name];
-
-  if (!IconComponent) {
-    return null;
-  }
-
-  return (
-    <Suspense fallback={<div className="icon-placeholder" />}>
-      <IconComponent {...props} />
-    </Suspense>
-  );
-}
 ```
+
+Resist the urge to lazy-load individual icons with `lazy(() => import('react-icons/fa').then((icons) => ({ default: icons.FaHome })))`. Whether the bundler can trim that chunk down to one icon depends on the bundler and version (recent Rollup can, and webpack needs a `webpackExports` hint), and when it can't, you ship the entire icon set. Either way you've added a Suspense boundary and a network round trip for a single tiny icon. A static named import is smaller and simpler.
 
 ## Advanced Tree Shaking Configuration
 
@@ -230,14 +210,15 @@ module.exports = {
   mode: 'production',
 
   optimization: {
-    // Enable tree shaking
+    // These two are already on in production mode—shown here for clarity
+
+    // Work out which exports of each module are actually used
     usedExports: true,
 
-    // Mark the bundle as side-effect-free
-    sideEffects: false,
-
-    // Or specify files that have side effects
-    sideEffects: ['*.css', '*.scss', './src/polyfills.js', './src/registerServiceWorker.js'],
+    // Honor the "sideEffects" field in package.json (and in module rules) so
+    // whole unused modules can be skipped. The list of files that _do_ have
+    // side effects lives in package.json, not here.
+    sideEffects: true,
 
     // Advanced tree shaking options
     innerGraph: true, // Analyze dependencies within modules
@@ -294,18 +275,15 @@ module.exports = {
 ### Package.json Side Effects Declaration
 
 ```json
+// Your app: list the files that are imported only for their side effects
 {
   "name": "my-react-app",
-  "sideEffects": false,
-
-  "dependencies": {
-    "pure-library": "^1.0.0",
-    "side-effect-library": "^2.0.0"
-  },
-
-  "resolutions": {
-    "side-effect-library": "^2.0.0"
-  }
+  "sideEffects": [
+    "*.css",
+    "*.scss",
+    "./src/polyfills.js",
+    "./src/registerServiceWorker.js"
+  ]
 }
 
 // For libraries you publish:
@@ -331,6 +309,9 @@ module.exports = {
 }
 ```
 
+> [!WARNING]
+> Be careful with `"sideEffects": false` in an application's own `package.json`. It tells the bundler that _every_ file is safe to drop when its exports go unused—including `import './App.css'` and your polyfills, which exist only for their side effects. Reserve `false` for packages whose modules really do nothing but export.
+
 ## Testing Tree Shaking Effectiveness
 
 ### Bundle Analysis for Tree Shaking
@@ -354,7 +335,7 @@ class TreeShakingAnalyzer {
       optimization: {
         ...this.config.optimization,
         usedExports: false,
-        sideEffects: undefined,
+        sideEffects: false, // Stop honoring the "sideEffects" flag
       },
     };
 
@@ -565,38 +546,25 @@ export { ReactComponent as HomeIcon } from './home.svg';
 export { ReactComponent as SettingsIcon } from './settings.svg';
 export { ReactComponent as UserIcon } from './user.svg';
 
-// components/Icon.tsx
-import * as Icons from '../icons';
-
-type IconName = keyof typeof Icons;
-
-interface IconProps {
-  name: IconName;
-  size?: number;
-  className?: string;
-}
-
-export function Icon({ name, size = 24, className }: IconProps) {
-  const IconComponent = Icons[name];
-
-  if (!IconComponent) {
-    console.warn(`Icon "${name}" not found`);
-    return null;
-  }
-
-  return <IconComponent width={size} height={size} className={className} />;
-}
-
-// Usage - only imports the icons you actually use
-import { Icon } from './components/Icon';
+// ✅ Usage - import icons by name, so the ones you never import are dropped
+import { HomeIcon, SettingsIcon } from './icons';
 
 function App() {
   return (
     <div>
-      <Icon name="HomeIcon" size={32} />
-      <Icon name="SettingsIcon" />
+      <HomeIcon width={32} height={32} />
+      <SettingsIcon width={24} height={24} />
     </div>
   );
+}
+
+// ❌ Avoid a name → component registry. A computed lookup on the namespace
+// object forces the bundler to keep every icon, whichever names you use.
+import * as Icons from './icons';
+
+function Icon({ name }: { name: keyof typeof Icons }) {
+  const IconComponent = Icons[name];
+  return <IconComponent width={24} height={24} />;
 }
 ```
 
@@ -777,33 +745,39 @@ For detailed bundle analysis techniques, see [Bundle Analysis Deep Dive](./bundl
 
 ## Common Pitfalls and Solutions
 
-### Pitfall: Side Effects in Pure Functions
+### Pitfall: Side Effects at Module Scope
 
 ```tsx
-// ❌ This looks pure but has side effects
-let globalCounter = 0;
+// ❌ This module does work the moment it's imported
+// analytics.ts
+window.analyticsQueue = []; // Runs at import time
+registerPlugin(trackingPlugin); // So does this
 
-export function incrementCounter() {
-  return ++globalCounter; // Side effect!
+export function track(event: string) {
+  window.analyticsQueue.push(event);
 }
 
-// The bundler can't tree shake this safely because it modifies global state
+// Even if nothing ever calls track(), the bundler has to keep those
+// top-level statements—removing them could change behavior
 
-// ✅ Pure function version
-export function createCounter(initialValue = 0) {
+// ✅ Move the work into a function the caller opts into
+export function createAnalytics() {
+  const queue: string[] = [];
+
   return {
-    value: initialValue,
-    increment() {
-      return { ...this, value: this.value + 1 };
+    track(event: string) {
+      queue.push(event);
     },
   };
 }
 ```
 
-### Pitfall: Dynamic Imports Breaking Static Analysis
+What matters is what runs at _import_ time. A function that mutates module-level state only when it's called (a counter, a cache) is still removed if nothing imports it.
+
+### Pitfall: CommonJS `require` and Computed Access
 
 ```tsx
-// ❌ Dynamic require breaks tree shaking
+// ❌ require with computed member access breaks tree shaking
 const utils = require('./utils');
 const functionName = someCondition ? 'add' : 'subtract';
 const result = utils[functionName](a, b);
@@ -816,15 +790,18 @@ const result = someCondition ? add(a, b) : subtract(a, b);
 ### Pitfall: Re-exports Without Tree Shaking
 
 ```tsx
-// ❌ This might export everything from lodash
+// ❌ This re-exports everything from lodash
 export * from 'lodash';
 
-// ✅ Explicit re-exports
-export { debounce, throttle, clone } from 'lodash';
+// ❌ Naming the exports doesn't help: 'lodash' is a single CommonJS build
+export { debounce, throttle } from 'lodash';
 
-// ✅ Even better: selective imports with re-export
-import { debounce } from 'lodash/debounce';
-import { throttle } from 'lodash/throttle';
+// ✅ Re-export from the ES module build instead
+export { debounce, throttle } from 'lodash-es';
+
+// ✅ Or use the per-function modules (each one is a default export)
+import debounce from 'lodash/debounce';
+import throttle from 'lodash/throttle';
 
 export { debounce, throttle };
 ```
@@ -832,3 +809,8 @@ export { debounce, throttle };
 ## Next Steps
 
 Effective tree shaking requires:
+
+- **ES modules end to end**: Ship and consume `import`/`export`, and don't let your compiler rewrite them to CommonJS before the bundler sees them
+- **Honest `sideEffects` declarations**: List the files that really have side effects so the bundler can skip everything else
+- **Statically analyzable imports**: Named imports the bundler can trace, not computed lookups on a namespace object
+- **Verification**: Compare builds or open the bundle analyzer after every dependency change—tree shaking fails silently

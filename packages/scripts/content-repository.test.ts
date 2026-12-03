@@ -112,6 +112,7 @@ describe('collectContentRepository', () => {
 
     expect(npmPackagesByProject).toEqual({
       cinder: ['@lostgradient/cinder', '@lostgradient/chat'],
+      environmentalist: ['@lostgradient/environmentalist'],
       'eslint-plugin-temporal': ['eslint-plugin-temporal'],
       'github-webhook-schemas': ['github-webhook-schemas'],
       octavian: ['octavian'],

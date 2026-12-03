@@ -1,11 +1,11 @@
 ---
 title: The cache() API
-description: 'Stabilize and dedupe expensive work across requests and renders with cache(), which turns pure functions into shared resources.'
+description: 'Dedupe expensive work within a server render with cache(), which turns pure functions into shared, per-request resources.'
 ---
 
-React's `cache()` function takes pure functions and makes them memoized, deduplicated, and stable across your entire React tree. Think of it as a supercharged version of `useMemo()` that works at the function level instead of the component level—and crucially, shares results between components when they call the same function with the same arguments.
+React's `cache()` function takes pure functions and makes them memoized and deduplicated across your Server Component tree. Think of it as a supercharged version of `useMemo()` that works at the function level instead of the component level—and crucially, shares results between components when they call the same function with the same arguments.
 
-While `cache()` is primarily designed for React Server Components and server-side rendering, understanding how it works gives you powerful tools for optimizing expensive operations across your entire application. You can eliminate redundant API calls, database queries, and heavy computations that would otherwise run multiple times for the same data.
+`cache()` only works in React Server Components, and its memory lasts for a single server request. Within that window, it gives you a powerful tool for eliminating redundant API calls, database queries, and heavy computations that would otherwise run multiple times for the same data.
 
 ## What Problems Does cache() Solve?
 
@@ -73,7 +73,7 @@ Understanding when and where `cache()` works is crucial for using it effectively
 
 ### Server-Side Scope
 
-In React Server Components and SSR, the cache lasts for the duration of a single request:
+In React Server Components, the cache lasts for the duration of a single request:
 
 ```ts
 const getPostWithComments = cache(async (postId: string) => {
@@ -101,35 +101,32 @@ async function BlogPost({ postId }: { postId: string }) {
 
 ### Client-Side Behavior
 
-On the client side, `cache()` behavior depends on your React version and setup. In React 19+, cached functions maintain their cache as long as the function reference stays stable:
+`cache()` is for Server Components only. Wrapping a function in `cache()` and calling it from a Client Component doesn't memoize anything—the function simply runs again on every call. For an expensive calculation in a Client Component, reach for `useMemo` instead:
 
 ```ts
-const expensiveCalculation = cache((data: number[]) => {
-  console.log('Computing expensive result');
-  return data.reduce((acc, val) => acc + Math.sqrt(val), 0);
-});
-
 function DataVisualization({ dataset }: { dataset: number[] }) {
-  // This computation runs only once until dataset changes
-  const result = expensiveCalculation(dataset);
+  // This computation only reruns when dataset changes
+  const result = useMemo(() => {
+    return dataset.reduce((acc, val) => acc + Math.sqrt(val), 0);
+  }, [dataset]);
 
   return (
     <div>
       <Chart data={result} />
-      <Summary data={result} /> {/* Uses cached result */}
+      <Summary data={result} />
     </div>
   );
 }
 ```
 
 > [!NOTE]
-> Client-side caching with `cache()` is still evolving. For production applications, consider it primarily a server-side optimization tool.
+> `useMemo` caches per component instance, so it won't share work _between_ components the way `cache()` does on the server. On the client, compute the value once in a common parent and pass it down.
 
 ## Advanced Patterns
 
 ### Caching with Complex Arguments
 
-The `cache()` function uses shallow comparison for arguments, so object references matter:
+The `cache()` function compares each argument with `Object.is`, so object references matter:
 
 ```ts
 const queryProducts = cache(async (filters: ProductFilters) => {
@@ -140,33 +137,32 @@ const queryProducts = cache(async (filters: ProductFilters) => {
 });
 
 // ❌ Creates new object each render - cache miss
-function ProductList() {
-  const products = queryProducts({ category: 'electronics', inStock: true });
+async function ProductList() {
+  const products = await queryProducts({ category: 'electronics', inStock: true });
   // ...
 }
 
 // ✅ Stable object reference - cache hit
 const ELECTRONICS_FILTER = { category: 'electronics', inStock: true };
 
-function ProductList() {
-  const products = queryProducts(ELECTRONICS_FILTER);
+async function ProductList() {
+  const products = await queryProducts(ELECTRONICS_FILTER);
   // ...
 }
 ```
 
-For dynamic filters, consider using a separate caching strategy or normalizing the filter object:
+For dynamic filters, pass primitives instead of an object. The cache lookup happens _before_ your function runs, so normalizing the object inside the function is too late to help:
 
 ```ts
-const normalizeFilters = (filters: ProductFilters) => {
-  // Sort keys to ensure consistent object structure
-  const sortedEntries = Object.entries(filters).sort(([a], [b]) => a.localeCompare(b));
-  return Object.fromEntries(sortedEntries);
-};
-
-const queryProducts = cache(async (filters: ProductFilters) => {
-  const normalizedFilters = normalizeFilters(filters);
-  return db.products.findMany({ where: normalizedFilters });
+// ✅ Primitive arguments are compared by value
+const queryProducts = cache(async (category: string, inStock: boolean) => {
+  return db.products.findMany({ where: { category, inStock } });
 });
+
+async function ProductList({ category }: { category: string }) {
+  const products = await queryProducts(category, true);
+  // ...
+}
 ```
 
 ### Combining with Other React Features
@@ -204,45 +200,36 @@ async function UserSettings({ userId }: { userId: string }) {
 }
 ```
 
-### Cache Invalidation Patterns
+### Cache Lifetime and Invalidation
 
-Since `cache()` doesn't provide built-in invalidation, you'll need strategies for handling stale data:
+There's nothing to invalidate by hand: React throws away the cache for every memoized function at the start of each server request. Within a request, every component sees the same result; the next request starts fresh.
+
+The one thing you do need to get right is _where_ you call `cache()`. Each call creates a new memoized function with its own, separate cache:
 
 ```ts
-// Strategy 1: Time-based cache busting
-const fetchWithTimestamp = cache(async (key: string, timestamp: number) => {
-  return fetch(`/api/data/${key}`).then((r) => r.json());
-});
-
-function DataComponent({ key }: { key: string }) {
-  // Refresh every 5 minutes
-  const timestamp = Math.floor(Date.now() / (5 * 60 * 1000));
-  const data = fetchWithTimestamp(key, timestamp);
+// ❌ A brand-new memoized function (and empty cache) on every render
+async function UserProfile({ userId }: { userId: string }) {
+  const getUser = cache(loadUserFromDatabase);
+  const user = await getUser(userId);
   // ...
 }
 
-// Strategy 2: Version-based invalidation
-let cacheVersion = 0;
+// ✅ Create it once at module scope and import it wherever it's needed
+export const getUser = cache(loadUserFromDatabase);
 
-const invalidateCache = () => {
-  cacheVersion++;
-};
-
-const fetchWithVersion = cache(async (key: string, version: number) => {
-  return fetch(`/api/data/${key}`).then((r) => r.json());
-});
-
-function DataComponent({ key }: { key: string }) {
-  const data = fetchWithVersion(key, cacheVersion);
+async function UserProfile({ userId }: { userId: string }) {
+  const user = await getUser(userId);
   // ...
 }
 ```
+
+If you need results to survive across requests—or to be invalidated on demand—that's a job for your framework's or data layer's cache, not `cache()`.
 
 ## Real-World Use Cases™
 
 ### Database Query Optimization
 
-Perfect for eliminating N+1 query problems in server components:
+Perfect for deduplicating identical queries made by several server components during one request. (It won't batch queries for _different_ ids, so it isn't a fix for N+1 problems on its own.)
 
 ```ts
 const getUserById = cache(async (id: string) => {
@@ -299,7 +286,7 @@ function WeatherDashboard({ city }: { city: string }) {
 
 ### Expensive Computations
 
-Cache heavy calculations that depend on stable inputs:
+Cache heavy calculations in Server Components that depend on stable inputs:
 
 ```ts
 const calculateComplexMetrics = cache((rawData: DataPoint[]) => {
@@ -314,15 +301,22 @@ const calculateComplexMetrics = cache((rawData: DataPoint[]) => {
 });
 
 function AnalyticsDashboard({ data }: { data: DataPoint[] }) {
-  const metrics = calculateComplexMetrics(data);
-
   return (
     <div>
-      <MetricsSummary metrics={metrics} />
-      <TrendChart metrics={metrics} />      {/* Reuses calculation */}
-      <PercentileChart metrics={metrics} />  {/* Reuses calculation */}
+      <MetricsSummary data={data} />
+      <TrendChart data={data} />
     </div>
   );
+}
+
+function MetricsSummary({ data }: { data: DataPoint[] }) {
+  const metrics = calculateComplexMetrics(data); // Runs the calculation
+  return <Summary mean={metrics.mean} deviation={metrics.standardDeviation} />;
+}
+
+function TrendChart({ data }: { data: DataPoint[] }) {
+  const metrics = calculateComplexMetrics(data); // Same array reference, so it's a cache hit
+  return <LineChart points={metrics.trendAnalysis} />;
 }
 ```
 
@@ -355,9 +349,8 @@ Only cache pure functions—functions that return the same output for the same i
 
 ```ts
 // ❌ Not pure - has side effects
-const logAndFetch = cache(async (id: string) => {
-  console.log(`Fetching user ${id}`); // Side effect
-  await incrementCounter(); // Side effect
+const countAndFetch = cache(async (id: string) => {
+  await incrementCounter(); // Side effect: skipped whenever there's a cache hit
   return fetchUser(id);
 });
 
@@ -376,11 +369,11 @@ Simple arguments work best. Complex objects require careful consideration:
 const fetchUser = cache(async (id: string) => {
   /* ... */
 });
-const calculateSum = cache((numbers: number[]) => {
-  /* ... */
-});
 
-// ⚠️ Complex arguments - ensure stability
+// ⚠️ Arrays and objects are compared by reference - ensure stability
+const calculateSum = cache((numbers: number[]) => {
+  // Only a cache hit when the very same array is passed again
+});
 const complexQuery = cache(async (filters: ComplexFilters) => {
   // Make sure filters object is stable across calls
 });
@@ -393,8 +386,8 @@ Cache isn't always the right choice:
 1. **Frequently changing data**: If inputs change on every call, caching provides no benefit
 2. **Side-effectful functions**: Functions that modify external state shouldn't be cached
 3. **Memory-constrained environments**: Large cached results can cause memory issues
-4. **Client-side React 18 and below**: Limited support and unpredictable behavior
+4. **Client Components**: `cache()` only memoizes in Server Components—use `useMemo` on the client
 
 ## Next Steps
 
-Now that you understand `cache()`, you can eliminate redundant work across your React applications. Consider how this pairs with other React 19 features like Server Components and the `use()` hook for building efficient, performant applications.
+Now that you understand `cache()`, you can eliminate redundant work within each server render. Consider how this pairs with other React 19 features like Server Components and the `use()` hook for building efficient, performant applications.

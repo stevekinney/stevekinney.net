@@ -51,7 +51,7 @@ interface ImagePerformanceImpact {
 export interface ImageFormat {
   extension: string;
   mimeType: string;
-  support: number; // Browser support percentage
+  support: number; // Approximate global browser support percentage (caniuse.com)
   compression: number; // Typical compression vs PNG
   useCase: string[];
   hasAlpha: boolean;
@@ -62,7 +62,7 @@ export const imageFormats: Record<string, ImageFormat> = {
   webp: {
     extension: '.webp',
     mimeType: 'image/webp',
-    support: 95,
+    support: 97,
     compression: 0.7, // 30% smaller than PNG
     useCase: ['photos', 'graphics', 'screenshots'],
     hasAlpha: true,
@@ -71,7 +71,7 @@ export const imageFormats: Record<string, ImageFormat> = {
   avif: {
     extension: '.avif',
     mimeType: 'image/avif',
-    support: 75,
+    support: 96,
     compression: 0.5, // 50% smaller than PNG
     useCase: ['photos', 'high-quality images'],
     hasAlpha: true,
@@ -127,6 +127,7 @@ export function selectOptimalFormat(
 ```tsx
 // components/OptimizedImage.tsx
 import { useState, useEffect, useRef } from 'react';
+import { preload } from 'react-dom';
 
 interface OptimizedImageProps {
   src: string;
@@ -151,25 +152,38 @@ export function OptimizedImage({
   onLoad,
   className,
 }: OptimizedImageProps) {
+  // Priority images skip lazy loading entirely
+  const eager = priority || loading === 'eager';
+
   const [isIntersecting, setIsIntersecting] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
-  const pictureRef = useRef<HTMLPictureElement>(null);
+  const placeholderRef = useRef<HTMLDivElement>(null);
 
   // Generate optimized source sets
+  const basePath = src.substring(0, src.lastIndexOf('.'));
   const generateSrcSet = (format: string) => {
-    const basePath = src.substring(0, src.lastIndexOf('.'));
     const widths = [320, 640, 768, 1024, 1280, 1920];
 
     return widths.map((w) => `${basePath}-${w}w.${format} ${w}w`).join(', ');
   };
 
+  // Preload priority images. The hint has to describe the file the browser
+  // will actually pick from <picture>, so it mirrors the first <source>.
+  // Browsers that can't decode AVIF ignore a preload with this `type`.
+  if (priority) {
+    preload(`${basePath}-1280w.avif`, {
+      as: 'image',
+      type: 'image/avif',
+      imageSrcSet: generateSrcSet('avif'),
+      imageSizes: sizes,
+      fetchPriority: 'high',
+    });
+  }
+
   // Intersection Observer for lazy loading
   useEffect(() => {
-    if (loading === 'eager' || priority) {
-      setIsIntersecting(true);
-      return;
-    }
+    if (eager) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -183,50 +197,24 @@ export function OptimizedImage({
       },
     );
 
-    if (pictureRef.current) {
-      observer.observe(pictureRef.current);
+    if (placeholderRef.current) {
+      observer.observe(placeholderRef.current);
     }
 
     return () => observer.disconnect();
-  }, [loading, priority]);
-
-  // Preload priority images
-  useEffect(() => {
-    if (priority && !hasLoaded) {
-      const link = document.createElement('link');
-      link.rel = 'preload';
-      link.as = 'image';
-      link.href = src;
-
-      // Add responsive preload
-      if (sizes) {
-        link.sizes = sizes;
-      }
-
-      // Check WebP support for preload
-      if (supportsWebP()) {
-        link.type = 'image/webp';
-        link.href = src.replace(/\.[^.]+$/, '.webp');
-      }
-
-      document.head.appendChild(link);
-
-      return () => {
-        document.head.removeChild(link);
-      };
-    }
-  }, [priority, src, sizes, hasLoaded]);
+  }, [eager]);
 
   const handleLoad = () => {
     setHasLoaded(true);
     onLoad?.();
   };
 
-  // Don't render until intersecting (for lazy loading)
-  if (!isIntersecting && loading === 'lazy') {
+  // Don't render until intersecting (for lazy loading). Eager and priority
+  // images never show the placeholder—they render the real <img> immediately.
+  if (!eager && !isIntersecting) {
     return (
       <div
-        ref={pictureRef as any}
+        ref={placeholderRef}
         className={className}
         style={{
           width,
@@ -239,7 +227,7 @@ export function OptimizedImage({
   }
 
   return (
-    <picture ref={pictureRef} className={className}>
+    <picture className={className}>
       {/* AVIF source (best compression) */}
       <source type="image/avif" srcSet={generateSrcSet('avif')} sizes={sizes} />
 
@@ -253,7 +241,8 @@ export function OptimizedImage({
         alt={alt}
         width={width}
         height={height}
-        loading={loading}
+        loading={eager ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
         decoding={priority ? 'sync' : 'async'}
         onLoad={handleLoad}
         className={className}
@@ -265,20 +254,6 @@ export function OptimizedImage({
     </picture>
   );
 }
-
-// Utility to check WebP support
-let webpSupport: boolean | null = null;
-
-function supportsWebP(): boolean {
-  if (webpSupport !== null) return webpSupport;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-
-  webpSupport = canvas.toDataURL('image/webp').indexOf('image/webp') === 5;
-  return webpSupport;
-}
 ```
 
 ## Responsive Images Implementation
@@ -287,7 +262,7 @@ function supportsWebP(): boolean {
 
 ```tsx
 // hooks/useResponsiveImage.ts
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
 interface ResponsiveImageConfig {
   src: string;
@@ -307,19 +282,20 @@ export function useResponsiveImage(config: ResponsiveImageConfig) {
   const [currentSrc, setCurrentSrc] = useState(config.src);
   const [isLoading, setIsLoading] = useState(true);
 
-  const breakpoints = {
-    mobile: 640,
-    tablet: 1024,
-    desktop: 1920,
-    ...config.breakpoints,
-  };
+  // Memoize on the individual numbers so the effect below doesn't re-run
+  // (and re-attach its resize listener) on every render
+  const { mobile = 640, tablet = 1024, desktop = 1920 } = config.breakpoints ?? {};
+  const breakpoints = useMemo(() => ({ mobile, tablet, desktop }), [mobile, tablet, desktop]);
 
-  const quality = {
-    mobile: 70,
-    tablet: 80,
-    desktop: 90,
-    ...config.quality,
-  };
+  const {
+    mobile: mobileQuality = 70,
+    tablet: tabletQuality = 80,
+    desktop: desktopQuality = 90,
+  } = config.quality ?? {};
+  const quality = useMemo(
+    () => ({ mobile: mobileQuality, tablet: tabletQuality, desktop: desktopQuality }),
+    [mobileQuality, tabletQuality, desktopQuality],
+  );
 
   useEffect(() => {
     const updateImageSource = () => {

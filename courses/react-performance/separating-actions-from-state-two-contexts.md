@@ -55,7 +55,7 @@ Let's split this into separate contexts for state and actions:
 
 ```tsx
 // ✅ Split contexts for better performance
-const TodoStateContext = createContext<Todo[]>([]);
+const TodoStateContext = createContext<Todo[] | undefined>(undefined);
 const TodoActionsContext = createContext<{
   addTodo: (text: string) => void;
   toggleTodo: (id: string) => void;
@@ -150,8 +150,8 @@ function TodoList() {
   );
 }
 
-// ✅ Only re-renders when its own todo prop changes
-function TodoItem({ todo }: { todo: Todo }) {
+// ✅ Only re-renders when its own todo prop changes (that's what memo is for)
+const TodoItem = memo(function TodoItem({ todo }: { todo: Todo }) {
   const { toggleTodo, deleteTodo } = useTodoActions(); // Only subscribes to actions
 
   return (
@@ -161,9 +161,9 @@ function TodoItem({ todo }: { todo: Todo }) {
       <button onClick={() => deleteTodo(todo.id)}>Delete</button>
     </li>
   );
-}
+});
 
-// ✅ Never re-renders after mount (stable action references)
+// ✅ Doesn't re-render when todos change (stable action references)
 function AddTodoForm() {
   const { addTodo } = useTodoActions();
   const [text, setText] = useState('');
@@ -185,7 +185,7 @@ function AddTodoForm() {
 }
 ```
 
-Notice how `TodoItem` and `AddTodoForm` never re-render when the todos array changes—they only care about the actions. Meanwhile, `TodoList` re-renders when todos change but isn't affected by action function recreation.
+Notice how `AddTodoForm` doesn't re-render when the todos array changes—it only cares about the actions (it still re-renders as you type, since it owns the input state). `TodoItem` is rendered by `TodoList`, so it needs `memo` to skip those re-renders: when you toggle one todo, the other todo objects keep their identity and the actions are stable, so only the changed item re-renders. Meanwhile, `TodoList` re-renders when todos change but isn't affected by action function recreation.
 
 ## Advanced Pattern: `useReducer` Alternative
 
@@ -370,7 +370,7 @@ function UserProfile() {
   );
 }
 
-// ✅ Never re-renders after mount
+// ✅ Doesn't re-render when auth state changes
 function LoginForm() {
   const { login } = useAuthActions();
   const [email, setEmail] = useState('');

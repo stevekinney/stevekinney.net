@@ -9,6 +9,8 @@ GraphQL promises to solve over-fetching and under-fetching, but implement it car
 
 But get it right, and GraphQL becomes a performance superpower. Fragment colocation ensures components only request the data they need. Normalized caching eliminates redundant network requests. Optimistic updates make your UI feel instant. And subscription-based real-time updates keep your app in sync without polling. This guide shows you how to leverage GraphQL's strengths while avoiding its performance pitfalls in React applications.
 
+The Apollo examples in this lesson target Apollo Client 4, where links return RxJS observables and React hooks are imported from `@apollo/client/react`.
+
 ## Understanding GraphQL Performance Fundamentals
 
 GraphQL's performance characteristics differ fundamentally from REST:
@@ -252,7 +254,15 @@ function calculateQueryComplexity(
         const limitArg = args.find(
           (arg) => arg.name.value === 'first' || arg.name.value === 'last',
         );
-        const limit = limitArg ? variables[limitArg.value.value] || 10 : 1;
+        let limit = 1;
+        if (limitArg) {
+          // `first: $count` is a Variable node; `first: 10` is an IntValue node (a string)
+          const requested =
+            limitArg.value.kind === 'Variable'
+              ? variables[limitArg.value.name.value]
+              : Number(limitArg.value.value);
+          limit = requested || rules.listFactor;
+        }
 
         if (node.selectionSet) {
           // Object type
@@ -280,7 +290,9 @@ function calculateQueryComplexity(
   return complexity;
 }
 
-// Use in Apollo Link
+// Use in Apollo Link (Apollo Client 4 links are RxJS observables)
+import { map, of } from 'rxjs';
+
 const complexityLink = new ApolloLink((operation, forward) => {
   try {
     const complexity = calculateQueryComplexity(operation.query, operation.variables, {
@@ -295,7 +307,7 @@ const complexityLink = new ApolloLink((operation, forward) => {
     console.log(`Query ${operation.operationName} complexity: ${complexity}`);
   } catch (error) {
     console.error('Query too complex:', error);
-    return Observable.of({
+    return of({
       data: null,
       errors: [{ message: error.message }],
     });
@@ -389,38 +401,38 @@ Track GraphQL performance metrics:
 const performanceLink = new ApolloLink((operation, forward) => {
   const startTime = performance.now();
 
-  return forward(operation).map((response) => {
-    const duration = performance.now() - startTime;
+  return forward(operation).pipe(
+    map((response) => {
+      const duration = performance.now() - startTime;
 
-    // Log slow queries
-    if (duration > 1000) {
-      console.warn(`Slow query: ${operation.operationName} took ${duration}ms`);
-    }
+      // Log slow queries
+      if (duration > 1000) {
+        console.warn(`Slow query: ${operation.operationName} took ${duration}ms`);
+      }
 
-    // Send metrics to analytics
-    if (window.gtag) {
-      window.gtag('event', 'graphql_query', {
-        event_category: 'Performance',
-        event_label: operation.operationName,
-        value: Math.round(duration),
-        custom_map: {
-          dimension1: operation.operationName,
-          metric1: duration,
-          metric2: JSON.stringify(response.data).length,
-        },
+      // Send metrics to analytics
+      if (window.gtag) {
+        window.gtag('event', 'graphql_query', {
+          event_category: 'Performance',
+          event_label: operation.operationName,
+          value: Math.round(duration),
+          custom_map: {
+            dimension1: operation.operationName,
+            metric1: duration,
+            metric2: JSON.stringify(response.data).length,
+          },
+        });
+      }
+
+      // Add to performance observer
+      performance.measure(`graphql-${operation.operationName}`, {
+        start: startTime,
+        end: startTime + duration,
       });
-    }
 
-    // Add to performance observer
-    performance.mark(`graphql-${operation.operationName}-end`);
-    performance.measure(
-      `graphql-${operation.operationName}`,
-      `graphql-${operation.operationName}-start`,
-      `graphql-${operation.operationName}-end`,
-    );
-
-    return response;
-  });
+      return response;
+    }),
+  );
 });
 
 // Query performance hook
@@ -470,21 +482,14 @@ function useQueryPerformance() {
 Reduce GraphQL client bundle size:
 
 ```tsx
-// Minimal Apollo Client setup
-import {
-  ApolloClient,
-  InMemoryCache,
-  createHttpLink,
-  gql,
-} from '@apollo/client/core';
+// Minimal Apollo Client setup: named imports from the public entry points tree-shake
+import { ApolloClient, InMemoryCache, HttpLink, gql } from '@apollo/client';
 
-// Only import what you need
-import { useQuery } from '@apollo/client/react/hooks/useQuery';
-import { useMutation } from '@apollo/client/react/hooks/useMutation';
+// React hooks live in their own entry point (Apollo Client 4)
+import { useQuery, useMutation } from '@apollo/client/react';
 
-// Tree-shakeable imports
 const client = new ApolloClient({
-  link: createHttpLink({ uri: '/graphql' }),
+  link: new HttpLink({ uri: '/graphql' }),
   cache: new InMemoryCache(),
   defaultOptions: {
     watchQuery: {
