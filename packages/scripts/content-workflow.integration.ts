@@ -59,6 +59,9 @@ const createGitRepository = async (): Promise<string> => {
     GIT_AUTHOR_DATE: '2024-01-01T00:00:00Z',
     GIT_COMMITTER_DATE: '2024-01-01T00:00:00Z',
   });
+  await writeFile(path.join(root, 'history.txt'), 'second commit\n');
+  await runGit(root, ['add', 'history.txt']);
+  await runGit(root, ['commit', '-qm', 'second']);
   return root;
 };
 
@@ -100,15 +103,31 @@ describe('content workflow entrypoints', () => {
     ).toBe(23);
   });
 
-  test.serial('rejects a shallow checkout without fetching', async () => {
+  test.serial('fetches full history before running in a shallow checkout', async () => {
     const source = await createGitRepository();
     const shallow = await mkdtemp(path.join(tmpdir(), 'content-workflow-shallow-'));
     try {
       await runGit(tmpdir(), ['clone', '--depth', '1', `file://${source}`, shallow]);
-      await expect(runContentCommand(['sh', '-c', 'exit 0'], shallow)).rejects.toThrow(
-        /full history/i,
-      );
       expect(await runGit(shallow, ['rev-parse', '--is-shallow-repository'])).toBe('true');
+      expect(
+        await runContentCommand(['sh', '-c', 'test "$(git rev-list --count HEAD)" -ge 2'], shallow),
+      ).toBe(0);
+      expect(await runGit(shallow, ['rev-parse', '--is-shallow-repository'])).toBe('false');
+    } finally {
+      await rm(source, { recursive: true, force: true });
+      await rm(shallow, { recursive: true, force: true });
+    }
+  });
+
+  test.serial('explains why content history could not be fetched', async () => {
+    const source = await createGitRepository();
+    const shallow = await mkdtemp(path.join(tmpdir(), 'content-workflow-shallow-'));
+    try {
+      await runGit(tmpdir(), ['clone', '--depth', '1', `file://${source}`, shallow]);
+      await runGit(shallow, ['remote', 'remove', 'origin']);
+      await expect(runContentCommand(['sh', '-c', 'exit 0'], shallow)).rejects.toThrow(
+        /Content dates require full history.*git fetch --unshallow origin.*Cannot prepare content history/,
+      );
     } finally {
       await rm(source, { recursive: true, force: true });
       await rm(shallow, { recursive: true, force: true });

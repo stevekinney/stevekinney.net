@@ -15,10 +15,17 @@ async function git(root: string, argumentsList: string[]): Promise<string> {
 /** Capture history before Turbo computes cache keys. Content dates need the full history. */
 export async function runContentCommand(command: string[], root = repositoryRoot): Promise<number> {
   if (command.length === 0) throw new Error('Expected a command to run with content history.');
-  if ((await git(root, ['rev-parse', '--is-shallow-repository'])) === 'true')
-    throw new Error(
-      'Content dates require full history. Run git fetch --unshallow origin and retry.',
-    );
+  if ((await git(root, ['rev-parse', '--is-shallow-repository'])) === 'true') {
+    try {
+      await git(root, ['fetch', '--unshallow', 'origin']);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Content dates require full history. The command "git fetch --unshallow origin" failed: ${detail}`,
+        { cause: error },
+      );
+    }
+  }
   const revision = await git(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
   const child = Bun.spawn(command, {
     cwd: root,
