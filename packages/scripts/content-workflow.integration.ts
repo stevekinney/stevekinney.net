@@ -119,6 +119,21 @@ describe('content workflow entrypoints', () => {
     }
   });
 
+  test.serial('explains why content history could not be fetched', async () => {
+    const source = await createGitRepository();
+    const shallow = await mkdtemp(path.join(tmpdir(), 'content-workflow-shallow-'));
+    try {
+      await runGit(tmpdir(), ['clone', '--depth', '1', `file://${source}`, shallow]);
+      await runGit(shallow, ['remote', 'remove', 'origin']);
+      await expect(runContentCommand(['sh', '-c', 'exit 0'], shallow)).rejects.toThrow(
+        /Content dates require full history.*git fetch --unshallow origin.*Cannot prepare content history/,
+      );
+    } finally {
+      await rm(source, { recursive: true, force: true });
+      await rm(shallow, { recursive: true, force: true });
+    }
+  });
+
   test.serial('includes CONTENT_GIT_REVISION in Turbo cache hashing', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-turbo-'));
     try {
