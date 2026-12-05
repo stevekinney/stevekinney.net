@@ -38,6 +38,12 @@ for (const scenario of scenarios) {
     const ogImage = page.locator('meta[property="og:image"]');
     const ogUrl = await ogImage.getAttribute('content');
 
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('name', 'title');
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      'name',
+      'description',
+    );
+    await expect(ogImage).toHaveAttribute('name', 'image');
     expect(ogUrl, 'og:image content should be present').toBeTruthy();
     expect(ogUrl).toContain('/open-graph.jpg?v=');
     await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute(
@@ -70,3 +76,18 @@ for (const scenario of scenarios) {
     expect(readJpegDimensions(body)).toEqual({ width: 1200, height: 630 });
   });
 }
+
+test('places LinkedIn share metadata before canonical and feed links', async ({ page }) => {
+  await page.goto('/writing/setup-python');
+
+  const head = await page.locator('head').innerHTML();
+  const titlePosition = head.indexOf('property="og:title"');
+  const descriptionPosition = head.indexOf('property="og:description"');
+  const imagePosition = head.indexOf('property="og:image"');
+  const canonicalPosition = head.indexOf('rel="canonical"');
+
+  expect(titlePosition).toBeGreaterThanOrEqual(0);
+  expect(descriptionPosition).toBeGreaterThan(titlePosition);
+  expect(imagePosition).toBeGreaterThan(descriptionPosition);
+  expect(imagePosition).toBeLessThan(canonicalPosition);
+});
