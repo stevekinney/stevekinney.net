@@ -72,6 +72,11 @@
 </script>
 
 <svelte:head>
+  <!-- LinkedIn's scraper may return a partial page. Keep its share metadata first. -->
+  <meta property="og:title" content={formattedTitle} name="title" />
+  <meta property="og:description" content={description} name="description" />
+  <meta property="og:image" content={image} name="image" />
+
   <title>{formattedTitle}</title>
   <link rel="canonical" href={currentUrl} />
   <link
@@ -85,17 +90,13 @@
   {/if}
 
   <meta name="robots" content="index, follow" />
-  <meta name="description" content={description} />
   <meta name="author" content={author} />
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content={type} />
   <meta property="og:url" content={currentUrl} />
-  <meta property="og:title" content={formattedTitle} />
-  <meta property="og:description" content={description} />
   <meta property="og:site_name" content={siteTitle} />
   <meta property="og:locale" content={language.replace('-', '_')} />
-  <meta property="og:image" content={image} />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
