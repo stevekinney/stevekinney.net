@@ -73,9 +73,9 @@
 
 <svelte:head>
   <!-- LinkedIn's scraper may return a partial page. Keep its share metadata first. -->
-  <meta name="title" property="og:title" content={formattedTitle} />
-  <meta name="description" property="og:description" content={description} />
-  <meta name="image" property="og:image" content={image} />
+  <meta property="og:title" content={formattedTitle} name="title" />
+  <meta property="og:description" content={description} name="description" />
+  <meta property="og:image" content={image} name="image" />
 
   <title>{formattedTitle}</title>
   <link rel="canonical" href={currentUrl} />
