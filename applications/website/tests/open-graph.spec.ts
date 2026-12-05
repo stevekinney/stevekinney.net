@@ -80,14 +80,25 @@ for (const scenario of scenarios) {
 test('places LinkedIn share metadata before canonical and feed links', async ({ page }) => {
   await page.goto('/writing/setup-python');
 
-  const head = await page.locator('head').innerHTML();
-  const titlePosition = head.indexOf('property="og:title"');
-  const descriptionPosition = head.indexOf('property="og:description"');
-  const imagePosition = head.indexOf('property="og:image"');
-  const canonicalPosition = head.indexOf('rel="canonical"');
+  const positions = await page.locator('head').evaluate((head) => {
+    const elements = Array.from(head.children);
+    const findPosition = (selector: string): number =>
+      elements.findIndex((element) => element.matches(selector));
 
-  expect(titlePosition).toBeGreaterThanOrEqual(0);
-  expect(descriptionPosition).toBeGreaterThan(titlePosition);
-  expect(imagePosition).toBeGreaterThan(descriptionPosition);
-  expect(imagePosition).toBeLessThan(canonicalPosition);
+    return {
+      title: findPosition('meta[property="og:title"]'),
+      description: findPosition('meta[property="og:description"]'),
+      image: findPosition('meta[property="og:image"]'),
+      canonical: findPosition('link[rel="canonical"]'),
+      writingFeed: findPosition('link[rel="alternate"][type="application/atom+xml"]'),
+      llmsAlternate: findPosition('link[rel="alternate"][type="text/plain"]'),
+    };
+  });
+
+  expect(positions.title).toBeGreaterThanOrEqual(0);
+  expect(positions.description).toBeGreaterThan(positions.title);
+  expect(positions.image).toBeGreaterThan(positions.description);
+  expect(positions.canonical).toBeGreaterThan(positions.image);
+  expect(positions.writingFeed).toBeGreaterThan(positions.image);
+  expect(positions.llmsAlternate).toBeGreaterThan(positions.image);
 });
