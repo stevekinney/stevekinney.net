@@ -41,8 +41,27 @@ title = "GitHub Actions for Agents"
 href = "github-actions-for-agents.md"
 
 [[section.item]]
+title = "How Cloudflare Workers Run Your Code"
+href = "cloudflare-workers.md"
+
+[[section.item]]
 title = "Cloudflare Wrangler"
 href = "cloudflare-wrangler.md"
+
+[[section]]
+title = "From Prototype to Production"
+
+[[section.item]]
+title = "Narrowleaf's First Production Workflow"
+href = "narrowleaf-steel-thread.md"
+
+[[section.item]]
+title = "D1, Durable Objects, and Realtime State"
+href = "durable-objects-and-d1.md"
+
+[[section.item]]
+title = "Deploying an MCP Server with OAuth"
+href = "deploying-an-mcp-server-with-oauth.md"
 
 [[section]]
 title = "Cache Money"
