@@ -17,7 +17,7 @@ A team makes peer messaging the default. Instead of a lead (the main agent that 
 
 _TL;DR_: teams are worth their cost only when workers need to change each other's minds mid-task. If the lead only needs final answers, subagents give you the same parallelism for about half the tokens.
 
-Subagents can also run in worktree isolation (each worker in its own checkout of the repository), but only when you set `isolation: worktree` in the definition or invocation. Otherwise they share the main session's working directory. See the [subagent configuration reference](https://code.claude.com/docs/en/sub-agents#write-subagent-files).
+Subagents can also run in [worktree isolation](worktrees.md) (each worker in its own checkout of the repository), but only when you set `isolation: worktree` in the definition or invocation. Otherwise they share the main session's working directory. See the [subagent configuration reference](https://code.claude.com/docs/en/sub-agents#write-subagent-files).
 
 ## Turning a team on
 

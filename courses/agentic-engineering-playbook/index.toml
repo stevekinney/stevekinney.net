@@ -26,6 +26,25 @@ title = "The Enforcement Ladder"
 href = "the-enforcement-ladder.md"
 
 [[section]]
+title = "Development Environments and Continuous Integration"
+
+[[section.item]]
+title = "Worktrees"
+href = "worktrees.md"
+
+[[section.item]]
+title = "Linting for Agents"
+href = "linting-for-agents.md"
+
+[[section.item]]
+title = "GitHub Actions for Agents"
+href = "github-actions-for-agents.md"
+
+[[section.item]]
+title = "Cloudflare Wrangler"
+href = "cloudflare-wrangler.md"
+
+[[section]]
 title = "Cache Money"
 
 [[section.item]]
@@ -149,10 +168,6 @@ href = "committee-review.md"
 
 [[section]]
 title = "Extensions"
-
-[[section.item]]
-title = "Worktrees"
-href = "worktrees.md"
 
 [[section.item]]
 title = "Agent Teams"

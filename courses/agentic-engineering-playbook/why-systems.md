@@ -118,6 +118,8 @@ Before this course, I had agents audit nearly 13,000 of my own sessions. A surpr
 
 None of those get better with a smarter model. They get better when you fix the shell. How many of these have you been blaming on the model?
 
+Start with a [reproducible worktree](worktrees.md#make-a-fresh-checkout-runnable), give the agent a [check it can run locally](linting-for-agents.md), then ask [CI to run the same check on the candidate](github-actions-for-agents.md).
+
 ## Measuring whether it works
 
 Here's the uncomfortable part: you're not a reliable instrument for judging whether your setup helps. In [METR's randomized trial](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/), experienced maintainers were 19% _slower_ with AI tools and still believed afterward that they'd been 20% faster. The tooling has improved since, and METR has [revised its numbers](https://metr.org/blog/2026-02-24-uplift-update/), but the lesson holds: doing the task is not a measurement of the task.

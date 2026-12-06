@@ -1,6 +1,6 @@
 ---
 title: Agentic Engineering Playbook
-description: 'Design the system your coding agents work inside: task contracts, verification, skills, subagents, hooks, loops, worktrees, and blast radius.'
+description: 'Design the system your coding agents work inside, from worktrees, linting, and continuous integration to task contracts, skills, hooks, and verification.'
 date: '2026-10-04'
 ---
 
@@ -15,7 +15,12 @@ Two things to grab before you start:
 - If you want working examples to borrow from, I keep my own collection of skills, agents, and other reusable pieces in [Repertoire](https://github.com/stevekinney/repertoire). It's packaged as a Claude Code plugin, so you can install it instead of just reading it.
 - If you'd like a safe place to try things out, fork or clone [front-desk](https://github.com/stevekinney/front-desk). It's a little playground repository for the examples in this course, so you can let an agent loose without worrying about your real code.
 
-Then start with [Towards Systems Thinking](why-systems.md).
+Start with [Towards Systems Thinking](why-systems.md). After the foundations, set up the environment your agents will work in.
+
+- [Worktrees](worktrees.md) gives each agent a checkout and shows you how to isolate servers, databases, and tests alongside it.
+- [Linting for Agents](linting-for-agents.md) turns recurring mistakes into diagnostics an agent can act on.
+- [GitHub Actions for Agents](github-actions-for-agents.md) runs the same checks on the revision you intend to merge and keeps the evidence.
+- [Cloudflare Wrangler](cloudflare-wrangler.md) walks through local state, typed bindings, and deployment for a Workers application.
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.
