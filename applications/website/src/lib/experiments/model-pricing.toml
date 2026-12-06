@@ -29,15 +29,37 @@
 #                        snapshot such as claude-haiku-4-5-20251001 matches the
 #                        undated identifier.
 
-updated = "2026-11-28"
+updated = "2026-12-06"
+
+[[models]]
+name = "GPT-6.2 Astra"
+variant = "≤272K"
+provider = "OpenAI"
+input = 8.00
+cachedInput = 0.40
+output = 40.00
+maximumPromptTokens = 272_000
+identifiers = ["gpt-6.2-astra"]
 
 [[models]]
 name = "GPT-6 Astra"
+variant = "≤272K"
 provider = "OpenAI"
 input = 10.00
 cachedInput = 1.00
 output = 50.00
+maximumPromptTokens = 272_000
 identifiers = ["gpt-6-astra"]
+
+[[models]]
+name = "Claude Fable 5.2"
+provider = "Anthropic"
+input = 8.00
+cachedInput = 0.20
+cacheWrite5m = 10.00
+cacheWrite1h = 16.00
+output = 40.00
+identifiers = ["claude-fable-5-2"]
 
 [[models]]
 name = "Claude Fable 5.1"
@@ -76,18 +98,40 @@ output = 12.00
 maximumPromptTokens = 200_000
 
 [[models]]
-name = "GPT-6.1 Sol"
+name = "GPT-6.2 Sol"
+variant = "≤272K"
 provider = "OpenAI"
 input = 2.00
 cachedInput = 0.10
 output = 10.00
+maximumPromptTokens = 272_000
+identifiers = ["gpt-6.2-sol"]
+
+[[models]]
+name = "GPT-6.1 Terra"
+variant = "≤272K"
+provider = "OpenAI"
+input = 1.00
+cachedInput = 0.05
+output = 5.00
+maximumPromptTokens = 272_000
+identifiers = ["gpt-6.1-terra"]
+
+[[models]]
+name = "GPT-6.1 Sol"
+variant = "≤272K"
+provider = "OpenAI"
+input = 2.00
+cachedInput = 0.10
+output = 10.00
+maximumPromptTokens = 272_000
 identifiers = ["gpt-6.1-sol"]
 
 [[models]]
 name = "Claude Sonnet 5.5"
 provider = "Anthropic"
 input = 2.00
-cachedInput = 0.20
+cachedInput = 0.10
 cacheWrite5m = 2.50
 cacheWrite1h = 4.00
 output = 10.00
@@ -110,6 +154,18 @@ cachedInput = 0.206
 output = 4.951
 
 [[models]]
+name = "Claude Haiku 5.5"
+variant = "≤100K"
+provider = "Anthropic"
+input = 0.10
+cachedInput = 0.01
+cacheWrite5m = 0.125
+cacheWrite1h = 0.20
+output = 0.50
+maximumPromptTokens = 100_000
+identifiers = ["claude-haiku-5-5"]
+
+[[models]]
 name = "Claude Haiku 4.5"
 provider = "Anthropic"
 input = 1.00
@@ -118,6 +174,13 @@ cacheWrite5m = 1.25
 cacheWrite1h = 2.00
 output = 5.00
 identifiers = ["claude-haiku-4-5"]
+
+[[models]]
+name = "GLM-5.4"
+provider = "Z.ai"
+input = 1.40
+cachedInput = 0.26
+output = 4.40
 
 [[models]]
 name = "GLM-5.3"
@@ -197,10 +260,12 @@ identifiers = ["thinkingmachines/inkling-2-small"]
 
 [[models]]
 name = "GPT-6 Luna"
+variant = "≤272K"
 provider = "OpenAI"
 input = 0.10
 cachedInput = 0.01
 output = 0.50
+maximumPromptTokens = 272_000
 identifiers = ["gpt-6-luna"]
 
 [[models]]
