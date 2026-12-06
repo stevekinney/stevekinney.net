@@ -44,7 +44,7 @@ One catch in Claude Code: on a setup with no managed settings, no `managed-mcp.j
 Put each rule on the weakest rung that reliably holds it.
 
 - **Formatting** goes to a formatter, run by a hook. That's the hook rung.
-- **Forbidden imports** go to the linter, enforced as a required CI check. That's the CI rung.
+- **Forbidden imports** go to [the linter](linting-for-agents.md#encode-one-architecture-boundary), enforced as a [required CI check](github-actions-for-agents.md#prove-the-revision-you-will-merge). That's the CI rung.
 - **"Don't write to production"** goes to the credentials. The agent shouldn't _have_ them. That's the OS-and-network rung.
 - **Judgment calls** are what prose is for.
 

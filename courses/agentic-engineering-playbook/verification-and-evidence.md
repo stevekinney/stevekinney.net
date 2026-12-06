@@ -14,7 +14,7 @@ Start with the **oracle**: whatever decides that the work is done. It might be a
 Ideally, the agent being judged can't reach the oracle. That can be as simple as:
 
 - Tests, linters, or static analysis (tools that inspect code without running it), as long as the agent can't edit them. [Protecting the oracle](#protecting-the-oracle) covers how.
-- Continuous integration (CI), a service that runs your checks on every push, running on a system the agent can't touch.
+- [Continuous integration (CI)](github-actions-for-agents.md) running repository checks on an identified revision, with required checks and deployment credentials controlled outside the agent’s session.
 
 It's not lost on me that this isn't always possible. When it isn't, the oracle is _you_. Your review is incredibly valuable, but only _sometimes_. It's worth a lot less when all it produces is "nope, that button still isn't aligned correctly," pasted back one round at a time. That's the [meat proxy](why-systems.md) problem again. [Reviewing agent work](#reviewing-agent-work), below, covers how to make your review count.
 
