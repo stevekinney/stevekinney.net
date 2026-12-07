@@ -34,17 +34,35 @@ We'll build Narrowleaf with [React Router 8 in Framework Mode](https://reactrout
   - [stevekinney/loupe](https://github.com/stevekinney/loupe)
 - [stevekinney/narrowleaf](https://github.com/stevekinney/narrowleaf) is the example application we'll build in the course.
 
-## What we'll build and ship
+## Follow the workshop
 
-Start with [Towards Systems Thinking](why-systems.md). Keep one real commitment in view as we take the app from a sketch to production.
+### Choose the first workflow and stack
 
-1. Choose [Narrowleaf's first production workflow](narrowleaf-steel-thread.md), the smallest journey that needs an interface, application logic, and durable data. Compare deployment options, and get the local configuration and first Vitest check running.
-2. Prototype the workflow, pick a few design tokens, and iterate on the screens. Set up intake and product updates in Linear, give work a [definition of Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready), and record decisions with dates and commits in a shared notebook. Try [Jev](jev.md) for lightweight triage once the criteria are clear.
-3. Build the first issues, add [lint rules that catch recurring mistakes](lint-rules-for-agent-edited-code.md), and walk through the result by hand. [Mark up a screenshot](verification-and-evidence.md#turn-a-screenshot-into-a-review) when the interface misses the design. Review code for defects you can demonstrate, then [deploy and check the live workflow](cloudflare-wrangler.md#deploy-and-check-the-result).
-4. Take on parallel work with [Worktrunk](worktrunk.md), [Portless](portless.md), and [Pueue](pueue.md). Turn the Linear loop into a [skill](skills.md), run [workflows](running-workflows.md), and use [GitHub Actions](github-actions-for-agents.md) to keep check results, screenshots, traces, and recordings tied to the revision they came from.
-5. Extend the app with [D1 and Durable Objects](durable-objects-and-d1.md) and [MCP](deploying-an-mcp-server-with-oauth.md). Hand work between [Claude Code and Codex](claude-code-and-codex-together.md), build [Claude Code mods](claude-code-mods.md), and package and publish the tools that earn their keep as a plugin. Use [scheduled reviews](routines-and-schedules.md) to spot recurring failures and improve the workflow.
+Start with [Towards Systems Thinking](why-systems.md), then pick [one commitment to take all the way through Narrowleaf](narrowleaf-steel-thread.md). Compare deployment options, locate the local configuration, and get the first route and Vitest check running. Use [Wrangler's local setup](cloudflare-wrangler.md#use-the-frameworks-entry-point) when you start the app.
 
-For a bonus lap, we'll try something a little silly with [Higgsfield](https://higgsfield.ai/).
+### Prototype and scope the work
+
+Sketch the inbox states, choose a few [design tokens](https://www.designtokens.org/), and iterate on the prototype before writing tickets. Set up Linear intake and project updates, and record decisions in a shared notebook with dates and commits. Use the [definition of Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready) to review the first issues and their dependencies. Try [Jev](jev.md) for triage once you know what decisions it should help with.
+
+### Build, review, and ship
+
+Build the first end-to-end workflow from the issues in Linear. Add [lint rules](lint-rules-for-agent-edited-code.md) for mistakes the agent keeps making, then run the checks and try the workflow by hand. [Mark up a screenshot](verification-and-evidence.md#turn-a-screenshot-into-a-review) to show where the interface misses the design. Use [code review](verification-and-evidence.md#reviewing-agent-work) to find defects you can demonstrate, then [deploy the app and check the live workflow](cloudflare-wrangler.md#deploy-and-check-the-result).
+
+### Run work in parallel
+
+Once the first workflow is live, try two independent changes. Use [Worktrunk](worktrunk.md) to give each task a checkout, [Portless](portless.md) to give each server an address, and [Pueue](pueue.md) to let local checks take turns. [Prove isolation](worktrees.md#prove-isolation-and-manage-capacity) before assigning more work.
+
+### Automate work and capture evidence
+
+Turn the Linear issue loop into a [skill](skills.md) and make it a [repeatable workflow](running-workflows.md). Set up [GitHub Actions](github-actions-for-agents.md) with dependency caching and artifacts. Keep a screenshot gallery and short recordings so reviewers can see what changed and which revision produced the evidence.
+
+### Extend the app and connect the agents
+
+Add live state with [D1 and Durable Objects](durable-objects-and-d1.md) and expose an application operation through [MCP](deploying-an-mcp-server-with-oauth.md). Hand a task between [Claude Code and Codex](claude-code-and-codex-together.md), then build a [Claude Code mod](claude-code-mods.md) around a problem you saw in the workshop.
+
+### Improve and schedule the workflow
+
+Look back at a run and pick one recurring failure to fix. Package and publish the tools that proved useful as a plugin. Set up [scheduled reviews](routines-and-schedules.md) to see whether the fix holds. For a bonus lap, we'll try something a little silly with [Higgsfield](https://higgsfield.ai/).
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.
