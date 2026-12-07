@@ -24,12 +24,12 @@ flowchart TD
 
 ## Choose what to run at each boundary
 
-| Boundary     | Start here                                                                                       | Evidence to keep                                             |
-| ------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Local edit   | Focused lint, types, and tests                                                                   | Command, result, and affected behavior                       |
-| Pull request | Static checks, affected unit and integration tests, and build                                    | Selected and skipped work, checkout revision, and failures   |
-| Scheduled    | Broad browser coverage, flaky-test detection, and an uncached run when cache correctness matters | Failure details and any regression missed by selection       |
-| Release      | Verified build, migration checks when applicable, and a deployed smoke test                      | Artifact or deployment identity and observed behavior        |
+| Boundary     | Start here                                                                                       | Evidence to keep                                           |
+| ------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Local edit   | Focused lint, types, and tests                                                                   | Command, result, and affected behavior                     |
+| Pull request | Static checks, affected unit and integration tests, and build                                    | Selected and skipped work, checkout revision, and failures |
+| Scheduled    | Broad browser coverage, flaky-test detection, and an uncached run when cache correctness matters | Failure details and any regression missed by selection     |
+| Release      | Verified build, migration checks when applicable, and a deployed smoke test                      | Artifact or deployment identity and observed behavior      |
 
 Start with the whole fast suite if it is cheap. On an early-stage project, run heavy browser, cross-browser, and load suites on a disposable runner on a schedule. When the change relies on browser behavior, run the focused spec while you work. Promote checks into the merge path when they protect a specific user-facing risk. Keep release evidence tied to the artifact you actually shipped.
 
