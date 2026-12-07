@@ -70,6 +70,14 @@ I didn't invent this table. The [verification-before-completion](https://github.
 
 A screenshot proves that a render happened, not that the change is correct, accessible, or responsive. Put role-and-state assertions (checks on what the page exposes, like a button's accessible name) in the agent's inner loop, the edit-run-check cycle it repeats while it works. Save the pixel diffs for the merge boundary, where a change is about to land on `main`, and leave comparing two images to a pixel-diff tool or a person, not the model.
 
+## Turn a screenshot into a review
+
+Start with the [Narrowleaf workflow](narrowleaf-steel-thread.md) and prototype a few states you can compare. I want to see the inbox empty, with a capture in it, and with a form that failed to save. Pick the common color, type, and spacing values as [design tokens](https://www.designtokens.org/) before the screens start to diverge. Save the design you agreed on so the implementation has something concrete to match.
+
+Open the implementation at the same state, viewport, and theme as the reference. Capture it with [Loupe](https://github.com/stevekinney/loupe) or [Playwright](https://playwright.dev/docs/screenshots). Mark up a copy of the screenshot with the place your eye got stuck. Send it back to [Claude Code](https://code.claude.com/docs/en/interactive-mode) with the route, steps to reproduce, and what you expected. “The Save button disappears below the fold at 390 pixels after the error appears” gives an agent a place to start. Save the original, the markup, and the corrected capture together. Name the revision and the state so the gallery stays useful after the page changes.
+
+Use a short recording when the issue depends on timing or a sequence of actions. Playwright's [trace viewer](https://playwright.dev/docs/trace-viewer) can show the clicks, snapshots, and requests that led to a failure. Ask for a fresh capture after the fix and replay the action by hand. In code review, give priority to comments that name a reproducible failure or a missed requirement. Resolve style disagreements with the established convention and send recurring, checkable mistakes to [the lint configuration](lint-rules-for-agent-edited-code.md).
+
 ## Reviewing agent work
 
 When the oracle is you, the job gets harder. I keep saying your job is _taste_ and _judgment_. Most of the time, that cashes out as reading a diff an agent wrote and deciding whether it should exist.
