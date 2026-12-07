@@ -17,7 +17,7 @@
     "preview": "bun packages/scripts/run-with-content-history.ts turbo run preview --filter=@stevekinney/website",
     "deploy": "bun packages/scripts/run-with-content-history.ts turbo run deploy --filter=@stevekinney/website",
     "test": "bun packages/scripts/run-with-content-history.ts turbo run test --filter=@stevekinney/website && bun run test:og-metadata",
-    "test:og-metadata": "bunx vitest run tests/og-metadata.test.ts",
+    "test:og-metadata": "bun run build && bunx vitest run tests/og-metadata.test.ts",
     "sync": "bun packages/scripts/run-with-content-history.ts turbo run sync --filter=@stevekinney/website",
     "check": "bun packages/scripts/run-with-content-history.ts turbo run check --filter=@stevekinney/website",
     "check:watch": "bun packages/scripts/run-with-content-history.ts turbo run check:watch --filter=@stevekinney/website",

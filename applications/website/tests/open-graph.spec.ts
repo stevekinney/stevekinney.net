@@ -10,6 +10,13 @@ const scenarios: Scenario[] = [
   { name: 'writing index', path: '/writing' },
   { name: 'writing post', path: '/writing/setup-python' },
   { name: 'course lesson', path: '/courses/testing/the-basics' },
+  { name: 'agent loops writing reference', path: '/writing/agent-loops' },
+  { name: 'AI gateway durable workflows', path: '/writing/ai-gateway-durable-workflows' },
+  { name: 'self-testing AI agents course', path: '/courses/self-testing-ai-agents' },
+  {
+    name: 'self-testing AI agents lesson',
+    path: '/courses/self-testing-ai-agents/configuring-playwright',
+  },
 ];
 
 /** Reads the pixel size from a JPEG's start-of-frame segment. */
@@ -33,7 +40,8 @@ const readJpegDimensions = (image: Buffer): { width: number; height: number } | 
 
 for (const scenario of scenarios) {
   test(`open graph image resolves for ${scenario.name}`, async ({ page }) => {
-    await page.goto(scenario.path);
+    const pageResponse = await page.goto(scenario.path);
+    expect(pageResponse?.status()).toBe(200);
 
     const ogImage = page.locator('meta[property="og:image"]');
     const ogUrl = await ogImage.getAttribute('content');
@@ -63,7 +71,7 @@ for (const scenario of scenarios) {
     // the origin baked into prerendered HTML (which may point at port 4444).
     const { pathname, search } = new URL(ogUrl as string);
     const response = await page.request.get(`${pathname}${search}`);
-    expect(response.ok()).toBeTruthy();
+    expect(response.status()).toBe(200);
 
     const contentType = response.headers()['content-type'] ?? '';
     expect(contentType).toContain('image/jpeg');

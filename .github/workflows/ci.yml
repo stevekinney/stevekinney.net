@@ -90,11 +90,9 @@ jobs:
           path: applications/website/.generated/open-graph
           key: ${{ runner.os }}-open-graph-${{ hashFiles('applications/website/.generated/open-graph/manifest.json') }}
 
+      # Read the build above. The Integration job checks HTTP responses on its Wrangler preview.
       - name: Run OG metadata tests
-        env:
-          TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-        run: bun run test:og-metadata
+        run: bunx vitest run tests/og-metadata.test.ts
 
       - name: Check build budget
         run: bun run check-build-budget
