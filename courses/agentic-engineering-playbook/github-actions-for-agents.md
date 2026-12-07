@@ -43,14 +43,14 @@ Write the test-selection logic once and use it locally and in pull request CI wh
 
 ```sh
 TURBO_SCM_BASE="$BASE_SHA" TURBO_SCM_HEAD="$VALIDATED_SHA" \
-  bun run turbo run lint check test:unit build --affected
+  pnpm exec turbo run lint check test:unit build --affected
 ```
 
 Print the base, checked revision, selected tasks, and the reason for each expensive lane. Save a small summary with the run. Try changing a shared fixture and check whether its consumers appear in the plan. If a scheduled run discovers a failure the selector missed, replay the same revisions and correct the selector.
 
 ## Prove the revision you will merge
 
-A passing branch can fail as soon as someone else's change lands. Before merging, update your branch against the target branch and rerun the required checks on that revision. If several pull requests are ready, integrate them one at a time and rerun checks after each merge. A pull request run on an older revision cannot vouch for the new combination.
+A passing branch can fail as soon as someone else's change lands. Before merging, update your branch against the target branch and rerun the required checks on that revision. If several pull requests are ready, integrate them one at a time and rerun checks after each merge. A pull request run on an older revision cannot vouch for the new combination. On the default [pull request checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request), record the proposed merge commit you tested as well as the pull request head. If you deliberately check out the head instead, report that SHA as the tested commit. Where your repository plan supports [protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), require the validation check and an up-to-date branch.
 
 Keep the required check present for every relevant event. [GitHub leaves a required check pending](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) when a workflow is skipped by a path filter. Run the workflow and select work inside it. If you use a final required job that reports several jobs' results, make it run even if an upstream job fails or skips. It should distinguish a deliberate skip from a missing, cancelled, or failed required job. Exercise a code change, a docs-only change, and an intentional failure before relying on the gate.
 
@@ -84,6 +84,21 @@ flowchart LR
 [GitHub's dependency cache](https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching) can save package downloads. A task cache saves the output of running a deterministic command. [Artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) preserve results for people or another job to inspect. If the task output varies with the toolchain, platform, environment configuration, fixtures, or native dependencies, account for those inputs before you share cache results. Keep job IDs, credentials, and mutable test databases out of shared caches.
 
 Be picky about who can write a cache that a privileged job consumes. Keep development cache writes and untrusted pull request jobs outside that trust boundary. Record whether results were fresh or restored, and keep test reports, screenshots, and deployable builds associated with the checked revision. [Verification and Evidence](verification-and-evidence.md) covers which evidence is enough for each claim.
+
+## Keep evidence you can open later
+
+Use the checked-in pnpm version and `pnpm install --frozen-lockfile` on the runner. [Setup Node's pnpm cache](https://github.com/actions/setup-node#caching-global-packages-data) can restore the package store. The install still links the dependencies for that checkout. A task cache can skip execution entirely. To see the difference, run CI twice with the same inputs, then change an input to one task and check which work re-executes.
+
+Have browser tests retain a [trace on failure](https://playwright.dev/docs/trace-viewer) and upload it with the report and screenshots as [workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data). Run the upload step even when the test step fails, unless the run was cancelled. Give the artifact a name that distinguishes the run attempt and, if you shard, the shard. Use synthetic data so the report can be opened without leaking private captures or authentication state.
+
+```sh
+gh run view "$RUN_ID" --log-failed
+gh run download "$RUN_ID" --dir ./ci-evidence
+```
+
+Break a harmless test on a practice branch. Give a fresh reviewer the run ID and ask it to locate the failing assertion and open the trace. It should be able to start diagnosing without rerunning the workflow.
+
+For the release, preserve the Worker bundle, assets, and generated deployment configuration from the verified build. Record the source SHA and verify the artifact's checksum before deploying it from the privileged job. Keep the relative paths the generated configuration expects. Run a smoke test on the hosted app and record the deployed version next to the artifact identity. See [Wrangler's deployment walkthrough](cloudflare-wrangler.md#deploy-and-check-the-result) for the runtime checks.
 
 ## Price the feedback loop
 

@@ -33,24 +33,13 @@ Name files after what they own. `invoice-calculation.ts`, `invoice-schema.ts`, a
 
 ## Use line counts as review prompts
 
-A long file can be hard to navigate. A short file can hide a lot of branching. Measure the thing you want to inspect, and start with warnings.
-
-| Signal                           | Example warning | Example ceiling to evaluate | What to inspect                          |
-| -------------------------------- | --------------: | --------------------------: | ---------------------------------------- |
-| Lines in an ordinary source file |             200 |                         400 | Responsibilities and public API          |
-| Lines in a function              |              40 |                          80 | Whether it does several jobs             |
-| Lines in a component             |             250 |                         500 | Rendering, state, and side effects       |
-| Lines in a test file             |             300 |                         600 | Independent features sharing one fixture |
-| Cyclomatic complexity            |               8 |                          15 | Branching and error paths                |
-| Nested block depth               |               3 |                           5 | Whether the main path is legible         |
-
-These are starting points from the research, and I'd collect the warning counts before setting a ceiling. ESLint's [`max-lines`](https://eslint.org/docs/latest/rules/max-lines), [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function), and [`complexity`](https://eslint.org/docs/latest/rules/complexity) each take one active threshold and severity for a matching file. Use overrides for different file types or change the severity when you're ready to enforce the rule. Keep generated code, snapshots, and declarative data out of ordinary source budgets when their size says little about maintenance.
+A long file can be hard to navigate. A short file can hide a lot of branching. Start with warnings and inspect what they surface. [Lint Rules for Agent-Edited Code](lint-rules-for-agent-edited-code.md) has starting budgets, a working flat configuration, and ways to test or narrow each rule.
 
 When a file goes over budget, look for a responsibility you can name and test on its own. An invoice calculation is a decent candidate. A file called `invoice-helpers-2.ts` is a sign the line counter won.
 
 ## Keep tests and interface checks honest
 
-Use [React's Hooks rules](https://react.dev/reference/eslint-plugin-react-hooks) for React Router 8 components. Add framework-specific type checks for loaders, actions, and route modules. Where the project has a design system, a restricted import can point people and agents to the approved component instead of a second button library. Compiler accessibility diagnostics and [axe](https://github.com/dequelabs/axe-core) catch some classes of problems. Review [rendered evidence](verification-and-evidence.md#match-the-evidence-to-the-claim) for layout and interaction.
+Use [React's Hooks rules](https://react.dev/reference/eslint-plugin-react-hooks) for React Router 8 components. Add framework-specific type checks for loaders, actions, and route modules. Where the project has a design system, a restricted import can point people and agents to the approved component instead of a second button library. Give agents named tokens for shared values such as color and spacing. The [Design Tokens Community Group](https://www.designtokens.org/) defines a JSON format for sharing those values across design tools and code. Compiler accessibility diagnostics and [axe](https://github.com/dequelabs/axe-core) catch some classes of problems. Review [rendered evidence](verification-and-evidence.md#match-the-evidence-to-the-claim) for layout and interaction.
 
 Type-check test code. In [Vitest](https://vitest.dev/), make assertions about behavior and await asynchronous work. With [Playwright](https://playwright.dev/docs/best-practices), use role or label locators and assertions that wait for a meaningful condition. Keep fixtures deterministic and isolated. Treat a new `.only`, an unexplained `.skip`, a larger timeout, or a rewritten baseline as a change to the evidence. Require a reason and review for intentional suppressions, and use [`ban-ts-comment`](https://typescript-eslint.io/rules/ban-ts-comment/) to make TypeScript exceptions explicit. An intentional negative type test is a good use for a described `@ts-expect-error`.
 

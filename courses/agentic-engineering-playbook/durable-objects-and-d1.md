@@ -41,23 +41,19 @@ The commit and the notification cross a service boundary. If the commit succeeds
 
 Use the [WebSocket Hibernation API](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) for an idle room that should keep clients connected. The object can lose its in-memory state while the connections stay open. Store durable state in storage and put any connection metadata you need after wake-up in the socket attachment. Test with two clients, one disconnected client, and one client whose access changes. A connected UI should never be the only place that knows the current state.
 
-## Follow the request through your framework
+## Follow the request through React Router
 
-The dev server you run changes which runtime your server-side code is using. Two setups from the research are worth trying with one protected read and one live route.
+In Narrowleaf, the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) runs the Worker entry point during development. That entry point forwards page and data requests to [React Router 8 in Framework Mode](https://developers.cloudflare.com/workers/framework-guides/web-apps/react-router/). It authorizes WebSocket upgrades before forwarding them to the project's Durable Object.
 
 ```mermaid
 flowchart TD
-  accTitle: Two ways to run a realtime application in development
-  accDescr: In split development, a Vite proxy sends API and WebSocket requests to Wrangler. With a Worker framework entry point, the Cloudflare Vite plugin runs the Worker that dispatches framework and live routes.
-  BrowserA["Browser on the Vite origin"] --> Frontend["React Router 8 dev server"]
-  Frontend -->|Proxy API and socket paths| Backend["Wrangler backend Worker"]
-  BrowserB["Browser using the Worker framework app"] --> Entry["Worker entry point in the Cloudflare Vite plugin"]
-  Entry --> Router["React Router page and data routes"]
-  Entry -->|Live route| Rooms["Durable Object rooms"]
-  Backend --> Rooms
+  accTitle: How requests reach React Router and live project rooms
+  accDescr: The Worker forwards page and data requests to React Router. It checks access before sending WebSocket upgrades to the project's Durable Object.
+  Browser["Browser"] --> Worker["Worker entry point"]
+  Worker -->|Pages and data| Router["React Router loaders and actions"]
+  Router --> Database["D1 database"]
+  Worker -->|WebSocket upgrade| Authorize["Check project access"]
+  Authorize --> Room["Durable Object room"]
 ```
 
-- With [React Router 8](https://reactrouter.com/) and a separate Wrangler backend, you can run the UI dev server and backend at the same time. A [Vite proxy](https://vite.dev/config/server-options.html#server-proxy) can forward API requests and WebSocket upgrades so the browser uses one origin. Keep a Worker-runtime preview of the built application for the behavior that depends on Cloudflare. A successful server-side load on the dev server is only evidence about that mode.
-- With [React Router Framework Mode on Cloudflare](https://developers.cloudflare.com/workers/framework-guides/web-apps/react-router/), the Cloudflare Vite plugin can run a custom Worker entry point locally. The entry point can route a WebSocket upgrade to the room and pass page requests to the framework handler. Verify that both go through the intended authorization code.
-
-The same design works with filesystem routes, explicit route definitions, or a mix. Keep the server-side authority visible in the route map. For a framework you're designing, make it easy to print which handlers own pages, data writes, and socket upgrades, and where each auth check runs. For the commands and local state paths, return to [Cloudflare Wrangler](cloudflare-wrangler.md).
+Run one protected page read and one WebSocket upgrade locally. Then repeat both against the built app. Check that the page and socket enforce the same project membership, including when the session expires. For the commands and local state paths, return to [Cloudflare Wrangler](cloudflare-wrangler.md).

@@ -34,6 +34,16 @@ Each one contains the one before it, and you write the smallest one the task des
 
 The rule of thumb: if the spec is longer than the diff it describes, you used the wrong tool. You won't have the diff yet, so compare against the change you expect. In [a careful hands-on comparison of spec-driven tools](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html), Birgitta Böckeler watched Kiro turn a small bug fix into 16 acceptance criteria across four user stories. She called it "a sledgehammer to crack a nut."
 
+## Decide when an issue is Ready
+
+Create a team and project in [Linear](https://linear.app/docs/teams). Put incoming ideas through [Triage](https://linear.app/docs/triage) if it's available on your plan, or use a dedicated intake status. Use labels for the kind of work, and use Linear's blocked-by relationship when a ticket depends on another one. That gives the person or agent taking work a way to find the next issue it can actually start.
+
+An issue is Ready when it names one outcome, tells the agent where to stop, includes acceptance criteria you can check, and gives the verification command or manual check. Resolve open product decisions and blockers in intake. Try handing the issue to a fresh reviewer. If they still have to guess what should happen when an inbox item already has a project, keep it in intake and answer the question.
+
+Record the date and commit you used to check the issue's assumptions. In a decision record, keep the choice, rationale, and what would cause you to revisit it. Link the issue and the decision so the next session can find both. When the relevant code or an upstream decision changes, reopen the assumptions and record the new date and commit. Age tells you where to look first.
+
+Once the review works by hand, put the intake questions and Ready criteria into a [skill](skills.md). A small [Jev](jev.md) check can suggest where to route new items. Keep decisions about the product with the owner. Use [project updates](https://linear.app/docs/initiative-and-project-updates) to say what shipped, what changed in the plan, and which risk needs attention.
+
 ## Research, plan, implement
 
 For anything cross-cutting, split the work into three phases. Each one ends in an artifact you actually read. The first two are files: `research.md` and `plan.md`. [HumanLayer's write-up](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md) makes the case for this: a small misunderstanding in research turns into a large error in the code.

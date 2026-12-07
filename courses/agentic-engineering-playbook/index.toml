@@ -33,8 +33,24 @@ title = "Worktrees"
 href = "worktrees.md"
 
 [[section.item]]
+title = "Worktrunk"
+href = "worktrunk.md"
+
+[[section.item]]
+title = "Portless"
+href = "portless.md"
+
+[[section.item]]
+title = "Pueue"
+href = "pueue.md"
+
+[[section.item]]
 title = "Linting for Agents"
 href = "linting-for-agents.md"
+
+[[section.item]]
+title = "Lint Rules for Agent-Edited Code"
+href = "lint-rules-for-agent-edited-code.md"
 
 [[section.item]]
 title = "GitHub Actions for Agents"

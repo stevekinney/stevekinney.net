@@ -65,7 +65,7 @@ git worktree list --porcelain
 
 Use a pinned runtime and package manager, a committed lockfile, and the same install command in each checkout. In a monorepo, declare package dependencies explicitly so both the task runner and a new agent can tell what imports what. Share the package download store and deterministic build outputs. Give every checkout its own installed workspace links and generated state.
 
-For one service, let the operating system allocate a port if the framework supports it. If you need a stable origin for cookies, OAuth callbacks, or a browser test, [Portless](https://portless.sh/) gives the server a named local URL. Include the worktree identifier in the name, pass the resulting URL into the test runner, and check readiness before running against it. For multiple services, [Docker Compose](https://docs.docker.com/compose/) can group networks and volumes under a per-worktree project name. Host port mappings still need to be unique. Add [Worktrunk](https://worktrunk.dev/) when you routinely repeat checkout setup and teardown.
+For one service, let the operating system allocate a port if the framework supports it. If you need a stable origin for cookies, OAuth callbacks, or a browser test, [Portless](portless.md) gives the server a named local URL. Portless can include the branch name automatically. Pass the resulting URL into the test runner and check that the server is ready. For multiple services, [Docker Compose](https://docs.docker.com/compose/) can group networks and volumes under a per-worktree project name. Host port mappings still need to be unique. Add [Worktrunk](worktrunk.md) when you routinely repeat checkout setup and teardown.
 
 A fresh agent should be able to discover the checkout root, base revision, service URL, state directory, and validation command from the repository's normal setup output. Start both servers and write one synthetic record to the first. Query the second and verify it cannot see that record. Then run the first worktree's tests while its server is open and confirm the development record survives. Check readiness and the server identity if either probe surprises you.
 
@@ -81,7 +81,13 @@ A fresh agent should be able to discover the checkout root, base revision, servi
 
 A separate schema can be enough if your tests control search paths and migrations. Use a separate database or server if they touch shared extensions, roles, or database-wide behavior. A container that shares host credentials still has those credentials. Pick the boundary based on what the process must be unable to reach.
 
-I’d keep the stack small enough that you can start a second checkout while the first one is running. [Bun](https://bun.sh/) or [pnpm](https://pnpm.io/) can manage the workspace. [Vite](https://vite.dev/) or the selected framework owns development serving. [React Router 8](https://reactrouter.com/) fits this arrangement. Choose isolation that fits its runtime and database.
+In this course, [pnpm](https://pnpm.io/) manages the workspace and [Vite](https://vite.dev/) serves [React Router 8](https://reactrouter.com/). Give each checkout its own [URL](portless.md) and [local Worker state](cloudflare-wrangler.md#separate-development-state-from-test-state). Start a second checkout while the first one is still running and verify you can use both independently.
+
+## Prove isolation and manage capacity
+
+Start the app from two worktrees. Write a distinct development record in each one and verify the other can't read it. Run a focused browser test with its own server and disposable state, then confirm both development records are still there. Stop one server and confirm the other is still reachable. [Worktrunk's lifecycle hooks](https://worktrunk.dev/hook/) can automate setup and cleanup once those steps are understood. Keep track of which resources each checkout owns so cleanup has an exact target.
+
+Port allocation and data isolation still leave both worktrees sharing the same machine. When two checks pass alone and fail together, first compare their toolchain, state, and host load. Use [Pueue](pueue.md) to let focused local checks take turns and use hosted CI or a [Sprite](https://fly.io/sprites/) for a full browser suite or expensive build. Retrying under the same load tells you much less than one controlled run.
 
 ## Reuse work across checkouts
 
