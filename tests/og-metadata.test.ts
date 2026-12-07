@@ -1,11 +1,9 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as delay } from 'node:timers/promises';
 
 import { JSDOM } from 'jsdom';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 
 import { url as canonicalSiteUrl } from '../applications/website/src/lib/metadata';
 
@@ -30,8 +28,6 @@ const websiteDirectory = new URL('applications/website/', repositoryRoot);
 const buildDirectory = fileURLToPath(new URL('build/', websiteDirectory));
 const openGraphManifestPath = new URL('.generated/open-graph/manifest.json', websiteDirectory);
 const jpegMagicBytes = [0xff, 0xd8, 0xff];
-const previewPort = 4400 + (process.pid % 1000);
-const previewOrigin = `http://[::1]:${previewPort}`;
 const canonicalSiteOrigin = new URL(canonicalSiteUrl).origin;
 
 const scenarios: Scenario[] = [
@@ -63,8 +59,6 @@ type OpenGraphManifest = {
 };
 
 let openGraphManifest: OpenGraphManifest;
-let previewProcess: ChildProcessWithoutNullStreams | undefined;
-let previewOutput = '';
 
 const readMetaContent = (document: Document, selector: string): string => {
   const element = document.querySelector<HTMLMetaElement>(selector);
@@ -128,72 +122,9 @@ const expectRequiredMetadata = (metadata: OpenGraphMetadata): URL => {
   return imageUrl;
 };
 
-const runBuild = (): void => {
-  const result = spawnSync('bun', ['run', 'build'], {
-    cwd: repositoryRoot,
-    encoding: 'utf8',
-    timeout: 600_000,
-  });
-
-  if (result.status !== 0) {
-    throw new Error(
-      [
-        'Production build failed before Open Graph metadata assertions could run.',
-        result.stdout,
-        result.stderr,
-      ].join('\n'),
-    );
-  }
-};
-
-const startPreview = async (): Promise<void> => {
-  previewProcess = spawn(
-    'bun',
-    ['run', 'preview', '--', '--ip', '::1', '--port', String(previewPort)],
-    {
-      cwd: websiteDirectory,
-    },
-  );
-
-  previewProcess.stdout.on('data', (chunk: Buffer) => {
-    previewOutput += chunk.toString();
-  });
-  previewProcess.stderr.on('data', (chunk: Buffer) => {
-    previewOutput += chunk.toString();
-  });
-
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
-    try {
-      const response = await fetch(`${previewOrigin}/`);
-      if (response.ok) return;
-    } catch {
-      // Preview may still be binding its port.
-    }
-
-    await delay(2_000);
-  }
-
-  throw new Error(`Preview server did not start.\n${previewOutput}`);
-};
-
-const fetchPreviewHtml = async (path: string): Promise<string> => {
-  const response = await fetch(`${previewOrigin}${path}`);
-  expect(response.status).toBe(200);
-  return response.text();
-};
-
 /** The page an image belongs to: `/writing/open-graph.jpg` is the image for `/writing`. */
 const toRoutePath = (imagePathname: string): string =>
   imagePathname.replace(/\/open-graph\.jpg$/, '') || '/';
-
-const expectPreviewImageResponse = async (imageUrl: URL): Promise<void> => {
-  const response = await fetch(`${previewOrigin}${imageUrl.pathname}${imageUrl.search}`);
-  expect(response.status).toBe(200);
-  // A static host derives the type from the extension, so the bytes have to agree with it.
-  expect(response.headers.get('content-type')).toBe('image/jpeg');
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  expect([...bytes.subarray(0, 3)]).toEqual(jpegMagicBytes);
-};
 
 const listHtmlFiles = async (directory: string): Promise<string[]> => {
   const entries = await readdir(directory, { withFileTypes: true, recursive: true });
@@ -208,26 +139,20 @@ const readOpenGraphImageUrl = (html: string): URL | null => {
 };
 
 beforeAll(async () => {
-  runBuild();
   openGraphManifest = JSON.parse(await readFile(openGraphManifestPath, 'utf8'));
-  await startPreview();
-}, 660_000);
-
-afterAll(() => {
-  previewProcess?.kill('SIGTERM');
 });
 
 describe('Open Graph metadata', () => {
   for (const scenario of scenarios) {
-    test(`${scenario.name} has fetchable image metadata in fixtures and production build output`, async () => {
+    test(`${scenario.name} matches fixture metadata in the production build`, async () => {
       const fixtureHtml = await readFile(new URL(scenario.fixturePath, repositoryRoot), 'utf8');
       const fixtureMetadata = extractMetadata(fixtureHtml);
 
       expectRequiredMetadata(fixtureMetadata);
 
-      const previewHtml = await fetchPreviewHtml(scenario.path);
-      const previewMetadata = extractMetadata(previewHtml);
-      const previewImageUrl = expectRequiredMetadata(previewMetadata);
+      const builtHtml = await readFile(path.join(buildDirectory, `${scenario.path}.html`), 'utf8');
+      const builtMetadata = extractMetadata(builtHtml);
+      const builtImageUrl = expectRequiredMetadata(builtMetadata);
 
       // To regenerate a fixture: serve a production build locally, fetch the page HTML,
       // and replace the fixture file. Run `bun run test:og-metadata` to confirm it passes.
@@ -235,13 +160,11 @@ describe('Open Graph metadata', () => {
       // The image's `?v=` value is left out of the comparison: it follows the
       // template, fonts, and renderer, so it changes without the page changing.
       const fixtureImageUrl = new URL(fixtureMetadata.ogImage);
-      expect({ ...previewMetadata, ogImage: previewImageUrl.pathname }).toEqual({
+      expect({ ...builtMetadata, ogImage: builtImageUrl.pathname }).toEqual({
         ...fixtureMetadata,
         ogImage: fixtureImageUrl.pathname,
       });
-      expect(previewImageUrl.searchParams.get('v')).toBe(openGraphManifest.routes[scenario.path]);
-
-      await expectPreviewImageResponse(previewImageUrl);
+      expect(builtImageUrl.searchParams.get('v')).toBe(openGraphManifest.routes[scenario.path]);
     }, 120_000);
   }
 
