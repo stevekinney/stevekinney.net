@@ -10,11 +10,11 @@ I’d start with [GitHub Actions](https://docs.github.com/en/actions) when the r
 ```mermaid
 flowchart TD
   accTitle: GitHub Actions validation and delivery
-  accDescr: Worktrees and disposable runners invoke the same repository scripts. Pull requests and merge candidates receive revision-bound checks. Protected release jobs deploy and smoke-test the result.
+  accDescr: Worktrees and disposable runners invoke the same repository scripts. Pull requests and tested merge candidates receive revision-bound checks. Protected release jobs deploy and smoke-test the result.
   Local["Local worktree"] --> LocalResult["Focused feedback from repository commands"]
   LocalResult -. same commands .-> Commands["Repository lint, test, and build commands"]
   PR["Pull request update"] --> Runner["Disposable GitHub Actions runner"]
-  Merge["Merge candidate"] --> Runner
+  Candidate["Locally tested merge candidate"] --> Runner
   Runner --> Commands
   Commands --> Evidence["Revision, check results, and artifacts"]
   Evidence --> Gate["Required merge checks"]
@@ -24,13 +24,12 @@ flowchart TD
 
 ## Choose what to run at each boundary
 
-| Boundary     | Start here                                                                                       | Evidence to keep                                             |
-| ------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Local edit   | Focused lint, types, and tests                                                                   | Command, result, and affected behavior                       |
-| Pull request | Static checks, affected unit and integration tests, and build                                    | Selected and skipped work, checkout revision, and failures   |
-| Merge queue  | Required checks on the synthetic merge candidate                                                 | Base and candidate revisions plus results for that candidate |
-| Scheduled    | Broad browser coverage, flaky-test detection, and an uncached run when cache correctness matters | Failure details and any regression missed by selection       |
-| Release      | Verified build, migration checks when applicable, and a deployed smoke test                      | Artifact or deployment identity and observed behavior        |
+| Boundary     | Start here                                                                                       | Evidence to keep                                           |
+| ------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Local edit   | Focused lint, types, and tests                                                                   | Command, result, and affected behavior                     |
+| Pull request | Static checks, affected unit and integration tests, and build                                    | Selected and skipped work, checkout revision, and failures |
+| Scheduled    | Broad browser coverage, flaky-test detection, and an uncached run when cache correctness matters | Failure details and any regression missed by selection     |
+| Release      | Verified build, migration checks when applicable, and a deployed smoke test                      | Artifact or deployment identity and observed behavior      |
 
 Start with the whole fast suite if it is cheap. On an early-stage project, run heavy browser, cross-browser, and load suites on a disposable runner on a schedule. When the change relies on browser behavior, run the focused spec while you work. Promote checks into the merge path when they protect a specific user-facing risk. Keep release evidence tied to the artifact you actually shipped.
 
@@ -38,7 +37,7 @@ Start with the whole fast suite if it is cheap. On an early-stage project, run h
 
 ## Use one selector
 
-Write the test-selection logic once and use it locally, in pull request CI, and in the merge queue wherever those lanes select a subset. Lanes can choose different scopes under the same rules. An import graph alone misses files that tests open by path or discover via a glob. Shared configuration, lockfiles, fixtures, and generated inputs can also affect a task. If the comparison base or dependency graph is uncertain, run the broader check.
+Write the test-selection logic once and use it locally and in pull request CI wherever those lanes select a subset. Lanes can choose different scopes under the same rules. An import graph alone misses files that tests open by path or discover via a glob. Shared configuration, lockfiles, fixtures, and generated inputs can also affect a task. If the comparison base or dependency graph is uncertain, run the broader check.
 
 [Turborepo's `--affected` option](https://turborepo.dev/docs/reference/run#--affected) can start from the declared workspace graph. Give it sufficient Git history and explicit base and head revisions when the event's defaults differ from the comparison you need. Here's a repository that already has `lint`, `check`, `test:unit`, and `build` tasks:
 
@@ -51,17 +50,16 @@ Print the base, checked revision, selected tasks, and the reason for each expens
 
 ## Prove the revision you will merge
 
-A passing branch can fail as soon as someone else's change lands. A [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) creates a candidate that includes the target branch and the queued changes ahead of yours. Subscribe required workflows to `merge_group` when the repository uses the queue. That event carries its own revision. A pull request run on a different revision cannot vouch for it.
+A passing branch can fail as soon as someone else's change lands. Before merging, update your branch against the target branch and rerun the required checks on that revision. If several pull requests are ready, integrate them one at a time and rerun checks after each merge. A pull request run on an older revision cannot vouch for the new combination.
 
 Keep the required check present for every relevant event. [GitHub leaves a required check pending](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) when a workflow is skipped by a path filter. Run the workflow and select work inside it. If you use a final required job that reports several jobs' results, make it run even if an upstream job fails or skips. It should distinguish a deliberate skip from a missing, cancelled, or failed required job. Exercise a code change, a docs-only change, and an intentional failure before relying on the gate.
 
-Use [concurrency groups](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) to cancel superseded pull request runs. Scope the group so independent pull requests and live merge candidates retain their own runs. Here's the top of a validation workflow for a repository with a merge queue. Each pull request gets its own group, and each merge candidate uses its own ref.
+Use [concurrency groups](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) to cancel superseded pull request runs. Scope the group so independent pull requests retain their own runs. Here's the top of a validation workflow: each pull request gets its own group.
 
 ```yaml
 name: Validation
 on:
   pull_request:
-  merge_group:
 permissions:
   contents: read
 concurrency:

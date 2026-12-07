@@ -114,7 +114,7 @@ Before this course, I had agents audit nearly 13,000 of my own sessions. A surpr
 - A broken `asdf` Python shim (a small launcher script that picks which Python version runs) broke 252 sessions until I pinned a version. Then it broke zero.
 - Bun's TypeScript type definitions (`@types/bun`) weren't being found, which broke type checking in 131 sessions. It vanished the moment I fixed the TypeScript configuration.
 - Agents kept guessing at `gh --json` fields that the installed GitHub command-line tool rejects.
-- macOS doesn't ship a `timeout` command, non-interactive zsh didn't have my `PATH`, and zsh's `nomatch` option aborted any command containing a SvelteKit route like `[slug]`.
+- macOS doesn't ship a `timeout` command, non-interactive zsh didn't have my `PATH`, and zsh's `nomatch` option aborted commands containing an unquoted route filename like `[slug]`.
 
 None of those get better with a smarter model. They get better when you fix the shell. How many of these have you been blaming on the model?
 

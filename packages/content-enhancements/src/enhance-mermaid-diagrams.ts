@@ -355,10 +355,9 @@ async function renderMermaidDiagram(container: HTMLElement): Promise<void> {
   // Connect disconnected nodes in subgraphs to prevent staircase layout.
   source = connectDisconnectedSubgraphNodes(source);
 
-  const { default: mermaid } = await getMermaid();
-  const id = `mermaid-diagram-${mermaidIdCounter++}`;
-
   try {
+    const { default: mermaid } = await getMermaid();
+    const id = `mermaid-diagram-${mermaidIdCounter++}`;
     const { svg } = await mermaid.render(id, source);
     sourceElement.remove();
 
@@ -376,6 +375,16 @@ async function renderMermaidDiagram(container: HTMLElement): Promise<void> {
   } catch (error) {
     console.error('Failed to render mermaid diagram:', error);
   }
+}
+
+// Mermaid uses a shared DOM render area. Rendering several diagrams at once can
+// leave source fences visible when one render tears down another's temporary SVG.
+let renderQueue: Promise<void> = Promise.resolve();
+
+function enqueueMermaidDiagram(container: HTMLElement): Promise<void> {
+  const render = renderQueue.then(() => renderMermaidDiagram(container));
+  renderQueue = render.catch(() => undefined);
+  return render;
 }
 
 function createCopyImageButton(
@@ -404,7 +413,7 @@ function createCopyImageButton(
   return button;
 }
 
-export function enhanceMermaidDiagrams(node: HTMLElement): { destroy: () => void } {
+export async function enhanceMermaidDiagrams(node: HTMLElement): Promise<{ destroy: () => void }> {
   const mermaidContainers = node.querySelectorAll<HTMLElement>('[data-mermaid]');
   const buttonContainers: HTMLElement[] = [];
 
@@ -415,15 +424,14 @@ export function enhanceMermaidDiagrams(node: HTMLElement): { destroy: () => void
   for (const container of mermaidContainers) {
     container.classList.add('relative', 'group');
 
-    renderMermaidDiagram(container).then(() => {
-      if (canCopyImage && container.querySelector('.mermaid-diagram')) {
-        const buttonWrapper = document.createElement('div');
-        buttonWrapper.className = CONTAINER_CLASSES;
-        buttonWrapper.appendChild(createCopyImageButton(container, buttonWrapper));
-        container.appendChild(buttonWrapper);
-        buttonContainers.push(buttonWrapper);
-      }
-    });
+    await enqueueMermaidDiagram(container);
+    if (canCopyImage && container.querySelector('.mermaid-diagram')) {
+      const buttonWrapper = document.createElement('div');
+      buttonWrapper.className = CONTAINER_CLASSES;
+      buttonWrapper.appendChild(createCopyImageButton(container, buttonWrapper));
+      container.appendChild(buttonWrapper);
+      buttonContainers.push(buttonWrapper);
+    }
   }
 
   return {

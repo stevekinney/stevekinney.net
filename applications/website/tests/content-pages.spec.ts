@@ -50,6 +50,16 @@ test('mermaid diagrams are progressively enhanced on content pages', async ({ pa
   await page.goto('/writing/ai-gateway-durable-workflows');
 
   await expect(page.locator('[data-mermaid] svg').first()).toBeVisible();
+  await expect(page.locator('[data-mermaid] .mermaid-source')).toHaveCount(0);
+});
+
+test('every Mermaid diagram renders on lessons with multiple diagrams', async ({ page }) => {
+  await page.goto('/courses/agentic-engineering-playbook/cloudflare-wrangler');
+
+  const diagrams = page.locator('[data-mermaid]');
+  await expect(diagrams).toHaveCount(2);
+  await expect(diagrams.locator('.mermaid-diagram > svg')).toHaveCount(2);
+  await expect(diagrams.locator('.mermaid-source')).toHaveCount(0);
 });
 
 test('folded callouts use native details state on content pages', async ({ page }) => {
