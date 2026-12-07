@@ -81,7 +81,7 @@ A fresh agent should be able to discover the checkout root, base revision, servi
 
 A separate schema can be enough if your tests control search paths and migrations. Use a separate database or server if they touch shared extensions, roles, or database-wide behavior. A container that shares host credentials still has those credentials. Pick the boundary based on what the process must be unable to reach.
 
-I’d keep the stack small enough that you can start a second checkout while the first one is running. [Bun](https://bun.sh/) or [pnpm](https://pnpm.io/) can manage the workspace. [Vite](https://vite.dev/) or the selected framework owns development serving. [React Router](https://reactrouter.com/) and [SvelteKit](https://svelte.dev/docs/kit/introduction) both fit this arrangement. Pick the application stack for the product, then choose isolation that fits its runtime and database.
+I’d keep the stack small enough that you can start a second checkout while the first one is running. [Bun](https://bun.sh/) or [pnpm](https://pnpm.io/) can manage the workspace. [Vite](https://vite.dev/) or the selected framework owns development serving. [React Router 8](https://reactrouter.com/) fits this arrangement. Choose isolation that fits its runtime and database.
 
 ## Reuse work across checkouts
 
@@ -97,7 +97,7 @@ The parallel-development research included a custom control plane that would pro
 
 Worktrees don't make conflicts go away. They move them to merge time. [In one study](https://arxiv.org/abs/2607.04697), pull requests that were open at the same time and came from two _different_ agent tools conflicted 41.7% of the time when merged. Pairs from the same tool, which is what you get when you run several copies of one agent, still conflicted 19.8% of the time. So partition by ownership before you start any agents. If you can write down who owns what up front, the branches will probably merge cleanly. If you can't, overlapping ownership at least shows up as a visible merge conflict instead of two agents silently overwriting each other.
 
-Then integrate serially and run the appropriate checks on each combined revision. [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge) covers how a merge queue does this. `git merge-tree --write-tree origin/main <branch>` predicts conflicts before each merge without touching your working tree: exit status 1 means it found some. Branches that pass alone can fail together, so when a merge breaks a check, stop and report the branch and the check. If two workers produced competing solutions, pick one; don't blend them.
+Then integrate serially and run the appropriate checks on each combined revision. [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge) covers how to check the candidate you will actually merge. `git merge-tree --write-tree origin/main <branch>` predicts conflicts before each merge without touching your working tree: exit status 1 means it found some. Branches that pass alone can fail together, so when a merge breaks a check, stop and report the branch and the check. If two workers produced competing solutions, pick one; don't blend them.
 
 Anthropic [suggests three to five parallel sessions](https://support.claude.com/en/articles/14554000-claude-code-power-user-tips). The real limit isn't Git, though. It's how much you can review, for reasons covered in [You are a load-sensitive component](verification-and-evidence.md#you-are-a-load-sensitive-component).
 
