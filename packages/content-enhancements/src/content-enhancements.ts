@@ -42,21 +42,17 @@ const applyEnhancements = async (): Promise<void> => {
   await Promise.all(
     roots.map(async (root) => {
       cleanupRoot(root);
-      const results = await Promise.all(
-        enhancers
-          .filter(({ selector }) => root.querySelector(selector))
-          .map(async ({ selector, load }) => {
-            try {
-              const enhance = await load();
-              return await enhance(root);
-            } catch (error) {
-              console.error(`Failed to enhance content matching ${selector}:`, error);
-            }
-          }),
-      );
-      const cleanups = results.flatMap((result) =>
-        typeof result?.destroy === 'function' ? [result.destroy] : [],
-      );
+      const cleanups: Array<() => void> = [];
+      for (const { selector, load } of enhancers) {
+        if (!root.querySelector(selector)) continue;
+        try {
+          const enhance = await load();
+          const result = await enhance(root);
+          if (typeof result?.destroy === 'function') cleanups.push(result.destroy);
+        } catch (error) {
+          console.error(`Failed to enhance content matching ${selector}:`, error);
+        }
+      }
       if (cleanups.length > 0) cleanupsByRoot.set(root, cleanups);
       root.dataset.contentEnhanced = 'true';
     }),
