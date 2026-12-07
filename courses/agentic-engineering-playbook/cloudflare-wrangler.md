@@ -3,7 +3,7 @@ title: Cloudflare Wrangler
 description: 'Run a Worker locally with Wrangler, isolate development and test state, generate binding types, and verify a deployed revision.'
 ---
 
-Say your agent needs to build an inbox backed by a database. You should be able to open a second checkout, run the Worker there, and let the tests write rows without touching the inbox you're clicking through. If you're building on [Cloudflare Workers](https://developers.cloudflare.com/workers/), [Wrangler](https://developers.cloudflare.com/workers/wrangler/) is the command-line tool that makes the runtime and its resources visible in the repository.
+Say your agent needs to build an inbox backed by a database. You should be able to open a second checkout, run the Worker there, and let the tests write rows without touching the inbox you're clicking through. If you're building on [Cloudflare Workers](cloudflare-workers.md), [Wrangler](https://developers.cloudflare.com/workers/wrangler/) is the command-line tool that makes the runtime and its resources visible in the repository.
 
 ```mermaid
 flowchart TD
@@ -59,7 +59,9 @@ A supported binding with `remote: true` accesses a real resource from local code
 
 ## Use the framework's entry point
 
-For a plain Worker, start with `wrangler dev`. A framework can own the build and provide its own dev server. Follow the [SvelteKit Cloudflare adapter guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/sveltekit/) or the [Cloudflare Vite plugin guide](https://developers.cloudflare.com/workers/vite-plugin/) for a supported Vite setup, and run the scripts that setup provides. Wrangler still owns the Worker configuration, binding types, and deployment commands in those setups.
+For a plain Worker, start with `wrangler dev`. A framework can own the build and provide its own dev server. Follow the [SvelteKit Cloudflare adapter guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/sveltekit/) or the [Cloudflare Vite plugin guide](https://developers.cloudflare.com/workers/vite-plugin/) for a supported Vite setup, and run the scripts that setup provides. Wrangler still owns the Worker configuration, binding types, and deployment commands in those setups. See [Follow the request through your framework](durable-objects-and-d1.md#follow-the-request-through-your-framework) for the two local architectures with a realtime backend.
+
+For an existing framework project without Cloudflare configuration, run `bun run wrangler setup --dry-run` to see what [automatic configuration](https://developers.cloudflare.com/workers/framework-guides/automatic-configuration/) would change before you apply it. Review the adapter, build script, and deployment target it proposes.
 
 Wrangler manages the app's contact with Cloudflare. A broader platform may also use [Terraform](https://developer.hashicorp.com/terraform) to provision resources with their own ownership and lifecycle. Check which tool owns a resource before editing it from a second tool. Cloudflare also documents its broader [`cf` command-line tool](https://developers.cloudflare.com/cf/). Use the Wrangler commands in this lesson for the Worker lifecycle.
 

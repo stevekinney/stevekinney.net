@@ -179,7 +179,7 @@ A skill is knowledge: how to do the work. A subagent is a worker, with its own c
 | Deterministic repeated behavior        | **[Hook](hooks.md), script, or CI** |
 | External capability                    | **Tool or MCP server**              |
 
-An MCP server is a program that adds tools to the harness over the [Model Context Protocol](https://modelcontextprotocol.io/). [Skills versus tools](skills.md#skills-versus-tools) covers that last row.
+An MCP server is a program that adds tools to the harness over the [Model Context Protocol](https://modelcontextprotocol.io/). If the server needs access to a user’s application data, see [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md). [Skills versus tools](skills.md#skills-versus-tools) covers that last row.
 
 ### Who owns what
 

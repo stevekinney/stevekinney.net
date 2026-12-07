@@ -20,7 +20,10 @@ Start with [Towards Systems Thinking](why-systems.md). After the foundations, se
 - [Worktrees](worktrees.md) gives each agent a checkout and shows you how to isolate servers, databases, and tests alongside it.
 - [Linting for Agents](linting-for-agents.md) turns recurring mistakes into diagnostics an agent can act on.
 - [GitHub Actions for Agents](github-actions-for-agents.md) runs the same checks on the revision you intend to merge and keeps the evidence.
+- [How Cloudflare Workers Run Your Code](cloudflare-workers.md) follows a request through the runtime and shows where longer work belongs.
 - [Cloudflare Wrangler](cloudflare-wrangler.md) walks through local state, typed bindings, and deployment for a Workers application.
+
+Then follow [Narrowleaf’s first production workflow](narrowleaf-steel-thread.md) from a product promise to a hosted release. Use the same application to explore [D1 and Durable Objects](durable-objects-and-d1.md) and [deploy an MCP server with OAuth](deploying-an-mcp-server-with-oauth.md).
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.
