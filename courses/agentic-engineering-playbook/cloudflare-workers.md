@@ -35,7 +35,7 @@ export default {
 };
 ```
 
-That's enough for a health endpoint. A real application can use the same event model for HTTP, [scheduled triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/), and [queue consumers](https://developers.cloudflare.com/queues/configuration/javascript-apis/). A framework or router can own how the HTTP requests get dispatched. Workers supports many [Node.js APIs](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) with the appropriate compatibility settings. Check the APIs your dependencies actually call before picking the runtime.
+The health endpoint declares only `request` because it uses neither a binding nor the execution context. A real application can use the same event model for HTTP, [scheduled triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/), and [queue consumers](https://developers.cloudflare.com/queues/configuration/javascript-apis/). A framework or router can own how the HTTP requests get dispatched. Workers supports many [Node.js APIs](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) with the appropriate compatibility settings. Check the APIs your dependencies actually call before picking the runtime.
 
 ## Measure CPU time and elapsed time separately
 

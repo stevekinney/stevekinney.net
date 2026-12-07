@@ -5,7 +5,7 @@ description: 'Follow a remote MCP connection through discovery, consent, token v
 
 You want an assistant to read your [Narrowleaf inbox](narrowleaf-steel-thread.md). The browser already knows who you are. The assistant's [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) client still needs its own permission to call `list_inbox`. If you later give it permission to capture an item, that grant should reach only your account.
 
-There are three parties. The MCP client acts on your behalf. The authorization server signs you in, asks what the client may do, and issues an access token. The MCP server receives that token and checks it before running tools. The last two roles can live in one service. Their jobs remain distinct. [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+There are three parties. The MCP client acts on your behalf. The authorization server signs you in, asks what the client may do, and issues an access token. The MCP server receives that token and checks it before running tools. The last two roles can live in one service and still have distinct responsibilities under the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
 
 ## Follow the connection
 
