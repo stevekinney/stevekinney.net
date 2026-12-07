@@ -39,21 +39,24 @@ const applyEnhancements = async (): Promise<void> => {
   const roots = getRoots();
   if (roots.length === 0) return;
 
-  const activeEnhancers = await Promise.all(
-    enhancers
-      .filter(({ selector }) => roots.some((root) => root.querySelector(selector)))
-      .map(async ({ selector, load }) => ({ selector, enhance: await load() })),
-  );
-
   await Promise.all(
     roots.map(async (root) => {
       cleanupRoot(root);
-      const cleanups: Array<() => void> = [];
-      for (const { selector, enhance } of activeEnhancers) {
-        if (!root.querySelector(selector)) continue;
-        const result = await enhance(root);
-        if (typeof result?.destroy === 'function') cleanups.push(result.destroy);
-      }
+      const results = await Promise.all(
+        enhancers
+          .filter(({ selector }) => root.querySelector(selector))
+          .map(async ({ selector, load }) => {
+            try {
+              const enhance = await load();
+              return await enhance(root);
+            } catch (error) {
+              console.error(`Failed to enhance content matching ${selector}:`, error);
+            }
+          }),
+      );
+      const cleanups = results.flatMap((result) =>
+        typeof result?.destroy === 'function' ? [result.destroy] : [],
+      );
       if (cleanups.length > 0) cleanupsByRoot.set(root, cleanups);
       root.dataset.contentEnhanced = 'true';
     }),
