@@ -25,7 +25,7 @@ We carry that task through three checkpoints, each a Git tag. A fourth, `first-u
 | `persistent-list` | Starts with no tasks, adds "Organize a meetup" once, reloads         | The task store: one row survives the reload, on the reviewed build | Other users, sign-in, a live URL                                 |
 | `private-list`    | Signs in at the live URL, adds, reloads, completes                   | Owner isolation, real sign-in, a deployed revision                 | Clarify and Focus (the later screens), anything beyond the Inbox |
 
-The first release ships at `private-list`. When we write the work down in Linear, four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket) shows how to write that boundary down.
+The first release ships at the `private-list` checkpoint. When we write the work down in Linear, four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket) shows how to write that boundary down.
 
 ## Why the thread is this small
 
@@ -53,7 +53,7 @@ Each checkpoint needs a check and the wrong result it has to catch. Later lesson
 
 ### Local list
 
-Type, press Return, see the row, tab to the completion control, complete it. Then walk the three cases a demo skips:
+For the `local-list` checkpoint: type, press `Return`, see the row, tab to the completion control, complete it. Then walk the three cases a demo skips:
 
 - The long title "Check whether the community center can host the meetup on a Thursday evening." at phone width (about 390 px): it wraps, the completion control stays reachable, and the page doesn't scroll sideways.
 - An empty list, where the first action is the capture field.
@@ -65,11 +65,13 @@ Tasks live in the page at this checkpoint, so a reload empties the list. The Inb
 
 ### Persistent list
 
-Start with "Organize a meetup" absent. Add it once. Reload. Count the rows: exactly one. Run it on the build that passed review.
+For the `persistent-list` checkpoint, start with "Organize a meetup" absent. Add it once. Reload. Count the rows: exactly one. Run it on the build that passed review.
 
 The wrong result is a row that shows up on capture and vanishes on reload because tasks live in memory. So the same check has to _fail_ against a variant that keeps tasks in memory. A check that passes both is measuring the screen, not the store. It's the same habit as [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim): the proof has to fit the claim. [A Persistence Check That Can Fail](persistence-check.md) builds this check and its failing variant.
 
 ### Private list
+
+The `private-list` checkpoint takes three checks:
 
 - Sam sees Sam's own tasks, is denied Alex's known task, and Alex's record is unchanged. Sam is a second, synthetic user. One wrong result is a handler that trusts the task ID the caller supplies. The other is a refusal that comes from an invalid session. Sam's own list has to succeed in the same run, so you know the denial is about ownership and not a broken sign-in. [Test with Alex and Sam](sign-in-and-authorization.md#test-with-alex-and-sam) runs it.
 - The deployed revision is the one that was reviewed. An address bar tells you the origin, not the version. The right URL can serve last week's build. [Match the deployed revision](cloudflare-wrangler.md#match-the-deployed-revision) shows how to tell.
@@ -77,7 +79,7 @@ The wrong result is a row that shows up on capture and vanishes on reload becaus
 
 ## The first upgrade
 
-The planned continuation, saved as `first-upgrade`, changes data that already exists. Existing tasks gain an Inbox state, and this is where a capture first becomes different from an action.
+The planned continuation, the `first-upgrade` checkpoint, changes data that already exists. Existing tasks gain an Inbox state, and this is where a capture first becomes different from an action.
 
 ![A before and after on existing data. On the left, a copy of the data holds an open task and Check the signup form, already completed. Two stacked arrows, run 1 and run 2, both lead to one panel on the right, the migrated data, where open tasks land in the Inbox still open while Check the signup form stays completed. A teal bar says task IDs and completion survive. A red strip warns that copying every old task into the Inbox is the failure.](assets/narrowleaf-steel-thread-migration-rows.svg)
 

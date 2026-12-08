@@ -90,12 +90,12 @@ and theme and add the new record.
 
 A still can't show focus moving, a transition, or what happens between add and reload. For those, record a short clip of the whole path: add a task, reload, complete it by keyboard. Playwright records video when you create a context with the `recordVideo` option and a `dir`, and the file is saved after you close the context. Store the clip beside the screenshots, and name the revision and the starting state in the record, the same as you do for a still.
 
-| Step                              | What you should see in the clip                   |
-| --------------------------------- | ------------------------------------------------- |
-| Add a task                        | The field clears and focus is where you expect it |
-| Reload                            | The same single row comes back                    |
-| Press Tab until the row's control | A visible focus ring                              |
-| Complete with the keyboard        | The row changes state without a jump              |
+| Step                                | What you should see in the clip                   |
+| ----------------------------------- | ------------------------------------------------- |
+| Add a task                          | The field clears and focus is where you expect it |
+| Reload                              | The same single row comes back                    |
+| Press `Tab` until the row's control | A visible focus ring                              |
+| Complete with the keyboard          | The row changes state without a jump              |
 
 To trim dead time, [ffmpeg](https://ffmpeg.org/) can cut a segment by start and duration.
 

@@ -36,7 +36,7 @@ That diamond at the end is the whole game. If you can turn "did we do the thing?
 
 A **task contract** pins all three down. Compare:
 
-> Reduce duplicate-submit failures without changing payment semantics. Reproduce the bug with the `duplicate-submit` test.
+> Reduce duplicate-submit failures without changing payment semantics. Reproduce the bug first with a test that submits the checkout form twice and expects one payment.
 
 Now there's a behavior to change, a boundary not to cross, and a check: that test fails before the fix and should pass after it. Not every task needs this much ceremony; [Planning and Task Contracts](planning-and-task-contracts.md) covers how much a given task deserves.
 

@@ -22,7 +22,7 @@ So we choose against the journey, not a feature list. Alex adds a task, reloads,
 
 ## Scaffold the app
 
-One command creates the project:
+If the repository already exists, skip down to [the version that scaffolds into it](#if-the-repository-already-exists). Otherwise, one command creates the project and its folder:
 
 ```sh
 pnpm create cloudflare@latest narrowleaf --framework=react-router --git --no-deploy
@@ -46,6 +46,22 @@ Now do what the last step was waiting for. Write [the starter `CLAUDE.md`](user-
 
 > [!NOTE] Cloudflare-specific: the scaffold command
 > On a hosted Node.js server you would start from React Router's own template and get a Node entry point where this one has a Worker.
+
+### If the repository already exists
+
+Run the same command from inside the repository, with `.` where the name was:
+
+```sh
+pnpm create cloudflare@latest . --framework=react-router --git --no-deploy
+```
+
+The files land in the folder you're in, and `--git` adds the scaffold as a commit on the branch you have checked out. There's no folder to change into. Three things work differently:
+
+- **The name**: The Worker and the package take the folder's name. The rest of the course says `narrowleaf`, so name the folder that, or expect your own name wherever a later step prints it.
+- **What can already be there**: The `.git` folder, a README, a license, and a `.gitignore`. In a dry run, a `CLAUDE.md` in the folder was enough for the installer to refuse and ask for a different name. If yours is already written, move it out, scaffold, and move it back.
+- **What gets replaced**: With a README or a `.gitignore` in the way, React Router's installer won't overwrite them on its own. Commit what you have, then add `-- --overwrite` to the end of the command. The template's README and `.gitignore` replace yours, and `git show HEAD -- README.md .gitignore` shows what changed.
+
+Everything else above still applies: say yes to the React Router skill, run `pnpm dev`, check the branch name, and write the starter `CLAUDE.md`. If you cloned the repository from GitHub, it already has a remote, so `git push` takes the place of `gh repo create`.
 
 ## Read the five files that matter
 
