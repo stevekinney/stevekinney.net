@@ -56,11 +56,58 @@ flock -w 600 -E 75 /tmp/narrowleaf-test.lock pnpm test
 
 `-w 600` is the timeout and `-E 75` sets the exit code on a conflict, so the two forms behave the same.
 
+## Allow a few at a time with sem
+
+`lockf` lets one command through. For a machine-wide limit of two, use `sem`, which ships with [GNU Parallel](https://www.gnu.org/software/parallel/). It is a counting semaphore: with `-j 2`, a third caller waits for a free slot.
+
+```sh
+sem --fg --id narrowleaf-test -j 2 --semaphore-timeout -600 pnpm test
+```
+
+By default `sem` backgrounds the command and exits at once, hiding the exit status. `--fg` keeps it in the foreground and returns the command's own status. `--id` names the semaphore. Without it the name comes from your terminal, so agents in two terminals never see each other. A negative `--semaphore-timeout` gives up after that many seconds. A positive one is the trap: the man page says `sem` then takes the semaphore anyway.
+
+On a timeout, `sem` prints a warning, never runs the command, and exits non-zero. That status can look like a failing test's, so read the warning: nothing was tested, so it is contention.
+
+## Cap the workers inside one run
+
+Queueing counts runs, not processes. [Vitest](https://vitest.dev/config/maxworkers) defaults to every core but one outside watch mode, so three runs on eight cores is twenty-one workers. Cap them on the command line:
+
+```sh
+pnpm exec vitest run --maxWorkers=2
+pnpm exec playwright test --workers=2
+```
+
+Vitest's configuration file takes the same cap:
+
+```ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { maxWorkers: 2 } });
+```
+
+[Playwright](https://playwright.dev/docs/test-parallel) takes a `workers` option in `playwright.config.ts`. Multiply the runs you allow at once by the workers in each, and keep the product near your core count.
+
+The cap exists to stop oversubscription, never to hide a slow test: lowering it to turn a flaky test green is raising a timeout by another name. A test that only passes with one worker shares state, which [Isolating Test State](isolating-test-state.md#write-tests-that-survive-a-busy-machine) covers.
+
+## Cancel what you queued
+
+Pueue's [README](https://github.com/Nukesor/pueue) lists the commands for stopping work. `pueue kill 3` stops a running task. `pueue remove 4` takes a task off the list, and a running one has to be killed first. `pueue clean` clears finished tasks, and its [`--successful-only`](https://github.com/Nukesor/pueue/blob/main/CHANGELOG.md) flag keeps the failures to read.
+
+Give a kind of work its own group and limit, as on Pueue's [groups page](https://github.com/Nukesor/pueue/wiki/Groups):
+
+```sh
+pueue group add browser
+pueue parallel -g browser 1
+pueue add -g browser -- pnpm exec playwright test
+```
+
+Tasks added without `-g` go to the default queue. [Stop processes and cancel jobs](resource-lifecycle.md#stop-processes-and-cancel-jobs) covers what to stop when a session ends.
+
 ## Send heavy work to a Sprite or CI
 
 A queue or a lock makes heavy work take turns, but it still runs on your laptop. Broad browser suites, full builds, and anything that spawns many processes shouldn't run here at all.
 
-My own preference: move load off the machine before you manage it on the machine. One lock around one known-heavy command is fine. A system of locks, slot pools, and session registries is a second project, and it will fail in its own ways. I've watched agents build exactly that, and the runs got slower and more fragile.
+My own preference: move load off the machine before you manage it on the machine. One lock around one known-heavy command is fine. A system of locks, slot pools, and session registries is a second project, and it will fail in its own ways. I've watched agents build exactly that, and the runs got slower and more fragile. The reasoning, and where the line sits, is in [Think twice about the big ones](tools-you-might-build.md#think-twice-about-the-big-ones).
 
 Send it to CI, covered in [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge), or to a [Sprite](https://fly.io/sprites/), a disposable Linux machine you create, run commands on, and destroy. The `sprite` command line covers the lifecycle:
 

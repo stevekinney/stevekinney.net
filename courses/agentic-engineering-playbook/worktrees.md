@@ -36,7 +36,7 @@ Write one negative isolation test, and aim it at something Git doesn't isolate: 
 
 ## Make a fresh checkout runnable
 
-I start with two tasks that can safely run together. Each gets a branch, a base commit, and an owner for the files and interfaces it can change. Give the checkout a stable identifier scoped to the repository and the worktree. Use a separate run identifier for resources that should disappear after one test. A branch name alone can collide across repositories, and two test runs can overlap in the same checkout.
+I start with two tasks that can safely run together. Each gets a branch, a base commit, and an owner for the files and interfaces it can change. Give the checkout a stable identifier scoped to the repository and the worktree. Derive it from the repository name and the branch name, so `narrowleaf` on the branch `workshop-a` becomes `narrowleaf-workshop-a`. It then appears in the [URL](portless.md), a [hashed port](worktrunk.md#provision-what-git-ignores), the state folder, and the [database or Compose project name](isolating-databases-and-backing-services.md#pick-the-unit-of-isolation). Use a separate run identifier for resources that should disappear after one test. A branch name alone can collide across repositories, and two test runs can overlap in the same checkout.
 
 ```mermaid
 flowchart TD
@@ -69,14 +69,29 @@ For one service, let the operating system allocate a port if the framework suppo
 
 A fresh agent should be able to discover the checkout root, base revision, service URL, state directory, and validation command from the repository's normal setup output. [Walk two Narrowleaf worktrees](#walk-two-narrowleaf-worktrees) proves that, one resource at a time.
 
+## What each checkout installs, generates, and keeps
+
+A fresh checkout starts with tracked files and nothing else. Three kinds of file decide whether it runs.
+
+Installed files come from the package manager. pnpm keeps one [content-addressable store](https://pnpm.io/motivation) per machine, and every checkout's `node_modules` links into it with hard links rather than copying. A second `pnpm install` in a new worktree is fast because the packages are already there. Each checkout still has its own [`node_modules` layout](https://pnpm.io/symlinked-node-modules-structure), so two branches can hold different dependency versions without touching each other. `pnpm store path` prints where the store lives.
+
+Generated files come from the framework and the Cloudflare tooling. The scaffold's `.gitignore` lists them: `/.react-router/`, `/build/`, `*.tsbuildinfo`, `.mf`, `.wrangler`, and `worker-configuration.d.ts`. The trap is a stale type file after a branch switch: `worker-configuration.d.ts` comes from [`wrangler types`](https://developers.cloudflare.com/workers/wrangler/commands/general/), so a branch that adds a binding leaves the old types in place until you regenerate them. `pnpm run cf-typegen` does that, and `pnpm run typecheck` runs it first. Run `pnpm run typecheck` as your first command after switching branches, not your last.
+
+> [!NOTE] Cloudflare-specific: generated binding types
+> Types generated from configuration go stale when it changes. On a hosted Node.js server, the equivalent is any generated client or schema types.
+
+Settings are the files Git ignores on purpose: `.dev.vars` and `.env`. A new checkout starts without them, so it starts without any value that needs a secret. Provision them from a [hook](worktrunk.md#provision-what-git-ignores), copying from the example files the scaffold keeps (`.dev.vars.example` and `.env.example`) or from your secret manager. Never commit them.
+
+Logs and test output belong in the checkout's own `.scratch` folder, which you add to `.gitignore`. Two checkouts writing one shared log file overwrite each other's evidence.
+
 ## Choose the smallest isolation boundary that holds
 
-| What you need to isolate               | A starting point                                                                                                                           | When to go further                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| One embedded database                  | A separate [SQLite](https://sqlite.org/) file per checkout and a throwaway file per test run                                               | Test upgrade paths against an older fixture when the schema changes                         |
-| Bindings in a Workers application      | [Wrangler and Miniflare](cloudflare-wrangler.md#separate-development-state-from-test-state) with separate local development and test state | Give remote previews independent resources when you need real platform behavior             |
-| Toolchain and system packages          | A toolchain pin, optionally managed by [mise](https://mise.jdx.dev/)                                                                       | Use [Development Containers](https://containers.dev/) when OS dependencies need consistency |
-| Host load or code that needs a sandbox | Focused checks locally and disposable [CI runners](github-actions-for-agents.md#choose-what-to-run-at-each-boundary) for heavy work        | Add tighter process, credential, and network boundaries based on what the code may reach    |
+| What you need to isolate                                                    | A starting point                                                                                                                           | When to go further                                                                          |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| [One embedded database](isolating-databases-and-backing-services.md)        | A separate [SQLite](https://sqlite.org/) file per checkout and a throwaway file per test run                                               | Test upgrade paths against an older fixture when the schema changes                         |
+| [Bindings in a Workers application](cloudflare-development-environments.md) | [Wrangler and Miniflare](cloudflare-wrangler.md#separate-development-state-from-test-state) with separate local development and test state | Give remote previews independent resources when you need real platform behavior             |
+| [Toolchain and system packages](containers-and-isolation-levels.md)         | A toolchain pin, optionally managed by [mise](https://mise.jdx.dev/)                                                                       | Use [Development Containers](https://containers.dev/) when OS dependencies need consistency |
+| Host load or code that needs a sandbox                                      | Focused checks locally and disposable [CI runners](github-actions-for-agents.md#choose-what-to-run-at-each-boundary) for heavy work        | Add tighter process, credential, and network boundaries based on what the code may reach    |
 
 A container that shares host credentials still has those credentials. Pick the boundary based on what the process must be unable to reach.
 

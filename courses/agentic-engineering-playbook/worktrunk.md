@@ -58,6 +58,36 @@ in .config/wt.toml.
 
 Test a hook on a throwaway branch before you trust it.
 
+Worktrunk can also tie a process to its worktree, in a step it marks experimental. [`wt step tether -- <command>`](https://worktrunk.dev/step/) runs a command without a shell and, when the worktree is removed, even by another tool, sends its process group SIGTERM and then SIGKILL. A tethered server needs no `pre-remove` stop hook.
+
+## Provision what Git ignores
+
+A new worktree lacks what Git ignores, like `.dev.vars`, Narrowleaf's local secrets file. [`wt step copy-ignored`](https://worktrunk.dev/step/) copies Git-ignored files from the primary worktree into the current one and skips files that already exist. By default it copies _every_ Git-ignored file, except version-control metadata. A `.worktreeinclude` file with Git-ignore-style patterns narrows that to files that are both ignored and matched, and `--require-include` makes the step copy nothing unless that file exists. The [checkout lesson](worktrees.md#what-each-checkout-installs-generates-and-keeps) covers what else a checkout keeps.
+
+> [!NOTE] Cloudflare-specific: `.dev.vars`
+> [Wrangler](https://developers.cloudflare.com/workers/wrangler/) reads local secrets from it. Elsewhere, use whatever untracked file holds local settings, such as `.env`.
+
+Name the file to copy in `.worktreeinclude`:
+
+```text
+.dev.vars
+```
+
+Add the step to the `[post-start]` table from the example above:
+
+```toml
+[post-start]
+scratch = "mkdir -p .scratch"
+secrets = "wt step copy-ignored --require-include"
+```
+
+Hooks can derive per-worktree values from the branch with [template variables](https://worktrunk.dev/hook/) such as `{{ branch }}` and `{{ worktree_path }}` and filters such as `sanitize`, `sanitize_db` (a database-safe name), and `hash_port`. See [provisioning you can run twice](agent-ready-development-environments.md#provisioning-and-teardown-you-can-run-twice).
+
+| Step                                                             | What you should see                        |
+| ---------------------------------------------------------------- | ------------------------------------------ |
+| `wt switch --create copy-check`                                  | A new checkout                             |
+| `test -f .dev.vars && echo present`, after `post-start` finishes | `present`, if the primary worktree has one |
+
 ## Remove one and check the other
 
 This is the last step of the [two-worktree walk](worktrees.md#walk-two-narrowleaf-worktrees). With `workshop-a` and `workshop-b` both running, stop A's servers (the `pre-remove` hook does it if you wrote one), then remove A from anywhere:

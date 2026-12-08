@@ -53,7 +53,7 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Each step
 8. Build the local Inbox with [A Seeded Development User](seeded-development-user.md).
 9. Make persistence earn its green check with [A Persistence Check That Can Fail](persistence-check.md). [Verification and Evidence](verification-and-evidence.md) and [Linting for Agents](linting-for-agents.md) carry the ideas further.
 10. Set up [Independent Code Review](independent-code-review.md). [Committee Review](committee-review.md) is the wider version.
-11. Prove two workstreams can coexist with [Worktrees](worktrees.md), [Worktrunk](worktrunk.md), and [Portless](portless.md).
+11. Prove two workstreams can coexist with [Worktrees](worktrees.md), [Worktrunk](worktrunk.md), and [Portless](portless.md). [Cloudflare Development Environments](cloudflare-development-environments.md) and [Isolating Test State](isolating-test-state.md) go deeper.
 12. Deal with resource contention when it shows up, using [Pueue, lockf, and Resource Contention](pueue.md).
 13. Build a visual review skill, in [Visual Review with Galleries and Recordings](visual-review.md).
 14. [Record the behavior a screenshot can't show](visual-review.md#record-what-a-screenshot-cannot-show).
@@ -68,7 +68,7 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Each step
 23. Package and publish the workshop tools with [Packaging and Publishing Plugins](packaging-plugins.md).
 24. Take a bonus lap and do something a little silly with [Higgsfield](https://higgsfield.ai/).
 
-The sections after those in the sidebar are reference: exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
+The sections after those in the sidebar are reference: environments and isolation for stacks other than ours, exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.

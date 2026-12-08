@@ -24,6 +24,24 @@ Leave the first server running and start the same command in a second [worktree]
 
 Portless isolates browser addresses. If both servers point to the same task store, writes still land in the same place, so keep [Worker development and test state](cloudflare-wrangler.md#separate-development-state-from-test-state) separate as well.
 
+## Run more than one service
+
+If a checkout runs a second server, such as an API beside the web app, give it a dotted name. [Portless](https://portless.sh/) documents `api.myapp` serving `https://api.myapp.localhost`.
+
+```sh
+pnpm exec portless run --name api.narrowleaf <command that starts the API>
+```
+
+Narrowleaf's Worker runs inside the same Vite server, so you may not need this. In a linked worktree Portless puts the branch in front, so the API in `workshop-a` is `https://workshop-a.api.narrowleaf.localhost`. The default label is only the last `/` segment of the branch, so `team-a/login` and `team-b/login` would collide. Setting `worktree.prefix` to `branch` in the [configuration](https://portless.sh/configuration) keeps all of it.
+
+One service learns another's URL from Portless. When Portless starts several apps in one monorepo run, each app receives a `PORTLESS_URL_<APP>` variable for every app in the run, so the web app reads the API's address from `PORTLESS_URL_API_NARROWLEAF`. Otherwise run `portless get api.narrowleaf`, or `eval "$(portless env API_URL=api.narrowleaf)"` to export `API_URL`. Both are worktree-aware. The trap is a hardcoded `https://api.narrowleaf.localhost`, which calls the main checkout's server.
+
+## Let an agent find the URL
+
+An agent shouldn't build a URL from the branch name or scrape a terminal. From inside the checkout, `pnpm exec portless get narrowleaf --json` prints the name, hostname, and URL as JSON, plus `port` when a matching route is active. Without `--running` it exits 0 whether or not anything is serving that name. With it, the exit code is 1 for nothing running and 3 for an unreadable route table. `portless list --json` prints every active route with `cwd`, `worktreeRoot`, and `branch` where recorded.
+
+Print the URL in the setup output and write it to `services.web` in [the environment file a program can read](agent-ready-development-environments.md#describe-the-environment-in-a-file-a-program-can-read), so an agent without Portless still has an answer.
+
 ## The inspector port is separate
 
 Portless gives each checkout its own URL by choosing the application port. It does not manage the debugging inspector that the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/reference/api/) opens, which listens on port 9229 by default. Two checkouts with different URLs still both ask for 9229. [Wrangler's configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) says it picks another port when the default is taken, but the plugin's page is silent about a conflict. If another Workers project is already running on your machine, its server may be the one holding 9229. Check which server holds it instead of assuming the plugin sorted it out.
@@ -39,6 +57,12 @@ setting with a different value in each checkout, and fail with a clear message
 when it is missing. Then start this checkout and another together and show me
 lsof output with exactly one listener per inspector port.
 ```
+
+## When a port has to be exact
+
+Without `server.strictPort`, Vite [tries the next port](https://vite.dev/config/server-options) when the one you asked for is taken. A test pointed at 5173 can then reach another checkout's server and pass. Set `server.strictPort` to `true`, or pass `--strictPort` to `vite`, and it exits instead. Portless assigns the port itself; `--app-port` pins one when something outside the checkout needs it.
+
+A disposable test server is the opposite case. Start it from test code, listen on port 0, and read the port back: Node's [`net` documentation](https://nodejs.org/api/net.html) says the operating system assigns an unused one. [Give a test run its own server](isolating-test-state.md#give-a-test-run-its-own-server) covers that case.
 
 ## Give browser tests their own state
 

@@ -109,6 +109,14 @@ title = "Portless"
 href = "portless.md"
 
 [[section.item]]
+title = "Cloudflare Development Environments"
+href = "cloudflare-development-environments.md"
+
+[[section.item]]
+title = "Isolating Test State"
+href = "isolating-test-state.md"
+
+[[section.item]]
 title = "Pueue, lockf, and Resource Contention"
 href = "pueue.md"
 
@@ -194,6 +202,29 @@ href = "recovering-a-failing-session.md"
 [[section.item]]
 title = "Packaging and Publishing Plugins"
 href = "packaging-plugins.md"
+
+[[section]]
+title = "Reference: Environments and Isolation"
+
+[[section.item]]
+title = "Isolating Databases and Backing Services"
+href = "isolating-databases-and-backing-services.md"
+
+[[section.item]]
+title = "Containers and Isolation Levels"
+href = "containers-and-isolation-levels.md"
+
+[[section.item]]
+title = "Agent-Ready Development Environments"
+href = "agent-ready-development-environments.md"
+
+[[section.item]]
+title = "Resource Lifecycle Management"
+href = "resource-lifecycle.md"
+
+[[section.item]]
+title = "Tools You Might Build Yourself"
+href = "tools-you-might-build.md"
 
 [[section]]
 title = "Reference: Skills, Subagents, and Workflows"
