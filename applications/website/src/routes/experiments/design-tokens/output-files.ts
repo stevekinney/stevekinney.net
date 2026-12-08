@@ -1,3 +1,5 @@
+import { formatOklch } from './color-math';
+import { roleNames } from './roles';
 import { designTokenFileNames, generateDesignTokenFiles } from './design-token-files';
 import type { Theme } from './generate-theme';
 import { generateStylesheet } from './stylesheet';
@@ -9,7 +11,7 @@ export const outputFileIds = [
   'light',
   'dark',
   'resolver',
-  'combined',
+  'brief',
 ] as const;
 export type OutputFileId = (typeof outputFileIds)[number];
 
@@ -40,8 +42,49 @@ const destinations: Record<OutputFileId, string> = {
   dark: 'Save it next to `primitives.tokens.json`. It has the same roles as the light file, with dark values.',
   resolver:
     'Save it next to the three token files. It picks between light and dark with a `theme` modifier and names the files by relative path. Tools that read the Design Tokens resolver module use it.',
-  combined:
-    'Paste it into an agent’s context. It holds the primitives and both modes in one document, so the agent needs no other file.',
+  brief:
+    'Give this brief to the agent implementing the theme. Keep app.css available for the full scales.',
+};
+
+const agentBrief = (theme: Theme): string => {
+  const { configuration, roles, contrast } = theme;
+  const checks = (['light', 'dark'] as const).flatMap((mode) =>
+    contrast[mode]
+      .filter((pair) => pair.required && !pair.passes)
+      .map(
+        (pair) => `- ${mode}: ${pair.description}, ${pair.ratio}:1 (needs ${pair.threshold}:1).`,
+      ),
+  );
+  const advisory = (['light', 'dark'] as const).flatMap((mode) =>
+    contrast[mode]
+      .filter((pair) => !pair.required && !pair.passes && pair.kind === 'text')
+      .map(
+        (pair) => `- ${mode}: ${pair.description}, ${pair.ratio}:1 (needs ${pair.threshold}:1).`,
+      ),
+  );
+  return [
+    '# Theme brief',
+    '',
+    'Use shadcn/ui Nova components and the existing Tailwind setup. Apply app.css for the complete theme. Use semantic roles for surfaces, text, states, and focus.',
+    '',
+    `Brand ${theme.brand.hex}. Base radius ${configuration.radius}rem. Spacing unit ${configuration.spacing}rem. Type starts at ${configuration.typeScale.baseSize}rem with a ${configuration.typeScale.ratio} scale ratio.`,
+    `Fonts: ${configuration.fonts.sans} for body, ${configuration.fonts.heading} for headings, ${configuration.fonts.mono} for code.`,
+    '',
+    '| Role | Light | Dark |',
+    '| --- | --- | --- |',
+    ...roleNames.map(
+      (name) =>
+        `| ${name} | ${formatOklch(roles.light[name].color)} | ${formatOklch(roles.dark[name].color)} |`,
+    ),
+    '',
+    '## Contrast',
+    '',
+    ...(checks.length ? checks : ['Every required contrast check passes in both modes.']),
+    ...(advisory.length
+      ? ['', 'Optional button treatments with insufficient contrast', ...advisory]
+      : []),
+    '',
+  ].join('\n');
 };
 
 /** Every file the page offers, in the order the picker lists them. */
@@ -76,10 +119,13 @@ export const buildOutputFiles = (
       ...tokenFile('resolver', 'theme.resolver.json', designTokenFileNames.resolver),
       mimeType: 'application/json',
     },
-    tokenFile(
-      'combined',
-      'theme.tokens.json (one file, for an agent)',
-      designTokenFileNames.combined,
-    ),
+    {
+      id: 'brief',
+      label: 'Theme brief for an agent',
+      fileName: 'theme-brief.md',
+      content: agentBrief(theme),
+      mimeType: 'text/markdown',
+      destination: destinations.brief,
+    },
   ];
 };

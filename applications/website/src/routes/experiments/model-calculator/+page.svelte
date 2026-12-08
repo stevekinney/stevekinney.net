@@ -231,7 +231,6 @@
         session: () => session,
         verdict: () => verdict,
         setUsage,
-        showSession,
         showUsage,
         loadSample,
         startBlank,
@@ -255,8 +254,6 @@
     </p>
   </header>
 
-  <VerdictPanel {verdict} label="Cheapest model" testId="verdict" />
-
   <div class="grid gap-x-10 gap-y-10 lg:grid-cols-2">
     <section aria-labelledby="token-counts-heading" class="space-y-4">
       <div class="space-y-1">
@@ -266,7 +263,7 @@
         >
           Token counts
         </h2>
-        <p class="text-sm text-slate-600 dark:text-slate-300">
+        <p class="text-base text-slate-600 dark:text-slate-300">
           {#if showingExample}
             Example: 1M tokens in, 1M out. Type your own, such as 250k or 1.5M, or drop in a
             session.
@@ -306,7 +303,7 @@
       </div>
 
       <Disclosure summary="Cache writes" bind:open={cacheWritesOpen}>
-        <p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
+        <p class="mb-3 text-base text-slate-600 dark:text-slate-300">
           Anthropic charges extra to write to its prompt cache: 1.25 times the input price for an
           entry that lasts five minutes, and twice the input price for one that lasts an hour. Other
           providers bill these tokens as uncached input.
@@ -341,7 +338,7 @@
         >
           Or price a real session
         </h2>
-        <p class="text-sm text-slate-600 dark:text-slate-300">
+        <p class="text-base text-slate-600 dark:text-slate-300">
           The session's token counts fill in the fields, and the table prices them on every model.
         </p>
       </div>
@@ -354,6 +351,8 @@
       />
     </section>
   </div>
+
+  <VerdictPanel {verdict} label="Cheapest model" testId="verdict" />
 
   {#if session}
     <SessionSummary
@@ -373,7 +372,7 @@
       >
         Comparison
       </h2>
-      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+      <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300">
         Prices are US dollars per million tokens, last updated {formatCalendarDate(
           data.catalog.updated,
         )}. The table starts with the cheapest model, and its cost column prices the token counts
@@ -385,7 +384,7 @@
       models={data.catalog.models}
       {usage}
       {usedModelIds}
-      largestPrompt={session?.largestPrompt ?? null}
+      session={totalsApplied ? session : null}
     />
 
     <ul class="max-w-3xl list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">

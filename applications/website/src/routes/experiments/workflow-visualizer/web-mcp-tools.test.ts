@@ -187,10 +187,10 @@ describe('workflow visualizer WebMCP tools', () => {
     expect(result.workflow?.name).toBe('review-changed-files');
     expect(result.summary).toMatchObject({ agentCalls: 4, fanOuts: 2 });
     expect(result.verdict).toMatchObject({
-      headline: 'Ready to run',
+      headline: 'No errors found',
       tone: 'good',
       toneLabel: 'Looks good',
-      detail: null,
+      detail: 'The checks read the script without running it.',
       errors: 0,
       warnings: 0,
     });

@@ -1,4 +1,4 @@
-import type { ModelPricingCatalog } from '$lib/experiments/model-pricing';
+import type { ModelPricing, ModelPricingCatalog } from '$lib/experiments/model-pricing';
 
 /**
  * The prices a worker model needs, in US dollars per million tokens. They come
@@ -11,6 +11,7 @@ export type WorkerModel = {
   name: string;
   input: number;
   output: number;
+  longPrompt?: Pick<NonNullable<ModelPricing['longPrompt']>, 'above' | 'input' | 'output'>;
 };
 
 export type WorkerPricing = {
@@ -45,7 +46,15 @@ export const toWorkerPricing = (catalog: ModelPricingCatalog): WorkerPricing => 
 
   return {
     updated: catalog.updated,
-    models: rows.map(({ id, name, input, output }) => ({ id, name, input, output })),
+    models: rows.map(({ id, name, input, output, longPrompt }) => ({
+      id,
+      name,
+      input,
+      output,
+      ...(longPrompt && {
+        longPrompt: { above: longPrompt.above, input: longPrompt.input, output: longPrompt.output },
+      }),
+    })),
     defaultModelId: fallback.id,
   };
 };
@@ -58,4 +67,4 @@ const trimPrice = (price: number): string => String(Number(price.toFixed(4)));
 
 /** A model's name with its prices, such as `Claude Sonnet 5.5 ($2 in / $10 out)`. */
 export const modelLabel = (model: WorkerModel): string =>
-  `${model.name} ($${trimPrice(model.input)} in / $${trimPrice(model.output)} out)`;
+  `${model.name} ($${trimPrice(model.input)} in / $${trimPrice(model.output)} out${model.longPrompt ? ' for short prompts' : ''})`;

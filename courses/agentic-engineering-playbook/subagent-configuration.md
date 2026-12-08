@@ -20,7 +20,7 @@ Only `name` and `description` are required. The [subagent documentation](https:/
 
 ## Fields
 
-If you'd rather fill in a form than memorize a list, the [agent editor](/experiments/agent-editor) has every field below, checks each one as you type, and exports the finished file.
+The [agent editor](/experiments/agent-editor) lets you edit supported fields, checks the definition as you type, and exports it for Claude Code or Codex.
 
 - `name`: Must be unique. It can't contain `:` or start with `-`. Project and user agent files must declare it; without it, Claude Code treats the file as adjacent documentation and skips registration. Only plugin agents fall back to the filename.
 - `description`: Tells Claude when to delegate to this agent. Automatic delegation depends on it, so treat it as a routing rule.
@@ -94,6 +94,22 @@ The biggest difference is who decides to delegate.
 Claude Code delegates on its own judgment: it reads each agent's `description` to route work, and you can force a choice with an @-mention or `--agent`. You tune the model's judgment.
 
 [Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents) delegates when you ask directly or when applicable `AGENTS.md` or skill instructions request it. You can name the agents in the prompt, but check those standing instructions too: they can trigger parallel work without a new request each turn. Codex runs the agents and gathers their results, and every worker adds token usage and concurrency.
+
+For a reviewer that reports findings and leaves fixes to the parent agent, save this as `.codex/agents/code-reviewer.toml` in the project:
+
+```toml
+name = "code-reviewer"
+description = "Reviews code changes and reports findings with file and line references."
+developer_instructions = """
+Review the changes and report problems with file and line references.
+Leave file edits to the parent agent.
+"""
+
+[features]
+shell_tool = false
+```
+
+The feature setting removes the shell tool. For enforced filesystem write restrictions, set a read-only sandbox on the parent session. A custom agent inherits the parent's sandbox and approval settings. [Codex subagent configuration](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)
 
 [Delegating well](subagents.md#delegating-well) covers how to write the assignment these definitions get handed.
 

@@ -380,8 +380,8 @@
     {/if}
   </div>
 
-  <p class="text-sm text-slate-600 dark:text-slate-300">
-    Hover or use the arrow keys to read a worker count. Click it, or press Enter, to use it.
+  <p class="text-base text-slate-600 dark:text-slate-300">
+    Point or use the arrow keys to read a worker count. Tap, click, or press Enter to use it.
   </p>
 
   <Disclosure summary="The curve as a table" flush>

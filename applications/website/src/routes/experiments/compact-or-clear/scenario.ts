@@ -19,6 +19,7 @@ export type Scenario = {
   outputPerTurn: number;
   turns: number;
   baseline: number;
+  autoCompactAt?: number;
 };
 
 export type ScenarioField = keyof Scenario;
@@ -33,6 +34,7 @@ export const defaultAssumptions = {
   outputPerTurn: 2_000,
   turns: 30,
   baseline: 15_000,
+  autoCompactAt: 400_000,
 } satisfies Omit<Scenario, 'modelId' | 'switchId'>;
 
 export const createScenario = (
@@ -73,6 +75,7 @@ export const ranges = {
   inputPerTurn: { min: 500, max: 40_000, step: 500, typedMin: 0, typedMax: 10_000_000 },
   outputPerTurn: { min: 200, max: 20_000, step: 200, typedMin: 0, typedMax: 10_000_000 },
   turns: { min: 5, max: 120, step: 1, typedMin: 1, typedMax: 500 },
+  autoCompactAt: { min: 0, max: 1_000_000, step: 10_000, typedMin: 0, typedMax: 10_000_000 },
   baseline: { min: 0, max: 100_000, step: 1_000, typedMin: 0, typedMax: 10_000_000 },
 } satisfies Record<string, NumberRange>;
 
@@ -124,6 +127,7 @@ export const toProjectionInputs = (
     outputPerTurn: scenario.outputPerTurn,
     turns: scenario.turns,
     baseline: scenario.baseline,
+    autoCompactAt: scenario.autoCompactAt,
   };
 };
 

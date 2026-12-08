@@ -10,11 +10,10 @@ import { evaluate, speedupCurve } from './economics';
 import { parseFieldText } from './field-parsing';
 import { findPreset, presets } from './presets';
 import type { PresetId } from './presets';
-import { findModel } from './pricing';
 import type { WorkerModel } from './pricing';
 import { handoffSummary, schedule, SLOW_FIRST_SLOW_LAST } from './pipelining';
 import type { Handoff } from './pipelining';
-import { ranges, toInputs } from './scenario';
+import { ranges, scenarioModels, toInputs } from './scenario';
 import type { NumericField, Scenario } from './scenario';
 
 /** What the tools need from the page: its state, and the actions a visitor has. */
@@ -45,15 +44,16 @@ const roundOrNull = (value: number | null): number | null => (value === null ? n
 
 const answer = (page: DelegationEconomicsPage): object => {
   const scenario = page.scenario();
-  const model = findModel(page.models, scenario.modelId);
-  const evaluation = evaluate(toInputs(scenario, model));
+  const { worker, solo } = scenarioModels(scenario, page.models);
+  const evaluation = evaluate(toInputs(scenario, worker, solo));
   const handoff = page.handoff();
   const result = schedule(SLOW_FIRST_SLOW_LAST, handoff);
 
   return {
     inputs: scenario,
     preset: page.presetId(),
-    model: { id: model.id, name: model.name, input: model.input, output: model.output },
+    model: worker,
+    soloModel: solo,
     pricesUpdated: page.pricesUpdated,
     verdict: describeVerdict(delegationVerdict(evaluation, scenario.sharedTokens)),
     answer: {
@@ -107,29 +107,31 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
       name: 'get_scenario',
       title: 'Read the scenario and answer',
       description:
-        'Returns every input the page is using, the worker model and its prices, the verdict in plain words with what to do next, the numbers the page shows (speedup, wall-clock minutes, tokens, dollars, the fastest worker count, and the ceiling no number of workers can beat), the handoff diagram result, and the speedup curve for 1 to 32 workers.',
+        'Returns every input the page is using, the worker and solo models and their prices, the verdict in plain words with what to do next, the numbers the page shows (speedup, wall-clock minutes, tokens, dollars, the fastest worker count, and the ceiling no number of workers can beat), the handoff diagram result, and the speedup curve for 1 to 32 workers.',
       input: z.object({}),
       readOnly: true,
-      run: () => ({
-        ...answer(page),
-        curve: speedupCurve(
-          toInputs(page.scenario(), findModel(page.models, page.scenario().modelId)),
-        ).map((point) => ({
-          workers: point.workers,
-          idealSpeedup: round(point.ideal),
-          speedup: roundOrNull(point.speedup),
-          minutes: round(point.minutes),
-          tokens: point.tokens,
-          costUsd: round(point.cost),
-        })),
-        availableModels: page.models.map(({ id, name, input, output }) => ({
-          id,
-          name,
-          input,
-          output,
-        })),
-        presets: presets.map(({ id, name, setup }) => ({ id, name, setup })),
-      }),
+      run: () => {
+        const scenario = page.scenario();
+        const { worker, solo } = scenarioModels(scenario, page.models);
+        return {
+          ...answer(page),
+          curve: speedupCurve(toInputs(scenario, worker, solo)).map((point) => ({
+            workers: point.workers,
+            idealSpeedup: round(point.ideal),
+            speedup: roundOrNull(point.speedup),
+            minutes: round(point.minutes),
+            tokens: point.tokens,
+            costUsd: round(point.cost),
+          })),
+          availableModels: page.models.map(({ id, name, input, output }) => ({
+            id,
+            name,
+            input,
+            output,
+          })),
+          presets: presets.map(({ id, name, setup }) => ({ id, name, setup })),
+        };
+      },
     }),
     defineTool({
       name: 'set_inputs',
@@ -162,7 +164,10 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
           'uniqueTokens',
           'Tokens of input unique to the work, split evenly across workers.',
         ),
-        outputTokens: numberField('outputTokens', 'Tokens of output each worker writes.'),
+        outputTokens: numberField(
+          'outputTokens',
+          'Total task output tokens, shared across workers.',
+        ),
         reportTokens: numberField(
           'reportTokens',
           'Tokens in the report each worker returns, which the coordinator reads.',
@@ -170,7 +175,12 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
         modelId: z
           .enum(modelIds as [string, ...string[]])
           .optional()
-          .describe('The worker model, which sets the dollars per million tokens.'),
+          .describe('The model used by each worker.'),
+        soloModelId: z
+          .enum(modelIds as [string, ...string[]])
+          .nullable()
+          .optional()
+          .describe('The solo and coordinator model. Null uses the worker model.'),
       }),
       run: async (input) => {
         const patch: Partial<Scenario> = {};
@@ -180,6 +190,7 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
           if (value !== undefined) patch[field] = value as never;
         }
         if (input.modelId !== undefined) patch.modelId = input.modelId;
+        if (input.soloModelId !== undefined) patch.soloModelId = input.soloModelId ?? undefined;
 
         if (Object.keys(patch).length === 0) {
           return { ok: false, error: 'Send at least one input to change.' };
@@ -222,7 +233,7 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
       name: 'choose_preset',
       title: 'Load a preset task',
       description:
-        'Loads a preset task, as clicking its button does: everything returns to the defaults except the worker model, then the preset changes are applied. Returns the answer the page then shows.',
+        'Loads a preset task, as clicking its button does: everything returns to the defaults except the selected models, then the preset changes are applied. Returns the answer the page then shows.',
       input: z.object({
         preset: z
           .enum(presetIds as [PresetId, ...PresetId[]])
@@ -243,7 +254,7 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
       name: 'load_sample',
       title: 'Load the sample scenario',
       description:
-        'Resets the scenario to the sample, the handoff choice to waiting for every item, and clears the chosen preset, as the Load the sample button does. The worker model is kept. Returns the answer the page then shows.',
+        'Resets the scenario to the sample, the handoff choice to waiting for every item, and clears the chosen preset, as the Load the sample button does. The selected models are kept. Returns the answer the page then shows.',
       input: z.object({}),
       run: async () => {
         page.loadSample();

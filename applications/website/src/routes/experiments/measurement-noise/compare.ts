@@ -1,6 +1,5 @@
-import { differenceDecimals, formatNumber, intervalDecimals } from './display';
-import { plannedTasks } from './planner';
-import { pairedTest, variance, welchTest } from './statistics';
+import { formatNumber, intervalDecimals } from './display';
+import { pairedTest, welchTest } from './statistics';
 import type { DifferenceTest } from './statistics';
 
 /**
@@ -30,8 +29,6 @@ export type Comparison = {
   /** A − B with its 95% t interval: positive when B is quicker. */
   test: DifferenceTest;
   kind: VerdictKind;
-  /** Tasks it would take to see a difference this size; null when that can't be planned. */
-  tasks: number | null;
 };
 
 /**
@@ -44,17 +41,7 @@ export const compare = (
   b: readonly number[],
   paired: boolean,
 ): Comparison | null => {
-  let test: DifferenceTest | null;
-  let sigma: number;
-
-  if (paired) {
-    const result = pairedTest(a, b);
-    test = result;
-    sigma = result?.differenceDeviation ?? Number.NaN;
-  } else {
-    test = welchTest(a, b);
-    sigma = Math.sqrt((variance(a) + variance(b)) / 2);
-  }
+  const test = paired ? pairedTest(a, b) : welchTest(a, b);
 
   if (!test) return null;
 
@@ -65,12 +52,6 @@ export const compare = (
     test,
     // With no spread there is no interval to read: a zero-width one isn't evidence.
     kind: !test.degenerate && (test.lower > 0 || test.upper < 0) ? 'distinguishable' : 'cant-tell',
-    tasks: plannedTasks(
-      sigma,
-      Math.abs(test.difference),
-      paired,
-      paired ? a.length : Math.max(a.length, b.length),
-    ),
   };
 };
 
@@ -78,12 +59,12 @@ export type VerdictText = {
   kind: VerdictKind;
   headline: string;
   body: string;
-  /** How many tasks would settle a "can't tell", in one sentence. */
+  /** What these timings establish, and what to measure next. */
   plan: string | null;
 };
 
 /** The verdict in words. B is always the condition being described. */
-export const describeComparison = ({ paired, test, kind, tasks }: Comparison): VerdictText => {
+export const describeComparison = ({ a, b, paired, test, kind }: Comparison): VerdictText => {
   if (test.degenerate) {
     const gap = formatNumber(Math.abs(test.difference), 1);
 
@@ -116,16 +97,15 @@ export const describeComparison = ({ paired, test, kind, tasks }: Comparison): V
       ? 'no difference at all'
       : `${named ? 'B being ' : ''}${show(value)} minutes ${faster ? 'faster' : 'slower'}`;
 
-  const seen = formatNumber(Math.abs(test.difference), differenceDecimals(test.lower, test.upper));
+  const count = paired
+    ? `${a.length} paired tasks`
+    : `${a.length} timings for A and ${b.length} for B`;
 
   return {
     kind,
     headline: 'Can’t tell.',
     body: `The data is consistent with anything from ${end(test.lower, false, true)} to ${end(test.upper, true, test.lower === 0)} per task.`,
-    plan:
-      tasks === null
-        ? null
-        : `You’d need about ${tasks} tasks${paired ? ', each done both ways,' : ' per condition'} to reliably see a difference this size (${seen} minutes).`,
+    plan: `With ${count}, the interval still includes no difference. Time more tasks if the range covers changes that matter to you.`,
   };
 };
 

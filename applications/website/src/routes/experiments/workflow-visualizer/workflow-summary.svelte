@@ -22,7 +22,7 @@
 <dl
   data-testid="summary"
   class={[
-    'grid grid-cols-2 gap-x-6 gap-y-5 border-y border-slate-200 py-4 sm:grid-cols-3 lg:grid-cols-5 dark:border-slate-700',
+    'grid grid-cols-2 gap-x-6 gap-y-5 border-y border-slate-200 py-4 sm:grid-cols-3 dark:border-slate-700',
     stale ? 'opacity-60' : 'opacity-100',
   ]}
 >
@@ -52,7 +52,9 @@
         <span>None</span>
       {/each}
     </dd>
-    <dd class={note}>{plural(summary.sessionModelAgents, 'call')} on the session’s model.</dd>
+    <dd class={note}>
+      {plural(summary.sessionModelAgents, 'call')} without a model set in the script.
+    </dd>
   </div>
   <div class="{entry} max-sm:col-span-2">
     <dt class={term}>Unreadable options</dt>

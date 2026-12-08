@@ -62,6 +62,7 @@ describe('calibrationPatch', () => {
 
     expect(patch).toEqual({
       contextNow: 312_000,
+      baseline: 18_000,
       outputPerTurn: 900,
       inputPerTurn: 4_200,
       summaryPercent: 4.1,
@@ -71,8 +72,8 @@ describe('calibrationPatch', () => {
     expect(Object.keys(imported).sort()).toEqual(Object.keys(patch).sort());
   });
 
-  it('never applies the baseline estimate', () => {
-    expect(calibrationPatch(calibration(), null).patch).not.toHaveProperty('baseline');
+  it('applies the baseline even without a cache assessment', () => {
+    expect(calibrationPatch(calibration(), null).patch.baseline).toBe(18_000);
   });
 
   it('leaves the model alone when the session’s model is not in the price table', () => {

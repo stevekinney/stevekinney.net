@@ -3,7 +3,7 @@ import { findModelPricing } from '$lib/experiments/model-pricing';
 import type { ModelPricing } from '$lib/experiments/model-pricing';
 import type { Verdict } from '$lib/experiments/verdict';
 
-import { calculateCost } from './calculate-cost';
+import { calculateModelCost, mayNeedLongPromptRates } from './calculate-cost';
 import type { SessionUsage } from './session-usage';
 import { tokenUsageEquals, totalTokens } from './token-usage';
 import type { TokenUsage } from './token-usage';
@@ -53,7 +53,10 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
 
   const matched = session !== null && tokenUsageEquals(usage, session.total) ? session : null;
   const largestPrompt = matched?.largestPrompt ?? null;
-  const rows = models.map((model) => ({ model, cost: calculateCost(usage, model) }));
+  const rows = models.map((model) => ({
+    model,
+    cost: calculateModelCost(usage, model, matched?.models),
+  }));
   const fitting = rows.filter((row) => fitsPrompt(row.model, largestPrompt));
   const leftOut = rows.length - fitting.length;
 
@@ -106,22 +109,18 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
     const priced = matched.models.flatMap((entry) => {
       const pricing = findModelPricing(entry.model, [...models]);
 
-      return pricing ? [{ model: entry.model, cost: calculateCost(entry.usage, pricing) }] : [];
+      return pricing ? [{ ...entry, cost: calculateModelCost(entry.usage, pricing, [entry]) }] : [];
     });
     const unpriced = matched.models
       .map((entry) => entry.model)
       .filter((name) => !priced.some((entry) => entry.model === name));
     const asRun = priced.reduce((sum, entry) => sum + entry.cost, 0);
+    if (unpriced.length > 0) tone = 'caution';
 
     if (priced.length > 0 && asRun > 0) {
       // Price only the tokens that were priced as run, so both sides cover the same usage.
       const cheapestOnPriced = priced.reduce(
-        (sum, entry) =>
-          sum +
-          calculateCost(
-            matched.models.find((used) => used.model === entry.model)!.usage,
-            cheapest.model,
-          ),
+        (sum, entry) => sum + calculateModelCost(entry.usage, cheapest.model, [entry]),
         0,
       );
       const saving = (asRun - cheapestOnPriced) / asRun;
@@ -131,17 +130,16 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
       details.push(`At API prices the session cost ${formatCost(asRun)} ${scope}.`);
 
       if (saving >= WORTH_A_LOOK) {
-        tone = 'caution';
         steps.push(
           `Try ${cheapestName} on a small task before switching. Pricing the same tokens there is ${percent}% less than the cost as run, and other models tokenize and answer differently.`,
         );
       } else if (percent > 0) {
-        tone = 'good';
+        tone ??= 'good';
         steps.push(
           `Switching would save about ${percent}%, so keep the models you already use unless you have another reason to move.`,
         );
       } else {
-        tone = 'good';
+        tone ??= 'good';
         steps.push('The models this session used are already the cheapest that fit.');
       }
     }
@@ -158,6 +156,9 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
       );
     }
   } else {
+    if (models.some((model) => mayNeedLongPromptRates(usage, model))) {
+      details.push('The comparison uses short-prompt rates where pricing depends on request size.');
+    }
     steps.push('Drop in a Claude Code or Codex session to price real usage instead of an example.');
   }
 
@@ -168,7 +169,12 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
   }
 
   // "That fits" means something only when a model was left out for being too small.
-  const cheapestOf = leftOut > 0 ? 'the cheapest model that fits' : 'the cheapest model';
+  const cheapestOf =
+    !matched && models.some((model) => mayNeedLongPromptRates(usage, model))
+      ? 'the cheapest at the rates shown'
+      : leftOut > 0
+        ? 'the cheapest model that fits'
+        : 'the cheapest model';
 
   return {
     headline: `${cheapestName} is ${cheapestOf}, at ${formatCost(cheapest.cost)} for ${subject}.`,

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateCost } from './calculate-cost';
+import { calculateCost, calculateModelCost } from './calculate-cost';
+import modelPricingData from '$lib/experiments/model-pricing.toml';
+import { parseModelPricingCatalog } from '$lib/experiments/model-pricing-schema';
+import { findModelPricing } from '$lib/experiments/model-pricing';
 import { formatCost } from '$lib/experiments/format';
+import { readSessionFiles } from './session-files';
 import { emptyTokenUsage } from './token-usage';
 
 const sonnetRates = { input: 2, cachedInput: 0.2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4 };
@@ -59,4 +63,35 @@ describe('calculateCost', () => {
 
     expect(calculateCost(usage, sonnetRates)).toBeCloseTo(0.2484622, 10);
   });
+});
+
+const { models } = parseModelPricingCatalog(modelPricingData);
+
+it('prices Sonnet 5.5 cache reads at the current published rate', () => {
+  const sonnet = findModelPricing('claude-sonnet-5-5', models)!;
+  expect(calculateModelCost({ ...emptyTokenUsage(), cacheRead: 1_000_000 }, sonnet)).toBe(0.1);
+});
+
+it('prices mixed Haiku prompts per request, including cache hits in the threshold', async () => {
+  const model = 'claude-haiku-5-5';
+  const responses = [100_000, 100_001].map((cache_read_input_tokens, index) =>
+    JSON.stringify({
+      type: 'assistant',
+      requestId: `request-${index}`,
+      message: {
+        id: `message-${index}`,
+        model,
+        usage: { cache_read_input_tokens, output_tokens: 1000 },
+      },
+    }),
+  );
+  const file = new File([responses.join('\n')], 'session.jsonl');
+  const session = await readSessionFiles([{ file, path: file.name }]);
+  const haiku = findModelPricing(model, models)!;
+
+  expect(session.requests).toBe(2);
+  expect(calculateModelCost(session.total, haiku, session.models)).toBeCloseTo(
+    (100_000 * 0.01 + 100_001 * 0.05 + 1000 * (0.5 + 2.5)) / 1_000_000,
+    12,
+  );
 });

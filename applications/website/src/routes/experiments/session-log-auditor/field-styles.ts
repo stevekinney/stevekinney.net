@@ -1,6 +1,6 @@
 export const headingClasses = 'text-xl font-bold text-balance text-slate-900 dark:text-white';
 
-export const bodyClasses = 'text-sm text-slate-600 dark:text-slate-300';
+export const bodyClasses = 'text-base text-slate-600 dark:text-slate-300';
 
 export const codeClasses =
   'rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em] dark:bg-slate-800';
@@ -12,8 +12,6 @@ export const linkButtonClasses =
   'focus-visible:outline-primary-600 text-primary-700 dark:text-primary-300 cursor-pointer text-sm underline underline-offset-2 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60';
 
 /** A wide table scrolls inside this, never the page. `relative` keeps `sr-only` children inside it. */
-export const tableRegionClasses =
-  'focus-visible:outline-primary-600 relative overflow-x-auto rounded-lg border border-slate-200 focus-visible:outline-2 dark:border-slate-700';
 
 export const tableClasses = 'w-full min-w-max text-left text-sm tabular-nums';
 

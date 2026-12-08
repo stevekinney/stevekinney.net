@@ -105,8 +105,8 @@ describe.each(Object.entries(configurations))(
     const theme = generateTheme(configuration);
     const documents = generateDesignTokenDocuments(theme);
 
-    it('validates primitives, light, dark, and combined against the official format schema', () => {
-      for (const name of ['primitives', 'light', 'dark', 'combined'] as const) {
+    it('validates primitives, light, and dark against the official format schema', () => {
+      for (const name of ['primitives', 'light', 'dark'] as const) {
         expect(validateFormat(documents[name]), `${name}: ${describeErrors(validateFormat)}`).toBe(
           true,
         );
@@ -117,16 +117,17 @@ describe.each(Object.entries(configurations))(
       expect(validateResolver(documents.resolver), describeErrors(validateResolver)).toBe(true);
     });
 
-    it('resolves every alias to a token of the same type, in the set and in the combined file', () => {
+    it('resolves every alias to a token of the same type in each mode', () => {
       for (const mode of ['light', 'dark'] as const) {
         const merged = merge(documents.primitives, documents[mode]);
         expect(assertAliasesResolve(merged), `${mode} aliases`).toBeGreaterThan(10);
       }
-      expect(assertAliasesResolve(documents.combined)).toBeGreaterThan(20);
     });
 
     it('writes every color as oklch with in-range components and a six-digit hex', () => {
-      const tokens = collectTokens(documents.combined).filter((token) => token.type === 'color');
+      const tokens = [documents.primitives, documents.light, documents.dark]
+        .flatMap((document) => collectTokens(document))
+        .filter((token) => token.type === 'color');
       expect(tokens.length).toBeGreaterThan(200);
       for (const token of tokens) {
         if (typeof token.value === 'string') continue;
@@ -178,15 +179,7 @@ describe.each(Object.entries(configurations))(
       expect((brand?.value as { hex: string }).hex).toBe(configuration.brand);
     });
 
-    it('describes the combined light and dark groups as modes', () => {
-      const { light, dark } = documents.combined as Record<string, { $description: string }>;
-      for (const group of [light, dark]) {
-        expect(group.$description).toContain('mode');
-        expect(group.$description).toContain(designTokenFileNames.resolver);
-      }
-    });
-
-    it('serializes five named files that parse back to the same documents', () => {
+    it('serializes four named files that parse back to the same documents', () => {
       const files = generateDesignTokenFiles(theme);
       expect(files.map((file) => file.fileName)).toEqual(Object.values(designTokenFileNames));
       const parsed = Object.fromEntries(
@@ -194,7 +187,8 @@ describe.each(Object.entries(configurations))(
       );
       expect(parsed[designTokenFileNames.primitives]).toEqual(documents.primitives);
       expect(parsed[designTokenFileNames.resolver]).toEqual(documents.resolver);
-      expect(parsed[designTokenFileNames.combined]).toEqual(documents.combined);
+      expect(parsed[designTokenFileNames.light]).toEqual(documents.light);
+      expect(parsed[designTokenFileNames.dark]).toEqual(documents.dark);
     });
   },
 );

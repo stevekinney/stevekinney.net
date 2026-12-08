@@ -55,9 +55,7 @@
     start === end ? `Line ${start}` : `Lines ${start}–${end}`;
 
   const box = 'rounded-lg border p-3 dark:bg-slate-950/40';
-  // Branches, loops, error handling and the return are plain boxes named by their icon and title.
-  // Amber, red and green are the page's words for a warning, an error and a pass, so a box that
-  // is none of those can't wear them. Colour is left to the steps that fan work out.
+  const group = 'space-y-2 border-l border-slate-300 pl-2 dark:border-slate-600';
   const plainBorder = 'border-slate-300 dark:border-slate-600';
   const plainTitle = 'text-slate-900 dark:text-slate-100';
   const heading = 'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm';
@@ -66,7 +64,7 @@
 </script>
 
 {#if steps.length === 0}
-  <p class="text-sm text-slate-500 italic dark:text-slate-400">{empty}</p>
+  <p class="text-base text-slate-500 italic dark:text-slate-400">{empty}</p>
 {:else}
   <ol class="flex min-w-0 flex-col">
     {#each steps as step, index (step.id)}
@@ -94,10 +92,10 @@
           <section
             data-testid="phase"
             aria-labelledby="{step.id}-title"
-            class="border-primary-300 bg-primary-50/50 dark:border-primary-800 dark:bg-primary-950/20 space-y-3 rounded-xl border-2 border-dashed p-3"
+            class="space-y-3 border-t-2 border-slate-400 pt-3 dark:border-slate-500"
           >
             <header class="space-y-0.5">
-              <p class="{heading} text-primary-800 dark:text-primary-200">
+              <p class="{heading} text-slate-700 dark:text-slate-200">
                 <span class="text-xs font-semibold tracking-wide uppercase">Phase</span>
                 <span class={lineText}>Line {step.line}</span>
               </p>
@@ -109,7 +107,7 @@
                   >{:else}{step.title}{/if}
               </h3>
               {#if step.detail}
-                <p class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
+                <p class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
                   {step.detail}
                 </p>
               {/if}
@@ -122,12 +120,14 @@
             />
           </section>
         {:else if step.kind === 'parallel'}
-          <div class="{box} @container space-y-3 border-sky-300 dark:border-sky-800">
+          <div class="{group} @container">
             <p class={heading}>
-              <span class="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-200">
+              <span
+                class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
+              >
                 <GitFork aria-hidden="true" class="size-4 flex-none" />
                 {step.via === 'parallel'
-                  ? `Run ${plural(step.branches.length, 'branch', 'branches')} at once, then wait for all`
+                  ? `Run ${plural(step.branches.length, 'branch', 'branches')} concurrently, then wait for all`
                   : `Wait for ${plural(step.branches.length, 'promise')} started together`}
               </span>
               <span class={lineText}>Line {step.line}</span>
@@ -139,10 +139,8 @@
             {/if}
             <ul class="grid gap-3 @lg:grid-cols-2">
               {#each step.branches as branch, branchIndex (branch.id)}
-                <li
-                  class="min-w-0 space-y-2 rounded-md border border-sky-200 bg-sky-50/50 p-2 dark:border-sky-900 dark:bg-sky-950/20"
-                >
-                  <p class="text-xs font-semibold text-sky-900 dark:text-sky-200">
+                <li class="min-w-0 space-y-2">
+                  <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     Branch {branchIndex + 1}
                   </p>
                   <FlowSteps steps={branch.steps} {selectedLine} {onReveal} />
@@ -151,59 +149,44 @@
             </ul>
           </div>
         {:else if step.kind === 'fan-out'}
-          <div data-testid="fan-out" class="relative mr-2 mb-2">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 translate-x-2 translate-y-2 rounded-lg border border-violet-200 bg-white dark:border-violet-900 dark:bg-slate-900"
-            ></div>
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 translate-x-1 translate-y-1 rounded-lg border border-violet-300 bg-white dark:border-violet-800 dark:bg-slate-900"
-            ></div>
-            <div
-              class="relative space-y-3 rounded-lg border border-violet-400 bg-white p-3 dark:border-violet-700 dark:bg-slate-900"
-            >
-              <p class={heading}>
-                <span
-                  class="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-violet-900 dark:text-violet-200"
-                >
-                  <Layers aria-hidden="true" class="size-4 flex-none" />
-                  <span class="min-w-0 [overflow-wrap:anywhere]">
-                    × each item in <code class={inlineCode}>{step.over || '…'}</code>
-                  </span>
-                </span>
-                <span class={lineText}>Line {step.line}</span>
-              </p>
-              <p class="text-xs text-slate-600 dark:text-slate-300">
-                {step.via === 'parallel'
-                  ? 'One copy per item, all at once, then it waits for every one. How many is known only when it runs, and an item that throws comes back as '
-                  : 'One copy per item, all started together. How many is known only when it runs. '}
-                {#if step.via === 'parallel'}<code class={inlineCode}>null</code>.{/if}
-                {#if step.result}
-                  Saved as <code class={inlineCode}>{step.result}</code>.
-                {/if}
-              </p>
-              {#if step.item}
-                <p class="text-xs font-semibold text-violet-900 dark:text-violet-200">
-                  For each <code class={inlineCode}>{step.item}</code>
-                </p>
-              {/if}
-              <FlowSteps
-                steps={step.branch}
-                {selectedLine}
-                {onReveal}
-                empty="The work for each item is built elsewhere in the script."
-              />
-            </div>
-          </div>
-        {:else if step.kind === 'pipeline'}
-          <div
-            data-testid="pipeline"
-            class="{box} @container space-y-3 border-teal-300 dark:border-teal-800"
-          >
+          <div data-testid="fan-out" class={group}>
             <p class={heading}>
               <span
-                class="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-teal-900 dark:text-teal-200"
+                class="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
+              >
+                <Layers aria-hidden="true" class="size-4 flex-none" />
+                <span class="min-w-0 [overflow-wrap:anywhere]">
+                  × each item in <code class={inlineCode}>{step.over || '…'}</code>
+                </span>
+              </span>
+              <span class={lineText}>Line {step.line}</span>
+            </p>
+            <p class="text-base text-slate-600 dark:text-slate-300">
+              {step.via === 'parallel'
+                ? 'Runs one copy per item within the concurrency limit, then waits for all results. An item that throws comes back as '
+                : 'One copy per item, all started together. How many is known only when it runs. '}
+              {#if step.via === 'parallel'}<code class={inlineCode}>null</code>.{/if}
+              {#if step.result}
+                Saved as <code class={inlineCode}>{step.result}</code>.
+              {/if}
+            </p>
+            {#if step.item}
+              <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                For each <code class={inlineCode}>{step.item}</code>
+              </p>
+            {/if}
+            <FlowSteps
+              steps={step.branch}
+              {selectedLine}
+              {onReveal}
+              empty="The work for each item is built elsewhere in the script."
+            />
+          </div>
+        {:else if step.kind === 'pipeline'}
+          <div data-testid="pipeline" class="{group} @container">
+            <p class={heading}>
+              <span
+                class="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
               >
                 <Rows3 aria-hidden="true" class="size-4 flex-none" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">
@@ -213,7 +196,7 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <p class="text-xs text-slate-600 dark:text-slate-300">
+            <p class="text-base text-slate-600 dark:text-slate-300">
               An item moves to the next stage as soon as it’s through this one. A stage that throws
               drops that item to <code class={inlineCode}>null</code>.
               {#if step.result}
@@ -226,18 +209,16 @@
                   {#if stageIndex > 0}
                     <ArrowDown
                       aria-hidden="true"
-                      class="mx-auto size-4 flex-none text-teal-600 @lg:hidden dark:text-teal-400"
+                      class="mx-auto size-4 flex-none text-slate-500 @lg:hidden dark:text-slate-400"
                     />
                     <ArrowRight
                       aria-hidden="true"
-                      class="hidden size-4 flex-none self-center text-teal-600 @lg:block dark:text-teal-400"
+                      class="hidden size-4 flex-none self-center text-slate-500 @lg:block dark:text-slate-400"
                     />
                   {/if}
-                  <div
-                    class="min-w-0 flex-1 space-y-2 rounded-md border border-teal-200 bg-teal-50/50 p-2 dark:border-teal-900 dark:bg-teal-950/20"
-                  >
+                  <div class="min-w-0 flex-1 space-y-2">
                     <p
-                      class="text-xs font-semibold [overflow-wrap:anywhere] text-teal-900 dark:text-teal-200"
+                      class="text-xs font-semibold [overflow-wrap:anywhere] text-slate-800 dark:text-slate-200"
                     >
                       Stage {stageIndex + 1}
                       <code class="{inlineCode} font-normal">{stage.parameters}</code>
@@ -254,7 +235,7 @@
             </ol>
           </div>
         {:else if step.kind === 'branch'}
-          <div class="{box} @container space-y-3 {plainBorder}">
+          <div class="{group} @container">
             <p class={heading}>
               <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
                 <Split aria-hidden="true" class="size-4 flex-none" />
@@ -270,7 +251,7 @@
             </p>
             <ul class="grid gap-3 @lg:grid-cols-2">
               {#each step.arms as arm (arm.id)}
-                <li class="min-w-0 space-y-2 rounded-md border p-2 {plainBorder}">
+                <li class="min-w-0 space-y-2">
                   <p class="text-xs font-semibold [overflow-wrap:anywhere] {plainTitle}">
                     {armTitle(arm)}
                     {#if arm.test}<code class="{inlineCode} font-normal">{arm.test}</code>{/if}
@@ -280,13 +261,13 @@
               {/each}
             </ul>
             {#if !step.arms.some((arm) => arm.kind === 'else' || arm.kind === 'default')}
-              <p class="text-xs text-slate-600 dark:text-slate-300">
+              <p class="text-base text-slate-600 dark:text-slate-300">
                 Otherwise, it carries on below.
               </p>
             {/if}
           </div>
         {:else if step.kind === 'loop'}
-          <div class="{box} space-y-3 {plainBorder}">
+          <div class={group}>
             <p class={heading}>
               <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
                 <Repeat aria-hidden="true" class="size-4 flex-none" />
@@ -299,7 +280,7 @@
             <FlowSteps steps={step.steps} {selectedLine} {onReveal} />
           </div>
         {:else if step.kind === 'try'}
-          <div class="{box} space-y-3 {plainBorder}">
+          <div class={group}>
             <p class={heading}>
               <span class="flex items-center gap-1.5 font-semibold {plainTitle}">
                 <ShieldAlert aria-hidden="true" class="size-4 flex-none" />
@@ -321,10 +302,7 @@
             {/if}
           </div>
         {:else if step.kind === 'helper'}
-          <div
-            data-testid="helper"
-            class="{box} space-y-3 border-dashed border-slate-400 dark:border-slate-500"
-          >
+          <div data-testid="helper" class="{group} border-dashed">
             <p class={heading}>
               <span
                 class="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"
@@ -342,11 +320,11 @@
               </p>
             {/if}
             {#if step.status === 'recursive'}
-              <p class="text-sm text-slate-600 dark:text-slate-300">
+              <p class="text-base text-slate-600 dark:text-slate-300">
                 It calls itself here. Its steps are shown once, above.
               </p>
             {:else if step.status === 'limit'}
-              <p class="text-sm text-slate-600 dark:text-slate-300">
+              <p class="text-base text-slate-600 dark:text-slate-300">
                 Not expanded: the diagram has already drawn as many helper calls as it will.
               </p>
             {:else}
@@ -354,10 +332,10 @@
             {/if}
           </div>
         {:else if step.kind === 'workflow'}
-          <div class="{box} border-indigo-300 dark:border-indigo-800">
+          <div class={group}>
             <p class={heading}>
               <span
-                class="flex min-w-0 items-center gap-1.5 font-semibold text-indigo-900 dark:text-indigo-200"
+                class="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
               >
                 <Workflow aria-hidden="true" class="size-4 flex-none" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">
@@ -366,7 +344,7 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            <p class="mt-1 text-base text-slate-600 dark:text-slate-300">
               Its own agents run inside this one, one level deep.
               {#if step.result}
                 Saved as <code class={inlineCode}>{step.result}</code>.
@@ -375,7 +353,7 @@
           </div>
         {:else if step.kind === 'log'}
           <p
-            class="flex items-start gap-1.5 px-1 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+            class="flex items-start gap-1.5 px-1 text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
           >
             <MessageSquareText aria-hidden="true" class="mt-0.5 size-4 flex-none" />
             <span class="min-w-0 flex-1">
@@ -399,7 +377,7 @@
                 >{step.expression}</code
               >
             {:else}
-              <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Nothing.</p>
+              <p class="mt-1 text-base text-slate-600 dark:text-slate-300">Nothing.</p>
             {/if}
           </div>
         {:else if step.kind === 'code'}
@@ -428,7 +406,7 @@
               {/if}
             </ul>
             {#if step.note}
-              <p class="mt-1 text-sm [overflow-wrap:anywhere] text-amber-800 dark:text-amber-300">
+              <p class="mt-1 text-base [overflow-wrap:anywhere] text-amber-800 dark:text-amber-300">
                 <CodeText text={step.note} />
               </p>
             {/if}

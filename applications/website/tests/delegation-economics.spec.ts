@@ -14,7 +14,7 @@ const sessionFixture = fileURLToPath(
 
 const verdict = (page: Page): Locator => page.getByTestId('verdict');
 const panel = (page: Page): Locator => page.getByRole('region', { name: 'Should you fan out?' });
-const DEFAULT_HEADLINE = 'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.';
+const DEFAULT_HEADLINE = 'Fanning out saves 15 min and costs $0.48 more.';
 const chart = (page: Page): Locator => page.getByTestId('speedup-chart');
 const field = (page: Page, id: string): Locator => page.locator(`#${id}`);
 
@@ -48,7 +48,7 @@ test('leads with a verdict in plain words, and the next steps', async ({ page })
     .getByRole('group', { name: 'Presets' })
     .getByRole('button', { name: /Ten independent files/ })
     .click();
-  await expect(verdict(page)).toContainText('Worth fanning out');
+  await expect(verdict(page)).toContainText('saves 28.2 min');
 
   await field(page, 'workers').fill('1');
   await expect(verdict(page)).toHaveText('One worker is just the solo session.');
@@ -82,7 +82,7 @@ test('a dropped session fills the minutes and the output, and keeps the rest', a
   ).toBeVisible();
   await expect(field(page, 'serial-fraction')).toHaveValue('40%');
   await page.getByText('Assumptions', { exact: true }).click();
-  await expect(field(page, 'output-tokens')).toHaveValue('10K');
+  await expect(field(page, 'output-tokens')).toHaveValue('40K');
   await expect(verdict(page)).not.toHaveText(DEFAULT_HEADLINE);
 });
 
@@ -134,7 +134,7 @@ test('Four reviewers, one monorepo costs three times as much for 1.5×', async (
     .getByRole('button', { name: /Four reviewers/ })
     .click();
 
-  await expect(verdict(page)).toContainText('1.52× faster for 3.02× the cost');
+  await expect(verdict(page)).toContainText('saves 20.5 min and costs $1.38 more');
   await expect(page.getByTestId('verdict-steps')).toContainText('200K of shared context');
 });
 
@@ -210,7 +210,7 @@ test.describe('as WebMCP tools', () => {
     });
 
     expect(result.answer.headline).toBe('4 workers: 1.52× faster, 3.02× the cost');
-    await expect(verdict(page)).toContainText('1.52× faster for 3.02× the cost');
+    await expect(verdict(page)).toContainText('saves 20.5 min and costs $1.38 more');
   });
 
   test('an agent reads the verdict and loads the sample', async ({ page }) => {
@@ -221,9 +221,7 @@ test.describe('as WebMCP tools', () => {
       'delegation_economics_get_scenario',
     );
 
-    expect(read.verdict.headline).toBe(
-      'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
-    );
+    expect(read.verdict.headline).toBe('Fanning out saves 15 min and costs $0.48 more.');
     await expect(verdict(page)).toHaveText(read.verdict.headline);
 
     await callTool(page, 'delegation_economics_set_inputs', { workers: 9 });

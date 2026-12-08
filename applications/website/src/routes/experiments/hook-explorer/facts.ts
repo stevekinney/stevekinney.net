@@ -1,14 +1,13 @@
 /**
  * What each hook event does, transcribed from the Claude Code and Codex hooks
- * documentation (checked against the versions in `verifiedVersions`). The
+ * documentation (checked on `documentationCheckedOn`). The
  * schemas say what a payload holds; this says when it arrives and what an
  * answer can change. Prose marks keys, values, and names with backticks.
  */
 
 export type Tool = 'claude' | 'codex';
 
-/** The releases these facts were last checked against. The page shows them. */
-export const verifiedVersions = { claude: '2.1.288', codex: '0.160' } as const;
+export const documentationCheckedOn = 'December 8, 2026';
 
 export const toolLabels: Record<Tool, string> = { claude: 'Claude Code', codex: 'Codex' };
 
@@ -204,7 +203,8 @@ export const claudeFacts: Record<string, EventFact> = {
     group: 'files',
     fires: 'when a worktree is created.',
     matcher: null,
-    control: 'Can block: any non-zero exit fails the creation.',
+    control:
+      'A command hook must print the created worktree path. A failed hook or missing path fails creation.',
   },
   WorktreeRemove: {
     group: 'files',
@@ -216,7 +216,7 @@ export const claudeFacts: Record<string, EventFact> = {
     group: 'files',
     fires: 'when a config file changes mid-session.',
     matcher: 'The config source, such as `user_settings` or `project_settings`.',
-    control: 'Can block with `decision: "block"`.',
+    control: 'Can block with `decision: "block"`. Managed settings changes always take effect.',
   },
   InstructionsLoaded: {
     group: 'files',
@@ -242,14 +242,14 @@ export const codexFacts: Record<string, EventFact> = {
   SessionStart: {
     group: 'session',
     fires: 'when a session starts or resumes.',
-    matcher: '`startup`, `resume`, `clear`, or `compact`.',
+    matcher: '`startup`, `resume`, `clear`, `compact`, or `fork`.',
     control: 'Can add context. `continue: false` stops the turn.',
   },
   SessionEnd: {
     group: 'session',
     fires: 'when a session ends or is archived.',
     matcher: '`other`, the only value today.',
-    control: 'Advisory only.',
+    control: 'Can report diagnostics. Its stdout cannot control the session.',
   },
   UserPromptSubmit: {
     group: 'prompts',
@@ -271,7 +271,8 @@ export const codexFacts: Record<string, EventFact> = {
   },
   PreToolUse: {
     group: 'tools',
-    fires: 'before a tool runs (`Bash`, `apply_patch`, or an MCP tool).',
+    fires:
+      'before a supported tool runs, including `Bash`, `apply_patch`, MCP tools, and other local functions.',
     matcher: '`tool_name`.',
     control: 'Can deny with `permissionDecision`, rewrite the input, or add context.',
   },
@@ -299,6 +300,18 @@ export const codexFacts: Record<string, EventFact> = {
     fires: 'when a subagent completes.',
     matcher: '`agent_type`.',
     control: '`decision: "block"` keeps the subagent going.',
+  },
+  PreModelRequest: {
+    group: 'compaction',
+    fires: 'before each model request attempt, including retries.',
+    matcher: null,
+    control: 'Command output is diagnostic. It cannot block or change the request.',
+  },
+  PostModelRequest: {
+    group: 'compaction',
+    fires: 'after each model request attempt, with its outcome and token usage when available.',
+    matcher: null,
+    control: 'Command output is diagnostic. Structured MCP hook results use a separate contract.',
   },
   PreCompact: {
     group: 'compaction',
@@ -329,8 +342,21 @@ export const exitCodes: Record<Tool, readonly string[]> = {
   ],
   codex: [
     '`0` with valid JSON is success.',
-    '`2` is a blocking decision, with the reason taken from stderr.',
-    'An unknown key anywhere in the JSON on stdout makes the hook run fail, so the hook fails closed.',
-    'A block needs a non-empty `reason`, and a `PreToolUse` `allow` needs `updatedInput`. The field lists here can’t show either rule.',
+    'For events that support blocking with exit status, exit `2` carries the reason from stderr.',
+    'Follow the documented output for each event. If a `PreToolUse` hook fails, the tool call can still run.',
   ],
 };
+
+export const eventDocumentation = (tool: Tool, event: string): string => {
+  if (tool === 'claude') return `https://code.claude.com/docs/en/hooks#${event.toLowerCase()}`;
+  const section = ['PreModelRequest', 'PostModelRequest'].includes(event)
+    ? 'premodelrequest-and-postmodelrequest'
+    : event.toLowerCase();
+  return `https://learn.chatgpt.com/docs/hooks#${section}`;
+};
+
+export const ignoresCommandOutput = (tool: Tool, event: string): boolean =>
+  (tool === 'claude'
+    ? ['Setup', 'SessionEnd', 'Notification', 'InstructionsLoaded', 'StopFailure', 'WorktreeRemove']
+    : ['SessionEnd', 'PreModelRequest', 'PostModelRequest']
+  ).includes(event);

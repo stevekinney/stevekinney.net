@@ -99,7 +99,7 @@ describe('delegation economics WebMCP tools', () => {
     const result = (await call('get_scenario')) as Result;
 
     expect(result.verdict).toMatchObject({
-      headline: 'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
+      headline: 'Fanning out saves 15 min and costs $0.48 more.',
       tone: null,
       toneLabel: null,
     });
@@ -107,7 +107,7 @@ describe('delegation economics WebMCP tools', () => {
 
     const files = (await call('choose_preset', { preset: 'ten-files' })) as Result;
 
-    expect(files.verdict.headline).toMatch(/^Worth fanning out/);
+    expect(files.verdict.headline).toMatch(/saves 28\.2 min/);
   });
 
   it('loads the sample, keeping the model and clearing the preset', async () => {

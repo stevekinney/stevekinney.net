@@ -9,16 +9,14 @@ const isPrimaryOnBackground = (entry: ContrastEntry): boolean =>
   entry.foreground === 'primary' && entry.background === 'background';
 
 const describePair = (entry: ContrastEntry): string =>
-  `${entry.foreground} on ${entry.background} is ${entry.ratio}:1 and needs ${entry.threshold}:1`;
+  `${entry.description} measures ${entry.ratio}:1 and needs ${entry.threshold}:1`;
 
 const joinModes = (names: readonly ThemeMode[]): string =>
   names.length === 2 ? 'light and dark mode' : `${names[0]} mode`;
 
 /**
- * The plain answer for a theme: does it pass, and what to change when it does not. Every required
- * pair is held to its threshold by the generator, so what can fail in practice is a brand color
- * too pale to stand out as a primary fill. Borders and inputs are advisory and quiet on purpose,
- * so they never change the headline.
+ * Reports required contrast shortfalls and keeps the chosen brand color intact. The primary
+ * fill’s edge and decorative borders are also reported.
  */
 export const themeVerdict = (theme: Theme): Verdict => {
   const requiredFailures = modes.flatMap((mode) =>
@@ -63,18 +61,18 @@ export const themeVerdict = (theme: Theme): Verdict => {
     };
   }
 
-  const advisoryFalling = modes.some((mode) =>
-    theme.contrast[mode].some((entry) => !entry.required && !entry.passes),
+  const linkFailing = modes.some((mode) =>
+    theme.contrast[mode].some(
+      (entry) => entry.description === 'Nova link button text on the page' && !entry.passes,
+    ),
   );
 
   return {
     headline: 'Every required contrast check passes in light and dark mode.',
     tone: 'good',
-    // The headline says "passes", so this must not say anything "falls short" beside it. Borders
-    // and inputs are advisory: the report measures them and the generator does not hold them.
-    detail: advisoryFalling
-      ? 'Borders and inputs are advisory, and they stay quiet the way shadcn draws them.'
-      : undefined,
+    detail: linkFailing
+      ? 'Choose a higher-contrast text color for link-style buttons.'
+      : 'Decorative borders are advisory. The report measures both unrounded sRGB and exported hex.',
     steps: ['Download app.css or the token files under Files.'],
   };
 };

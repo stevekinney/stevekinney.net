@@ -37,7 +37,7 @@ describe('verdictOf', () => {
     ['floor: permissions', 'floor'],
     ['floor or task (ask)', 'floor or task'],
     ['harness', 'harness'],
-    [UNCLASSIFIED, 'task'],
+    [UNCLASSIFIED, 'unclassified'],
   ])('calls %s %s', (category, verdict) => {
     expect(verdictOf(category)).toBe(verdict);
   });

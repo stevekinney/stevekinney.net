@@ -7,7 +7,11 @@
  */
 
 import { normalizeModelIdentifier } from '$lib/experiments/model-pricing';
-import type { ModelPricingCatalog } from '$lib/experiments/model-pricing';
+import type {
+  ModelPricing,
+  ModelPricingCatalog,
+  PricingRates,
+} from '$lib/experiments/model-pricing';
 
 export type CacheTtl = '5m' | '1h';
 
@@ -22,6 +26,7 @@ export type ModelPrice = {
   output: number;
   /** Model IDs as Claude Code records them, so an imported session can find its row. */
   identifiers: string[];
+  longPrompt?: ModelPricing['longPrompt'];
 };
 
 export type SessionPricing = {
@@ -38,6 +43,7 @@ export type Rates = {
   output: number;
   read: number;
   write: number;
+  longPrompt?: Omit<Rates, 'longPrompt'> & { above: number };
 };
 
 export const TOKENS_PER_PRICE_UNIT = 1_000_000;
@@ -67,6 +73,7 @@ export const toSessionPricing = (catalog: ModelPricingCatalog): SessionPricing =
       cacheWrite1h: model.cacheWrite1h ?? model.input,
       output: model.output,
       identifiers: model.identifiers,
+      ...(model.longPrompt && { longPrompt: model.longPrompt }),
     }));
 
   const find = (identifier: string): string => {
@@ -84,12 +91,22 @@ export const toSessionPricing = (catalog: ModelPricingCatalog): SessionPricing =
   };
 };
 
-export const ratesFor = (model: ModelPrice, ttl: CacheTtl): Rates => ({
+const flatRates = (model: PricingRates, ttl: CacheTtl): Rates => ({
   input: model.input,
   output: model.output,
   read: model.cachedInput,
-  write: ttl === '1h' ? model.cacheWrite1h : model.cacheWrite5m,
+  write: (ttl === '1h' ? model.cacheWrite1h : model.cacheWrite5m) ?? model.input,
 });
+
+export const ratesFor = (model: ModelPrice, ttl: CacheTtl): Rates => ({
+  ...flatRates(model, ttl),
+  ...(model.longPrompt && {
+    longPrompt: { ...flatRates(model.longPrompt, ttl), above: model.longPrompt.above },
+  }),
+});
+
+export const ratesAtPromptSize = (rates: Rates, tokens: number): Rates =>
+  rates.longPrompt && tokens > rates.longPrompt.above ? rates.longPrompt : rates;
 
 /** The row for a session's model ID, matched on the whole normalized ID, never a substring. */
 export const matchModel = (
@@ -103,4 +120,4 @@ export const matchModel = (
 
 /** A model's name with its prices, such as `Claude Opus 5.5 ($4/$20)`. */
 export const modelLabel = (model: ModelPrice): string =>
-  `${model.name} ($${model.input}/$${model.output})`;
+  `${model.name} ($${model.input}/$${model.output}${model.longPrompt ? ' for short prompts' : ''})`;

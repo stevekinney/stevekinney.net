@@ -218,7 +218,7 @@ describe('hook explorer WebMCP tools', () => {
     expect(answer.target.id).toBe('codex');
     expect(answer.event.name).toBe('PreToolUse');
     expect(answer.status).toBe('Codex has no PreModelSwitch event. Showing PreToolUse.');
-    expect(answer.listedEvents).toHaveLength(12);
+    expect(answer.listedEvents).toHaveLength(14);
   });
 
   it('selects an event and shows its sample payload', async () => {

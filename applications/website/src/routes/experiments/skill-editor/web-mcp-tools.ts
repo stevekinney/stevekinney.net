@@ -178,6 +178,12 @@ const answer = async (page: SkillEditorPage): Promise<object> => {
   const target = page.target();
   const results = await page.analyze();
   const blank = isBlankSkill(skill);
+  const issues = [
+    ...results.issues,
+    ...Object.values(page.draftErrors()).flatMap((message) =>
+      message ? [{ severity: 'error' as const, message }] : [],
+    ),
+  ];
   const skillFile = results.files[0];
   const lineCount = skillFile ? skillFile.text.split('\n').length : 0;
 
@@ -187,15 +193,9 @@ const answer = async (page: SkillEditorPage): Promise<object> => {
     // The page's own words: headline, tone, detail, and next steps, then every issue behind them.
     verdict: {
       ...describeVerdict(
-        skillVerdict(
-          target,
-          results.issues,
-          blank,
-          effectiveDirectory(skill),
-          results.files.length,
-        ),
+        skillVerdict(target, issues, blank, effectiveDirectory(skill), results.files.length),
       ),
-      issues: results.issues,
+      issues,
     },
     fieldIssues: issuesByKey(page, results),
     notWritten: notWrittenFor(skill, target),

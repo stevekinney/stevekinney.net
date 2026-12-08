@@ -98,6 +98,16 @@ describe('round trips', () => {
     expect(files[1]?.text).toBe(openaiYaml);
   });
 
+  it('keeps the BOM, CRLF, alias and missing final newline in the original files', () => {
+    const original = (text: string): string => `\uFEFF${text.trimEnd().replaceAll('\n', '\r\n')}`;
+    const markdown = original(handWritten.replace('allowed-tools:', 'disallowedTools:'));
+    const yaml = original(openaiYaml);
+    const skill = load(markdown, { openai: yaml });
+
+    expect(skillText(skill, 'claude')).toBe(markdown);
+    expect(exportSkill(skill, 'codex')[1]?.text).toBe(yaml);
+  });
+
   it('changes only the edited line, keeping comments and the other values', () => {
     const edited = writeField(load(handWritten), field('description'), 'Fills in PDF forms.');
     const text = skillText(edited, 'claude');
@@ -310,13 +320,13 @@ describe('validation', () => {
   it('reports XML tags in a description but not comparisons', () => {
     const withDescription = (description: string): SkillDocument =>
       writeField(load(sampleSkill), field('description'), description);
-    const xmlErrors = (description: string): number =>
-      analyzeSkill(withDescription(description), 'claude').issues.filter((issue) =>
-        issue.message.includes('XML'),
+    const xmlWarnings = (description: string): number =>
+      analyzeSkill(withDescription(description), 'claude').issues.filter(
+        (issue) => issue.severity === 'warning' && issue.message.includes('angle brackets'),
       ).length;
 
-    expect(xmlErrors('Use when latency is < 200ms and errors are > 1%.')).toBe(0);
-    expect(xmlErrors('Use when asked. <example>tidy</example>')).toBe(1);
+    expect(xmlWarnings('Use when latency is < 200ms and errors are > 1%.')).toBe(0);
+    expect(xmlWarnings('Use when asked. <example>tidy</example>')).toBe(1);
   });
 
   it('says what Codex requires', () => {
@@ -335,7 +345,9 @@ describe('validation', () => {
     const { fieldIssues, issues } = analyzeSkill(skill, 'codex');
 
     expect(fieldIssues['policy.products']?.[0]?.message).toMatch(/^`\[1\]`: /);
-    expect(issues.at(-1)?.message).toMatch(/^`agents\/openai\.yaml`: `policy\.products\[1\]`: /);
+    expect(issues.at(-1)?.message).toBe(
+      `\`policy.products\` · ${fieldIssues['policy.products']?.[0]?.message}`,
+    );
   });
 
   it('checks the name against the folder it’s in', () => {
@@ -343,7 +355,11 @@ describe('validation', () => {
     const { issues } = analyzeSkill(skill, 'claude');
 
     expect(issues).toEqual([
-      { severity: 'error', message: 'Name `release-notes` must match its directory name `notes`' },
+      {
+        severity: 'warning',
+        message:
+          'The name differs from the folder `notes`. Matching names make this skill portable.',
+      },
     ]);
   });
 });

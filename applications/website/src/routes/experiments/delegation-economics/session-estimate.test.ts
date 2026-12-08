@@ -101,14 +101,13 @@ describe('createSessionEstimator', () => {
 });
 
 describe('estimateFill', () => {
-  it('fills the minutes and shares the output across the workers', () => {
+  it('keeps the session’s total output', () => {
     const fill = estimateFill(
       estimate({ 'a.jsonl': [assistant('1', 0, 8_000), assistant('2', 40, 12_000)] }),
-      4,
     );
 
     // The 40 minute gap is past the idle limit, so only the lines themselves are active.
-    expect(fill.patch.outputTokens).toBe(5_000);
+    expect(fill.patch.outputTokens).toBe(20_000);
     expect(fill.message).toContain('Read 1 session');
     expect(fill.message).toContain('still your estimates');
   });
@@ -118,7 +117,6 @@ describe('estimateFill', () => {
       estimate({
         'a.jsonl': [assistant('1', 0, 100), assistant('2', 4, 100), assistant('3', 8.4, 100)],
       }),
-      1,
     );
 
     expect(fill.patch.soloMinutes).toBe(8);
@@ -128,24 +126,24 @@ describe('estimateFill', () => {
   it('holds minutes to the box limit', () => {
     const lines = Array.from({ length: 200 }, (_, index) => assistant(String(index), index * 4, 1));
 
-    expect(estimateFill(estimate({ 'a.jsonl': lines }), 1).patch.soloMinutes).toBe(600);
+    expect(estimateFill(estimate({ 'a.jsonl': lines })).patch.soloMinutes).toBe(600);
   });
 
-  it('says so when the output per worker is capped', () => {
-    const fill = estimateFill(estimate({ 'a.jsonl': [assistant('1', 0, 1_200_000)] }), 4);
+  it('says so when the task output is capped', () => {
+    const fill = estimateFill(estimate({ 'a.jsonl': [assistant('1', 0, 8_000_000)] }));
 
-    expect(fill.patch.outputTokens).toBe(200_000);
-    expect(fill.message).toContain('Output per worker is capped at 200K');
+    expect(fill.patch.outputTokens).toBe(6_400_000);
+    expect(fill.message).toContain('Task output is capped at 6.4M');
   });
 
   it('does not mention a cap when the values fit', () => {
-    const fill = estimateFill(estimate({ 'a.jsonl': [assistant('1', 0, 8_000)] }), 4);
+    const fill = estimateFill(estimate({ 'a.jsonl': [assistant('1', 0, 8_000)] }));
 
     expect(fill.message).not.toContain('capped');
   });
 
   it('changes nothing and says why when no file looks like a session', () => {
-    const fill = estimateFill(estimate({ 'a.jsonl': ['hello'] }), 4);
+    const fill = estimateFill(estimate({ 'a.jsonl': ['hello'] }));
 
     expect(fill.patch).toEqual({});
     expect(fill.message).toContain('didn’t look like');
@@ -163,7 +161,6 @@ describe('estimateFill', () => {
           }),
         ],
       }),
-      4,
     );
 
     expect(fill.patch).toEqual({});

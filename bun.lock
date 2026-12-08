@@ -13,7 +13,7 @@
         "@codemirror/view": "^6.43.14",
         "@icons-pack/svelte-simple-icons": "^7.2.0",
         "@lezer/highlight": "^1.2.5",
-        "@lostgradient/skillset": "^0.1.1",
+        "@lostgradient/skillset": "^0.2.0",
         "@lucide/svelte": "^1.61.0",
         "acorn": "^8.19.0",
         "class-variance-authority": "^0.7.1",
@@ -576,7 +576,7 @@
 
     "@lezer/markdown": ["@lezer/markdown@1.7.2", "", { "dependencies": { "@lezer/common": "^1.5.0", "@lezer/highlight": "^1.0.0" } }, "sha512-iTkYvoVcKt3WkeL7qUDyXHONZEwLio4wj8KTNi2dnjQEXBZKMV63BpQrPqfsM+OkvuRbiSTAcycYAsQzLhRNoQ=="],
 
-    "@lostgradient/skillset": ["@lostgradient/skillset@0.1.1", "", { "dependencies": { "acorn": "^8.18.0", "js-yaml": "^3.14.1", "zod": "^4.4.3" } }, "sha512-XN4GF89nVDn37zxS+rmiD4TaeGmUoAxs/NTYE49SkR59PVh2eHqet9Ev2NrASVmKTAqd/Kc4Bx9h9PnoIlaMQw=="],
+    "@lostgradient/skillset": ["@lostgradient/skillset@0.2.0", "", { "dependencies": { "acorn": "^8.18.0", "js-yaml": "^3.14.1", "zod": "^4.4.3" } }, "sha512-5qg/RnbjK5Ab5cJAHS6VBv4kI1gkkS3mIl9S/L6i/i8cN2BJYD9qL2wpEaEEejgWBGleTI+rh8PYsnTQbQHxVA=="],
 
     "@lucide/svelte": ["@lucide/svelte@1.61.0", "", { "peerDependencies": { "svelte": "^5" } }, "sha512-Vwj4ADoKgVogLFpEbXv2PS2hh2fj+aAqPuiNydI88Zkyb1l7veL4fXgRrOX3tgpESHhIGneNkSSYhHupvCBshg=="],
 
@@ -2761,8 +2761,6 @@
     "@jsdevtools/coverage-istanbul-loader/convert-source-map": ["convert-source-map@1.9.0", "", {}, "sha512-ASFBup0Mz1uyiIjANan1jzLQami9z1PoYSZCiiYW2FczPbenXc45FZdBZLzOT+r6+iciuEModtmCti+hjaAk0A=="],
 
     "@jsdevtools/coverage-istanbul-loader/istanbul-lib-instrument": ["istanbul-lib-instrument@4.0.3", "", { "dependencies": { "@babel/core": "^7.7.5", "@istanbuljs/schema": "^0.1.2", "istanbul-lib-coverage": "^3.0.0", "semver": "^6.3.0" } }, "sha512-BXgQl9kf4WTCPCCpmFGoJkz/+uhvm7h7PFKUYxh7qarQd3ER33vHG//qaE8eN25l07YqZPpHXU9I09l/RD5aGQ=="],
-
-    "@lostgradient/skillset/acorn": ["acorn@8.18.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-lGq+9yr1/GuAWaVYIHRjvvySG5/4VfKIvC8EWxStPdcDh/Ka7FG3twP6v4d5BkravUilhIAsG4Qj83t02LWUPQ=="],
 
     "@lostgradient/skillset/js-yaml": ["js-yaml@3.15.2", "", { "dependencies": { "argparse": "^1.0.7", "esprima": "^4.0.0" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-6EuL879VkRA+1Cz578mKMiKvjPNEuk6+r1JaFzoSWejZmtf7xWbIyw1e3KkxlkzTIt9Taw6JBhEppG7utc1P+w=="],
 

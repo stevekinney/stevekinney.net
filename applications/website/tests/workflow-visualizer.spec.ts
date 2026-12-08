@@ -58,7 +58,7 @@ test.describe('without JavaScript', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Workflow Visualizer' }),
     ).toBeVisible();
-    await expect(verdict(page)).toHaveText('Ready to run');
+    await expect(verdict(page)).toHaveText('No errors found');
     await expect(page.getByTestId('summary-agents')).toHaveText('4');
     await expect(page.getByTestId('summary-fan-outs')).toHaveText('2');
 
@@ -103,7 +103,7 @@ test('says it starts with a sample and offers the sample, a blank start, and a f
   await expect(page.getByText('Started a blank workflow.')).toBeVisible();
   await expect(page.getByTestId('workflow-start')).toContainText('my-workflow');
   await expect(page.getByTestId('summary-agents')).toHaveText('0');
-  // A script with nothing in it passes every check; green "Ready to run" would be wrong here.
+  // A script with nothing in it passes every check; green "No errors found" would be wrong here.
   await expect(verdict(page)).toHaveText('Nothing to run yet');
 
   await intro.getByRole('button', { name: 'Undo the last load' }).click();
@@ -141,14 +141,18 @@ test('keeps focus in the starting-point controls after undoing a load', async ({
   await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeFocused();
 });
 
-test('puts the answer first, with what to do next', async ({ page }) => {
+test('puts the script before its answer on a phone, with what to do next', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await openExperiment(page, path);
-  await scriptEditor(page);
+  const editor = await scriptEditor(page);
 
   await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
   await expect(page.getByTestId('verdict-steps')).toContainText('.claude/workflows/');
+  const editorBox = await editor.boundingBox();
   const verdictBox = await verdict(page).boundingBox();
   const summaryBox = await page.getByTestId('summary').boundingBox();
+  expect(editorBox?.y ?? Infinity).toBeLessThan(812);
+  expect(editorBox?.y ?? Infinity).toBeLessThan(verdictBox?.y ?? 0);
   expect(verdictBox?.y ?? Infinity).toBeLessThan(summaryBox?.y ?? 0);
 
   await fileInput(page).setInputFiles(brokenFixture);
@@ -201,7 +205,7 @@ test('follows edits to the script, and keeps the last diagram while it doesn’t
   await replaceScript(page, smallWorkflow);
   await expect(page.getByTestId('parse-error')).toHaveCount(0);
   await expect(diagram(page)).toHaveAttribute('data-stale', 'false');
-  await expect(verdict(page)).toHaveText('Ready to run');
+  await expect(verdict(page)).toHaveText('No errors found');
 });
 
 test('selects an agent’s line in the script when its node is clicked', async ({ page }) => {
@@ -235,7 +239,7 @@ test('loads a workflow file and draws it', async ({ page }) => {
   await expect(diagram(page)).toContainText('Repeat for (const issue of open?.issues ?? [])');
   await expect(diagram(page)).toContainText('Runs the workflow draft-replies');
   await expect(page.getByTestId('summary-agents')).toHaveText('4');
-  await expect(verdict(page)).toHaveText('Ready to run');
+  await expect(verdict(page)).toHaveText('No errors found');
 
   await page.getByRole('button', { name: 'Load the sample' }).click();
   await expect(agentNode(page, 'List changed files')).toBeVisible();
@@ -289,7 +293,7 @@ test('refuses a file too large for Claude Code to load', async ({ page }) => {
     buffer: Buffer.alloc(600 * 1024, 'a'),
   });
   await expect(
-    page.getByRole('alert').filter({ hasText: 'won’t load a workflow over 512 KB' }),
+    page.getByRole('alert').filter({ hasText: 'Choose a workflow script of 512 KB or less' }),
   ).toContainText('huge.workflow.js is 600 KB');
   await expect(agentNode(page, 'List changed files')).toBeVisible();
 });
@@ -317,10 +321,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(section).toBeVisible();
     }
 
-    // Stacked, the diagram comes before the script.
+    // Stacked, the script is the first input above the diagram.
     const diagramBox = await diagram(page).boundingBox();
     const editorBox = await page.locator('.cm-editor').boundingBox();
-    expect(diagramBox?.y ?? Infinity).toBeLessThan(editorBox?.y ?? 0);
+    expect(editorBox?.y ?? Infinity).toBeLessThan(diagramBox?.y ?? 0);
     expect(await horizontalOverflow(page)).toBe(0);
 
     // A long unbroken label and model ID wrap instead of widening the page.
@@ -362,7 +366,7 @@ test.describe('as WebMCP tools', () => {
     expect(result.summary.agentCalls).toBe(1);
     await expect(agentNode(page, 'Count TODOs')).toBeVisible();
     await expect(page.getByTestId('summary-agents')).toHaveText('1');
-    await expect(verdict(page)).toHaveText('Ready to run');
+    await expect(verdict(page)).toHaveText('No errors found');
   });
 
   test('an agent loads a workflow as text, then undoes the load', async ({ page }) => {

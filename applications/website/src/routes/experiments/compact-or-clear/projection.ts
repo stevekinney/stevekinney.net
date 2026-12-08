@@ -1,4 +1,4 @@
-import { TOKENS_PER_PRICE_UNIT } from './pricing';
+import { ratesAtPromptSize, TOKENS_PER_PRICE_UNIT } from './pricing';
 import type { Rates } from './pricing';
 
 /** Everything the projection needs. The page derives it from its one state object. */
@@ -21,6 +21,8 @@ export type ProjectionInputs = {
   turns: number;
   /** Tokens of system prompt, tools, and project context that every strategy carries. */
   baseline: number;
+  /** Approximate context at which Claude Code compacts automatically. Zero disables it. */
+  autoCompactAt?: number;
 };
 
 export type CompactParts = {
@@ -53,6 +55,7 @@ export type Projection = {
   switchCrossover: number | null;
   /** A summary plus the baseline that's no smaller than the context now, so compacting can never pay. */
   compactCannotPay: boolean;
+  automaticCompactions?: Partial<Record<StrategyId, number>>;
 };
 
 /** Two costs this close are the same cost. Keeps float noise from deciding a tie. */
@@ -79,10 +82,11 @@ export const turnCost = (
 ): number => {
   const { inputPerTurn, outputPerTurn } = inputs;
 
+  const requestRates = ratesAtPromptSize(rates, prefix + inputPerTurn);
   return dollars(
-    prefix * (cold ? rates.write : rates.read) +
-      (inputPerTurn + outputPerTurn) * rates.write +
-      outputPerTurn * rates.output,
+    prefix * (cold ? requestRates.write : requestRates.read) +
+      (inputPerTurn + outputPerTurn) * requestRates.write +
+      outputPerTurn * requestRates.output,
   );
 };
 
@@ -90,16 +94,18 @@ export const turnCost = (
 export const compactParts = (inputs: ProjectionInputs): CompactParts => {
   const { rates, summaryPercent, baseline, contextNow, warm } = inputs;
   const summaryTokens = summaryTokensFor(contextNow, summaryPercent);
-  const historyRate = warm ? rates.read : rates.input;
+  const summaryRates = ratesAtPromptSize(rates, contextNow);
+  const rebuiltRates = ratesAtPromptSize(rates, baseline + summaryTokens);
+  const historyRate = warm ? summaryRates.read : summaryRates.input;
 
   return {
     summarize: dollars(contextNow * historyRate),
-    generate: dollars(summaryTokens * rates.output),
-    rebuild: dollars((baseline + summaryTokens) * rates.write),
+    generate: dollars(summaryTokens * summaryRates.output),
+    rebuild: dollars((baseline + summaryTokens) * rebuiltRates.write),
     total: dollars(
       contextNow * historyRate +
-        summaryTokens * rates.output +
-        (baseline + summaryTokens) * rates.write,
+        summaryTokens * summaryRates.output +
+        (baseline + summaryTokens) * rebuiltRates.write,
     ),
     summaryTokens,
   };
@@ -116,18 +122,31 @@ const accumulate = (
   firstPrefix: number,
   coldStart = false,
   rates: Rates = inputs.rates,
-): number[] => {
+): { series: number[]; automatic: number } => {
   const growth = growthPerTurn(inputs);
   const series = [start];
+  const threshold = inputs.autoCompactAt ?? 0;
+  let prefix = firstPrefix;
+  let automatic = 0;
 
   for (let index = 0; index < inputs.turns; index += 1) {
-    series.push(
-      series[index] +
-        turnCost(inputs, firstPrefix + index * growth, coldStart && index === 0, rates),
-    );
+    let extra = 0;
+    let cold = coldStart && index === 0;
+    if (threshold > 0 && prefix >= threshold) {
+      const parts = compactParts({ ...inputs, rates, contextNow: prefix, warm: !cold });
+      const shorter = inputs.baseline + parts.summaryTokens;
+      if (shorter < prefix) {
+        extra = parts.total;
+        prefix = shorter;
+        automatic += 1;
+        cold = false;
+      }
+    }
+    series.push(series[index] + extra + turnCost(inputs, prefix, cold, rates));
+    prefix += growth;
   }
 
-  return series;
+  return { series, automatic };
 };
 
 /** The first turn where `b` costs no more than `a`, or null. */
@@ -148,22 +167,31 @@ export const crossover = (a: readonly number[], b: readonly number[]): number | 
 export const project = (inputs: ProjectionInputs): Projection => {
   const { contextNow, baseline, switchRates } = inputs;
   const parts = compactParts(inputs);
-  const keep = accumulate(inputs, 0, contextNow, !inputs.warm);
-  const compact = accumulate(inputs, parts.total, baseline + parts.summaryTokens);
-  const switchCost = switchRates ? dollars(contextNow * switchRates.write) : 0;
+  const keeping = accumulate(inputs, 0, contextNow, !inputs.warm);
+  const compacting = accumulate(inputs, parts.total, baseline + parts.summaryTokens);
+  const switchCost = switchRates
+    ? dollars(contextNow * ratesAtPromptSize(switchRates, contextNow).write)
+    : 0;
   const switched = switchRates
     ? accumulate(inputs, switchCost, contextNow, false, switchRates)
     : null;
 
+  const keep = keeping.series;
+  const compact = compacting.series;
   return {
+    automaticCompactions: {
+      keep: keeping.automatic,
+      compact: compacting.automatic,
+      switch: switched?.automatic ?? 0,
+    },
     summaryTokens: parts.summaryTokens,
     parts,
     keep,
     compact,
-    switch: switched,
+    switch: switched?.series ?? null,
     switchCost,
     compactCrossover: crossover(keep, compact),
-    switchCrossover: switched ? crossover(keep, switched) : null,
+    switchCrossover: switched ? crossover(keep, switched.series) : null,
     compactCannotPay: baseline + parts.summaryTokens >= contextNow,
   };
 };

@@ -3,7 +3,7 @@ import type { Color } from './color-math';
 import type { SemanticColorName } from './configuration';
 import type { Theme } from './generate-theme';
 import { generateSemanticScale } from './palette';
-import { semanticDefaultSteps } from './roles';
+import { destructiveFillStep, semanticDefaultSteps } from './roles';
 import type { ContrastEntry, ThemeMode } from './roles';
 import { cssVariableMap } from './stylesheet';
 import type { Scale } from './scales';
@@ -28,7 +28,11 @@ export const semanticFillHex = (theme: Theme, name: SemanticColorName): string =
 /** The color a semantic role would have with no override, so a reset can say where it lands. */
 export const derivedSemanticHex = (theme: Theme, name: SemanticColorName): string => {
   const scale = generateSemanticScale(name, theme.brand.color, undefined);
-  return colorToHex(scale.steps[semanticDefaultSteps[name].light]);
+  const step =
+    name === 'destructive'
+      ? destructiveFillStep(scale, 'light', theme.roles.light.background.color)
+      : semanticDefaultSteps[name].light;
+  return colorToHex(scale.steps[step]);
 };
 
 export const oklchLabel = (color: Color): string => formatOklch(color);

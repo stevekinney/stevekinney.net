@@ -10,7 +10,7 @@ import type { Verdict } from '$lib/experiments/verdict';
 import { causeLabel, verdictOf } from './analysis';
 import type { Analysis } from './analysis';
 import { floorExplainers } from './floor-explainers';
-import { UNCLASSIFIED } from './rules';
+import { dayOf } from './timeline';
 
 /** How many floor problems the answer names. */
 export const FIX_FIRST_LIMIT = 3;
@@ -27,6 +27,7 @@ export type FixFirst = {
   fix: string;
   sessions: number;
   occurrences: number;
+  lastSeen: string | null;
 };
 
 /**
@@ -34,14 +35,24 @@ export type FixFirst = {
  * fix, so they are one item, and a session that hit two of them counts once.
  */
 export const fixFirst = (analysis: Analysis, limit = FIX_FIRST_LIMIT): FixFirst[] => {
-  const groups = new Map<string, { sessionIds: Set<string>; occurrences: number }>();
+  const groups = new Map<
+    string,
+    { sessionIds: Set<string>; occurrences: number; lastSeen: string | null }
+  >();
 
   for (const cluster of analysis.clusters) {
     if (verdictOf(cluster.category) !== 'floor') continue;
 
-    const group = groups.get(cluster.category) ?? { sessionIds: new Set<string>(), occurrences: 0 };
+    const group = groups.get(cluster.category) ?? {
+      sessionIds: new Set<string>(),
+      occurrences: 0,
+      lastSeen: null,
+    };
     for (const id of cluster.sessionIds) group.sessionIds.add(id);
     group.occurrences += cluster.occurrences;
+    if (cluster.lastSeen && (!group.lastSeen || cluster.lastSeen > group.lastSeen)) {
+      group.lastSeen = cluster.lastSeen;
+    }
     groups.set(cluster.category, group);
   }
 
@@ -55,6 +66,7 @@ export const fixFirst = (analysis: Analysis, limit = FIX_FIRST_LIMIT): FixFirst[
         fix: explainer?.fix ?? 'Fix it once in the repository or the machine, not in each session.',
         sessions: group.sessionIds.size,
         occurrences: group.occurrences,
+        lastSeen: dayOf(group.lastSeen),
       };
     })
     .sort(
@@ -66,27 +78,23 @@ export const fixFirst = (analysis: Analysis, limit = FIX_FIRST_LIMIT): FixFirst[
     .slice(0, limit);
 };
 
-/**
- * Failed tool calls no rule could place: the ambiguous `floor or task (ask)` clusters and the
- * unclassified ones. With no floor failures, these keep the page from claiming the environment
- * is clean.
- */
-const undecidedFailures = (analysis: Analysis): number =>
+const ambiguousFailures = (analysis: Analysis): number =>
   analysis.clusters
-    .filter(
-      (cluster) => cluster.category === 'floor or task (ask)' || cluster.category === UNCLASSIFIED,
-    )
+    .filter((cluster) => cluster.category === 'floor or task (ask)')
     .reduce((sum, cluster) => sum + cluster.occurrences, 0);
+
+const unmatchedDetail = (count: number): string =>
+  count > 0 ? ` No rule matched ${plural(count, 'failed tool call')}.` : '';
 
 /** The page's headline in words, shared with the WebMCP tools. */
 export const headlineOf = (analysis: Analysis): string =>
   analysis.floorShare === null
     ? `No failed tool calls in ${plural(analysis.sessions, 'session')}.`
-    : analysis.floorFailures === 0 && undecidedFailures(analysis) > 0
+    : analysis.floorFailures === 0 && ambiguousFailures(analysis) + analysis.unmatchedFailures > 0
       ? 'No failed tool calls matched a known environment problem.'
       : analysis.floorFailures === 0
-        ? `None of the ${plural(analysis.failures, 'failed tool call')} came from your environment.`
-        : `${Math.round(analysis.floorShare * 100)}% of failed tool calls came from your environment, not the model.`;
+        ? `Rules matched ${plural(analysis.failures, 'failed tool call')} to the tool harness or the task.`
+        : `${Math.round(analysis.floorShare * 100)}% of failed tool calls matched a known environment problem.`;
 
 /**
  * The answer and the next steps for the loaded sessions. The sample's sessions are made up, so
@@ -115,13 +123,20 @@ const answerFor = (analysis: Analysis): Verdict => {
   }
 
   if (analysis.floorFailures === 0) {
-    const undecided = undecidedFailures(analysis);
+    const ambiguous = ambiguousFailures(analysis);
 
-    if (undecided > 0) {
+    if (ambiguous + analysis.unmatchedFailures > 0) {
       return {
         headline,
         tone: 'caution',
-        detail: `${plural(undecided, 'failed tool call')} out of ${formatTokenCount(analysis.failures)} could be the environment or the work, and no rule could tell which.`,
+        detail: [
+          ambiguous
+            ? `Rules could not place ${plural(ambiguous, 'failed tool call')} with certainty.`
+            : '',
+          unmatchedDetail(analysis.unmatchedFailures),
+        ]
+          .join('')
+          .trim(),
         steps: ['Open a row below to read its examples and decide which it is.'],
       };
     }
@@ -129,8 +144,7 @@ const answerFor = (analysis: Analysis): Verdict => {
     return {
       headline,
       tone: 'good',
-      detail:
-        'The failures look like the work itself, such as a failing test, which is for the model or your prompt to fix.',
+      detail: 'The rules matched these failures to the tool harness or the task.',
       steps: ['Open a row below to read its examples and check that.'],
     };
   }
@@ -138,9 +152,10 @@ const answerFor = (analysis: Analysis): Verdict => {
   return {
     headline,
     tone: analysis.floorShare >= PROBLEM_SHARE ? 'problem' : 'caution',
-    detail: `${plural(analysis.floorFailures, 'failed tool call')} out of ${formatTokenCount(analysis.failures)}, in ${formatTokenCount(analysis.floorSessions)} of ${plural(analysis.sessions, 'session')}, came from the environment rather than the work. Fix those once and they stop for every model.`,
+    detail: `${plural(analysis.floorFailures, 'failed tool call')} out of ${formatTokenCount(analysis.failures)}, in ${formatTokenCount(analysis.floorSessions)} of ${plural(analysis.sessions, 'session')}, matched an environment rule.${unmatchedDetail(analysis.unmatchedFailures)}`,
     steps: fixFirst(analysis).map(
-      (item) => `${item.title} (${plural(item.sessions, 'session')} hit). ${item.fix}`,
+      (item) =>
+        `${item.title} (${plural(item.sessions, 'session')} hit). ${item.fix}${item.lastSeen ? ` Last seen on ${item.lastSeen}.` : ''}`,
     ),
   };
 };

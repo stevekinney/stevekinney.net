@@ -20,6 +20,13 @@ export const isFloorCategory = (category: string): boolean =>
 
 export const defaultRules: readonly Rule[] = [
   {
+    id: 'hook-block',
+    pattern:
+      'blocked by pretooluse hook | pretooluse hook stopped | hook returned a blocking error',
+    category: 'hook block',
+    why: 'A tool hook blocked the call before it ran.',
+  },
+  {
     id: 'missing-tool',
     pattern: 'command not found | not recognized as an internal',
     category: 'floor: missing tool',
@@ -54,6 +61,13 @@ export const defaultRules: readonly Rule[] = [
     pattern: 'Permission denied | EACCES',
     category: 'floor: permissions',
     why: 'The process can’t read, write, or run something it needs.',
+  },
+  {
+    id: 'shell-syntax',
+    pattern:
+      'syntax error near unexpected token | unexpected EOF while looking for matching | unterminated quoted string | parse error near',
+    category: 'shell syntax',
+    why: 'The shell could not parse the command. Check its quoting and syntax.',
   },
   {
     id: 'harness',

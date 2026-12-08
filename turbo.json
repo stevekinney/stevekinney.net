@@ -254,6 +254,7 @@
         "../../packages/utilities/**/*.ts",
         "../../packages/markdown/src/**/*.ts",
         "../../packages/scripts/open-graph/**/*.ts",
+        "../../courses/agentic-engineering-playbook/caching-and-cost.md",
         "static/fonts/**"
       ]
     },

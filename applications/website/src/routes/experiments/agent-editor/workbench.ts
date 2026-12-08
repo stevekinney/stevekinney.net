@@ -19,7 +19,6 @@ import {
   blankDocument,
   claudeValues,
   codexValues,
-  effectiveFileName,
   exportFileName,
   fieldPath,
   readValue,
@@ -35,7 +34,7 @@ import type { FieldDefinition } from './fields';
  */
 
 /** A finding about the whole file, as skillset reports it. */
-export type VerdictIssue = { severity: 'error' | 'warning'; message: string };
+export type VerdictIssue = { severity: 'error' | 'warning'; message: string; field?: FieldPath };
 
 export type AgentReport = {
   target: Target;
@@ -49,7 +48,9 @@ export type AgentReport = {
 };
 
 /** The parsed frontmatter of a loaded `.md` file, so an export keeps its comments and formatting. */
-export type ClaudeSource = Document;
+export type AgentSource =
+  | { target: 'claude'; text: string; snapshot: string; yaml: Document }
+  | { target: 'codex'; text: string; snapshot: string };
 
 type ZodIssue = z.core.$ZodIssue;
 
@@ -109,14 +110,43 @@ const schemaMessage = (rest: readonly PropertyKey[], message: string): string =>
     ? `\`${describePath(rest)}\`: ${plainMissingValue(message)}`
     : plainMissingValue(message);
 
-const claudeReport = (document: AgentDocument, source: ClaudeSource | null): AgentReport => {
+const mergeVerdictIssues = (
+  file: readonly VerdictIssue[],
+  fields: Record<FieldPath, FieldIssue[]>,
+  own: ReturnType<typeof ownChecks>,
+): VerdictIssue[] => {
+  const entries = [
+    ...Object.entries(fields).flatMap(([field, issues]) =>
+      issues.map((issue) => ({ ...issue, field })),
+    ),
+    ...own,
+    ...file,
+  ];
+  const seen = new Set<string>();
+  return entries.flatMap(({ message, severity, field }) => {
+    if (severity === 'tip') return [];
+    const plain = plainMissingValue(message);
+    const key = `${field ?? ''}:${plain}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ message: plain, severity, ...(field ? { field } : {}) }];
+  });
+};
+
+const claudeReport = (document: AgentDocument, source: AgentSource | null): AgentReport => {
   const values = claudeValues(document);
-  const text = writeFrontmatterFile({ document: source, values, body: document.body });
-  const fileName = effectiveFileName(document);
-  const validation = validateSubagentMetadata(text, fileName ? { fileName } : {});
+  const snapshot = writeFrontmatterFile({
+    document: source?.target === 'claude' ? source.yaml : null,
+    values,
+    body: document.body,
+  });
+  const text = source?.target === 'claude' && source.snapshot === snapshot ? source.text : snapshot;
+  const validation = validateSubagentMetadata(text);
   const fieldIssues: Record<FieldPath, FieldIssue[]> = {};
 
-  const parsed = claudeAgentFrontmatterSchema.safeParse(values);
+  const recorded: unknown =
+    source?.target === 'claude' && source.text === text ? source.yaml.toJS() : values;
+  const parsed = claudeAgentFrontmatterSchema.safeParse(recorded);
   for (const issue of parsed.success ? [] : parsed.error.issues.flatMap(flattenIssue)) {
     const { field, rest } = claudeField(issue.path);
     addFieldIssue(fieldIssues, field, {
@@ -146,24 +176,32 @@ const claudeReport = (document: AgentDocument, source: ClaudeSource | null): Age
     target: 'claude',
     fileName: exportFileName(document, 'claude'),
     text,
-    issues: validation.issues.map((issue) => ({
-      ...issue,
-      message: plainMissingValue(issue.message),
-    })),
+    issues: mergeVerdictIssues(
+      validation.issues.filter(
+        (issue) =>
+          (parsed.success || !issue.message.startsWith('invalid frontmatter — ')) &&
+          !/must be lowercase|body is empty|skips every permission prompt|drops this item|is in both/i.test(
+            issue.message,
+          ),
+      ),
+      fieldIssues,
+      ownChecks(document, 'claude'),
+    ),
     fieldIssues,
   };
 };
 
-const codexReport = (document: AgentDocument): AgentReport => {
+const codexReport = (document: AgentDocument, source: AgentSource | null): AgentReport => {
   const values = codexValues(document);
-  const text = emitCodexAgent(values);
+  const snapshot = emitCodexAgent(values);
+  const text = source?.target === 'codex' && source.snapshot === snapshot ? source.text : snapshot;
   const issues: VerdictIssue[] = [];
   const fieldIssues: Record<FieldPath, FieldIssue[]> = {};
 
   // Validate the file as written, so a problem in the writer would show up here too.
   let written: Record<string, unknown> = values;
   try {
-    written = parseToml(text);
+    written = parseToml(text.replace(/^\uFEFF/, ''));
   } catch (cause) {
     issues.push({
       severity: 'error',
@@ -174,27 +212,17 @@ const codexReport = (document: AgentDocument): AgentReport => {
   const parsed = codexAgentSchema.safeParse(written);
   for (const issue of parsed.success ? [] : parsed.error.issues.flatMap(flattenIssue)) {
     const [head, ...rest] = issue.path;
-    issues.push({
-      severity: 'error',
-      message: `\`${describePath(issue.path)}\`: ${plainMissingValue(issue.message)}`,
-    });
     addFieldIssue(fieldIssues, fieldPath('codex', String(head ?? '')), {
       severity: 'error',
       message: schemaMessage(rest, issue.message),
     });
   }
 
-  for (const issue of ownChecks(document, 'codex')) {
-    if (issue.verdict && issue.severity !== 'tip') {
-      issues.push({ severity: issue.severity, message: issue.message });
-    }
-  }
-
   return {
     target: 'codex',
     fileName: exportFileName(document, 'codex'),
     text,
-    issues,
+    issues: mergeVerdictIssues(issues, fieldIssues, ownChecks(document, 'codex')),
     fieldIssues,
   };
 };
@@ -203,8 +231,9 @@ const codexReport = (document: AgentDocument): AgentReport => {
 export const buildReport = (
   document: AgentDocument,
   target: Target,
-  source: ClaudeSource | null = null,
-): AgentReport => (target === 'claude' ? claudeReport(document, source) : codexReport(document));
+  source: AgentSource | null = null,
+): AgentReport =>
+  target === 'claude' ? claudeReport(document, source) : codexReport(document, source);
 
 /**
  * A parser's complaint as one sentence, so the page can follow it with what happened next.
@@ -231,7 +260,7 @@ const withoutKeys = (
   Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)));
 
 export type LoadedAgent =
-  | { ok: true; target: Target; document: AgentDocument; source: ClaudeSource | null }
+  | { ok: true; target: Target; document: AgentDocument; source: AgentSource | null }
   | { ok: false; message: string };
 
 /**
@@ -245,43 +274,53 @@ export const readAgentFile = (path: string, text: string): LoadedAgent => {
   if (/\.toml$/i.test(path)) {
     let table: Record<string, unknown>;
     try {
-      table = parseToml(text);
+      table = parseToml(text.replace(/^\uFEFF/, ''));
     } catch (cause) {
       return { ok: false, message: `That file isn’t valid TOML: ${firstLine(cause)}` };
     }
 
+    const document: AgentDocument = {
+      ...blankDocument(),
+      fileName,
+      name: asText(table.name),
+      description: asText(table.description),
+      model: asText(table.model),
+      body: asText(table.developer_instructions),
+      codex: withoutKeys(table, ['name', 'description', 'model', 'developer_instructions']),
+    };
     return {
       ok: true,
       target: 'codex',
-      source: null,
-      document: {
-        ...blankDocument(),
-        fileName,
-        name: asText(table['name']),
-        description: asText(table['description']),
-        model: asText(table['model']),
-        body: asText(table['developer_instructions']),
-        codex: withoutKeys(table, ['name', 'description', 'model', 'developer_instructions']),
+      document,
+      source: {
+        target: 'codex',
+        text,
+        snapshot: emitCodexAgent(codexValues(document)),
       },
     };
   }
 
   const file = readFrontmatterFile(text);
   if (!file.ok) return { ok: false, message: file.message };
-
+  const document: AgentDocument = {
+    ...blankDocument(),
+    fileName,
+    name: asText(file.values.name),
+    description: asText(file.values.description),
+    model: asText(file.values.model),
+    body: file.body,
+    claude: withoutKeys(file.values, ['name', 'description', 'model']),
+  };
+  const snapshot = writeFrontmatterFile({
+    document: file.document,
+    values: claudeValues(document),
+    body: file.body,
+  });
   return {
     ok: true,
     target: 'claude',
-    source: file.document,
-    document: {
-      ...blankDocument(),
-      fileName,
-      name: asText(file.values['name']),
-      description: asText(file.values['description']),
-      model: asText(file.values['model']),
-      body: file.body,
-      claude: withoutKeys(file.values, ['name', 'description', 'model']),
-    },
+    document,
+    source: { target: 'claude', text, snapshot, yaml: file.document },
   };
 };
 

@@ -47,14 +47,14 @@
 
 <div class="space-y-3">
   {#if entries.length === 0}
-    <p class="text-sm text-slate-600 dark:text-slate-300">No tool dependencies.</p>
+    <p class="text-base text-slate-600 dark:text-slate-300">No tool dependencies.</p>
   {:else}
     <ol class="space-y-3" aria-label="Tool dependencies">
       {#each entries as entry, index (index)}
         {#if isMapping(entry)}
           <li class="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-700">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              <p class="text-base font-semibold text-slate-800 dark:text-slate-100">
                 Tool {index + 1}
               </p>
               <button
@@ -85,11 +85,16 @@
                     placeholder={inputs[key].placeholder}
                     required={required(key)}
                     aria-invalid={invalid || undefined}
-                    aria-describedby={invalid ? `${id}-issues` : undefined}
+                    aria-describedby={invalid ? `${inputId}-issue` : undefined}
                     autocomplete="off"
                     spellcheck="false"
                     class="{controlClasses} {key === 'description' ? '' : 'font-mono'}"
                   />
+                  {#if invalid}
+                    <p id="{inputId}-issue" class="text-red-700 dark:text-red-400">
+                      Tool {index + 1} needs a <code>{key}</code>.
+                    </p>
+                  {/if}
                 </div>
               {/each}
             </div>

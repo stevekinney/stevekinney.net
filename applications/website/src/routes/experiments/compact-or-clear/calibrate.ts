@@ -46,6 +46,7 @@ export type Calibration = {
   compactions: CompactionRow[];
   /** The context size of the first main-thread turn, offered as the baseline prefix. */
   baselineEstimate: number;
+  autoCompactAt?: number;
   /**
    * The cache lifetime most of the session's cache writes used, or null when the files
    * don't record the split by lifetime (or weren't read with their usage details).
@@ -153,8 +154,26 @@ export const calibrate = (
   }
 
   const compactions = transcript.compactions.map(compactionRow);
+  const baselineBySession = new Map<string, number>();
+  for (const request of turns) {
+    if (!baselineBySession.has(request.sessionId)) {
+      baselineBySession.set(request.sessionId, request.contextTokens);
+    }
+  }
+  const baseline = baselineBySession.get(latest.sessionId) ?? first.contextTokens;
+  const autoCompactAt = median(
+    transcript.compactions
+      .filter((event) => event.sessionId === latest.sessionId && event.trigger === 'auto')
+      .map((event) => event.preTokens)
+      .filter((tokens) => tokens > 0),
+  );
   const summaryMedian = median(
-    compactions.flatMap((row) => (row.percent === null ? [] : [row.percent])),
+    transcript.compactions.flatMap((event) => {
+      const prefix = baselineBySession.get(event.sessionId);
+      return prefix === undefined || event.preTokens <= 0 || event.postTokens <= prefix
+        ? []
+        : [(100 * (event.postTokens - prefix)) / event.preTokens];
+    }),
   );
   const outputMedian = median(turns.map((turn) => turn.outputTokens)) ?? 0;
   const inputMedian = median(growth);
@@ -178,7 +197,8 @@ export const calibrate = (
       summaryPercent:
         summaryMedian === null ? null : clampTo(ranges.summaryPercent, roundPercent(summaryMedian)),
       compactions,
-      baselineEstimate: first.contextTokens,
+      baselineEstimate: baseline,
+      ...(autoCompactAt !== null && { autoCompactAt: Math.round(autoCompactAt) }),
       ttl: dominantTtl(transcript.details),
     },
     message: null,

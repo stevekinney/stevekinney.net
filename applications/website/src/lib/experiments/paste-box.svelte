@@ -18,8 +18,8 @@
     label: string;
     /** What the button does with the text, such as "Read pasted text". */
     action: string;
-    /** Reads the text. Returning true, or resolving to it, empties the box. */
-    onSubmit: (text: string) => boolean | Promise<boolean>;
+    /** Reads the text. The text stays available for checking or editing. */
+    onSubmit: (text: string) => unknown;
     /** What may be pasted. Sits under the box, before the privacy sentence. */
     help: Snippet;
     /** What the last paste did, announced politely. */
@@ -53,12 +53,7 @@
 
   let text = $state('');
 
-  // A slow read can finish after the person has typed or pasted something else, so only the text
-  // that was read is cleared.
-  const submit = async (): Promise<void> => {
-    const submitted = text;
-    if ((await onSubmit(submitted)) && text === submitted) text = '';
-  };
+  const submit = (): unknown => onSubmit(text);
 </script>
 
 <div class={merge('space-y-2', className)}>
@@ -74,9 +69,9 @@
     autocomplete="off"
     aria-describedby="{id}-help"
     aria-invalid={error ? 'true' : undefined}
-    class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 block w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus-visible:ring-2 sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+    class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 block w-full resize-y rounded-md border border-slate-500 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none placeholder:text-slate-600 focus-visible:ring-2 sm:text-sm dark:border-slate-500 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-300"
   ></textarea>
-  <p id="{id}-help" class="text-sm text-slate-600 dark:text-slate-300">
+  <p id="{id}-help" class="text-base text-slate-600 dark:text-slate-300">
     {@render help()}
     {PASTE_PRIVACY_NOTE}
   </p>
@@ -95,7 +90,7 @@
     <p
       role="alert"
       data-testid="paste-error"
-      class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
+      class="text-base [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
     >
       <CodeText text={error} />
     </p>

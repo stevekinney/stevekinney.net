@@ -1,4 +1,3 @@
-import { codexCheckedVersion } from './document';
 import type { Target } from './document';
 
 /**
@@ -26,6 +25,7 @@ export type OptionsKey =
   | 'color'
   | 'cacheTtl'
   | 'modelVerbosity'
+  | 'modelReasoningSummary'
   | 'sandboxMode';
 
 export type SuggestionsKey = 'claudeEffort' | 'codexEffort';
@@ -85,7 +85,7 @@ export const fieldGroups: readonly FieldGroup[] = [
     target: 'codex',
     title: 'Tools',
     open: true,
-    note: `A Codex agent file can’t limit which tools the agent has. Codex ${codexCheckedVersion} accepts \`sandbox_mode\`, \`[tools]\`, \`mcp_servers\`, and \`hooks\` in an agent file, then drops them. What it does apply is turning skills off: \`[[skills.config]]\` rules with \`enabled = false\`, \`bundled.enabled = false\`, and \`include_instructions = false\`.`,
+    note: `Codex inherits the parent session’s sandbox. Use \`[features]\` with \`shell_tool = false\` to disable the shell for the agent. For read-only enforcement, set the parent sandbox to \`read-only\` and use read-only MCP tools.`,
   },
   { id: 'codex-more', target: 'codex', title: 'Verbosity and nicknames' },
   {
@@ -251,6 +251,35 @@ export const fieldDefinitions: readonly FieldDefinition[] = [
     group: essentialsGroup,
     kind: 'text',
     suggestions: 'codexEffort',
+  },
+  {
+    target: 'claude',
+    key: 'autoCompactWindow',
+    label: 'Auto-compact window',
+    hint: 'Trigger earlier compaction for this subagent. Use at least 100000 tokens.',
+    group: 'claude-context',
+    kind: 'integer',
+    placeholder: '200000',
+  },
+  {
+    target: 'codex',
+    key: 'model_reasoning_summary',
+    label: 'Reasoning summary',
+    hint: 'Choose how much of the model’s reasoning summary to return, when the model supports it.',
+    group: 'codex-more',
+    kind: 'select',
+    options: 'modelReasoningSummary',
+  },
+  {
+    target: 'codex',
+    key: 'features',
+    label: 'Features',
+    hint: 'A [features] table can turn off inherited features for this agent.',
+    group: 'codex-tools',
+    kind: 'structured',
+    format: 'toml',
+    rows: 4,
+    placeholder: '[features]\nshell_tool = false',
   },
   {
     target: 'codex',

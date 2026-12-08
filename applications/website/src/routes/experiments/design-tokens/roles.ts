@@ -1,4 +1,4 @@
-import { contrastRatio, createColor } from './color-math';
+import { createColor, minimumContrastRatio, mixOklch } from './color-math';
 import type { Color } from './color-math';
 import type { SemanticColorName } from './configuration';
 import { circularHueDistance, namedColors } from './palette';
@@ -57,9 +57,8 @@ export const addedRoleNames = [
 ] as const;
 
 /**
- * `destructive-foreground` is not a shadcn variable: shadcn's components hard-code white text on
- * `destructive`. It is recorded so the preview can show readable text, and left out of the
- * stylesheet.
+ * Nova uses the destructive color as text on a translucent fill. The preview also shows a
+ * custom solid badge, so it keeps a separate foreground for that badge only.
  */
 export const previewOnlyRoleNames = ['destructive-foreground'] as const;
 
@@ -125,9 +124,11 @@ export type ContrastEntry = {
   /** The measured ratio, floored to two decimals so a shown pass is a real pass. */
   ratio: number;
   passes: boolean;
-  /** A required pair is enforced by the generator; an advisory pair is only reported. */
+  /** Required shortfalls change the verdict. Advisory pairs provide additional context. */
   required: boolean;
   description: string;
+  /** The CSS background used for a simulated interaction state. */
+  backgroundCss?: string;
 };
 
 export type ThemeScales = {
@@ -230,6 +231,18 @@ const walkScale = (
   }
 };
 
+const destructiveHoverOpacity = (mode: ThemeMode): number => (mode === 'light' ? 0.2 : 0.3);
+
+export const destructiveFillStep = (scale: Scale, mode: ThemeMode, background: Color): ScaleStep =>
+  walkScale(
+    scale,
+    semanticDefaultSteps.destructive[mode],
+    mode === 'light' ? 'darker' : 'lighter',
+    (color) =>
+      minimumContrastRatio(color, { ...color, alpha: destructiveHoverOpacity(mode) }, background) >=
+      textThreshold,
+  );
+
 /**
  * Picks readable text for a filled role: the lighter or darker tinted neutral end, whichever
  * reaches 4.5:1 with more to spare. When neither does (a fill near relative luminance 0.18),
@@ -242,20 +255,33 @@ const chooseForeground = (
   neutral: Scale,
   mode: ThemeMode,
   notes: string[],
+  hoverSurfaces: readonly Color[] = [],
 ): Role => {
-  const tinted = [scaleRole(name, neutral, '50'), scaleRole(name, neutral, '950')]
-    .map((role) => ({ role, ratio: contrastRatio(role.color, fill) }))
-    .filter((candidate) => candidate.ratio >= textThreshold)
-    .sort((first, second) => second.ratio - first.ratio);
-  if (tinted.length > 0) return tinted[0].role;
-
-  const best = [literalRole(name, white()), literalRole(name, black())]
-    .map((role) => ({ role, ratio: contrastRatio(role.color, fill) }))
-    .sort((first, second) => second.ratio - first.ratio)[0];
-  notes.push(
-    `${mode}: ${name} is pure ${best.role.color.l === 1 ? 'white' : 'black'} (${best.ratio.toFixed(2)}:1) because neither neutral-50 nor neutral-950 reaches ${textThreshold}:1 on that fill.`,
+  const ratioOnFill = (color: Color): number => minimumContrastRatio(color, fill);
+  const ratioAcrossStates = (color: Color): number =>
+    Math.min(
+      ratioOnFill(color),
+      ...hoverSurfaces.map((surface) =>
+        minimumContrastRatio(color, { ...fill, alpha: 0.8 }, surface),
+      ),
+    );
+  const tinted = [scaleRole(name, neutral, '50'), scaleRole(name, neutral, '950')].sort(
+    (first, second) => ratioOnFill(second.color) - ratioOnFill(first.color),
   );
-  return best.role;
+  const pure = [literalRole(name, white()), literalRole(name, black())].sort(
+    (first, second) => ratioOnFill(second.color) - ratioOnFill(first.color),
+  );
+  const matching = [...tinted, ...pure].find(
+    (role) => ratioAcrossStates(role.color) >= textThreshold,
+  );
+  const best =
+    matching ?? tinted.find((role) => ratioOnFill(role.color) >= textThreshold) ?? pure[0];
+  if (!best.reference) {
+    notes.push(
+      `${mode}: ${name} uses pure ${best.color.l === 1 ? 'white' : 'black'} to improve contrast.`,
+    );
+  }
+  return best;
 };
 
 const walkedRole = (
@@ -342,7 +368,6 @@ export const assignRoles = (mode: ThemeMode, scales: ThemeScales): RoleAssignmen
   const primary = set(
     scaleRole('primary', scales.brand, fillStep(scales.brand, mode, brandDefaultSteps)),
   );
-  set(chooseForeground('primary-foreground', primary.color, neutral, mode, notes));
 
   // shadcn's own secondary and accent are quiet neutral surfaces, never brand hues.
   const surfaceStep: ScaleStep = light ? '100' : '800';
@@ -355,13 +380,25 @@ export const assignRoles = (mode: ThemeMode, scales: ThemeScales): RoleAssignmen
 
   const mutedSurfaces = [background, card, muted];
   set(
+    chooseForeground(
+      'primary-foreground',
+      primary.color,
+      neutral,
+      mode,
+      notes,
+      mutedSurfaces.map(({ color }) => color),
+    ),
+  );
+  set(
     walkedRole(
       'muted-foreground',
       neutral,
       light ? '500' : '400',
       light ? 'darker' : 'lighter',
       (color) =>
-        mutedSurfaces.every((surface) => contrastRatio(color, surface.color) >= textThreshold),
+        mutedSurfaces.every(
+          (surface) => minimumContrastRatio(color, surface.color) >= textThreshold,
+        ),
       `to stay at ${textThreshold}:1 on the background, cards and muted`,
       mode,
       notes,
@@ -370,24 +407,47 @@ export const assignRoles = (mode: ThemeMode, scales: ThemeScales): RoleAssignmen
 
   for (const [name, foregroundName] of semanticRoleNames) {
     const scale = scales.semantic[name];
-    const fill = set(scaleRole(name, scale, fillStep(scale, mode, semanticDefaultSteps[name])));
+    const start = fillStep(scale, mode, semanticDefaultSteps[name]);
+    const step =
+      name === 'destructive' && !scale.seed
+        ? destructiveFillStep(scale, mode, background.color)
+        : start;
+    if (step !== start) {
+      notes.push(
+        `${mode}: destructive is ${scale.name}-${step} to keep Nova’s destructive button readable on hover.`,
+      );
+    }
+    const fill = set(scaleRole(name, scale, step));
     set(chooseForeground(foregroundName, fill.color, neutral, mode, notes));
   }
 
   if (light) {
     fromNeutral('border', '200');
-    fromNeutral('input', '200');
   } else {
     set(literalRole('border', createColor(1, 0, 0, 0.1)));
-    set(literalRole('input', createColor(1, 0, 0, 0.15)));
   }
+  set(
+    walkedRole(
+      'input',
+      neutral,
+      light ? '500' : '600',
+      light ? 'darker' : 'lighter',
+      (color) =>
+        mutedSurfaces.every(
+          (surface) => minimumContrastRatio(color, surface.color) >= nonTextThreshold,
+        ),
+      `to reach ${nonTextThreshold}:1 against the page, cards and muted surfaces`,
+      mode,
+      notes,
+    ),
+  );
   set(
     walkedRole(
       'ring',
       neutral,
       light ? '400' : '500',
       light ? 'darker' : 'lighter',
-      (color) => contrastRatio(color, background.color) >= nonTextThreshold,
+      (color) => minimumContrastRatio(color, background.color) >= nonTextThreshold,
       `to reach ${nonTextThreshold}:1 against the background`,
       mode,
       notes,
@@ -403,7 +463,7 @@ export const assignRoles = (mode: ThemeMode, scales: ThemeScales): RoleAssignmen
         scale,
         start,
         light ? 'darker' : 'lighter',
-        (color) => contrastRatio(color, background.color) >= nonTextThreshold,
+        (color) => minimumContrastRatio(color, background.color) >= nonTextThreshold,
         `to reach ${nonTextThreshold}:1 against the background`,
         mode,
         notes,
@@ -425,7 +485,7 @@ export const assignRoles = (mode: ThemeMode, scales: ThemeScales): RoleAssignmen
       neutral,
       light ? '400' : '500',
       light ? 'darker' : 'lighter',
-      (color) => contrastRatio(color, sidebar.color) >= nonTextThreshold,
+      (color) => minimumContrastRatio(color, sidebar.color) >= nonTextThreshold,
       `to reach ${nonTextThreshold}:1 against the sidebar`,
       mode,
       notes,
@@ -433,7 +493,7 @@ export const assignRoles = (mode: ThemeMode, scales: ThemeScales): RoleAssignmen
   );
 
   const ordered = Object.fromEntries(roleNames.map((name) => [name, roles[name]])) as RoleSet;
-  return { roles: ordered, contrast: reportContrast(ordered), notes };
+  return { roles: ordered, contrast: reportContrast(ordered, mode), notes };
 };
 
 type PairDefinition = {
@@ -483,22 +543,113 @@ const pairDefinitions: readonly PairDefinition[] = [
   ),
   nonTextPair('primary', 'background', false, 'primary fill on the background'),
   nonTextPair('border', 'background', false, 'border on the background (shadcn keeps it quiet)'),
-  nonTextPair(
-    'input',
-    'background',
-    false,
-    'input border on the background (shadcn keeps it quiet)',
+  ...(['background', 'card', 'muted'] as const).map((surface) =>
+    nonTextPair('input', surface, true, `input border on ${surface}`),
   ),
 ];
 
-const reportContrast = (roles: RoleSet): ContrastEntry[] =>
-  pairDefinitions.map((pair) => {
-    const threshold = pair.kind === 'text' ? textThreshold : nonTextThreshold;
-    const measured = contrastRatio(roles[pair.foreground].color, roles[pair.background].color);
-    return {
-      ...pair,
-      threshold,
-      ratio: Math.floor(measured * 100 + 1e-9) / 100,
-      passes: measured >= threshold,
-    };
+type ContrastState = {
+  pair: PairDefinition;
+  background: Color;
+  backdrop?: Color;
+  backgroundCss?: string;
+};
+
+const measurePair = (
+  { pair, background, backdrop, backgroundCss }: ContrastState,
+  roles: RoleSet,
+): ContrastEntry => {
+  const threshold = pair.kind === 'text' ? textThreshold : nonTextThreshold;
+  const measured = minimumContrastRatio(roles[pair.foreground].color, background, backdrop);
+  return {
+    ...pair,
+    threshold,
+    ratio: Math.floor(measured * 100) / 100,
+    passes: measured >= threshold,
+    ...(backgroundCss && { backgroundCss }),
+  };
+};
+
+const linkButtonPair = (roles: RoleSet): ContrastState => ({
+  pair: {
+    ...textPair('primary', 'background'),
+    required: false,
+    description: 'Nova link button text on the page',
+  },
+  background: roles.background.color,
+});
+
+/** The paints in shadcn/ui’s Nova button variants. Opacity is composited over the named surface. */
+const novaButtonStates = (roles: RoleSet, mode: ThemeMode): ContrastState[] => {
+  const dark = mode === 'dark';
+  const solid = (
+    foreground: RoleName,
+    background: RoleName,
+    description: string,
+  ): ContrastState => ({
+    pair: { ...textPair(foreground, background), description },
+    background: roles[background].color,
   });
+  const translucent = (
+    foreground: RoleName,
+    fill: RoleName,
+    surface: RoleName,
+    percent: number,
+    description: string,
+  ): ContrastState => {
+    const normal = solid(foreground, fill, description);
+    const paint = `color-mix(in oklab, var(--${fill}) ${percent}%, transparent)`;
+    return {
+      ...normal,
+      background: { ...normal.background, alpha: normal.background.alpha * (percent / 100) },
+      backdrop: roles[surface].color,
+      backgroundCss: `linear-gradient(${paint}, ${paint}), var(--${surface})`,
+    };
+  };
+  return [
+    ...(['background', 'card', 'muted'] as const).map((surface) =>
+      translucent(
+        'primary-foreground',
+        'primary',
+        surface,
+        80,
+        `Nova primary button on hover over ${surface}`,
+      ),
+    ),
+    {
+      ...solid('secondary-foreground', 'secondary', 'Nova secondary button on hover'),
+      background: mixOklch(roles.secondary.color, roles.foreground.color, 0.05),
+      backgroundCss: 'color-mix(in oklch, var(--secondary), var(--foreground) 5%)',
+    },
+    dark
+      ? translucent('foreground', 'input', 'background', 30, 'Nova outline button at rest')
+      : solid('foreground', 'background', 'Nova outline button at rest'),
+    dark
+      ? translucent('foreground', 'input', 'background', 50, 'Nova outline button on hover')
+      : solid('foreground', 'muted', 'Nova outline button on hover'),
+    dark
+      ? translucent('foreground', 'muted', 'background', 50, 'Nova ghost button on hover')
+      : solid('foreground', 'muted', 'Nova ghost button on hover'),
+    translucent(
+      'destructive',
+      'destructive',
+      'background',
+      dark ? 20 : 10,
+      'Nova destructive button at rest',
+    ),
+    translucent(
+      'destructive',
+      'destructive',
+      'background',
+      destructiveHoverOpacity(mode) * 100,
+      'Nova destructive button on hover',
+    ),
+    linkButtonPair(roles),
+  ];
+};
+
+const reportContrast = (roles: RoleSet, mode: ThemeMode): ContrastEntry[] =>
+  [
+    ...pairDefinitions.map((pair) => ({ pair, background: roles[pair.background].color })),
+    ...novaButtonStates(roles, mode),
+  ].map((state) => measurePair(state, roles));

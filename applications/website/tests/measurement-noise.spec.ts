@@ -31,7 +31,7 @@ test('shows the unpaired verdict, its interval, and the task count on load', asy
     'A − B: 7.0 minutes, 95% interval [−13.6, 27.6].',
   );
   await expect(page.getByTestId('verdict-steps')).toContainText(
-    'You’d need about 65 tasks per condition to reliably see a difference this size (7.0 minutes).',
+    'With 5 timings for A and 5 for B, the interval still includes no difference. Time more tasks if the range covers changes that matter to you.',
   );
   await expect(page.getByTestId('verdict-steps')).toContainText('time each task both ways');
   await expect(page.getByTestId('dot-plot')).toBeVisible();
@@ -45,7 +45,7 @@ test('shows the unpaired verdict, its interval, and the task count on load', asy
 test('pairing the same five tasks makes the difference distinguishable', async ({ page }) => {
   await openExperiment(page, path);
 
-  await design(page, 'Five tasks, each done both ways').click();
+  await design(page, 'Same tasks, done both ways').click();
 
   const verdict = page.getByTestId('verdict-result');
   await expect(verdict).toHaveAttribute('data-verdict', 'distinguishable');
@@ -58,7 +58,7 @@ test('pairing the same five tasks makes the difference distinguishable', async (
     '5 of 5 tasks were quicker under B.',
   );
 
-  await design(page, 'Ten different tasks').click();
+  await design(page, 'Different tasks').click();
   await expect(verdict).toHaveAttribute('data-verdict', 'cant-tell');
 });
 
@@ -66,6 +66,8 @@ test('typing your own numbers gives a verdict, paired or not', async ({ page }) 
   await openExperiment(page, path);
 
   await expect(page.getByTestId('your-verdict-empty')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Same tasks, done both ways' }).click();
 
   const times = [
     ['40', '35'],
@@ -84,7 +86,7 @@ test('typing your own numbers gives a verdict, paired or not', async ({ page }) 
     'B is 3.83–10.17 minutes faster per task than A.',
   );
 
-  await page.getByRole('checkbox', { name: /same task, done both ways/ }).uncheck();
+  await page.getByRole('button', { name: 'Different tasks' }).click();
   await expect(yours).toHaveAttribute('data-verdict', 'cant-tell');
 
   await page.getByRole('button', { name: 'Add a task' }).click();
@@ -95,6 +97,7 @@ test('typing your own numbers gives a verdict, paired or not', async ({ page }) 
 
 test('says which typed rows the verdict leaves out', async ({ page }) => {
   await openExperiment(page, path);
+  await design(page, 'Same tasks, done both ways').click();
 
   const cell = (side: 'A' | 'B', task: number) =>
     page.getByRole('textbox', { name: `${side} minutes, task ${task}`, exact: true });
@@ -117,6 +120,7 @@ test('says which typed rows the verdict leaves out', async ({ page }) => {
 
 test('two identical differences are not called distinguishable', async ({ page }) => {
   await openExperiment(page, path);
+  await design(page, 'Same tasks, done both ways').click();
 
   await page.getByRole('textbox', { name: 'A minutes, task 1', exact: true }).fill('40');
   await page.getByRole('textbox', { name: 'B minutes, task 1', exact: true }).fill('35');
@@ -179,6 +183,7 @@ test('a paste with no numbers is an error under the box, and the grid is left al
 
 test('pasting spreadsheet timings fills the grid and gives the verdict', async ({ page }) => {
   await openExperiment(page, path);
+  await design(page, 'Same tasks, done both ways').click();
 
   await page
     .getByRole('textbox', { name: 'Or paste timings', exact: true })
@@ -198,6 +203,7 @@ test('pasting spreadsheet timings fills the grid and gives the verdict', async (
 
 test('a paste with a cell that is not a number says which one', async ({ page }) => {
   await openExperiment(page, path);
+  await design(page, 'Same tasks, done both ways').click();
 
   await page
     .getByRole('textbox', { name: 'Or paste timings', exact: true })
@@ -219,9 +225,10 @@ test('shows METR’s perception gap with its sources', async ({ page }) => {
     'href',
     'https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/',
   );
-  await expect(
-    page.getByRole('link', { name: 'revised its numbers and changed its study design' }),
-  ).toHaveAttribute('href', 'https://metr.org/blog/2026-02-24-uplift-update/');
+  await expect(page.getByRole('link', { name: 'changed its study design' })).toHaveAttribute(
+    'href',
+    'https://metr.org/blog/2026-02-24-uplift-update/',
+  );
 });
 
 test.describe('as WebMCP tools', () => {
@@ -253,6 +260,7 @@ test.describe('as WebMCP tools', () => {
 
   test('an agent types task times and the page shows their verdict', async ({ page }) => {
     await openWithTools(page);
+    await callTool(page, 'measurement_noise_set_grid_design', { paired: true });
 
     const result = await callTool<Answer>(page, 'measurement_noise_set_task_times', {
       tasks: [
@@ -275,6 +283,7 @@ test.describe('as WebMCP tools', () => {
 
   test('an agent pastes timings and the page shows the grid and the verdict', async ({ page }) => {
     await openWithTools(page);
+    await callTool(page, 'measurement_noise_set_grid_design', { paired: true });
 
     const result = await callTool<Answer>(page, 'measurement_noise_paste_timings', {
       text: '40\t35\n55\t46\n30\t26\n70\t60\n45\t38',

@@ -7,7 +7,7 @@ import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
-import { ownChecks } from './checks';
+import { draftIssues, emptyToolsIssue, ownChecks } from './checks';
 import {
   asSkillsTable,
   disableRule,
@@ -95,12 +95,7 @@ const issuesByField = (page: AgentEditorPage): Record<FieldPath, FieldIssue[]> =
     (found[field] ??= []).push(issue);
   };
 
-  for (const [field, message] of Object.entries(page.draftErrors())) {
-    add(field, {
-      severity: 'error',
-      message: `${message} The export keeps the last version that parsed.`,
-    });
-  }
+  for (const { field, ...issue } of draftIssues(page.draftErrors())) add(field, issue);
   if (report.target === target) {
     for (const [field, issues] of Object.entries(report.fieldIssues)) {
       for (const issue of issues) add(field, issue);
@@ -112,6 +107,9 @@ const issuesByField = (page: AgentEditorPage): Record<FieldPath, FieldIssue[]> =
     add(field, { severity, message });
   }
 
+  const issue = target === 'claude' ? emptyToolsIssue(page.toolAccess()) : null;
+  if (issue) add(issue.field, issue);
+
   return found;
 };
 
@@ -122,6 +120,14 @@ const answer = (page: AgentEditorPage): Record<string, unknown> => {
   const report = page.report();
   const access = page.toolAccess();
   const status = page.loadStatus();
+  const emptyTools = target === 'claude' ? emptyToolsIssue(access) : null;
+  const unparsed = draftIssues(page.draftErrors());
+  const blank = isBlankAgent(document);
+  const issues = [
+    ...unparsed,
+    ...(blank ? [] : report.issues),
+    ...(emptyTools ? [emptyTools] : []),
+  ];
 
   return {
     ok: true,
@@ -130,16 +136,16 @@ const answer = (page: AgentEditorPage): Record<string, unknown> => {
     // The panel's own words, then the counts and the issues behind them, errors first.
     verdict: {
       ...describeVerdict(
-        agentVerdict(target, report.issues, {
+        agentVerdict(target, issues, {
           notWritten: notWrittenFor(document, target),
           fileName: report.fileName,
-          blank: isBlankAgent(document),
-          unparsed: Object.keys(page.draftErrors()).length,
+          blank,
+          unparsed: unparsed.length,
         }),
       ),
-      errors: report.issues.filter((issue) => issue.severity === 'error').length,
-      warnings: report.issues.filter((issue) => issue.severity === 'warning').length,
-      issues: orderIssues(report.issues),
+      errors: issues.filter((issue) => issue.severity === 'error').length,
+      warnings: issues.filter((issue) => issue.severity === 'warning').length,
+      issues: orderIssues(issues),
     },
     history: page.history(),
     fieldIssues: issuesByField(page),
@@ -705,7 +711,9 @@ export const createWebMcpTools = (page: AgentEditorPage): ExperimentTool[] => [
         extension: fileExtension[target],
         mediaType: target === 'claude' ? 'text/markdown' : 'application/toml',
         saveAs: `${installFolders[target]}${report.fileName}`,
-        errors: report.issues.filter((issue) => issue.severity === 'error').length,
+        errors:
+          report.issues.filter((issue) => issue.severity === 'error').length +
+          draftIssues(page.draftErrors()).length,
         text: report.text,
       };
     },

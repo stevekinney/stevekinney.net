@@ -8,7 +8,7 @@ import { sampleDocument, blankDocument, switchTarget, writeToolList, writeValue 
 import type { AgentDocument, Target } from './document';
 import type { FieldDefinition } from './fields';
 import { buildReport, parseStructured, readAgentFile } from './workbench';
-import type { ClaudeSource } from './workbench';
+import type { AgentSource } from './workbench';
 import { createWebMcpTools } from './web-mcp-tools';
 import type { AgentEditorPage } from './web-mcp-tools';
 
@@ -38,6 +38,7 @@ const options = {
   isolation: ['worktree'],
   color: ['red', 'blue'],
   cacheTtl: ['5m', '1h'],
+  modelReasoningSummary: ['auto', 'concise', 'detailed', 'none'],
   modelVerbosity: ['low', 'high'],
   sandboxMode: ['read-only', 'workspace-write'],
 };
@@ -51,7 +52,7 @@ const setUp = (
   const state = {
     agent: sampleDocument(),
     target: 'claude' as Target,
-    source: null as ClaudeSource | null,
+    source: null as AgentSource | null,
     draftErrors: {} as Record<string, string>,
     message: null as string | null,
     error: null as string | null,
@@ -204,11 +205,11 @@ describe('agent editor WebMCP tools', () => {
 
   it('sets the basics and reports the error a bad name causes', async () => {
     const { call, state } = setUp();
-    const result = (await call('set_basics', { name: 'Code Reviewer' })) as Answer;
+    const result = (await call('set_basics', { name: 'reviewer:plugin' })) as Answer;
 
-    expect(state.agent.name).toBe('Code Reviewer');
+    expect(state.agent.name).toBe('reviewer:plugin');
     expect(result.verdict.headline).toBe('1 error to fix');
-    expect(result.fieldIssues['name']?.[0]?.message).toContain('lowercase');
+    expect(result.fieldIssues['name']?.[0]?.message).toContain('colons');
   });
 
   it('makes the file name follow the name again when it is emptied', async () => {
@@ -371,7 +372,7 @@ describe('agent editor WebMCP tools', () => {
     const { call } = setUp();
 
     const blank = (await call('start_blank')) as Answer;
-    expect(blank.verdict.errors).toBeGreaterThan(0);
+    expect(blank.verdict.errors).toBe(0);
 
     const sample = (await call('use_sample')) as Answer;
     expect(sample.verdict.headline).toBe('Ready for Claude Code');
@@ -388,7 +389,7 @@ describe('agent editor WebMCP tools', () => {
     });
     expect(clean.verdict.steps[0]).toContain('.claude/agents/code-reviewer.md');
 
-    const broken = (await call('set_basics', { name: 'Code Reviewer' })) as Answer;
+    const broken = (await call('set_basics', { name: 'reviewer:plugin' })) as Answer;
     expect(broken.verdict.tone).toBe('problem');
     expect(broken.verdict.steps[0]).toContain('Fix the error');
     expect(broken.verdict.issues[0]?.severity).toBe('error');

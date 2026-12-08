@@ -158,7 +158,6 @@
         busy: () => busy,
         status: () => status,
         error: () => error,
-        loadFiles: (files) => followFiles(Promise.resolve(files)),
         showSample,
         cancelRead: () => {
           const running = controller !== null;
@@ -186,22 +185,6 @@
       coming back.
     </p>
   </header>
-
-  <!-- The answer comes first, in a section of its own, so the controls that load other sessions
-       sit a full section below it and not 20 pixels under the panel. -->
-  <section aria-label="Your audit" class="max-w-3xl">
-    <div class="space-y-3" data-testid="answer">
-      {#if isSample}
-        <!-- One line, above the answer it qualifies, so nobody reads the example as their own. -->
-        <p class={bodyClasses}>
-          <strong class="font-semibold text-slate-900 dark:text-white" data-testid="sample-label"
-            >Sample data</strong
-          >: <span data-testid="sample-notice">{SAMPLE_NOTICE}</span>
-        </p>
-      {/if}
-      <VerdictPanel verdict={answer} label="Answer" {busy} />
-    </div>
-  </section>
 
   <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <h2 id="load-heading" class={headingClasses}>Audit your own sessions</h2>
@@ -245,6 +228,20 @@
         <button type="button" class={buttonClasses} onclick={cancelRead}> Cancel </button>
       </div>
     {/if}
+  </section>
+
+  <section aria-label="Your audit" class="max-w-3xl">
+    <div class="space-y-3" data-testid="answer">
+      {#if isSample}
+        <!-- One line, above the answer it qualifies, so nobody reads the example as their own. -->
+        <p class={bodyClasses}>
+          <strong class="font-semibold text-slate-900 dark:text-white" data-testid="sample-label"
+            >Sample data</strong
+          >: <span data-testid="sample-notice">{SAMPLE_NOTICE}</span>
+        </p>
+      {/if}
+      <VerdictPanel verdict={answer} label="Answer" {busy} />
+    </div>
   </section>
 
   <section aria-labelledby="clusters-heading" class="space-y-4">

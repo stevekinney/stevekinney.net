@@ -188,7 +188,7 @@ const mappedModel = (options: CodexExportOptions, name: string): string | null =
   options.models[name]?.trim() || null;
 
 const describeTarget = (model: string | null): string =>
-  model ? code(model) : 'Codex’s default model';
+  model ? code(model) : 'the local Codex CLI’s default model';
 
 /** Stands for a spread or a computed key in an `agent()` options object. */
 const SPREAD = '...';
@@ -314,7 +314,7 @@ const buildNotes = ({
     notes.push({
       severity: 'info',
       feature: 'Models',
-      message: `${count(inherited.calls, '`agent()` call')} with no \`model\` ${inherited.calls === 1 ? 'runs' : 'run'} on ${describeTarget(mappedModel(options, inheritedModelKey))}, where Claude Code would use the session’s model.`,
+      message: `${count(inherited.calls, '`agent()` call')} with no \`model\` ${inherited.calls === 1 ? 'runs' : 'run'} on ${describeTarget(mappedModel(options, inheritedModelKey))}, when the script leaves model selection to Claude Code.`,
       ...(inherited.line === undefined ? {} : { line: inherited.line }),
     });
 
@@ -344,7 +344,7 @@ const buildNotes = ({
     notes.push({
       severity: 'info',
       feature: 'Options computed at run time',
-      message: `${count(total, '`agent()` call')} ${total === 1 ? 'has' : 'have'} ${list(names)} the converter can’t read ahead of time. The script handles them when it runs: it looks up a \`model\` in \`CONFIG.models\` (with no entry, Codex’s default) and converts a \`schema\` to strict mode then.`,
+      message: `${count(total, '`agent()` call')} ${total === 1 ? 'has' : 'have'} ${list(names)} the converter can’t read ahead of time. The script handles them when it runs: it looks up a \`model\` in \`CONFIG.models\` (with no entry, the local Codex CLI chooses) and converts a \`schema\` to strict mode then.`,
       ...(computed[0] ? { line: computed[0].call.line } : {}),
     });
   }
@@ -430,7 +430,7 @@ const buildNotes = ({
     severity: 'info',
     feature: 'Concurrency',
     message:
-      'Up to `min(16, max(2, CPUs - 2))` agents run at once, as in Claude Code; the rest wait their turn. Set `WORKFLOW_MAX_CONCURRENT_AGENTS` (1–256) to change it.',
+      'The export runs up to `min(16, max(2, CPUs - 2))` agents at once. Set `WORKFLOW_MAX_CONCURRENT_AGENTS` (1–256) to change it. Claude Code uses its own CPU-based default, capped at 16, and reads `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`.',
   });
 
   const sandbox = options.sandboxMode;
@@ -509,7 +509,9 @@ const header = (
     ),
     ...commentLines(meta.description),
     '//',
-    '// Run it with Node 18.14 or later, signed in to Codex (`npx codex login`, or set CODEX_API_KEY):',
+    '// Run it with Node 18.14 or later. The SDK uses your local Codex CLI sign-in.',
+    '// If needed, run npx @openai/codex login and sign in with ChatGPT. For API',
+    '// billing, provide an OpenAI API key in the CODEX_API_KEY environment variable.',
     '//',
     '//   npm install @openai/codex-sdk ajv',
     `//   node ${oneLine(fileName)} '<args as JSON>'`,
@@ -537,9 +539,9 @@ const configSection = (
   });
   return [
     'const CONFIG = {',
-    '  // The Codex model each Claude model name in this script runs on. `null` uses Codex’s',
-    '  // default model (`model` in ~/.codex/config.toml). `inherit` is for agents that set no',
-    '  // model, which use the session’s model in Claude Code.',
+    '  // Map Claude model names to Codex model IDs. `null` leaves model selection to the',
+    '  // local Codex CLI and its configuration. `inherit` covers calls without a model',
+    '  // specified in the script.',
     '  models: {',
     ...modelLines,
     '  },',
@@ -554,7 +556,7 @@ const configSection = (
     '  skipGitRepoCheck: false,',
     "  // Network access for commands agents run in the 'workspace-write' sandbox.",
     `  networkAccessEnabled: ${String(options.networkAccessEnabled)},`,
-    '  // Agents running at once: min(16, max(2, CPUs - 2)), as in Claude Code. Set',
+    '  // The export runs min(16, max(2, CPUs - 2)) agents at once by default. Set',
     '  // WORKFLOW_MAX_CONCURRENT_AGENTS (1-256) to change it without editing this file.',
     '  concurrency:',
     '    Number(process.env.WORKFLOW_MAX_CONCURRENT_AGENTS) ||',

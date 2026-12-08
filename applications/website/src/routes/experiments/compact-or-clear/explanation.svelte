@@ -32,8 +32,8 @@
     <p class={bodyClasses}>
       On {model.name} that’s {formatPrice(rates.read)} per million tokens to read from the cache,
       {formatPrice(rates.write)} to write to it for the {ttlName} lifetime, and
-      {formatPrice(rates.output)} for output. Every turn re-reads the whole prefix, so a long context
-      is a recurring charge rather than a one-time one. When the cache has expired, the next turn writes
+      {formatPrice(rates.output)} for output. Every request re-reads the whole prefix, so a long context
+      is a recurring charge rather than a one-time one. When the cache has expired, the next request writes
       the whole prefix back at the write price instead of reading it.
     </p>
   </section>
@@ -66,11 +66,14 @@
     <ul class="list-disc space-y-1 pl-5 {bodyClasses}">
       <li>
         Dollars are the smaller reason to compact. A long, stale context also makes the model worse,
-        and a cheaper model may need more turns, and neither has a price here.
+        and a cheaper model may need more requests, and neither has a price here.
       </li>
-      <li>Turn size is held constant, and real turns are spikier.</li>
+      <li>The projection uses the same request size throughout. Real requests vary.</li>
       <li>The summary lands at exactly the size you set, and the baseline prefix is fixed.</li>
-      <li>Auto-compaction isn’t modeled, so a long projection can run past where it would fire.</li>
+      <li>
+        Automatic compaction uses the threshold you set and the same estimated cost as manual
+        compaction. The threshold depends on the harness and its configuration.
+      </li>
       <li>Prices come from the shared price table, last checked {formatCalendarDate(updated)}.</li>
     </ul>
   </section>

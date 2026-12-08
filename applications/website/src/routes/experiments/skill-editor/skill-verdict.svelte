@@ -57,7 +57,13 @@
               : 'text-amber-900 dark:text-amber-200',
           ]}
         >
-          <span class="font-semibold">{issue.severity === 'error' ? 'Error' : 'Warning'}:</span>
+          <span class="font-semibold"
+            >{issue.severity === 'error'
+              ? 'Error'
+              : issue.severity === 'warning'
+                ? 'Warning'
+                : 'Tip'}:</span
+          >
           <CodeText text={issue.message} />
         </li>
       {/each}
@@ -66,7 +72,7 @@
 
   {#if notWritten.length > 0}
     <p
-      class="text-sm [overflow-wrap:anywhere] text-slate-700 dark:text-slate-300"
+      class="text-base [overflow-wrap:anywhere] text-slate-700 dark:text-slate-300"
       data-testid="not-written"
     >
       <span class="font-semibold">Not written for {targetNames[target]}:</span>
@@ -77,7 +83,7 @@
   {/if}
   {#if kept.length > 0}
     <p
-      class="text-sm [overflow-wrap:anywhere] text-slate-700 dark:text-slate-300"
+      class="text-base [overflow-wrap:anywhere] text-slate-700 dark:text-slate-300"
       data-testid="kept-keys"
     >
       <span class="font-semibold">Kept as-is:</span>

@@ -193,7 +193,9 @@ describe('common fields', () => {
 describe('the comparison', () => {
   it('covers each event both tools have', () => {
     expect(Object.keys(shapes.comparisons).sort()).toEqual(
-      codexHookEventNames.filter((name) => name !== 'Interrupt').sort(),
+      codexHookEventNames
+        .filter((name) => shapes.claude.events.some((event) => event.name === name))
+        .sort(),
     );
   });
 

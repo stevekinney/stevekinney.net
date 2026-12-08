@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { Copy, Download } from '@lucide/svelte';
-
-  import Button from '$lib/components/button';
+  import ExportBlock from '$lib/experiments/export-block.svelte';
 
   import CodeText from './code-text.svelte';
   import { countLines } from './display';
@@ -47,7 +45,7 @@
     <h2 id="output-heading" class={headingClasses}>Files</h2>
     <p class={bodyClasses}>
       A stylesheet for Tailwind and shadcn, token files in the Design Tokens Community Group format
-      (2025.10), and one combined file for pasting into an agent’s context.
+      (2025.10), and a short implementation brief for an agent.
     </p>
   </div>
 
@@ -113,46 +111,13 @@
     </div>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-3">
-    <Button icon={Download} class="max-w-full" onclick={() => ondownload(selected.id)}>
-      <span class="[overflow-wrap:anywhere]">Download {selected.fileName}</span>
-    </Button>
-    <Button variant="secondary" icon={Copy} onclick={() => oncopy(selected.id)}>Copy</Button>
-    <p
-      role="status"
-      class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      data-testid="copy-status"
-    >
-      {copyStatus ?? ''}
-    </p>
-  </div>
-
-  <!-- The file sits in a titled panel, so its name and length show before any scrolling. On a
-       phone the panel is shorter, to leave room to scroll the page past it. -->
-  <div
-    class="overflow-hidden rounded-md border border-slate-300 bg-slate-50 dark:border-slate-600 dark:bg-slate-900"
-  >
-    <p
-      class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-slate-300 bg-slate-100 px-4 py-2 text-sm dark:border-slate-600 dark:bg-slate-800"
-    >
-      <span class="font-mono font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-white">
-        {selected.fileName}
-      </span>
-      <span class="text-slate-600 tabular-nums dark:text-slate-300">
-        {lineCount.toLocaleString('en-US')}
-        {lineCount === 1 ? 'line' : 'lines'}
-      </span>
-    </p>
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div
-      role="region"
-      tabindex="0"
-      aria-label="Contents of {selected.fileName}, {lineCount} lines"
-      class="focus-visible:outline-primary-600 relative max-h-80 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 sm:max-h-[36rem]"
-    >
-      <pre
-        data-testid="file-contents"
-        class="p-4 font-mono text-sm text-slate-800 dark:text-slate-100">{selected.content}</pre>
-    </div>
-  </div>
+  <ExportBlock
+    fileName={selected.fileName}
+    text={selected.content}
+    {lineCount}
+    {copyStatus}
+    previewTestId="file-contents"
+    onDownload={() => ondownload(selected.id)}
+    onCopy={() => oncopy(selected.id)}
+  />
 </section>
