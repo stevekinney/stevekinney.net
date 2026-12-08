@@ -68,9 +68,9 @@
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/cloudflare-wrangler-reviewed-commit-to-live.svg": {
-      "hash": "045a94d35b23de2f",
+      "hash": "9b318f6de4ba7d3d",
       "width": 800,
-      "height": 670,
+      "height": 694,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/cloudflare-wrangler-state-by-server.svg": {
@@ -145,6 +145,18 @@
       "height": 480,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/exemplar-skills-pull-request-shepherd-loop.svg": {
+      "hash": "94a9d7fad337eae3",
+      "width": 800,
+      "height": 680,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/exemplar-skills-ticket-dossier-fan-out.svg": {
+      "hash": "190d7594af6ee331",
+      "width": 800,
+      "height": 620,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/exemplar-subagents-catalog-map.svg": {
       "hash": "adc634331e27dd6a",
       "width": 800,
@@ -163,6 +175,12 @@
       "height": 570,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/goals-and-loops-in-practice-verification-ladder.svg": {
+      "hash": "7ead611ae88b113f",
+      "width": 800,
+      "height": 400,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/handing-off-a-ready-issue-cold-start-packet.svg": {
       "hash": "d71e00176bdfaf66",
       "width": 800,
@@ -171,6 +189,12 @@
     },
     "courses/agentic-engineering-playbook/assets/hooks-exit-code-contract.svg": {
       "hash": "7d93e1d10ec3d7a4",
+      "width": 800,
+      "height": 600,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/hooks-in-practice-stop-hook-trap.svg": {
+      "hash": "9eb209c51262e6c1",
       "width": 800,
       "height": 600,
       "avif": []
@@ -185,6 +209,12 @@
       "hash": "aac6c2a86405c675",
       "width": 800,
       "height": 580,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/isolating-databases-and-backing-services-redis-three-choices.svg": {
+      "hash": "5374556e5ca51a72",
+      "width": 800,
+      "height": 490,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/isolating-test-state-launcher.svg": {
@@ -336,9 +366,9 @@
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/planning-and-task-contracts-ready-ticket.svg": {
-      "hash": "21458e21b4d079f4",
+      "hash": "60a921433cfb44b8",
       "width": 800,
-      "height": 600,
+      "height": 620,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/planning-and-task-contracts-research-plan-implement.svg": {
@@ -363,6 +393,18 @@
       "hash": "6cd49ca173c05bb5",
       "width": 800,
       "height": 630,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/resource-lifecycle-orphan-collector.svg": {
+      "hash": "7ac79863ba1d13e4",
+      "width": 800,
+      "height": 492,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/resource-lifecycle-teardown-needs-the-branch.svg": {
+      "hash": "b3c3865cbc545af5",
+      "width": 800,
+      "height": 540,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/retrospectives-one-failure-one-change.svg": {
@@ -429,6 +471,24 @@
       "hash": "72c6d7a59fe4467c",
       "width": 800,
       "height": 380,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/subagent-configuration-model-precedence.svg": {
+      "hash": "817d926838e67535",
+      "width": 800,
+      "height": 510,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/subagents-context-boundary.svg": {
+      "hash": "e2bbba136654a10a",
+      "width": 800,
+      "height": 580,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/subagents-workflow-shapes.svg": {
+      "hash": "555eb81175d8a625",
+      "width": 800,
+      "height": 580,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/the-enforcement-ladder-lethal-trifecta.svg": {

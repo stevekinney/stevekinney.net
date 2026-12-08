@@ -29,6 +29,8 @@ It's tempting to design a complete organization chart right out of a [Richard Sc
 
 A subagent isn't a clone of the main agent. It knows exactly what it's handed.
 
+![Three columns. On the left, the main agent writes the task message, and below it a dashed red group lists what the subagent never gets: your conversation, skills already invoked, and files already read. In the middle, four things go in: the task message, CLAUDE.md or AGENTS.md, a git status snapshot, and preloaded skills. On the right, the subagent has its own context, and a teal arrow carries its final report back to the main agent.](assets/subagents-context-boundary.svg)
+
 It _starts with_:
 
 - Its own system prompt and environment details.
@@ -218,6 +220,8 @@ That last step is the whole point. The skill gets better every time you run it.
 ### Workflows with subagents
 
 These are the shapes I reach for. The arrows show how work flows between many workers and one coordinator.
+
+![Six cards in two rows of three, one per workflow shape. Parallel investigation shows many readers converging on one writer and is marked as the best first pattern. Planner, implementer, verifier is a plain three-step line. Independent review lenses fans one diff out to many lenses. Parallel implementation after contract freeze goes freeze, fan out, merge. Batch migration fans one proven unit out to many units. Competing hypotheses converge on one evaluator.](assets/subagents-workflow-shapes.svg)
 
 - **Parallel investigation** (`N readers → 1 writer`): Partition by question. The coordinator then implements in one pass, as a single agent holding the whole picture, so the code stays coherent. This is the best first pattern.
 - **Planner, implementer, verifier**: The verifier gets the requirements and the final diff in fresh context, and may return no findings.

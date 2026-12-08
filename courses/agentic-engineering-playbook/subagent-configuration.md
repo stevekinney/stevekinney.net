@@ -59,6 +59,8 @@ If you'd rather fill in a form than memorize a list, the [agent editor](/experim
 
 The `model:` line in a definition doesn't guarantee that model. From Claude Code 2.1.251 on, for a custom agent, the first source that's set wins: the model passed at spawn time, the definition's `model:` (`inherit` means the parent's model), the `CLAUDE_CODE_SUBAGENT_MODEL` environment variable (`inherit` is the same as unset), and then the parent's model (the main conversation's, or the spawning subagent's for a nested one).
 
+![A ladder of four model sources, checked from top to bottom, with a not set arrow between each pair. First the model passed at spawn time, then the definition's model line, highlighted in red as only the second source. Third is the CLAUDE_CODE_SUBAGENT_MODEL environment variable, and last is the parent's model. A separate card on the right shows forks always running on the parent's model.](assets/subagent-configuration-model-precedence.svg)
+
 Before 2.1.251, the environment variable sat at the top and overrode everything. Same files, opposite answer, and no warning either way:
 
 | `CLAUDE_CODE_SUBAGENT_MODEL=haiku`, plus... | Before 2.1.251 | 2.1.251 and later    |

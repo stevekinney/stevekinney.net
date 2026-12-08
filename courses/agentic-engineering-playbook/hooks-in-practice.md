@@ -36,6 +36,8 @@ Worth it? For a security or spend control, yes. For a low-stakes personal setup,
 
 ## Ways guards fail
 
+![A loop and its safeguards. The agent tries to stop and the Stop hook runs the checks. If they pass, the agent stops. If they fail, the hook blocks, the agent cannot stop and keeps working, then tries to stop again, which is the trap. Claude Code's cap, drawn dashed, overrides the hook after 8 blocks in a row, but a tool call resets the count. Below, labeled so add, three cards: stop_hook_active, a repair counter, and a terminal failure that lets the stop through.](assets/hooks-in-practice-stop-hook-trap.svg)
+
 - **A stop hook with only a success path**: If the checks keep failing, a hook that always blocks the stop traps the agent. Add a repair counter (blocked attempts, stored in a file you manage) and a terminal-failure path that lets the stop through and reports the failure.
 - **Interpolating filenames into shell source**: A filename containing `$(…)` is all it takes. Pass filenames as arguments, or read them from the JSON on stdin.
 - **Assuming the sandbox contains hooks**: The sandbox is operating-system-level isolation that limits which files and network the agent's shell commands can reach. Hooks run on the host, outside it. Set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` to remove recognized credentials from subprocess environments, hooks included. GitHub tokens, proxy credentials, and unrecognized secrets can remain, so launch with a clean environment and keep sensitive credentials outside the process. [Secrets](the-enforcement-ladder.md#secrets) covers those exclusions.
