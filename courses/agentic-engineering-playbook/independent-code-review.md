@@ -32,7 +32,7 @@ The check results are the part people skip. With only a diff, the reviewer guess
 
 ## Ask for a verdict per criterion
 
-A reviewer asked to "review the change" returns an essay. Ask for one verdict per criterion, from a fixed set: **met** (the evidence shows it holds on this revision), **not met**, **unverifiable** (nothing shows either way, so name the missing observation), or **due later** (it belongs to another issue).
+A reviewer asked to "review the change" returns an essay. Ask for one verdict per criterion, from a fixed set: **met** (the evidence shows it holds on this revision), **not met**, **unverifiable** (nothing shows either way, so name the missing observation), or **due later** (it belongs to another issue, or to a step that comes after this review).
 
 ```text
 For each acceptance criterion, return one verdict: met, not met, unverifiable,
@@ -43,16 +43,17 @@ change the decision to merge. If everything is met, say so; do not invent
 objections.
 ```
 
-Here is a prepared example for the persistence candidate, not a real run. Hosted accounts are outside this ticket's boundary, so a criterion about them would come back as due later.
+Here is a prepared example for the persistence candidate, not a real run. Hosted accounts are outside this ticket's boundary, so a criterion about them would come back as due later. So do two lines of the boundary itself, "independently reviewed" and the tag: this review is the first, and the tag follows it.
 
 | Criterion                                                        | Evidence                                                      | Verdict                              |
 | ---------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------ |
 | The task store starts with no "Organize a meetup"                | Fixture log shows 0 matching rows, for the candidate revision | met                                  |
 | The new row appears on capture                                   | The recorded run shows one row after submit                   | met                                  |
 | Exactly one matching row remains after reload                    | The only post-reload receipt names the previous revision      | unverifiable: rerun on the candidate |
+| The row is still completed after the second reload               | The same receipt, from the previous revision                  | unverifiable: the same rerun         |
 | The implementation adds an automated case for those observations | The diff touches no test file                                 | not met                              |
 
-The same review should flag that the diff clears completed tasks whenever the list loads. The reload check is green and can't see that, which is exactly what a diff-only reviewer waves through.
+The same review should flag that the diff deletes every task older than thirty days whenever the list loads. The reload check is green and can't see that, because its only task is seconds old, which is exactly what a diff-only reviewer waves through.
 
 ## Verify findings before you act
 
@@ -80,7 +81,7 @@ For each comment, ask which acceptance criterion or concrete behavior it affects
 | The comment says                          | It affects                            | Do this                                                  |
 | ----------------------------------------- | ------------------------------------- | -------------------------------------------------------- |
 | Reload could duplicate the row            | The "exactly one row" criterion       | Fix it, add the case to the check, reply with the commit |
-| Completed tasks are cleared on load       | Stored data the issue never mentioned | Fix it, reply with the commit                            |
+| Old tasks are deleted on load             | Stored data the issue never mentioned | Fix it, reply with the commit                            |
 | The test never counts rows before capture | The starting-state criterion          | Add the count, reply with the commit                     |
 | Rename `data` to something clearer        | No criterion or behavior              | Reply with the reason, resolve it                        |
 | Add retry logic to the save               | Nothing the issue asked for           | Reply that it's out of scope, resolve it                 |
@@ -93,9 +94,9 @@ Write it on the issue.
 
 ```text
 Review of <candidate revision>
-Verdicts: 2 met, 1 not met, 1 unverifiable
+Verdicts: 2 met, 1 not met, 2 unverifiable
 Changed because of review: reran the reload check on the candidate; added the
-  automated case; removed the code that cleared completed tasks
+  automated case; removed the code that deleted old tasks
 Dropped: 1 finding, not confirmed in the code
 Final revision: <full commit>
 ```

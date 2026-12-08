@@ -17,16 +17,19 @@ This is the second ticket in [the Linear project](planning-and-task-contracts.md
 Title: A captured task survives reload
 Caller: Alex, using the local Inbox in a fresh browser profile.
 Starting state: The task store contains no task named "Organize a meetup."
-User action: Capture "Organize a meetup" and reload the page.
+User action: Capture "Organize a meetup" and reload the page. Then complete
+  the task and reload again.
 Expected observation: The new row appears on capture and exactly one matching
-  row remains after reload.
+  row remains after each reload. After the second reload it is still completed.
 Check: Launch the local app against an empty disposable store. Take the user
   action above and count the matching rows before capture, after capture, and
-  after reload. Record the exact dev command and URL with the result. The
+  after the first reload. After the second reload, confirm the one row is
+  still completed. Record the exact dev command and URL with the result. The
   implementation adds an automated case for those same observations.
 Failure witness: The in-memory variant shows the row on capture and loses it on reload.
-Delivery boundary: Local behavior demonstrated on the candidate and
-  independently reviewed. Hosted accounts and deployment are separate work.
+Delivery boundary: Local behavior demonstrated on the candidate, independently
+  reviewed, and tagged `persistent-list`. Hosted accounts and deployment are
+  separate work.
 ```
 
 The automated case is a browser test, and nothing so far has installed a browser test runner. [Playwright](https://playwright.dev/docs/intro) is the one in [our stack](narrowleaf-stack.md), and `pnpm create playwright` adds it to an existing project. Run it yourself before you hand the ticket over, because it asks a few setup questions. Its [`webServer`](https://playwright.dev/docs/test-webserver) setting holds the command that starts the app for the tests and the URL to wait for, and that command is where the test's own empty store comes in.
@@ -44,13 +47,15 @@ the failure. Report the commands, the counts you saw, and the revision.
 Tasks move to the server in this ticket, so the ownership rule starts here: every task function takes its owner from the one resolver. [One ownership rule for both paths](seeded-development-user.md#one-ownership-rule-for-both-paths) has the audit prompt.
 
 > [!NOTE] Cloudflare-specific: local binding state
-> [Wrangler](https://developers.cloudflare.com/workers/wrangler/) and the Cloudflare Vite plugin keep local binding state under `.wrangler/state`, so deleting that folder resets the store, and the plugin's `persistState` option takes a `path` to move it. On a hosted Node.js server the same idea is a scratch database file or schema created for each test run.
+> [Wrangler](https://developers.cloudflare.com/workers/wrangler/) and the Cloudflare Vite plugin keep local binding state under `.wrangler/state`, so deleting that folder resets the store, and the plugin's `persistState` option takes a `path` to move it. With D1 the schema goes with the folder, so run `pnpm exec wrangler d1 migrations apply <database name> --local` before you start the dev server again. Skip it and the Inbox answers "no such table." On a hosted Node.js server the same idea is a scratch database file or schema created for each test run.
 
 ## Watch it fail against memory
 
 Now run the _same_ check against a variant that keeps tasks in memory. Cheap way to build it: on a throwaway branch, ask the agent to replace the task store with one that holds tasks in page state only, and to print a loud line in the terminal saying so. Same fixture, same case, no other change. `local-list` kept its tasks in the page too, but it predates the check, so build the variant from the candidate.
 
 Add the meetup task, then reload. The variant should show one row after capture and zero after reload. That red is the evidence. Delete the branch afterwards; it exists to be thrown away.
+
+That run stops at the first reload, so it never reaches the completion check. Give that one its own red. Keep the stored rows, put completion back in page state, and run the case once more: it should pass every count and fail on "still completed."
 
 Be picky about _why_ it failed. If the server never started, you learned nothing about persistence. And if the variant holds tasks in a variable on the server instead, a reload will keep them, because the server stayed up. That variant only fails on a restart, so the check you just ran can't tell it from the real thing. This is the same move as the [mutation gate](patterns-for-proving-it-works.md#mutation-gate), done by hand, and it is the "test the judge" idea in [Protecting the oracle](verification-and-evidence.md#protecting-the-oracle).
 
@@ -66,9 +71,11 @@ Assert a count, not "a row is there". [Playwright's](https://playwright.dev/docs
 
 A check that only opens the first row and compares its title passes with two rows on the page. Counting is what closes that.
 
+The ticket's last observation isn't a count. After the three counts, the case completes the task, reloads once more, and checks that the one row is still completed.
+
 ## Walk the app by hand
 
-The automated case can't replace a person using the app, and [matching the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim) means "it works" needs more than a green run. Do this once on the candidate, in a fresh browser profile, against an empty store.
+The automated case can't replace a person using the app, and [matching the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim) means "it works" needs more than a green run. Do this once on the candidate, in a fresh browser profile, against an empty store. Empty means no rows, not no schema: the note above has the command that puts the schema back.
 
 | Step                                                                                 | Expected observation                                                     |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -79,7 +86,7 @@ The automated case can't replace a person using the app, and [matching the evide
 | Reload                                                                               | One row, still completed                                                 |
 | Add "Confirm the meetup start time." and reload                                      | Both rows are present, and nothing is duplicated                         |
 
-Write down the dev command and URL you used.
+Write down the dev command and URL you used, and the revision you walked.
 
 > [!WARNING] The test that quietly reuses your dev server
 > [Playwright's](https://playwright.dev/docs/test-webserver) `webServer` block takes `reuseExistingServer`, and the common `!process.env.CI` setting means a local run attaches to a development server that is already running, along with its data. The case then starts from your leftover rows, not from zero. The count before capture is what catches it. Give the browser tests their own server and their own empty store. [Portless](portless.md#give-browser-tests-their-own-state) shows the full setup later in the workshop.
@@ -94,4 +101,4 @@ Some of what you just saw didn't need a test at all. A rule or a type can reject
 
 [Rules worth adding for Narrowleaf](linting-for-agents.md#rules-worth-adding-for-narrowleaf) has each rule and what the agent sees when it trips. The general rule set lives in [Lint Rules for Agent-Edited Code](lint-rules-for-agent-edited-code.md). A double submit, a stale fixture and a missing reload are still the count's job.
 
-Save the result: the revision, the command, the three counts, and the failing run against the variant. Once the build has been reviewed, tag it `persistent-list`. A second reviewer reads it against the ticket next, in [Independent Code Review](independent-code-review.md#give-the-reviewer-the-contract).
+Save the result: the revision, the command, the three counts, the completed state after the second reload, and the failing run against the variant. Once the build has been reviewed, tag it `persistent-list`. A second reviewer reads it against the ticket next, in [Independent Code Review](independent-code-review.md#give-the-reviewer-the-contract).
