@@ -45,8 +45,14 @@ const headline = (analysis: Analysis): string =>
     ? `No failed tool calls in ${plural(analysis.sessions, 'session')}.`
     : `${Math.round(analysis.floorShare * 100)}% of failed tool calls came from your environment, not the model.`;
 
-const clusterRow = (cluster: Cluster): object => ({
-  signature: cluster.signature,
+/**
+ * One cluster as an agent sees it. A signature is cut from an error message, so it is transcript
+ * text: only the made-up sample's is handed over. A cluster from the visitor's own files is named
+ * by its rank instead.
+ */
+const clusterRow = (cluster: Cluster, rank: number, quotable: boolean): object => ({
+  rank,
+  signature: quotable ? cluster.signature : null,
   tool: cluster.tool,
   verdict: verdictOf(cluster.category),
   category: cluster.category,
@@ -83,7 +89,12 @@ const audit = (page: SessionLogAuditorPage, limit = DEFAULT_CLUSTERS, offset = 0
     floorShare: analysis.floorShare,
     floorSessions: analysis.floorSessions,
     totalClusters: analysis.clusters.length,
-    clusters: analysis.clusters.slice(offset, offset + limit).map(clusterRow),
+    clusters: analysis.clusters
+      .slice(offset, offset + limit)
+      .map((cluster, index) => clusterRow(cluster, offset + index + 1, page.isSample())),
+    signaturesWithheld: page.isSample()
+      ? null
+      : 'Signatures are cut from error messages in the visitor’s own transcripts, so they are shown on the page only. Name a cluster by its rank.',
     categories: analysis.categories,
     failuresPerDay: analysis.timeline,
     rules: defaultRules.map((rule) => ({
@@ -94,27 +105,42 @@ const audit = (page: SessionLogAuditorPage, limit = DEFAULT_CLUSTERS, offset = 0
   };
 };
 
+type ClusterQuery = { rank?: number; signature?: string; tool?: string };
+
 const findCluster = (
   clusters: readonly Cluster[],
-  signature: string,
-  tool: string | undefined,
-): { cluster: Cluster } | { error: string } => {
-  const matches = clusters.filter(
-    (cluster) => cluster.signature === signature && (tool === undefined || cluster.tool === tool),
-  );
+  { rank, signature, tool }: ClusterQuery,
+): { cluster: Cluster; rank: number } | { error: string } => {
+  if (rank !== undefined) {
+    const cluster = clusters[rank - 1];
+
+    return cluster
+      ? { cluster, rank }
+      : { error: `No cluster has rank ${rank}. get_audit lists ${clusters.length} of them.` };
+  }
+  if (signature === undefined) {
+    return { error: 'Pass rank, or for the sample a signature, copied from get_audit.' };
+  }
+
+  const matches = clusters
+    .map((cluster, index) => ({ cluster, rank: index + 1 }))
+    .filter(
+      ({ cluster }) =>
+        cluster.signature === signature && (tool === undefined || cluster.tool === tool),
+    );
 
   if (matches.length === 0) {
     return {
-      error: `No cluster has the signature "${signature}". Copy a signature exactly from the clusters that get_audit returns.`,
+      error: `No cluster has the signature "${signature}". Copy a rank or a signature exactly from the clusters that get_audit returns.`,
     };
   }
   if (matches.length > 1) {
     return {
-      error: `Several tools share that signature (${matches.map(({ tool: name }) => name).join(', ')}). Pass tool to choose one.`,
+      error: `Several tools share that signature (${matches.map(({ cluster }) => cluster.tool).join(', ')}). Pass tool to choose one.`,
     };
   }
 
-  return { cluster: matches[0] };
+  return matches[0];
 };
 
 export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[] => [
@@ -151,12 +177,21 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     name: 'get_cluster',
     title: 'Read one cluster',
     description:
-      'Returns what opening a cluster row shows: where its examples are (file and line), the tool, exit codes, and for floor failures why it might be the floor and the fix pattern. For the sample it also returns each example’s verbatim quote and the first command. For the visitor’s own files those stay on the page, which promises transcripts never leave the tab, and the result says how many were withheld.',
+      'Returns what opening a cluster row shows: where its examples are (file and line), the tool, exit codes, and for floor failures why it might be the floor and the fix pattern. For the sample it also returns the signature, each example’s verbatim quote, and the first command. For the visitor’s own files those stay on the page, which promises transcripts never leave the tab, and the result says what was withheld.',
     input: z.object({
+      rank: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe('The cluster’s rank, copied from get_audit. The top cluster is 1.'),
       signature: z
         .string()
         .min(1)
-        .describe('The cluster signature, copied exactly from get_audit, such as an error line.'),
+        .optional()
+        .describe(
+          'For the sample only, in place of rank: the cluster signature, copied exactly from get_audit.',
+        ),
       tool: z
         .string()
         .min(1)
@@ -165,18 +200,22 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     }),
     readOnly: true,
     untrustedContent: true,
-    run: ({ signature, tool }) => {
-      const found = findCluster(analyze(page.records()).clusters, signature, tool);
+    run: (query) => {
+      // The page tells visitors their transcripts never leave the tab. A signature, a quote, or a
+      // command is transcript text, so only the made-up sample's are handed to an agent, and a
+      // signature cannot be used to probe the visitor's files for a match.
+      const quotable = page.isSample();
+      const found = findCluster(
+        analyze(page.records()).clusters,
+        quotable ? query : { rank: query.rank },
+      );
       if ('error' in found) return { ok: false, error: found.error };
 
-      const { cluster } = found;
+      const { cluster, rank } = found;
       const explainer = floorExplainers[cluster.category];
-      // The page tells visitors their transcripts never leave the tab. A quote or a command is
-      // transcript text, so only the made-up sample's are handed to an agent.
-      const quotable = page.isSample();
 
       return {
-        ...clusterRow(cluster),
+        ...clusterRow(cluster, rank, quotable),
         examples: cluster.examples.map(({ quote, file, line, timestamp }) => ({
           ...(quotable ? { quote } : {}),
           file,
@@ -187,7 +226,7 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
         ...(quotable ? { firstCommand: cluster.command } : {}),
         withheld: quotable
           ? null
-          : `${cluster.examples.length} example ${cluster.examples.length === 1 ? 'quote' : 'quotes'} and the first command are shown on the page only, because they are text from the visitor’s own transcripts.`,
+          : `The signature, ${cluster.examples.length} example ${cluster.examples.length === 1 ? 'quote' : 'quotes'}, and the first command are shown on the page only, because they are text from the visitor’s own transcripts.`,
         exitCodes: cluster.exitCodes,
         whyThisMightBeTheFloor: explainer
           ? { examples: explainer.examples, fixPattern: explainer.fix }

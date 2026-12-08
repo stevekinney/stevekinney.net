@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SourceFile } from '$lib/experiments/dropped-files';
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
 
+import { analyze } from './analysis';
 import type { AuditData } from './audit-data';
 import { fixtureLines, fixturePaths } from './fixture-reader';
 import { readSessionFiles } from './read-sessions';
@@ -172,9 +173,11 @@ describe('session log auditor WebMCP tools', () => {
     });
   });
 
-  it('quotes the sample, and keeps quotes and commands from the visitor’s own files on the page', async () => {
+  it('quotes the sample, and keeps signatures, quotes and commands from the visitor’s own files on the page', async () => {
     const { call } = setUp();
     type ClusterDetail = {
+      rank: number;
+      signature: string | null;
       examples: { quote?: string; file: string }[];
       firstCommand?: string | null;
       withheld: string | null;
@@ -185,22 +188,46 @@ describe('session log auditor WebMCP tools', () => {
     })) as ClusterDetail;
 
     expect(fromSample.withheld).toBeNull();
+    expect(fromSample.signature).toBe('zsh: command not found: timeout');
     expect(fromSample.examples[0].quote).toEqual(expect.any(String));
     expect(fromSample).toHaveProperty('firstCommand');
+    await expect(call('get_cluster', { rank: fromSample.rank })).resolves.toEqual(fromSample);
 
     const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit & {
-      clusters: { signature: string; tool: string }[];
+      clusters: { rank: number; signature: string | null }[];
+      signaturesWithheld: string | null;
     };
-    const [first] = loaded.clusters;
-    const fromFiles = (await call('get_cluster', {
-      signature: first.signature,
-      tool: first.tool,
-    })) as ClusterDetail;
+
+    expect(loaded.clusters.length).toBeGreaterThan(0);
+    expect(loaded.signaturesWithheld).toContain('shown on the page only');
+    for (const cluster of loaded.clusters) expect(cluster.signature).toBeNull();
+    expect(loaded.clusters.map(({ rank }) => rank)).toEqual(loaded.clusters.map((_, i) => i + 1));
+
+    const fromFiles = (await call('get_cluster', { rank: 1 })) as ClusterDetail;
 
     expect(fromFiles.withheld).toContain('shown on the page only');
+    expect(fromFiles.signature).toBeNull();
     expect(fromFiles.examples.length).toBeGreaterThan(0);
     for (const example of fromFiles.examples) expect(example).not.toHaveProperty('quote');
     expect(fromFiles).not.toHaveProperty('firstCommand');
+  });
+
+  it('hands an agent no text from the visitor’s own transcripts, and will not match a guess', async () => {
+    const { call, state } = setUp();
+
+    await call('load_transcripts', { files: fixtureFiles() });
+    const signatures = analyze(state.records).clusters.map(({ signature }) => signature);
+    const audit = JSON.stringify(await call('get_audit', { limit: 500 }));
+    const detail = JSON.stringify(await call('get_cluster', { rank: 1 }));
+
+    expect(signatures.length).toBeGreaterThan(0);
+    for (const signature of signatures) {
+      expect(audit).not.toContain(signature);
+      expect(detail).not.toContain(signature);
+    }
+    await expect(call('get_cluster', { signature: signatures[0] })).resolves.toMatchObject({
+      ok: false,
+    });
   });
 
   it('says how to fix a signature it does not know, and a tool that does not match', async () => {
