@@ -127,7 +127,7 @@ The trap is a stale green, so show when the result was written. It reads files, 
 
 An unattended coordinator will eventually stop, and the run should not care. That holds only if the state lives in the tracker and the repository, not the session: claims, statuses, blocking relations, and evidence comments in the tracker, branches and worktrees in Git. A coordinator that keeps its place in `$.state` or its own context loses it on `/clear`.
 
-Let the loop claim the first issue, interrupt the coordinator, then start a fresh session (or `/resume`) and ask for `plan` mode.
+Let the loop claim the first issue, interrupt the coordinator (`Esc`, in an interactive session), then start a fresh session (or `/resume`) and ask for `plan` mode.
 
 | Step                               | What you should see                                                                |
 | ---------------------------------- | ---------------------------------------------------------------------------------- |
