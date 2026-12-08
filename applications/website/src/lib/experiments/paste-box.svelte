@@ -52,8 +52,11 @@
 
   let text = $state('');
 
+  // A slow read can finish after the person has typed or pasted something else, so only the text
+  // that was read is cleared.
   const submit = async (): Promise<void> => {
-    if (await onSubmit(text)) text = '';
+    const submitted = text;
+    if ((await onSubmit(submitted)) && text === submitted) text = '';
   };
 </script>
 

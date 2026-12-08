@@ -199,6 +199,61 @@ test('prices usage pasted from an API response', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Or paste usage' })).toHaveValue('');
 });
 
+test('keeps what was typed while an earlier paste was still being read', async ({ page }) => {
+  // Reading a paste streams it, so holding the stream holds the read for as long as the test needs.
+  await page.addInitScript(() => {
+    const gate: { hold: Promise<void> | null; release: () => void } = {
+      hold: null,
+      release: () => {},
+    };
+    const stream = Blob.prototype.stream;
+
+    Object.assign(globalThis, { pasteGate: gate });
+    Blob.prototype.stream = function (this: Blob): ReadableStream<Uint8Array<ArrayBuffer>> {
+      const source = stream.call(this);
+      const { hold } = gate;
+      if (!hold) return source;
+
+      const reader = source.getReader();
+
+      return new ReadableStream({
+        pull: async (controller) => {
+          await hold;
+
+          const { done, value } = await reader.read();
+          if (done) controller.close();
+          else controller.enqueue(value);
+        },
+      });
+    };
+  });
+  await openCalculator(page);
+
+  const paste = page.getByRole('textbox', { name: 'Or paste usage' });
+  const typedLater = '{"usage":{"input_tokens":7,"output_tokens":7}}';
+
+  await page.evaluate(() => {
+    const { pasteGate } = globalThis as unknown as {
+      pasteGate: { hold: Promise<void> | null; release: () => void };
+    };
+    pasteGate.hold = new Promise((resolve) => {
+      pasteGate.release = resolve;
+    });
+  });
+  await paste.fill('{"usage":{"input_tokens":2000,"output_tokens":500}}');
+  await page.getByRole('button', { name: 'Read pasted text' }).click();
+  await paste.fill(typedLater);
+  await page.evaluate(() => {
+    (globalThis as unknown as { pasteGate: { release: () => void } }).pasteGate.release();
+  });
+
+  await expect(page.getByText('Read the usage from the pasted text.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
+    '2,000',
+  );
+  await expect(paste).toHaveValue(typedLater);
+});
+
 test('prices a transcript pasted as text', async ({ page }) => {
   await openCalculator(page);
 
