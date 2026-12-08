@@ -69,6 +69,13 @@ describe('getObsidianDocumentMetadata', () => {
     expect(metadata.htmlIds).toEqual(['details']);
   });
 
+  it('collects uppercase HTML identifiers with a line break before the equals sign', () => {
+    const metadata = getObsidianDocumentMetadata(
+      makeDocument('<div ID\n= "details">Details</div>'),
+    );
+    expect(metadata.htmlIds).toEqual(['details']);
+  });
+
   it('reports detached and colliding block identifiers', () => {
     const metadata = getObsidianDocumentMetadata(
       makeDocument('^detached\n\n# Block\n^Block\n\nText ^Block'),
