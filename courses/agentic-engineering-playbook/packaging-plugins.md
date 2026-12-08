@@ -40,6 +40,7 @@ workshop-tools/
         ready-reviewer.toml  generated copy for Codex
   agents/
     ready-reviewer.md        the reviewer, for Claude Code
+  scripts/                   generates and checks the Codex copy
   assets/icon.png
 ```
 
@@ -49,19 +50,20 @@ The reviewer is the one piece that doesn't travel. Claude Code plugins can ship 
 
 Anything that pushes, merges, or changes settings, `setup` included, should carry `disable-model-invocation: true` so it only runs when someone types its name. [Configuring Skills](skill-configuration.md#configuring-invocation) covers why. [Brain Jar](https://github.com/stevekinney/brain-jar) is the smallest real example, and [Loupe](https://github.com/stevekinney/loupe) adds a reviewer agent.
 
-Build the folder beside the Narrowleaf repository, not inside it. Hand the agent this:
+Build the folder beside the Narrowleaf repository, not inside it. The agent can't see this page, so paste the layout into your message and put this under it:
 
 ```text
 Create ../workshop-tools with the layout above. Copy
 .claude/skills/groom-workshop-issue into skills/ and
 .claude/agents/ready-reviewer.md into agents/. Write both manifests and both
 catalogs: the marketplace is workshop-tools, the plugin is workshop-grooming at
-version 0.1.0, and its source is the folder itself. Model them on Brain Jar's,
-and add no field the hosts' documentation doesn't list. Write the script that
-generates the Codex reviewer file from agents/ready-reviewer.md, a check that
-fails when the two differ, and the setup skill that copies it into
-.codex/agents/. Change nothing in this repository. Then run claude plugin
-validate ../workshop-tools --strict and show me its output.
+version 0.1.0, and its source is the folder itself. Model them on the ones in
+https://github.com/stevekinney/brain-jar, and add no field the hosts'
+documentation doesn't list. Write the script that generates the Codex reviewer
+file from agents/ready-reviewer.md, a check that fails when the two differ, and
+the setup skill that copies it into .codex/agents/. Change nothing in this
+repository. Then run claude plugin validate ../workshop-tools --strict and show
+me its output.
 ```
 
 A zero exit from `validate` covers the manifests. It says nothing about whether the skill works, which is what the rest of this page checks.
@@ -108,31 +110,34 @@ codex plugin add workshop-grooming@workshop-tools
 
 Open a fresh session in each host afterwards. In Codex, ask the `setup` skill to install the reviewer.
 
-| Step                                                     | Expected observation                                                            |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `claude plugin validate` with `--strict`                 | Exits zero. A warning, such as an unknown top-level field, fails the run.       |
-| `claude plugin list`                                     | Shows `workshop-grooming` with the version from the manifest.                   |
-| Fresh Codex session, ask `setup` to install the reviewer | The reviewer file exists in `.codex/agents/`, and a second run changes nothing. |
+| Step                                                     | Expected observation                                                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude plugin validate` with `--strict`                 | Exits zero. A warning, such as an unknown top-level field, fails the run. The plugin directory's notes, like a missing README or license, don't. |
+| `claude plugin list`                                     | Shows `workshop-grooming` with the version from the manifest.                                                                                    |
+| Fresh Codex session, ask `setup` to install the reviewer | The reviewer file exists in `.codex/agents/`, and a second run changes nothing.                                                                  |
 
 The trap is a green install that never ran. Installing proves the files were found, not that the skill does anything. Run it next.
 
 ## Run the same examples in both hosts
 
-Use two inputs in each host. The passing example is the persistence ticket exactly as filed, "A captured task survives reload." The failing example is a draft that starts with the task already in the list:
+Use two inputs in each host. The first is the persistence ticket exactly as filed, "A captured task survives reload." The second is [the weak draft](planning-and-task-contracts.md#build-a-grooming-skill-and-a-reviewer) you ran through both gates when you built the skill, which starts with the task already in the store:
 
 ```text
-Title: A captured task survives reload
-Caller: Alex, using the local Inbox.
-Starting state: "Organize a meetup" is already in the list.
-User action: Reload the page.
-Expected observation: The row is still there.
-Check: Open the app and look.
+Caller: Alex.
+Starting state: The store already holds "Organize a meetup."
+User action: Open the app.
+Expected observation: The row is there.
+Check: Open the page and look for the row.
+Failure witness: None.
+Delivery boundary: Saving works.
 ```
 
-| Input                  | Expected in both hosts                                  |
-| ---------------------- | ------------------------------------------------------- |
-| The persistence ticket | The reviewer reports no open questions. Ready.          |
-| The seeded draft       | The reviewer holds it, because a no-op save would pass. |
+| Input                  | Expected in both hosts                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| The persistence ticket | A count of open questions, each with a recommended answer. With no application to read, the reviewer can't settle any of them itself. |
+| The seeded draft       | The reviewer holds it, because a row that's already there passes while saving is broken.                                              |
+
+Neither input comes back Ready here. In a dry run the ticket drew nine questions in the clean project. You're checking that each host runs the packaged reviewer at all, and that both catch the seeded row.
 
 Then two requests that test routing: one that should load the skill, and one that shouldn't. "Groom this draft and tell me whether it's Ready" should load the grooming skill. "Fix the typo in the README's first heading" should not. Read the session transcript to see whether the skill was invoked. Don't judge by whether the answer sounded fine. Peanut Gallery keeps "loads" and "skips" cases like these for its skills, so a description edit that breaks triggering gets caught. If the two hosts disagree, believe the one that failed. It found a lean you haven't.
 

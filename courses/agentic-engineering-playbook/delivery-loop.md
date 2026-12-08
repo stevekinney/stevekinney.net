@@ -74,7 +74,7 @@ Never put two issues that touch the same files in the same wave. Two workers edi
 
 Claim first: assign the issue, move its status, comment with the worker and the anchor commit, and read it back. An invisible claim is not a claim. Then [recheck the plan against the anchor commit](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim). If any part needs revisiting, the issue goes back to grooming and the loop moves on.
 
-The worker gets its own checkout, so its application, ports and task store are its own ([two worktrees](worktrees.md#walk-two-narrowleaf-worktrees)). Have the loop make it with `wt switch --create`, the way you do, so [the project's hooks](worktrunk.md#set-up-and-tear-down-with-hooks) run. In a dry run of this step the loop used `git worktree add`, and the new checkout had no settings file and no inspector port, so the development server refused to start.
+The worker gets its own checkout, so its application, ports and task store are its own ([two worktrees](worktrees.md#walk-two-narrowleaf-worktrees)). Have the loop make it with `wt switch --create`, the way you do, so [the project's hooks](worktrunk.md#set-up-and-tear-down-with-hooks) run. In a dry run of this step the loop used `git worktree add`, and the new checkout had no settings file and no inspector port, so the development server refused to start. In a later dry run, on a machine where nobody had approved the hooks, the loop stopped here and gave three choices: approve the hooks, pass `--yes`, or release the claim. That's the right behavior, because approving hooks is your call and not the loop's.
 
 The worker starts from [the cold-start packet](handing-off-a-ready-issue.md#assemble-the-cold-start-packet), passes the [echo test](handing-off-a-ready-issue.md#run-the-echo-test), and returns a diff with [one evidence row per criterion](handing-off-a-ready-issue.md#ask-for-the-diff-and-the-evidence). Ask for one more thing: a run of the checks [the selector](github-actions-for-agents.md#use-one-selector) picks for that diff. The issue's checks show the new behavior works, and the selector's show nothing else broke. Only the coordinator writes to the tracker.
 
@@ -93,6 +93,8 @@ The coordinator reruns every acceptance check and the selector's checks, because
 The delivery boundary decides which gates apply. An issue bounded by "local behavior, independently reviewed" is done after review. One bounded by a live check stays open, pull request linked, until the smoke check passes on the live URL.
 
 Watch how you link it. A pull request that says `Closes #4` closes a GitHub issue [the moment it merges](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) into the default branch, and a Linear team's [pull request automation](https://linear.app/docs/github-integration) can move an issue to Done the same way. In a dry run the issue closed at the merge, before the live database had been migrated. Link without a closing word (`Part of`, not `Closes`), so the issue stays open until the coordinator closes it with the evidence. When the loop opens the pull request itself, it needs the same rule, so the prompt below carries it.
+
+A live check can still fail after the merge. In a dry run the loop recorded the failure, kept the issue open, and left the rollback to the person running it. [Rolling back](cloudflare-wrangler.md#run-the-live-smoke-check) put the previous version back in front of traffic and changed nothing else: `main` still held the change that failed, and the next release would have shipped it again. After a rollback, revert the change on `main` or fix it before anything else merges.
 
 ## Write the skill
 
@@ -184,7 +186,7 @@ git push origin first-upgrade
 
 Save the fixture, the before and after rows, and the command you ran with the `first-upgrade` checkpoint ([the first upgrade](narrowleaf-steel-thread.md#the-first-upgrade), [rejoin](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint)). If a check fails, leave the checkpoint untagged and record which data failed.
 
-Then the continuation. The next issue in line is "Capture, Clarify, Focus as a real flow," where Alex turns the "Organize a meetup" capture into a next action and completes it from Focus. It was blocked until the Inbox state shipped. It's still a draft, so `plan` reports nothing eligible until you groom it.
+Then the continuation. The next issue in line is the one for the "Capture, Clarify, Focus as a real flow" slice, where Alex turns the "Organize a meetup" capture into a next action and completes it from Focus. It was blocked until the Inbox state shipped. It's still a draft, so `plan` reports nothing eligible until you groom it.
 
 ## Compare with Peanut Gallery
 

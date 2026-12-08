@@ -60,7 +60,7 @@ If it catches the first and flags the second, it is too broad. If it misses the 
 
 ## Have a fresh session recover it
 
-Write the decision record, then open a session that was not there, with only the repository and the vault. Paste this:
+Write the decision record, then open a session that was not there, with only the repository and the vault. Tell it where the vault is, then paste this:
 
 ```text
 We are about to change how persistence cases set up their starting state. What

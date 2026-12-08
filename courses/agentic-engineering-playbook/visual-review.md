@@ -24,17 +24,32 @@ Capture each at two widths: 1280 pixels for desktop and 390 for a phone. Pick on
 
 ## Build the capture skill
 
-Write a small project skill (see [Skills](skills.md)) that drives [Playwright](https://playwright.dev/docs/screenshots) through those flows. Playwright can set the width with `page.setViewportSize` and the theme with the `colorScheme` option, and `page.screenshot` takes a `path`.
+Write a small project skill (see [Skills](skills.md)) that drives [Playwright](https://playwright.dev/docs/screenshots) through those flows. Playwright can set the width with `page.setViewportSize` and the theme with the `colorScheme` option, and `page.screenshot` takes a `path`. The `colorScheme` option only moves an app that follows the system setting. One that switches themes with a class needs the class set too.
 
 The skill has one job and one refusal. The job is to start each flow from a named state and write one record per capture. The refusal is the important part: it must not capture from whatever state the dev server happens to be in. If it can't put the task store into the named starting state, it stops and says so. It also must not trust a port it didn't open. Have it start the dev server from this checkout itself and stop if something already answers on that port, because a stale server from another branch would be recorded under this checkout's revision. Playwright's `webServer` block does both when [`reuseExistingServer` is off](portless.md#give-browser-tests-their-own-state).
 
+The agent can't see this page, so the flows go in the prompt.
+
 ```text
-Create a project skill called capture-flows. For each named flow and starting
-state in the table above, reset the task store to that state, open the app at
-1280 and at 390 pixels in the light theme, run the flow, and save a screenshot.
-Write one record per screenshot in this format, with the actual revision from
-`git rev-parse HEAD`. If you cannot reach the starting state, write the record
-as unverified and say why. Never capture from a state you did not set.
+Create a project skill called capture-flows. It captures four flows, each from
+a named starting state:
+
+- Add: from an empty Inbox, add "Confirm the meetup start time." Capture the
+  empty message, then the one row.
+- Reload: with that one task added, reload. Capture the one matching row.
+- Complete: with "Organize a meetup" open, complete it by keyboard. Capture the
+  row with focus visible.
+- Long title: with one task titled "Check whether the community center can host
+  the meetup on a Thursday evening.", capture the wrapped title and its
+  completion control.
+
+For each flow, reset the task store to the starting state, open the app at 1280
+and at 390 pixels in the light theme, run the flow, and save a screenshot.
+Start the app yourself from this checkout, and stop if something already
+answers on its port. Write one record per screenshot in this format, with the
+actual revision from `git rev-parse HEAD`. If you cannot reach the starting
+state, write the record as unverified and say why. Never capture from a state
+you did not set.
 
 candidate | screen and state | viewport and theme | fixture / artifact | observed behavior | passed, failed, or unverified
 ```
@@ -62,11 +77,11 @@ When something is wrong, mark up one screenshot in [CleanShot X](https://cleansh
 ```text
 At 390 px with the long community-center title, the completion control drops
 below the title and I can't tell which row it belongs to. Keep it aligned with
-the start of the title. Then recapture the same state, width, and theme and add
-the new record.
+the start of the title. Commit the fix, then recapture the same state, width,
+and theme and add the new record.
 ```
 
-"Make it nicer" gives the agent nothing. A sentence about the screen gives it a state, a width, and an observation to aim at. Save the original, the markup, and the recapture together, and check that the recapture's record names a newer revision than the one you marked up.
+"Make it nicer" gives the agent nothing. A sentence about the screen gives it a state, a width, and an observation to aim at. Save the original, the markup, and the recapture together, and check that the recapture's record names a newer revision than the one you marked up. That check is why the prompt says to commit first. In a dry run without those words, the agent recaptured before it committed. The new record named the commit under the fix and flagged it as having uncommitted changes, so no revision held what the screenshot showed.
 
 ## Record what a screenshot cannot show
 
