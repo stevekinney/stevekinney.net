@@ -153,6 +153,6 @@ git tag private-list <commit>
 git push origin private-list
 ```
 
-Then write the rejoin card: the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. [The steel thread](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint) explains what a rejoin card is for. Last, mark "Deploy a private task list" Done in Linear with those results. That unblocks "Add Inbox state to existing tasks."
+Write `Rejoin Cards/private-list.md` in [the vault](where-state-lives.md#start-a-fresh-vault). Record the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. Link the new card from `Narrowleaf.md`. Last, mark "Deploy a private task list" Done in Linear with those results. That unblocks "Add Inbox state to existing tasks."
 
 That's the first release: one journey, live, on a revision you can name. The next problem is a second agent in the same repository, and it starts with [Worktrees](worktrees.md).

@@ -60,12 +60,21 @@ A **vault** is a folder on your computer where Obsidian keeps your notes as Mark
 
 We'll start a new vault for Narrowleaf instead of reusing the one you already have. An agent searching your existing vault will find notes about everything else you do. In Obsidian, use _Create new vault_, give it a name, and pick a location with _Browse_ ([Obsidian's own instructions](https://obsidian.md/help/Getting+started/Create+a+vault)). Keep it outside the repository.
 
-On day one it holds one folder for decision records and one note that says what Narrowleaf is, where [the repository](narrowleaf-stack.md#scaffold-the-app) lives, and which [Linear project](planning-and-task-contracts.md#set-up-the-linear-project) tracks the work. It does not hold code, ticket status (that stays in Linear), or secrets.
+Create three folders and a project note in the vault.
 
-Then tell the agent the vault exists. Add a second line under "Where things are tracked" in `CLAUDE.md`, and commit it:
+| Path              | What it holds                                                                                                                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Narrowleaf.md`   | What the app does, where [the repository](narrowleaf-stack.md#scaffold-the-app) lives, which [Linear project](planning-and-task-contracts.md#set-up-the-linear-project) tracks the work, and a link to the latest verified rejoin card. |
+| `Decisions/`      | Architectural decision records (ADRs), with evidence and a condition for reopening each decision.                                                                                                                                       |
+| `Rejoin Cards/`   | One [rejoin card](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint) per verified checkpoint, named for its tag.                                                                                                                      |
+| `Retrospectives/` | One [retrospective record](retrospectives.md#have-a-fresh-session-recover-it) per change you try, with the failure, prevention, replay evidence, baseline, and review date.                                                             |
+
+Write the card for the most recent checkpoint you've verified. Use the launch command, URL, and starting data you checked for that revision, then link the card from `Narrowleaf.md`.
+
+Then tell the agent the vault exists. Add a line under "Where things are tracked" in `CLAUDE.md` and commit it. Replace the example path with the path you chose. Use `~` when the vault lives under your home directory.
 
 ```markdown
-- Decision records live in the Narrowleaf vault. Read the record before changing what it covers, and say if the code has moved since its commit.
+- The Narrowleaf vault is at `~/Documents/Narrowleaf Vault`. Start with `Narrowleaf.md` for the latest verified rejoin card. Before revisiting an architectural decision, read its record in `Decisions/` and check it against the current code.
 ```
 
 ## Write a decision record
@@ -84,23 +93,26 @@ Each decision gets a date, the commit it was true at, the evidence that changed 
 - Reopen when: <the change or observation that makes this wrong>
 ```
 
-The first real decision in the workshop was [where the task store lives](narrowleaf-stack.md#where-the-task-store-lives). You chose back then and kept a note of the choice, the evidence, and what would reopen it. Turn that note into the first record now, and cite the commit you're on: by now the code that follows the choice is in it.
+Start with [where the task store lives](narrowleaf-stack.md#where-the-task-store-lives). Copy that decision from `docs/architecture-decisions.md` into `Decisions/`, keeping the original decision commit and evidence. Check it against today's code and add the revision and date you verified it at. Keep the repository note as the snapshot from the interview. From here on, follow the current record and its successors in the vault.
 
 Not every correction belongs in a note. A stable rule a script can check, such as a control that must stay visible at 390 pixels wide, becomes a check. A taste call on one screen needs only the record and a before-and-after. A requirement the agent could have seen before starting belongs in the next ticket.
 
 ## Let a fresh session recover a decision
 
-The test of a record is whether a session that was not there can find it and act on it. Run this once the task-store record exists, because until then there's nothing to find. Open a new session in the repository, tell it where the vault is, and paste this:
+Open a fresh session in the repository after you've written the task-store record and linked the latest rejoin card. Let the session find the vault from `CLAUDE.md`. If it asks to read that folder, grant read access and paste this:
 
 ```text
 We are about to change how Narrowleaf saves tasks. What did we decide about
 where the task store lives? Find the current decision and the evidence it cites.
 Tell me which commit it was true at, and what change or observation should
-reopen it. If the notes don't establish one of those things, say what you
-couldn't find. Do not edit anything.
+reopen it. Then find the latest verified rejoin card. Give me its tag or commit,
+the launch command, the URL, and the starting data. If the notes don't
+establish one of those things, say what you couldn't find. Do not edit anything.
 ```
 
 A good answer names the decision, the evidence, the commit, and the reopening condition, and if the commit has moved on, it says the old evidence describes an older revision. If it answers from memory or invents a measurement, your record is missing something.
+
+The checkpoint in the answer should match the card linked from `Narrowleaf.md`. If the session guesses from a branch or an unverified tag, check the link and try again in a fresh session.
 
 Two plugins from the [plugin marketplace](https://github.com/stevekinney/agent-plugins) make this easier. Brain Jar installs for your user. Historian installs into a project, so run its line from inside the Narrowleaf repository.
 

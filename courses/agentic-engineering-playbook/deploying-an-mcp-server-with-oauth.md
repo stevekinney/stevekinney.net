@@ -91,6 +91,12 @@ A second trap is a consent page that records the grant on load: a prefetch would
 > [!NOTE] Cloudflare-specific: a grant list that lags
 > Workers KV is [eventually consistent](https://developers.cloudflare.com/kv/concepts/how-kv-works/): a write can take a while to show up in a read. The library lists a person's grants from it. In a dry run against the deployed Worker, a new grant took about 30 seconds to appear on the Settings page, though its token worked at once. If step 3 shows no connection, wait a minute and reload Settings before you blame the build. Disconnecting was immediate: the next call got its 401 and the row was gone within a second. That walk ran from one machine, and Cloudflare says a change can take 60 seconds or more to reach its other locations, so a client somewhere else may get a few more calls in. On any host, a grant list and a revocation are only as fresh as the store they are read from.
 
+## Prove capture in an open Inbox
+
+Start after the Clarify journey works. Pass the walk above first, including the reload in step 5. That gives you a baseline for storage and scopes. The live Inbox adds one requirement: put Alex's Inbox on screen, capture a different task through the connected assistant, and see exactly one matching item in that open tab without refreshing.
+
+Keep the saved rows in D1. Use the [Durable Object subscription design](durable-objects-and-d1.md) to send an invalidation after the write, and have the browser refetch through its normal authenticated route. Run the check with Sam's Inbox open in another browser context. Sam should see none of Alex's data. Disconnect Alex's capture grant and repeat. The assistant should report a refusal and neither Inbox should gain a row.
+
 ## A disposable task round trip
 
 Read and capture are the product's integration. To demo the full round trip, have an assistant create, rename, and delete a task on a branch that is never merged or deployed, against a disposable store.
