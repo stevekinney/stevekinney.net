@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultConfiguration } from './configuration';
 import type { Configuration } from './configuration';
 import {
+  countLines,
   contrastVerdict,
   derivedSemanticHex,
   extraColorHex,
@@ -112,5 +113,15 @@ describe('keys the page renders by', () => {
     const scaleNames = generated.scaleList.map((scale) => scale.name);
 
     expect(new Set(scaleNames).size).toBe(scaleNames.length);
+  });
+});
+
+describe('countLines', () => {
+  it('counts a last line with or without a final newline', () => {
+    expect(countLines('')).toBe(0);
+    expect(countLines('one')).toBe(1);
+    expect(countLines('one\n')).toBe(1);
+    expect(countLines('one\ntwo')).toBe(2);
+    expect(countLines('one\ntwo\n')).toBe(2);
   });
 });

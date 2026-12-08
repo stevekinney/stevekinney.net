@@ -4,6 +4,7 @@
   import Button from '$lib/components/button';
 
   import CodeText from './code-text.svelte';
+  import { countLines } from './display';
   import { bodyClasses, fieldClasses, headingClasses, labelClasses } from './field-styles';
   import type { OutputFile, OutputFileId } from './output-files';
   import type { StylesheetOptions } from './stylesheet';
@@ -31,7 +32,7 @@
   }: Props = $props();
 
   const selected = $derived(files.find((file) => file.id === selectedId) ?? files[0]);
-  const lineCount = $derived(selected.content.split('\n').length - 1);
+  const lineCount = $derived(countLines(selected.content));
 </script>
 
 <section aria-labelledby="output-heading" class="space-y-4">
