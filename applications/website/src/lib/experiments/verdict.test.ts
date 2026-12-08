@@ -36,4 +36,18 @@ describe('describeVerdict', () => {
       describeVerdict({ headline: 'A', detail: '  ', steps: ['', ' ', 'Do it.'] }),
     ).toMatchObject({ detail: null, steps: ['Do it.'] });
   });
+
+  it('returns verdict text without the inline code delimiters', () => {
+    expect(
+      describeVerdict({
+        headline: 'Use `/model`.',
+        detail: 'Keep `config.toml` open.',
+        steps: ['Save `config.toml`.'],
+      }),
+    ).toMatchObject({
+      headline: 'Use /model.',
+      detail: 'Keep config.toml open.',
+      steps: ['Save config.toml.'],
+    });
+  });
 });

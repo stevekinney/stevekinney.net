@@ -63,7 +63,7 @@ describe('buildVerdict', () => {
     const verdict = buildVerdict(projection(9, 8, 5), 30, 'Claude Sonnet 5.5');
 
     expect(verdict.headline).toBe('Switch to Claude Sonnet 5.5.');
-    expect(verdict.steps?.[0]).toBe('Run /model and choose Claude Sonnet 5.5.');
+    expect(verdict.steps?.[0]).toBe('Run `/model` and choose Claude Sonnet 5.5.');
   });
 
   it('needs nothing from the reader when keeping going wins clearly', () => {

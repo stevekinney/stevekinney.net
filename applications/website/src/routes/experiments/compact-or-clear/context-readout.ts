@@ -23,7 +23,7 @@ export type ContextReadoutResult =
   { ok: true; readout: ContextReadout } | { ok: false; error: string };
 
 export const NO_READOUT_MESSAGE =
-  'That doesn’t look like what /context prints. Run /context in Claude Code and paste all of it, including the line with the total.';
+  'That doesn’t look like what `/context` prints. Run `/context` in Claude Code and paste all of it, including the line with the total.';
 
 /** Rows that make up the prefix every turn re-reads and compacting leaves alone. */
 const PREFIX_LABELS = new Set([

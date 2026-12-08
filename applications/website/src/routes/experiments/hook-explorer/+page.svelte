@@ -359,10 +359,10 @@
     {#if input.length === 0 && output.length === 0}
       nothing.
     {:else}
-      {#if input.length > 0}stdin <CodeText text={names(input)} />{/if}{input.length > 0 &&
-      output.length > 0
+      {#if input.length > 0}<code>stdin</code> <CodeText text={names(input)} />{/if}{input.length >
+        0 && output.length > 0
         ? '; '
-        : ''}{#if output.length > 0}stdout <CodeText text={names(output)} />{/if}.
+        : ''}{#if output.length > 0}<code>stdout</code> <CodeText text={names(output)} />{/if}.
     {/if}
   </li>
 {/snippet}
@@ -373,8 +373,8 @@
       Hook Explorer
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Pick a Claude Code or Codex hook event to see what it receives on stdin and check what it can
-      send on stdout.
+      Pick a Claude Code or Codex hook event to see what it receives on <code>stdin</code> and check
+      what it can send on <code>stdout</code>.
     </p>
     <a href="#payload" class="text-primary-700 dark:text-primary-300 underline underline-offset-2">
       Jump to the payload editor
@@ -430,7 +430,7 @@
             value={selected}
             disabled={!interactive}
             onchange={(event) => selectEvent(event.currentTarget.value)}
-            class="focus-visible:outline-primary-600 min-h-11 w-full rounded-md border border-slate-500 bg-white px-3 text-slate-900 focus-visible:outline-2 dark:bg-slate-800 dark:text-slate-100"
+            class="focus-visible:outline-primary-600 min-h-11 w-full rounded-md border border-slate-500 bg-white px-3 font-mono text-slate-900 focus-visible:outline-2 dark:bg-slate-800 dark:text-slate-100"
           >
             {#if !listedGroups.some((group) => group.events.includes(selected))}
               <option value={selected} disabled>Choose a matching event</option>
@@ -533,7 +533,7 @@
                     onchange={() => changeKind(option)}
                     class="sr-only"
                   />
-                  <span>{kindLabels[option].name}</span>
+                  <code>{kindLabels[option].name}</code>
                   <span class="font-normal">{kindLabels[option].gloss}</span>
                 </label>
               {/each}
@@ -586,7 +586,7 @@
                 onclick={useDetectedEvent}
                 class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 cursor-pointer font-semibold underline underline-offset-2 focus-visible:outline-2 disabled:cursor-default"
               >
-                Switch to {detectedEvent}
+                Switch to <code>{detectedEvent}</code>
               </button>
             </p>
           {/if}
@@ -604,7 +604,11 @@
                     disabled={!interactive}
                     onclick={() => useToolExample(example.id)}
                   >
-                    {example.label}
+                    {#if example.label === example.toolName}
+                      <code>{example.label}</code>
+                    {:else}
+                      {example.label}
+                    {/if}
                   </Button>
                 {/each}
               </div>
@@ -679,7 +683,8 @@
         <div class="max-w-3xl space-y-4">
           <a
             class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
-            href={eventDocumentation(tool, event.name)}>Official {event.name} reference</a
+            href={eventDocumentation(tool, event.name)}
+            >Official <code>{event.name}</code> reference</a
           >
           <dl class="max-w-3xl space-y-2 text-slate-700 dark:text-slate-200">
             <div>
@@ -734,7 +739,7 @@
             id="stdin-heading"
             class="text-xl font-bold text-balance text-slate-900 dark:text-white"
           >
-            What it receives on stdin
+            What it receives on <code>stdin</code>
           </h3>
           <FieldTree fields={event.input} {notes} testId="input-fields" />
           {#if shapes.commonInput.length > 0}
@@ -746,7 +751,7 @@
             </Disclosure>
           {/if}
           <SampleBlock
-            label="Sample stdin"
+            label="Sample `stdin`"
             text={event.sampleInput}
             disabled={!interactive}
             testId="sample-input"
@@ -769,7 +774,7 @@
             id="stdout-heading"
             class="text-xl font-bold text-balance text-slate-900 dark:text-white"
           >
-            What it can print on stdout
+            What it can print on <code>stdout</code>
           </h3>
           {#if !ignoresCommandOutput(tool, event.name) && shapes.commonOutput.length > 0}
             <Disclosure
@@ -780,7 +785,7 @@
             </Disclosure>
           {/if}
           {#if ignoresCommandOutput(tool, event.name)}
-            <p>The harness ignores command stdout for decisions on this event.</p>
+            <p>The harness ignores command <code>stdout</code> for decisions on this event.</p>
           {:else if event.outputAny}
             <p class="text-slate-700 dark:text-slate-200">
               The schema accepts any output for this event.
@@ -806,7 +811,7 @@
             </p>
           {/if}
           <SampleBlock
-            label="Sample stdout"
+            label="Sample `stdout`"
             text={event.sampleOutput}
             disabled={!interactive}
             testId="sample-output"

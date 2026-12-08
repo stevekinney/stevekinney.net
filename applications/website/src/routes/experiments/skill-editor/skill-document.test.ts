@@ -45,7 +45,7 @@ describe('skillVerdict', () => {
     const verdict = skillVerdict('codex', [], false, 'pdf-forms', 2);
 
     expect(verdict.steps).toEqual([
-      'Copy or download both files below, and save SKILL.md and agents/openai.yaml together in .agents/skills/pdf-forms/.',
+      'Copy or download both files below, and save `SKILL.md` and `agents/openai.yaml` together in `.agents/skills/pdf-forms/`.',
     ]);
   });
 
@@ -54,7 +54,7 @@ describe('skillVerdict', () => {
 
     expect(verdict).toMatchObject({ headline: 'Ready for Codex', tone: 'caution' });
     expect(verdict.steps?.at(-1)).toBe(
-      'Copy or download SKILL.md below and save it as .agents/skills/notes/SKILL.md.',
+      'Copy or download `SKILL.md` below and save it as `.agents/skills/notes/SKILL.md`.',
     );
   });
 
@@ -63,7 +63,7 @@ describe('skillVerdict', () => {
 
     expect(verdict).toMatchObject({ headline: 'Ready for Claude Code', tone: 'good' });
     expect(verdict.steps).toEqual([
-      'Copy or download SKILL.md below and save it as .claude/skills/your-skill/SKILL.md.',
+      'Copy or download `SKILL.md` below and save it as `.claude/skills/your-skill/SKILL.md`.',
     ]);
   });
 
@@ -72,7 +72,7 @@ describe('skillVerdict', () => {
 
     expect(verdict.headline).toBe('Nothing to check yet');
     expect(verdict.tone).toBeUndefined();
-    expect(verdict.steps?.[0]).toContain('paste a SKILL.md');
+    expect(verdict.steps?.[0]).toContain('paste a `SKILL.md`');
   });
 });
 

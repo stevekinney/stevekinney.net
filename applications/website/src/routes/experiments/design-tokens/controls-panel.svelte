@@ -48,9 +48,8 @@
 </script>
 
 <!--
-  One grid holds the controls and the preview. On a wide screen the controls run down the left and
-  the preview fills the right. On a narrow one they follow the order of the markup: the brand
-  color, the preview, then everything else, so a new color shows its effect without a long scroll.
+  On wide screens the controls sit on the left and the preview and its verdict share the right
+  column. On narrow screens the preview and verdict follow the colors, before shape and type.
 -->
 <form
   class="grid items-start gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]"
@@ -116,8 +115,9 @@
     {@render paste?.()}
   </section>
 
-  <div class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+  <div class="min-w-0 space-y-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
     {@render preview()}
+    {@render answer?.(brandError !== null)}
   </div>
 
   <div class="space-y-10 lg:col-start-1 lg:row-start-2">
@@ -203,8 +203,5 @@
         onchange={actions.setTypeRatio}
       />
     </section>
-  </div>
-  <div class="lg:col-span-2">
-    {@render answer?.(brandError !== null)}
   </div>
 </form>

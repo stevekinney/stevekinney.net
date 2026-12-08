@@ -41,9 +41,11 @@ export type VerdictReport = {
 
 /** Turns a verdict into JSON an agent can read, using exactly the words the panel shows. */
 export const describeVerdict = (verdict: Verdict): VerdictReport => ({
-  headline: verdict.headline,
+  headline: verdict.headline.replaceAll('`', ''),
   tone: verdict.tone ?? null,
   toneLabel: verdict.tone ? verdictToneLabels[verdict.tone] : null,
-  detail: verdict.detail?.trim() ? verdict.detail : null,
-  steps: [...(verdict.steps ?? [])].filter((step) => step.trim() !== ''),
+  detail: verdict.detail?.trim() ? verdict.detail.replaceAll('`', '') : null,
+  steps: (verdict.steps ?? [])
+    .map((step) => step.replaceAll('`', ''))
+    .filter((step) => step.trim() !== ''),
 });

@@ -16,7 +16,7 @@ export type ThemeInputResult =
   { ok: true; patch: ThemeInputPatch; found: string[] } | { ok: false; message: string };
 
 const unreadable =
-  'Nothing in that could be read. Paste a :root block with --primary, or a list of hex colors such as #0d9488.';
+  'Nothing in that could be read. Paste a `:root` block with `--primary`, or a list of hex colors such as `#0d9488`.';
 
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value));
@@ -156,7 +156,7 @@ export const parseThemeInput = (text: string): ThemeInputResult => {
     if (!hex) {
       return {
         ok: false,
-        message: `--primary is “${primary}”, which is not a color the generator reads. Use hex, oklch(), rgb(), or hsl().`,
+        message: `\`--primary\` is “${primary}”, which is not a color the generator reads. Use hex, \`oklch()\`, \`rgb()\`, or \`hsl()\`.`,
       };
     }
     patch.brand = hex;
@@ -182,7 +182,7 @@ export const parseThemeInput = (text: string): ThemeInputResult => {
   if (variables.size > 0) {
     return {
       ok: false,
-      message: 'That block has no --primary. Add one, or paste a plain list of hex colors.',
+      message: 'That block has no `--primary`. Add one, or paste a plain list of hex colors.',
     };
   }
 

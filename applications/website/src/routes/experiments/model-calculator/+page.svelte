@@ -116,7 +116,7 @@
 
       if (files.length === 0) {
         readError =
-          'That didn’t include any session files. Claude Code and Codex save sessions as .jsonl files.';
+          'That didn’t include any session files. Claude Code and Codex save sessions as `.jsonl` files.';
 
         return;
       }

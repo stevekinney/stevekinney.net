@@ -80,8 +80,8 @@
     {#if commonOpen}
       <div class="space-y-6">
         <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300">
-          The named Tailwind colors, each leaning a few degrees toward the brand, on the same
-          lightness steps. They ship in the token files. The stylesheet includes them only when you
+          The named <code>Tailwind</code> colors, each leaning a few degrees toward the brand, on the
+          same lightness steps. They ship in the token files. The stylesheet includes them only when you
           ask it to, under Files.
         </p>
         {#each commonScales as scale (scale.name)}

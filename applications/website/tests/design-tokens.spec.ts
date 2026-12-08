@@ -655,6 +655,18 @@ for (const width of [375, 1280]) {
 
     const picker = page.getByLabel('Brand color picker', { exact: true });
     const verdict = page.getByTestId('verdict');
+    const contrastPanel = page.getByRole('region', { name: 'Contrast verdict' });
+    const previewBounds = await preview(page).boundingBox();
+    const contrastBounds = await contrastPanel.boundingBox();
+    if (!previewBounds || !contrastBounds)
+      throw new Error('The preview or contrast verdict is hidden');
+    const gap = contrastBounds.y - (previewBounds.y + previewBounds.height);
+
+    expect(contrastBounds.x).toBeCloseTo(previewBounds.x, 0);
+    expect(contrastBounds.width).toBeCloseTo(previewBounds.width, 0);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(32);
+
     const editorPositions = () => Promise.all([pageTop(picker), pageTop(preview(page))]);
     const initialPositions = await editorPositions();
 

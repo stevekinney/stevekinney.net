@@ -140,11 +140,11 @@ export const buildVerdict = (
   const actions: Record<StrategyId, string[]> = {
     keep: ['No action needed. Keep working in this session.'],
     compact: [
-      'Run /compact, with a line on what to keep, such as /compact keep the open task and the files it touches.',
+      'Run `/compact`, with a line on what to keep, such as `/compact keep the open task and the files it touches`.',
       'A summary loses detail that this price can’t show, so read it before you rely on it.',
     ],
     switch: [
-      `Run /model and choose ${target}.`,
+      `Run \`/model\` and choose ${target}.`,
       'The first request after the switch pays to write the cache again at the new price. That cost is already counted.',
     ],
   };
