@@ -41,6 +41,20 @@ Cloudflare is where we deploy, not what the course is about. Wherever a step dep
   - [stevekinney/loupe](https://github.com/stevekinney/loupe)
 - [stevekinney/narrowleaf](https://github.com/stevekinney/narrowleaf) is the example application we'll build in the course.
 
+## Before you start
+
+Have these installed and signed in before we start. Each one comes with a command that proves it.
+
+- [Node.js](https://nodejs.org/) 24 or newer: `node --version`
+- [pnpm](https://pnpm.io/installation): `pnpm --version`
+- [Git](https://git-scm.com/): `git --version`
+- The [GitHub CLI](https://cli.github.com/), signed in to an account that can create a private repository: `gh auth status`
+- [Claude Code](https://code.claude.com/docs/en/overview), signed in: `claude --version`
+- [Obsidian](https://obsidian.md/), for the vault in step 2
+- A [Cloudflare](https://dash.cloudflare.com/sign-up) account, where Workers and D1 are both on the free plan, and a [Linear](https://linear.app/) account
+
+The rest arrive when a step needs them: Playwright at step 9, Worktrunk and Portless at step 13, Pueue at step 14, and Codex at step 20 if you want to try the handoff.
+
 ## Follow the workshop
 
 The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 to 12 take one journey to production. Steps 13 to 19 build the system for changing it safely and ship the first upgrade through it. Steps 20 to 23 extend that system. Each step names the lesson to keep open while we do it.
@@ -49,7 +63,7 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 t
 2. Start the second brain and give the agent a place to look. [Where State Lives](where-state-lives.md) covers the vault and decision records, and [User and Project Instructions](user-and-project-instructions.md) covers what goes in the repository.
 3. Settle the stack and get one route running with [The Stack and the First Route](narrowleaf-stack.md). [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.
 4. Define the design language before asking for screens, in [Design Language and the Inbox Prototype](design-language-and-prototype.md).
-5. Prototype the Inbox and [walk through its states](design-language-and-prototype.md#walk-the-states-together) with the agent.
+5. Read the Inbox boards of the prototype and [walk through their states](design-language-and-prototype.md#walk-the-states-together) with the agent.
 6. Turn the first checkpoints into a Linear project of four ordered issues with [Planning and Task Contracts](planning-and-task-contracts.md). [Jev](jev.md) is the optional triage helper.
 7. Hand one Ready issue to a fresh session, following [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md). When the agent wanders, [The Enforcement Ladder](the-enforcement-ladder.md) helps you pick what would have stopped it.
 8. Build the local Inbox with [A Seeded Development User](seeded-development-user.md), and tag it `local-list`.

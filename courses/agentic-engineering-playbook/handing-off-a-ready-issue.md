@@ -15,16 +15,17 @@ A **cold-start packet** is everything a worker needs to start, written so nobody
 
 ```text
 Issue: Open the local Inbox (paste the full ticket text)
-Prototype: the Inbox prototype link, and the states it settled (empty,
-  populated, long title at phone width)
+Prototype: the Inbox prototype link, and the states it settled, written out
+  (empty, populated, long title at phone width), because the worker may not be
+  able to open the link
 Revision: the full commit hash to start from, the branch, and the checkout path
   assigned to this worker
-Anchor: the commit the ticket was groomed against, so the worker can see what
-  changed since
+Anchor: the commit the ticket was groomed against and the paths it leans on, so
+  the worker can see what changed since
 First check: the command that starts the app, the URL it prints, and the one
   thing to look at before editing anything
-Finish condition: the acceptance criteria copied from the ticket, and the point
-  where the worker stops
+Finish condition: the acceptance criteria copied from the ticket and numbered,
+  and the point where the worker stops
 ```
 
 Then add the **worker charter**, one short block that says what the worker is for:
@@ -32,13 +33,15 @@ Then add the **worker charter**, one short block that says what the worker is fo
 ```text
 You may edit: the route map, the Inbox route and its components, the development
   identity and its local-only setting, and their tests, all in this checkout.
-You must not: write to the tracker, change an acceptance criterion, or widen the
-  scope. If a criterion looks wrong, say so and stop.
+You must not: push, tag, write to the tracker, change an acceptance criterion,
+  or widen the scope. If a criterion looks wrong, say so and stop.
 You hand back: a diff committed on the branch the packet names, plus one
   evidence row per acceptance criterion.
 ```
 
-The next two sections check that last line. For the fields a full brief carries, see [Delegating well](subagents.md#delegating-well). The same idea, aimed at your own next session, is [the session handoff skill](exemplar-skills.md#session-handoff).
+The ticket ends at a tag, and the tag is yours. You create it after you've walked the result yourself, which is why the charter keeps pushing and tagging out of the worker's hands.
+
+The next two sections check the charter's last line. For the fields a full brief carries, see [Delegating well](subagents.md#delegating-well). The same idea, aimed at your own next session, is [the session handoff skill](exemplar-skills.md#session-handoff).
 
 ## Run the echo test
 
@@ -75,7 +78,7 @@ Observation: 0 rows before capture, 1 after, field empty, focus in the field
 Commit: the revision the observation was made against
 ```
 
-A row missing a field leaves its criterion unverified, whatever the summary says. A commit that is not the one in the diff means the evidence is about something else. [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim) covers what counts when the check is weaker than the criterion.
+A row missing a field leaves its criterion unverified, whatever the summary says. A worker with no browser to drive can't walk the keyboard rows, so it should say so and leave them unverified, and then the walk is yours. A commit that is not the one in the diff means the evidence is about something else. [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim) covers what counts when the check is weaker than the criterion.
 
 ## Recheck the plan at the claim
 

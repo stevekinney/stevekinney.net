@@ -63,11 +63,33 @@ That writes `app/components/ui/input.tsx` and `app/components/ui/checkbox.tsx`, 
 | Completion control | The checkbox that completes a task           | Unchecked, checked, focus, disabled while saving, a target at least 44 px square |
 | Empty state        | The message when the Inbox has nothing in it | Shown with the capture field still present and first in tab order                |
 
-Build all four on a scratch page, a route of its own in `app/routes.ts`, that shows every state side by side. One screenshot of it covers the whole design language. Resist variants: the first release needs one of each. The Inbox, when we build it, is assembled from these four.
+Hand the agent this. It builds all four, plus a scratch page, a route of its own in `app/routes.ts`, that shows every state side by side.
+
+```text
+Build four components in app/components/, composed from the interface kit's
+input, checkbox, and button in app/components/ui/. Use only the tokens in
+design.tokens.json.
+
+- Capture field: one text field labeled "Add to Inbox". States: default, focus,
+  busy while a submit is in flight, blank submit.
+- Completion control: the checkbox that completes a task. States: unchecked,
+  checked, focus, disabled while saving. Its target is at least 44 px square.
+- Task row: one title and the completion control. States: default, focus,
+  completed, a long title wrapped over several lines.
+- Empty state: the message when the Inbox has nothing in it, shown with the
+  capture field still present and first in tab order.
+
+The kit's own controls are smaller than 44 px, so size targets with the touch
+token. Then add a scratch page at /design, listed in app/routes.ts, that shows
+every state side by side. Build one of each and no variants. Do not build the
+Inbox screen, and leave the index route alone.
+```
+
+The kit's checkbox is 16 px square, and its input and button are 32 px high, which is why the prompt sizes targets with the touch token. One screenshot of the scratch page covers the whole design language. The Inbox, when we build it, is assembled from these four.
 
 ## Prototype the Inbox
 
-The [Narrowleaf prototype](https://claude.ai/artifact/KY9SzZcW2AUH8U3h2cc3GC) covers the whole product, not just our slice. Start with the boards titled "2. Inbox", "32. Inbox: all clear", and "43. Phone width: Inbox". The Inbox board carries controls for later features, such as Clarify. Ignore them: the first release has a capture field, rows, and a completion control.
+The prototype already exists, so you read it here instead of building one. The [Narrowleaf prototype](https://claude.ai/artifact/KY9SzZcW2AUH8U3h2cc3GC) covers the whole product, not just our slice. Start with the boards titled "2. Inbox", "32. Inbox: all clear", and "43. Phone width: Inbox". The Inbox board carries controls for later features, such as Clarify. Ignore them: the first release has a capture field, rows, and a completion control.
 
 Before we call the Inbox ready, it has to show:
 
@@ -77,6 +99,8 @@ Before we call the Inbox ready, it has to show:
 - Capture and completion by keyboard alone, with focus visible at every step.
 
 The product's rule applies too: every screen works at phone width and from the keyboard, with visible focus. We check it at 390, 834, and 1280 px, in light and dark, with 44 px touch targets.
+
+Dark takes one extra step. The interface kit made it a class, so `dark:` styles follow a `dark` class on a parent element, not your system setting. To look at dark, put `class="dark"` on the `<html>` element in `app/root.tsx` while you check, and take it off afterward.
 
 ## Walk the states together
 
@@ -115,6 +139,8 @@ desktop capture and completion flow working. Show me the exact state before and
 after, using the same data, theme, and widths.
 ```
 
+That prompt fits a row that breaks at phone width. If yours already wraps, keep the shape of the prompt and swap in whatever your walk did find.
+
 Compare the after against the before, then check desktop again, because a phone fix that quietly breaks desktop is the usual outcome. Identical data in both means the difference is the change, not the fixture.
 
 ## Carry the states into tickets
@@ -126,6 +152,6 @@ A **design row** is one numbered, checkable statement taken from an agreed desig
 - Row 3: At 390 px, the long community-center title wraps, the completion control stays aligned with the start of the title, and the page does not scroll horizontally.
 - Row 4: A keyboard user can reach the completion control, activate it, and see a visible focus ring before and after.
 
-Commit what you built here and push `main`: the tokens file and the `@theme` values, the two kit components, the four primitives, the scratch page, and the line in the project instructions. The first ticket's anchor and the session that builds the Inbox both start from that commit.
+Commit what you built here and push `main`: the tokens file and the `@theme` values, the two kit components, the four primitives, the scratch page, and the line in the project instructions. Notice what isn't in it: an Inbox route. The first ticket builds that, starting from a commit that already holds everything on this list.
 
 Keep the four rows. The next step pastes them into the first ticket, in [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket). When the build is done, the same rows decide the review: [Name the flows and the states](visual-review.md#name-the-flows-and-the-states) turns each one into a capture, and [Turn a screenshot into a review](verification-and-evidence.md#turn-a-screenshot-into-a-review) covers marking one up and sending it back.

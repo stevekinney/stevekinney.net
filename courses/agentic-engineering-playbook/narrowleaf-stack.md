@@ -114,7 +114,7 @@ A **SQLite-backed Durable Object** per owner gives each person a small database 
 | Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
 | A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
 
-Choose one before you leave this step. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. This is the first decision worth writing down as a [decision record](where-state-lives.md#write-a-decision-record), and now there's a commit to cite. Record the choice, the commit, the evidence, and what would reopen it, such as a need to query across owners or a migration you cannot rehearse on a copy. Then run [the recovery test](where-state-lives.md#let-a-fresh-session-recover-a-decision) from a fresh session.
+Choose one before you leave this step. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. This is the first decision worth writing down as a [decision record](where-state-lives.md#write-a-decision-record), and now there's a commit to cite. Record the choice, the commit, the evidence, and what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy. Then run [the recovery test](where-state-lives.md#let-a-fresh-session-recover-a-decision) from a fresh session.
 
 > [!NOTE] Cloudflare-specific: D1 and Durable Objects
 > The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
@@ -133,7 +133,7 @@ Then run it with every choice given as a flag, so nothing waits on a prompt:
 pnpm dlx shadcn@latest init -t react-router -b base -p nova -y --no-monorepo
 ```
 
-It wrote `components.json`, `app/components/ui/button.tsx` and `app/lib/utils.ts`, and updated `app/app.css`. The trap is in `package.json`: it added `@base-ui/react`, `shadcn`, a Geist font package and several others with caret ranges, including [`cn`](https://github.com/shadcn-ui/cn), shadcn's own class-name helper, which the generated button imports. Read what it added before you trust it, then pin exact versions.
+It wrote `components.json`, `app/components/ui/button.tsx` and `app/lib/utils.ts`, and updated `app/app.css`. The trap is in `package.json`: it added `@base-ui/react`, `shadcn`, a Geist font package and several others with caret ranges, including [`cn`](https://github.com/shadcn-ui/cn), shadcn's own class-name helper, which the generated button imports. Read what it added before you trust it, then pin exact versions: delete the `^` from each line it added and run `pnpm install`.
 
 ## Prove the setup
 
@@ -175,6 +175,6 @@ Now add a second test that imports `env` from `cloudflare:workers` and reads `VA
 
 These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed.
 
-Commit what this step added and push it with `git push origin main`. Do the same after every step that adds files. Later steps start fresh sessions and new worktrees from `origin/main`, and work that was never pushed isn't there for them. Pushing a tag doesn't move `main`. Once [branch protection](github-actions-for-agents.md#prove-the-revision-you-will-merge) is on, the same work lands through a pull request instead.
+`pnpm test` exists now, so take "once the stack step has added it" off its line in `CLAUDE.md`. Then commit what this step added and push it with `git push origin main`. Do the same after every step that adds files. Later steps start fresh sessions and new worktrees from `origin/main`, and work that was never pushed isn't there for them. Pushing a tag doesn't move `main`. Once [branch protection](github-actions-for-agents.md#prove-the-revision-you-will-merge) is on, the same work lands through a pull request instead.
 
 Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.
