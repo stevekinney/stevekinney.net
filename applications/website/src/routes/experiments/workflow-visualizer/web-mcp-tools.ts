@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { SourceFile } from '$lib/experiments/dropped-files';
+import { closeSentence } from '$lib/experiments/sentence';
 import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
@@ -122,7 +123,7 @@ const answer = (page: WorkflowVisualizerPage): object => {
     summary: diagram.summary,
     // The page's own words for the answer and what to do next, plus the counts behind them.
     verdict: {
-      ...describeVerdict(checksVerdict(checks, page.checking())),
+      ...describeVerdict(checksVerdict(checks, page.checking(), diagram.steps.length > 0)),
       errors: summarizeChecks(checks).errors,
       warnings: summarizeChecks(checks).warnings,
     },
@@ -206,11 +207,11 @@ export const createWebMcpTools = (page: WorkflowVisualizerPage): ExperimentTool[
 
         return result.ok
           ? { ok: true, fileName: result.fileName, text: result.text, notes: result.notes }
-          : { ok: false, error: `Can’t convert this script: ${result.error}` };
+          : { ok: false, error: `Can’t convert this script: ${closeSentence(result.error)}` };
       } catch (reason) {
         return {
           ok: false,
-          error: `Can’t convert this script: ${reason instanceof Error ? reason.message : String(reason)}`,
+          error: `Can’t convert this script: ${closeSentence(reason instanceof Error ? reason.message : String(reason))}`,
         };
       }
     },

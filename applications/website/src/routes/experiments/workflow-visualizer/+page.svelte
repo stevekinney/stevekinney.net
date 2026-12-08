@@ -5,9 +5,9 @@
   import SEO from '$lib/components/seo.svelte';
   import CodeEditor from '$lib/experiments/code-editor.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
-  import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import LazySection from '$lib/experiments/lazy-section.svelte';
+  import { closeSentence } from '$lib/experiments/sentence';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import { url } from '$lib/metadata';
@@ -275,7 +275,7 @@
 
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Workflow Visualizer
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -306,14 +306,17 @@
   </header>
 
   <section aria-label="Summary and checks" class="space-y-6">
-    <ChecksVerdict {checks} {checking} onReveal={reveal} />
+    <ChecksVerdict {checks} {checking} hasSteps={diagram.steps.length > 0} onReveal={reveal} />
     <WorkflowSummary summary={diagram.summary} {stale} />
   </section>
 
   <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
     <section aria-labelledby="diagram-heading" class="min-w-0 space-y-3">
       <div class="space-y-1">
-        <h2 id="diagram-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="diagram-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           Diagram
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -321,30 +324,6 @@
         </p>
       </div>
 
-      <!-- Typing through a half-written script is normal, so the error is announced politely. -->
-      <div role="status">
-        {#if parseError}
-          <p
-            data-testid="parse-error"
-            class="rounded-md border border-red-300 bg-red-50 p-3 text-sm [overflow-wrap:anywhere] text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
-          >
-            <span class="font-semibold">
-              {parseError.line === null ? 'The script doesn’t parse:' : `Line ${parseError.line}:`}
-            </span>
-            {parseError.message}. The diagram below is the last version that parsed.
-          </p>
-          {#if unfenced !== null}
-            <p
-              class="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-slate-300"
-            >
-              The script is wrapped in a Markdown code fence, which isn’t JavaScript.
-              <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
-                Remove the code fence
-              </Button>
-            </p>
-          {/if}
-        {/if}
-      </div>
       {#if toolsFailed}
         <p role="alert" class="text-sm text-red-700 dark:text-red-400">
           The diagram can’t follow your edits because part of the page didn’t load. Reload the page
@@ -352,7 +331,9 @@
         </p>
       {/if}
 
-      <p role="status" class="sr-only">
+      <!-- The error itself sits under the script, where it is being typed. This says why the
+           diagram is dimmed, and stays in the accessibility tree while it has nothing to say. -->
+      <p role="status" class={stale ? 'text-sm text-slate-600 dark:text-slate-300' : 'sr-only'}>
         {stale ? 'The diagram is out of date until the script parses again.' : ''}
       </p>
       <div
@@ -366,7 +347,12 @@
 
     <section aria-labelledby="script-heading" class="min-w-0 space-y-3">
       <div class="space-y-1">
-        <h2 id="script-heading" class="text-xl font-bold text-slate-900 dark:text-white">Script</h2>
+        <h2
+          id="script-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
+          Script
+        </h2>
         <p id="script-hint" class="text-sm text-slate-600 dark:text-slate-300">
           A workflow starts with <code>export const meta = {'{…}'}</code>, then calls
           <code>agent()</code>, <code>parallel()</code>, <code>pipeline()</code>, and
@@ -381,12 +367,35 @@
         describedBy="script-hint"
         rows={28}
       />
+      <!-- Typing through a half-written script is normal, so the error is announced politely. It
+           is plain text under the editor, like every other error on these pages. -->
+      <div role="status" class="space-y-2">
+        {#if parseError}
+          <p
+            data-testid="parse-error"
+            class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
+          >
+            <span class="font-semibold">
+              {parseError.line === null ? 'The script doesn’t parse:' : `Line ${parseError.line}:`}
+            </span>
+            {closeSentence(parseError.message)}
+          </p>
+          {#if unfenced !== null}
+            <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
+              Remove the code fence
+            </Button>
+          {/if}
+        {/if}
+      </div>
     </section>
   </div>
 
   <section aria-labelledby="codex-export-heading" class="min-w-0 space-y-6">
     <div class="space-y-1">
-      <h2 id="codex-export-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2
+        id="codex-export-heading"
+        class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+      >
         Run it on Codex
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -414,7 +423,7 @@
 
   <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
-      <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Load a workflow
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -435,6 +444,7 @@
       busy={loading}
       progress={loading ? 'Reading…' : null}
       status={fileMessage}
+      error={loadError}
       onFiles={loadFiles}
     >
       <ul class="space-y-1">
@@ -456,12 +466,6 @@
         </li>
       </ul>
     </FileDropZone>
-
-    {#if loadError}
-      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-        <CodeText text={loadError} />
-      </p>
-    {/if}
 
     {#if choices.length > 0}
       <div class="space-y-2">
@@ -487,7 +491,9 @@
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">
-    <h2 id="notes-heading" class="text-xl font-bold text-slate-900 dark:text-white">Notes</h2>
+    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Notes
+    </h2>
     <ul class="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         The diagram reads the script without running it. How many items a fan-out gets, which way a

@@ -103,7 +103,8 @@ test('says it starts with a sample and offers the sample, a blank start, and a f
   await expect(page.getByText('Started a blank workflow.')).toBeVisible();
   await expect(page.getByTestId('workflow-start')).toContainText('my-workflow');
   await expect(page.getByTestId('summary-agents')).toHaveText('0');
-  await expect(verdict(page)).toHaveText('Ready to run');
+  // A script with nothing in it passes every check; green "Ready to run" would be wrong here.
+  await expect(verdict(page)).toHaveText('Nothing to run yet');
 
   await intro.getByRole('button', { name: 'Undo the last load' }).click();
   await expect(agentNode(page, 'List changed files')).toBeVisible();

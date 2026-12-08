@@ -9,12 +9,14 @@
     checks: readonly WorkflowCheck[];
     /** True while an edit hasn't been checked yet. */
     checking: boolean;
+    /** False when the diagram has nothing to draw, so the script would run and do nothing. */
+    hasSteps: boolean;
     onReveal: (line: number) => void;
   };
 
-  const { checks, checking, onReveal }: Props = $props();
+  const { checks, checking, hasSteps, onReveal }: Props = $props();
 
-  const verdict = $derived(checksVerdict(checks, checking));
+  const verdict = $derived(checksVerdict(checks, checking, hasSteps));
 </script>
 
 <VerdictPanel {verdict} label="Checks" busy={checking}>

@@ -321,7 +321,7 @@ describe('workflow visualizer WebMCP tools', () => {
     const blank = await call('start_blank');
 
     expect(state.script).toBe(blankWorkflow);
-    expect(blank.verdict.headline).toBe('Ready to run');
+    expect(blank.verdict).toMatchObject({ headline: 'Nothing to run yet', tone: null });
     expect(blank.load).toMatchObject({ message: 'Started a blank workflow.', canUndo: true });
 
     const broken = await call('set_script', { script: `${small}const broken = ;\n` });
@@ -415,5 +415,7 @@ describe('workflow visualizer WebMCP tools', () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Can’t convert this script');
+    // The parser's words stop at a bracket, and the sentence still has to end.
+    expect(result.error).toMatch(/\.$/);
   });
 });
