@@ -288,7 +288,9 @@
           <strong>{rule.category}</strong>:
           {#each rule.pattern.split('|') as pattern, index (pattern)}{index > 0 ? ', ' : ''}<code
               class={codeClasses}>{pattern.trim()}</code
-            >{/each}. {rule.why}
+            >{/each}. {#each rule.why.split('`') as part, index (index)}{#if index % 2 === 1}<code
+                class={codeClasses}>{part}</code
+              >{:else}{part}{/if}{/each}
         </li>
       {/each}
     </ul>

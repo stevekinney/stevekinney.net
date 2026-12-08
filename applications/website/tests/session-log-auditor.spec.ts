@@ -410,3 +410,11 @@ test.describe('as WebMCP tools', () => {
     await expect(page.getByTestId('sample-label')).toBeVisible();
   });
 });
+
+test('draws the examples in the rules as code, with no stray backticks', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const rules = page.getByTestId('rules-list');
+  await expect(rules).not.toContainText('`');
+  await expect(rules.locator('code', { hasText: 'nomatch' })).toBeVisible();
+});
