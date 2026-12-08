@@ -25,7 +25,7 @@
 </script>
 
 <div class="space-y-3">
-  <label for="{id}-switch" class="flex cursor-pointer items-center gap-3">
+  <label for="{id}-switch" class="flex min-h-6 cursor-pointer items-center gap-3">
     <input
       id="{id}-switch"
       type="checkbox"

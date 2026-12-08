@@ -202,10 +202,10 @@
       Design Token Generator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Pick a brand color and get a starter set of design tokens for an app built with React Router
-      8, Tailwind CSS 4.3, and shadcn/ui (the base-nova style, with the neutral base color and CSS
-      variables). You get a live preview, every color scale, a contrast report, a stylesheet for
-      <code>app.css</code>, and token files in the Design Tokens Community Group format.
+      Pick a brand color and get a starter set of design tokens: color scales, light and dark roles
+      checked for contrast, radius, type, and spacing. You get a live preview, a stylesheet that
+      drops into any Tailwind CSS 4 and shadcn/ui project, and token files in the Design Tokens
+      Community Group format for everything else.
     </p>
   </header>
 
@@ -222,15 +222,7 @@
   <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
     <ControlsPanel {configuration} {theme} {actions} />
 
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div
-      role="region"
-      tabindex="0"
-      aria-label="Preview"
-      class="focus-visible:outline-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
-    >
-      <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
-    </div>
+    <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
   </div>
 
   <!-- Everything below the preview loads after the page is interactive, to keep the first chunk small. -->

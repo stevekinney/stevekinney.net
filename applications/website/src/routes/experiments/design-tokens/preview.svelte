@@ -35,7 +35,7 @@
       <legend class="sr-only">Preview mode</legend>
       {#each ['light', 'dark'] as const as option (option)}
         <label
-          class="flex cursor-pointer items-center gap-2 text-sm text-slate-800 dark:text-slate-100"
+          class="flex min-h-6 cursor-pointer items-center gap-2 text-sm text-slate-800 dark:text-slate-100"
         >
           <input
             type="radio"
@@ -67,7 +67,7 @@
     <div class="mock" inert aria-hidden="true">
       <div class="stack">
         <div>
-          <p class="display">Narrowleaf</p>
+          <p class="display">Display heading</p>
           <p class="muted">
             Body text in the sans font, with muted text for supporting detail. The spacing base sets
             every gap here.
@@ -166,7 +166,7 @@
               text-{step}
             </p>
           {/each}
-          <p class="mono">bun run dev --port 4444</p>
+          <p class="mono">git commit -m "Add the theme"</p>
         </div>
       </div>
     </div>
@@ -238,7 +238,7 @@
   .button {
     display: inline-flex;
     align-items: center;
-    height: calc(var(--spacing) * 9);
+    min-height: calc(var(--spacing) * 9);
     padding: 0 calc(var(--spacing) * 4);
     border: 1px solid transparent;
     border-radius: var(--radius-lg);
@@ -268,7 +268,7 @@
     color: var(--destructive-foreground);
   }
   .input {
-    height: calc(var(--spacing) * 9);
+    min-height: calc(var(--spacing) * 9);
     display: flex;
     align-items: center;
     padding: 0 calc(var(--spacing) * 3);
@@ -310,6 +310,10 @@
   .badge {
     display: inline-flex;
     align-items: center;
+    /* The stage lets long tokens break anywhere, which would let a flex row squeeze a badge
+       until its one word splits. A badge keeps its width and its label on one line. */
+    flex: none;
+    white-space: nowrap;
     padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2.5);
     border-radius: var(--radius-4xl);
     font-size: var(--text-xs);
@@ -339,28 +343,29 @@
     background: var(--destructive);
     color: var(--destructive-foreground);
   }
+  /* A status row is a square block with a straight bar down its left edge. A thick left border
+     on a rounded box bends around both corners, so these rows take no radius. */
   .alert {
     display: flex;
     align-items: center;
     gap: calc(var(--spacing) * 3);
     padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--card);
+    border-left: 3px solid var(--tone);
+    background: color-mix(in oklab, var(--tone) 8%, var(--card));
     color: var(--card-foreground);
     font-size: var(--text-sm);
   }
   .alert.success {
-    border-left: 4px solid var(--success);
+    --tone: var(--success);
   }
   .alert.warning {
-    border-left: 4px solid var(--warning);
+    --tone: var(--warning);
   }
   .alert.info {
-    border-left: 4px solid var(--info);
+    --tone: var(--info);
   }
   .alert.destructive {
-    border-left: 4px solid var(--destructive);
+    --tone: var(--destructive);
   }
   .list {
     list-style: none;

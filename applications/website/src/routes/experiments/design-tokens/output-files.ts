@@ -22,7 +22,7 @@ export type OutputFile = {
   /** The file's text. */
   content: string;
   mimeType: string;
-  /** Where the file goes in the workshop project, in a sentence. */
+  /** Where the file goes in a project, in a sentence. */
   destination: string;
 };
 
@@ -32,7 +32,7 @@ const tokensMimeType = 'application/design-tokens+json';
 
 const destinations: Record<OutputFileId, string> = {
   stylesheet:
-    'In `src/app.css`, replace the `@custom-variant dark` line, the `@theme inline` block, `:root`, and `.dark` with this file. Keep the `@import` lines at the top and the `@layer base` block at the end. It adds a second `@theme` block for the scales, spacing, and type. A sans font other than Geist needs its own `@import`.',
+    'In your global stylesheet, the file that imports Tailwind (often `src/app.css`, `src/index.css`, or `app/globals.css`), replace the `@custom-variant dark` line, the `@theme inline` block, `:root`, and `.dark` with this file. Keep the `@import` lines at the top and the `@layer base` block at the end. It adds a second `@theme` block for the scales, spacing, and type. A sans font other than Geist needs its own `@import`.',
   primitives:
     'Save it where your tools read tokens, such as a `design-tokens/` folder at the project root. It holds the scales, radius, type, and spacing. The two mode files alias into it, so keep the four files together.',
   light:
