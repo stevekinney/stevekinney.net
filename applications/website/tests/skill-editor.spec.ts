@@ -68,6 +68,8 @@ test('does not call a blank skill ready', async ({ page }) => {
   await page.getByRole('button', { name: 'Start blank' }).click();
 
   await expect(verdict(page)).toHaveText('Nothing to check yet');
+  // Warnings about an empty form, listed under "Nothing to check yet", would say two things.
+  await expect(page.getByTestId('verdict-issues')).toHaveCount(0);
 });
 
 test('says how it went and what to do next, in words as well as color', async ({ page }) => {

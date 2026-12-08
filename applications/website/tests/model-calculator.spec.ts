@@ -314,6 +314,31 @@ test('fills in token counts from a Claude Code session and badges the models it 
   await expect(costFor(page, 'Claude Sonnet 5.5')).toHaveText('$0.17');
 });
 
+test('refuses a file with no model usage and keeps the session already loaded', async ({
+  page,
+}) => {
+  await openCalculator(page);
+  const input = page.locator('input[type="file"]');
+  const uncached = page.getByRole('textbox', { name: 'Uncached input', exact: true });
+
+  await input.setInputFiles(fixture('claude-code-session.jsonl'));
+  await expect(sessionSummary(page)).toBeVisible();
+  await expect(uncached).toHaveValue('30,005');
+
+  await input.setInputFiles({
+    name: 'notes.jsonl',
+    mimeType: 'application/jsonl',
+    buffer: Buffer.from('{"hello":"world"}\n'),
+  });
+
+  // Said once, under the drop zone, and the session that was loaded is still the one priced.
+  await expect(page.getByTestId('drop-error')).toHaveText(
+    'Read 1 file, but found no model usage, so nothing changed. Try a session that has at least one response.',
+  );
+  await expect(sessionSummary(page)).toBeVisible();
+  await expect(uncached).toHaveValue('30,005');
+});
+
 test('reads a Codex session dropped anywhere on the page', async ({ page }) => {
   await openCalculator(page);
 

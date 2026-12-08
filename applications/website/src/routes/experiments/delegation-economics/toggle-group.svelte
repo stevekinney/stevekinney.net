@@ -27,7 +27,7 @@
     role="group"
     aria-labelledby="{id}-label"
     aria-describedby={hint ? `${id}-hint` : undefined}
-    class="flex {toggleTrack}"
+    class="flex max-w-xl {toggleTrack}"
   >
     {#each options as option (option.value)}
       <button
