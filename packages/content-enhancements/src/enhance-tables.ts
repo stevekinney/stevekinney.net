@@ -123,15 +123,9 @@ async function copyTableToClipboard(table: HTMLTableElement): Promise<void> {
   await navigator.clipboard.write([item]);
 }
 
-type ImageCopyModule = typeof import('./copy-code-block-as-image');
-
-const loadImageCopyModuleIfSupported = async (): Promise<ImageCopyModule | null> => {
-  const module = await import('./copy-code-block-as-image');
-  return module.supportsClipboardImageCopy() ? module : null;
-};
-
-export async function enhanceTables(node: HTMLElement): Promise<{ destroy: () => void }> {
-  const imageCopyModule = await loadImageCopyModuleIfSupported();
+export function enhanceTables(node: HTMLElement): { destroy: () => void } {
+  const canCopyImage =
+    typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
   const tables = node.querySelectorAll<HTMLTableElement>('table');
   const wrappers: HTMLElement[] = [];
 
@@ -162,7 +156,7 @@ export async function enhanceTables(node: HTMLElement): Promise<{ destroy: () =>
 
     container.appendChild(button);
 
-    if (imageCopyModule) {
+    if (canCopyImage) {
       const imageButton = document.createElement('button');
       imageButton.type = 'button';
       imageButton.className = BUTTON_CLASSES;
@@ -170,18 +164,22 @@ export async function enhanceTables(node: HTMLElement): Promise<{ destroy: () =>
       imageButton.innerHTML = CAMERA_SVG;
 
       imageButton.addEventListener('click', async () => {
+        container.style.display = 'none';
         try {
-          container.style.display = 'none';
-          await imageCopyModule.copyElementAsImage(wrapper, {
-            backgroundColor: pageBackgroundColor(),
-            padding: '16px',
-          });
-          container.style.display = '';
+          const png = import('./copy-code-block-as-image').then(({ renderElementAsPng }) =>
+            renderElementAsPng(wrapper, {
+              backgroundColor: pageBackgroundColor(),
+              padding: '16px',
+            }),
+          );
+          const write = navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+          await Promise.all([write, png]);
           showFeedback(imageButton, true, CAMERA_SVG);
         } catch (error) {
-          container.style.display = '';
           console.error('Failed to copy table as image:', error);
           showFeedback(imageButton, false, CAMERA_SVG);
+        } finally {
+          container.style.display = '';
         }
       });
 

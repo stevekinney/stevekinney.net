@@ -87,6 +87,64 @@ test('lesson Mermaid renders when the table-of-contents chunk fails', async ({ p
   await expect(page.locator('[data-mermaid] .mermaid-source')).toHaveCount(0);
 });
 
+test('code controls, tables, and Mermaid initialize without the image-copy chunk', async ({
+  page,
+}) => {
+  const entry = await page.request.get('/generated/content-enhancements/content-enhancements.js');
+  expect(entry.ok()).toBe(true);
+  const codeBlocksImport = /import\(["']([^"']+)["']\)+\.enhanceCodeBlocks/.exec(
+    await entry.text(),
+  );
+  if (!codeBlocksImport) throw new Error('Missing code-block enhancement import');
+
+  const codeBlocks = await page.request.get(new URL(codeBlocksImport[1], entry.url()).href);
+  expect(codeBlocks.ok()).toBe(true);
+  const imageCopyImport = /import\(["']([^"']+)["']\)/.exec(await codeBlocks.text());
+  if (!imageCopyImport) throw new Error('Missing image-copy import');
+
+  const imageCopyUrl = new URL(imageCopyImport[1], codeBlocks.url()).href;
+  let imageCopyRequests = 0;
+  await page.route(imageCopyUrl, (route) => {
+    imageCopyRequests += 1;
+    return route.abort();
+  });
+  const uncaughtErrors: Error[] = [];
+  page.on('pageerror', (error) => uncaughtErrors.push(error));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'write', {
+      value: () =>
+        Promise.reject(new DOMException('Clipboard permission denied', 'NotAllowedError')),
+    });
+  });
+
+  await page.goto('/courses/aws/what-is-cloudwatch');
+  await expect(
+    page.locator('[data-content-document][data-content-enhanced="true"]'),
+  ).toBeAttached();
+  expect(imageCopyRequests).toBe(0);
+
+  await expect(page.locator('[data-mermaid] .mermaid-diagram > svg')).toBeVisible();
+  await expect(page.locator('[data-mermaid] .mermaid-source')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copy table', exact: true }).first()).toBeVisible();
+
+  const codeBlock = page.locator('[data-language]').first();
+  const copyCode = codeBlock.getByRole('button', { name: 'Copy code' });
+  const copyImage = codeBlock.getByRole('button', { name: 'Copy as image' });
+  await codeBlock.hover();
+  await expect(copyCode.locator('..')).toHaveCSS('opacity', '1');
+  await expect(copyImage).toBeVisible();
+
+  const failedImageCopy = page.waitForEvent(
+    'requestfailed',
+    (request) => request.url() === imageCopyUrl,
+  );
+  await copyImage.click();
+  await failedImageCopy;
+  await expect(copyCode.locator('..')).toHaveCSS('opacity', '1');
+  expect(imageCopyRequests).toBe(1);
+  expect(uncaughtErrors).toEqual([]);
+});
+
 test('folded callouts use native details state on content pages', async ({ page }) => {
   await page.goto('/courses/figma/number-variable-tokens');
 
