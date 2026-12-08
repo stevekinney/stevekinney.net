@@ -16,17 +16,19 @@ test('shows the unpaired verdict, its interval, and the task count on load', asy
     page.getByRole('heading', { level: 1, name: 'Is the difference real, or just noise?' }),
   ).toBeVisible();
 
-  const verdict = page.getByTestId('verdict');
-  await expect(verdict).toHaveAttribute('data-verdict', 'cant-tell');
-  await expect(verdict).toContainText(
-    'Can’t tell. The data is consistent with anything from B being 13.6 minutes slower to 27.6 minutes faster per task.',
+  await expect(page.getByTestId('verdict-result')).toHaveAttribute('data-verdict', 'cant-tell');
+  await expect(page.getByTestId('verdict')).toHaveText('Can’t tell yet whether B is faster.');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+  await expect(page.getByRole('region', { name: 'Answer for the example' })).toContainText(
+    'The data is consistent with anything from B being 13.6 minutes slower to 27.6 minutes faster per task.',
   );
   await expect(page.getByTestId('verdict-interval')).toHaveText(
     'A − B: 7.0 minutes, 95% interval [−13.6, 27.6].',
   );
-  await expect(page.getByTestId('verdict-plan')).toHaveText(
+  await expect(page.getByTestId('verdict-steps')).toContainText(
     'You’d need about 65 tasks per condition to reliably see a difference this size (7.0 minutes).',
   );
+  await expect(page.getByTestId('verdict-steps')).toContainText('time each task both ways');
   await expect(page.getByTestId('dot-plot')).toBeVisible();
   await expect(
     page.getByText('A is your usual way of working and B is the new one.'),
@@ -40,12 +42,13 @@ test('pairing the same five tasks makes the difference distinguishable', async (
 
   await design(page, 'Five tasks, each done both ways').click();
 
-  const verdict = page.getByTestId('verdict');
+  const verdict = page.getByTestId('verdict-result');
   await expect(verdict).toHaveAttribute('data-verdict', 'distinguishable');
-  await expect(verdict).toContainText(
-    'Distinguishable. B is 3.83–10.17 minutes faster per task than A.',
+  await expect(page.getByTestId('verdict')).toHaveText(
+    'B is 3.83–10.17 minutes faster per task than A.',
   );
-  await expect(page.getByTestId('verdict-plan')).toHaveCount(0);
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(page.getByTestId('verdict-steps')).not.toContainText('tasks per condition');
   await expect(page.getByTestId('dot-plot-caption')).toContainText(
     '5 of 5 tasks were quicker under B.',
   );
@@ -71,8 +74,10 @@ test('typing your own numbers gives a verdict, paired or not', async ({ page }) 
     await page.getByRole('textbox', { name: `B minutes, task ${index + 1}`, exact: true }).fill(b);
   }
 
-  const yours = page.getByTestId('your-verdict');
-  await expect(yours).toContainText('B is 3.83–10.17 minutes faster per task than A.');
+  const yours = page.getByTestId('your-verdict-result');
+  await expect(page.getByTestId('your-verdict')).toHaveText(
+    'B is 3.83–10.17 minutes faster per task than A.',
+  );
 
   await page.getByRole('checkbox', { name: /same task, done both ways/ }).uncheck();
   await expect(yours).toHaveAttribute('data-verdict', 'cant-tell');
@@ -113,7 +118,68 @@ test('two identical differences are not called distinguishable', async ({ page }
   await page.getByRole('textbox', { name: 'A minutes, task 2', exact: true }).fill('30');
   await page.getByRole('textbox', { name: 'B minutes, task 2', exact: true }).fill('25');
 
-  await expect(page.getByTestId('your-verdict')).toHaveAttribute('data-verdict', 'cant-tell');
+  await expect(page.getByTestId('your-verdict-result')).toHaveAttribute(
+    'data-verdict',
+    'cant-tell',
+  );
+});
+
+test('loads the sample, starts blank, and says which it did', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+  await expect(page.getByText('Loaded the sample grid.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'A minutes, task 4', exact: true })).toHaveValue(
+    '70',
+  );
+  await expect(page.getByTestId('your-verdict')).toHaveText(
+    'B is 3.83–10.17 minutes faster per task than A.',
+  );
+
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  await expect(page.getByText('Started a blank grid.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'A minutes, task 4', exact: true })).toHaveValue(
+    '',
+  );
+  await expect(page.getByTestId('your-verdict-empty')).toBeVisible();
+});
+
+test('"Use your own" moves focus to the paste box', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await page.getByRole('button', { name: 'Use your own' }).click();
+  await expect(page.getByRole('textbox', { name: 'Paste timings', exact: true })).toBeFocused();
+});
+
+test('pasting spreadsheet timings fills the grid and gives the verdict', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await page
+    .getByRole('textbox', { name: 'Paste timings', exact: true })
+    .fill('A\tB\r\n40\t35\r\n55\t46\r\n\r\n30\t26\r\n70\t60\r\n45\t38');
+  await page.getByRole('button', { name: 'Fill the grid from the paste' }).click();
+
+  await expect(
+    page.getByText('Filled 5 tasks from your paste. The header row was skipped.'),
+  ).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'B minutes, task 5', exact: true })).toHaveValue(
+    '38',
+  );
+  await expect(page.getByTestId('your-verdict')).toHaveText(
+    'B is 3.83–10.17 minutes faster per task than A.',
+  );
+});
+
+test('a paste with a cell that is not a number says which one', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await page
+    .getByRole('textbox', { name: 'Paste timings', exact: true })
+    .fill('40\t35\n55\tabc\n30\t26');
+  await page.getByRole('button', { name: 'Fill the grid from the paste' }).click();
+
+  await expect(page.getByText('Task 2: B needs a number of minutes')).toBeVisible();
+  await expect(page.getByTestId('your-rows-summary')).toHaveText('Using 2 of 3 tasks.');
 });
 
 test('shows METR’s perception gap with its sources', async ({ page }) => {
@@ -141,7 +207,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openExperiment(page, path);
-    await expect.poll(async () => (await listTools(page)).length).toBe(5);
+    await expect.poll(async () => (await listTools(page)).length).toBe(8);
     expect(await toolRefusals(page)).toEqual([]);
   };
 
@@ -153,7 +219,10 @@ test.describe('as WebMCP tools', () => {
     });
 
     expect(result.example.verdict).toBe('distinguishable');
-    await expect(page.getByTestId('verdict')).toHaveAttribute('data-verdict', 'distinguishable');
+    await expect(page.getByTestId('verdict-result')).toHaveAttribute(
+      'data-verdict',
+      'distinguishable',
+    );
   });
 
   test('an agent types task times and the page shows their verdict', async ({ page }) => {
@@ -173,8 +242,21 @@ test.describe('as WebMCP tools', () => {
     await expect(page.getByRole('textbox', { name: 'A minutes, task 2', exact: true })).toHaveValue(
       '55',
     );
-    await expect(page.getByTestId('your-verdict')).toContainText(
+    await expect(page.getByTestId('your-verdict')).toHaveText(
       'B is 3.83–10.17 minutes faster per task than A.',
+    );
+  });
+
+  test('an agent pastes timings and the page shows the grid and the verdict', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'measurement_noise_paste_timings', {
+      text: '40\t35\n55\t46\n30\t26\n70\t60\n45\t38',
+    });
+
+    expect(result.yours.result?.verdict).toBe('distinguishable');
+    await expect(page.getByRole('textbox', { name: 'A minutes, task 4', exact: true })).toHaveValue(
+      '70',
     );
   });
 

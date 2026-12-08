@@ -2,10 +2,18 @@
   import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
+  import type { SourceFile } from '$lib/experiments/dropped-files';
+  import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
+  import { isSessionFile } from '../model-calculator/session-files';
+
+  import { delegationVerdict } from './delegation-verdict';
   import { answerDetail, answerText } from './display';
   import { evaluate, speedupCurve } from './economics';
   import { experiment } from './experiment';
@@ -20,6 +28,7 @@
   import { defaultScenario, toInputs } from './scenario';
   import type { Scenario } from './scenario';
   import ScenarioControls from './scenario-controls.svelte';
+  import { estimateFill, readSessionEstimate } from './session-estimate';
   import SpeedupChart from './speedup-chart.svelte';
 
   const { data } = $props();
@@ -36,14 +45,57 @@
   let presetId = $state<PresetId | null>(null);
   let handoff = $state<Handoff>('barrier');
   let ready = $state(false);
+  let startMessage = $state<string | null>(null);
+  let sessionBusy = $state(false);
+  let sessionProgress = $state<{ current: number; total: number } | null>(null);
+  let sessionMessage = $state<string | null>(null);
 
   const inputs = $derived(toInputs(scenario, findModel(pricing.models, scenario.modelId)));
   const evaluation = $derived(evaluate(inputs));
   const curve = $derived(speedupCurve(inputs));
+  const verdict = $derived(delegationVerdict(evaluation, scenario.sharedTokens));
 
-  const change = (patch: Partial<Scenario>): void => {
+  const change = (patch: Partial<Scenario>, fromSession = false): void => {
     Object.assign(scenario, patch);
     presetId = null;
+    startMessage = null;
+    if (!fromSession) sessionMessage = null;
+  };
+
+  const loadSample = (): void => {
+    scenario = defaultScenario(scenario.modelId);
+    presetId = null;
+    handoff = 'barrier';
+    sessionMessage = null;
+    startMessage = startingPointMessage('sample', 'scenario');
+  };
+
+  const loadSessionFiles = async (pending: Promise<SourceFile[]>): Promise<void> => {
+    sessionBusy = true;
+    sessionMessage = null;
+
+    try {
+      const files = await pending;
+
+      if (files.length === 0) {
+        sessionMessage = 'No session files were found, so nothing changed.';
+        return;
+      }
+
+      sessionProgress = { current: 1, total: files.length };
+      const estimate = await readSessionEstimate(files, (index) => {
+        sessionProgress = { current: index + 1, total: files.length };
+      });
+      const fill = estimateFill(estimate, scenario.workers);
+
+      if (Object.keys(fill.patch).length > 0) change(fill.patch, true);
+      sessionMessage = fill.message;
+    } catch {
+      sessionMessage = 'Couldn’t read those files, so nothing changed.';
+    } finally {
+      sessionBusy = false;
+      sessionProgress = null;
+    }
   };
 
   const selectPreset = (id: PresetId): void => {
@@ -52,6 +104,8 @@
 
     scenario = applyPreset(chosen, scenario);
     presetId = id;
+    startMessage = null;
+    sessionMessage = null;
   };
 
   onMount(() => {
@@ -69,8 +123,9 @@
         scenario: () => $state.snapshot(scenario),
         presetId: () => presetId,
         handoff: () => handoff,
-        change,
+        change: (patch) => change(patch),
         selectPreset,
+        loadSample,
         setHandoff: (next) => {
           handoff = next;
         },
@@ -94,9 +149,11 @@
     </p>
   </header>
 
+  <VerdictPanel {verdict} label="Should you fan out?" testId="verdict" />
+
   <section aria-labelledby="answer-heading" class="space-y-4" data-testid="answer">
-    <h2 id="answer-heading" class="sr-only">The answer</h2>
-    <div class="max-w-3xl space-y-2" role="status">
+    <h2 id="answer-heading" class="sr-only">The numbers</h2>
+    <div class="max-w-3xl space-y-2">
       <p
         class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white"
         data-testid="answer-line"
@@ -107,7 +164,42 @@
         {answerDetail(evaluation, scenario.sharedTokens)}
       </p>
     </div>
+  </section>
 
+  <section aria-labelledby="scenario-heading" class={panelClasses}>
+    <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
+    <p class={bodyClasses}>
+      These numbers start as an example. Replace them with your own estimates, or drop a session you
+      ran to fill in the minutes and the output.
+    </p>
+    <StartingPoint noun="scenario" onSample={loadSample} disabled={!ready} message={startMessage} />
+    <FileDropZone
+      title="Drop a Claude Code or Codex session here"
+      draggingTitle="Drop to read the session"
+      accept=".jsonl"
+      keepFile={isSessionFile}
+      busy={sessionBusy}
+      progress={sessionProgress
+        ? `Reading file ${sessionProgress.current} of ${sessionProgress.total}…`
+        : sessionBusy
+          ? 'Collecting files…'
+          : null}
+      status={sessionMessage}
+      onFiles={loadSessionFiles}
+    >
+      <p>
+        Reads the session’s active minutes, skipping any pause over five minutes, and its output
+        tokens. A session can’t show the serial share or the integration minutes, so those stay
+        yours to estimate. Claude Code keeps sessions in <code>~/.claude/projects</code> and Codex
+        in <code>~/.codex/sessions</code>.
+      </p>
+    </FileDropZone>
+    <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
+    <ScenarioControls {scenario} models={pricing.models} onChange={(patch) => change(patch)} />
+  </section>
+
+  <section aria-labelledby="chart-heading" class="space-y-4">
+    <h2 id="chart-heading" class="sr-only">Speedup by number of workers</h2>
     <SpeedupChart
       {curve}
       workers={evaluation.workers}
@@ -115,12 +207,6 @@
       ceiling={evaluation.ceiling}
       onSelect={(workers: number) => change({ workers })}
     />
-  </section>
-
-  <section aria-labelledby="scenario-heading" class={panelClasses}>
-    <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
-    <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
-    <ScenarioControls {scenario} models={pricing.models} onChange={change} />
   </section>
 
   <section aria-labelledby="handoff-heading" class="space-y-4">

@@ -163,6 +163,64 @@ test('a link that cannot be read shows a notice and the defaults', async ({ page
   await expect(brandField(page)).toHaveValue('#4f46e5');
 });
 
+test('states the verdict in words and changes it for a pale brand color', async ({ page }) => {
+  await openGenerator(page);
+
+  await expect(page.getByTestId('verdict')).toHaveText(
+    'Every required contrast check passes in light and dark mode.',
+  );
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+
+  await brandField(page).fill('#ffff99');
+
+  await expect(page.getByTestId('verdict')).toContainText('Primary buttons will not stand out');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+  await expect(page.getByTestId('verdict-steps')).toContainText('darker brand color');
+});
+
+test('pasted hex colors set the brand and the extra colors', async ({ page }) => {
+  await openGenerator(page);
+
+  await page.getByLabel('Paste a :root block or a list of hex colors').fill('#0d9488 #f59e0b');
+  await page.getByRole('button', { name: 'Apply to the theme' }).click();
+
+  await expect(brandField(page)).toHaveValue('#0d9488');
+  await expect(page.getByRole('switch', { name: 'Second brand color' })).toBeChecked();
+  await expect(page.getByTestId('paste-result')).toContainText('Applied brand color');
+});
+
+test('a pasted :root block sets the brand color and the radius', async ({ page }) => {
+  await openGenerator(page);
+
+  await page
+    .getByLabel('Paste a :root block or a list of hex colors')
+    .fill(':root { --primary: #0d9488; --radius: 0.25rem; }');
+  await page.getByRole('button', { name: 'Apply to the theme' }).click();
+
+  await expect(brandField(page)).toHaveValue('#0d9488');
+  await expect.poll(() => appliedVariable(page, '--radius')).toContain('0.25');
+});
+
+test('a paste that cannot be read says so and keeps the theme', async ({ page }) => {
+  await openGenerator(page);
+
+  await page.getByLabel('Paste a :root block or a list of hex colors').fill('no colors here');
+  await page.getByRole('button', { name: 'Apply to the theme' }).click();
+
+  await expect(page.getByTestId('paste-result')).toContainText('Nothing in that could be read');
+  await expect(brandField(page)).toHaveValue('#4f46e5');
+});
+
+test('loading the sample puts the default theme back', async ({ page }) => {
+  await openGenerator(page, '?brand=0d9488');
+  await expect(brandField(page)).toHaveValue('#0d9488');
+
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+
+  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(page.getByText('Loaded the sample theme.')).toBeVisible();
+});
+
 test('the default theme has no failing contrast row, in either mode', async ({ page }) => {
   await openGenerator(page);
 
@@ -193,7 +251,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openGenerator(page);
-    await expect.poll(async () => (await listTools(page)).length).toBe(13);
+    await expect.poll(async () => (await listTools(page)).length).toBe(14);
   };
 
   test('lists the tools, and at least one only reads', async ({ page }) => {

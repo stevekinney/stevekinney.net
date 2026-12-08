@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
 import type { SourceFile } from '$lib/experiments/dropped-files';
-import { formatTokenCount } from '$lib/experiments/format';
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
 import { analyze, causeLabel, verdictOf } from './analysis';
-import type { Analysis } from './analysis';
+import { buildAnswer, headlineOf } from './answer';
 import type { AuditData } from './audit-data';
 import type { Cluster } from './clusters';
 import { floorExplainers } from './floor-explainers';
@@ -35,15 +35,6 @@ export type SessionLogAuditorPage = {
 };
 
 const DEFAULT_CLUSTERS = 15;
-
-const plural = (count: number, noun: string): string =>
-  `${formatTokenCount(count)} ${noun}${count === 1 ? '' : 's'}`;
-
-/** The page's headline, in the same words. */
-const headline = (analysis: Analysis): string =>
-  analysis.floorShare === null
-    ? `No failed tool calls in ${plural(analysis.sessions, 'session')}.`
-    : `${Math.round(analysis.floorShare * 100)}% of failed tool calls came from your environment, not the model.`;
 
 /**
  * One cluster as an agent sees it. A signature is cut from an error message, so it is transcript
@@ -82,7 +73,8 @@ const audit = (page: SessionLogAuditorPage, limit = DEFAULT_CLUSTERS, offset = 0
     busy: page.busy(),
     status: page.status(),
     error: page.error(),
-    headline: headline(analysis),
+    headline: headlineOf(analysis),
+    answer: describeVerdict(buildAnswer(analysis)),
     sessions: analysis.sessions,
     failedToolCalls: analysis.failures,
     floorFailedToolCalls: analysis.floorFailures,
@@ -148,7 +140,7 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     name: 'get_audit',
     title: 'Read the audit',
     description:
-      'Returns what the page shows now: whether it is the sample or your files, the headline and counts, the failure clusters ranked by sessions hit (limit and offset page through all of them), failures per day by category, and the rules that sort failures. Cluster details such as examples come from get_cluster.',
+      'Returns what the page shows now: whether it is the sample or your files, the answer (headline, how serious, and what to fix first, in the page’s words), the counts, the failure clusters ranked by sessions hit (limit and offset page through all of them), failures per day by category, and the rules that sort failures. Cluster details such as examples come from get_cluster.',
     input: z.object({
       limit: z
         .number()
@@ -282,7 +274,7 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     name: 'show_sample',
     title: 'Show the sample',
     description:
-      'Goes back to the made-up sample sessions, as the "Show the sample again" button does, and returns the audit the page then shows. It also stops a read in progress.',
+      'Goes back to the made-up sample sessions, as the "Load the sample" button does, and returns the audit the page then shows. It also stops a read in progress.',
     input: z.object({}),
     run: async () => {
       page.showSample();

@@ -22,7 +22,10 @@ const comparisonRow = (page: Page, model: string) =>
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${model}`) }) });
 
-const costFor = (page: Page, model: string) => comparisonRow(page, model).getByRole('cell').last();
+// The Cost column sits right after the model name, so it is the first cell of a row.
+const costFor = (page: Page, model: string) => comparisonRow(page, model).getByRole('cell').first();
+
+const answer = (page: Page) => page.getByRole('region', { name: 'Cheapest model', exact: true });
 
 const sessionSummary = (page: Page) =>
   page.getByRole('region', { name: 'Session usage', exact: true });
@@ -54,7 +57,7 @@ test.describe('without JavaScript', () => {
     await page.goto(calculatorPath);
 
     await expect(costFor(page, 'Claude Opus 5.5')).toHaveText('$24.00');
-    // The zone starts closed, and without scripts it can't open.
+    // Without scripts the buttons can't do anything, even in an open zone.
     await expect(
       page.getByRole('button', { name: 'Choose files', includeHidden: true }),
     ).toBeDisabled();
@@ -99,7 +102,20 @@ test('labels the starting counts as an example until they change', async ({ page
   await expect(page.getByText('Example: 1M tokens in, 1M out.')).toHaveCount(0);
 });
 
-test('sorts by cost from the column heading', async ({ page }) => {
+test('starts sorted by cost, cheapest first, with Cost beside the model name', async ({ page }) => {
+  await openCalculator(page);
+
+  const comparison = page.getByRole('region', { name: 'Model pricing comparison' });
+
+  await expect(comparison.getByRole('columnheader').nth(1)).toHaveText('Cost');
+  await expect(comparison.getByRole('columnheader', { name: 'Cost', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  await expect(comparison.getByRole('rowheader').first()).toContainText('Flint');
+});
+
+test('reverses the sort from the Cost heading', async ({ page }) => {
   await openCalculator(page);
 
   const comparison = page.getByRole('region', { name: 'Model pricing comparison' });
@@ -107,9 +123,109 @@ test('sorts by cost from the column heading', async ({ page }) => {
 
   await expect(comparison.getByRole('columnheader', { name: 'Cost', exact: true })).toHaveAttribute(
     'aria-sort',
-    'ascending',
+    'descending',
   );
-  await expect(comparison.getByRole('rowheader').first()).toContainText('Flint');
+  await expect(comparison.getByRole('rowheader').first()).not.toContainText('Flint');
+});
+
+test('states the cheapest model in words before the inputs', async ({ page }) => {
+  await openCalculator(page);
+
+  await expect(answer(page).getByTestId('verdict')).toContainText(
+    'is the cheapest model that fits',
+  );
+  await expect(answer(page).getByTestId('verdict')).toContainText('for these token counts');
+  await expect(answer(page)).toContainText('The most expensive is');
+  await expect(answer(page).getByTestId('verdict-steps')).toContainText(
+    'Drop in a Claude Code or Codex session',
+  );
+});
+
+test('names the cheaper model and what to do for a loaded session', async ({ page }) => {
+  await openCalculator(page);
+  await page.locator('input[type="file"]').setInputFiles(fixture('claude-code-session.jsonl'));
+  await expect(sessionSummary(page)).toBeVisible();
+
+  await expect(answer(page).getByTestId('verdict')).toContainText('for this session');
+  await expect(answer(page)).toContainText('At API prices the session cost $0.44');
+  await expect(answer(page)).toHaveAttribute('data-verdict-tone', 'caution');
+  await expect(answer(page).getByTestId('verdict-steps')).toContainText('on a small task');
+});
+
+test('loads the sample session from the starting point controls', async ({ page }) => {
+  await openCalculator(page);
+
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+
+  await expect(sessionSummary(page)).toBeVisible();
+  await expect(page.getByText('Loaded the sample session.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
+    '30,005',
+  );
+  await expect(costFor(page, 'Claude Sonnet 5.5')).toHaveText('$0.17');
+});
+
+test('starts blank, and says what to do instead of naming a model', async ({ page }) => {
+  await openCalculator(page);
+
+  await page.getByRole('button', { name: 'Start blank' }).click();
+
+  await expect(page.getByText('Started a blank session.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue('0');
+  await expect(page.getByRole('textbox', { name: 'Output', exact: true })).toHaveValue('0');
+  await expect(answer(page).getByTestId('verdict')).toHaveText(
+    'Enter token counts to see which model is cheapest.',
+  );
+  await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$0.00');
+});
+
+test('prices usage pasted from an API response', async ({ page }) => {
+  await openCalculator(page);
+
+  await page
+    .getByRole('textbox', { name: 'Or paste usage' })
+    .fill('{"usage":{"input_tokens":2000,"output_tokens":500,"cache_read_input_tokens":10000}}');
+  await page.getByRole('button', { name: 'Read pasted text' }).click();
+
+  await expect(page.getByText('Read the usage from the pasted text.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
+    '2,000',
+  );
+  await expect(page.getByRole('textbox', { name: 'Cached input', exact: true })).toHaveValue(
+    '10,000',
+  );
+  await expect(page.getByRole('textbox', { name: 'Output', exact: true })).toHaveValue('500');
+  await expect(sessionSummary(page)).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Or paste usage' })).toHaveValue('');
+});
+
+test('prices a transcript pasted as text', async ({ page }) => {
+  await openCalculator(page);
+
+  await page
+    .getByRole('textbox', { name: 'Or paste usage' })
+    .fill(readFileSync(fixture('claude-code-session.jsonl'), 'utf8'));
+  await page.getByRole('button', { name: 'Read pasted text' }).click();
+
+  await expect(sessionSummary(page)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
+    '30,005',
+  );
+});
+
+test('says what it can read when pasted text has no usage, and keeps the text', async ({
+  page,
+}) => {
+  await openCalculator(page);
+
+  const paste = page.getByRole('textbox', { name: 'Or paste usage' });
+  await paste.fill('just some words');
+  await page.getByRole('button', { name: 'Read pasted text' }).click();
+
+  await expect(page.getByText('Couldn’t find token usage in that text.')).toBeVisible();
+  await expect(paste).toHaveAttribute('aria-invalid', 'true');
+  await expect(paste).toHaveValue('just some words');
+  await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$60.00');
 });
 
 test('fills in token counts from a Claude Code session and badges the models it used', async ({
@@ -198,6 +314,7 @@ test('keeps wide tables inside their own scroll areas at phone width', async ({ 
 
 test.describe('as WebMCP tools', () => {
   type Comparison = {
+    verdict: { headline: string };
     models: { name: string; cost: number; usedInSession: boolean }[];
     session: { requests: number } | null;
   };
@@ -205,7 +322,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openCalculator(page);
-    await expect.poll(async () => (await listTools(page)).length).toBe(4);
+    await expect.poll(async () => (await listTools(page)).length).toBe(7);
   };
 
   test('an agent sets token counts and the page prices them', async ({ page }) => {
@@ -262,5 +379,36 @@ test.describe('as WebMCP tools', () => {
     expect(answer.ok).toBe(false);
     expect(answer.error).toContain('output');
     await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$60.00');
+  });
+
+  test('an agent reads the page’s own answer, loads the sample and starts blank', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const first = await callTool<Comparison>(page, 'model_calculator_get_cost_comparison');
+
+    expect(first.verdict.headline).toContain('is the cheapest model that fits');
+    await expect(answer(page).getByTestId('verdict')).toHaveText(first.verdict.headline);
+
+    const sample = await callTool<Comparison>(page, 'model_calculator_load_sample_session');
+
+    expect(sample.session?.requests).toBe(3);
+    await expect(sessionSummary(page)).toBeVisible();
+
+    const blank = await callTool<Comparison>(page, 'model_calculator_start_blank');
+
+    expect(blank.session).toBeNull();
+    await expect(answer(page).getByTestId('verdict')).toHaveText(blank.verdict.headline);
+  });
+
+  test('an agent prices pasted usage', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool<Comparison>(page, 'model_calculator_price_pasted_text', {
+      text: '{"input_tokens": 2000, "output_tokens": 500}',
+    });
+
+    await expect(page.getByRole('textbox', { name: 'Output', exact: true })).toHaveValue('500');
   });
 });

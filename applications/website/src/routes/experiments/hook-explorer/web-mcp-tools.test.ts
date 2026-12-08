@@ -7,7 +7,9 @@ import { checkPayload } from './check';
 import type { CheckResult, PayloadKind } from './check';
 import { createDraftStore } from './draft-store';
 import { factsFor } from './facts';
+import { detectEvent } from './pasted-payload';
 import type { Tool } from './facts';
+import { applyToolExample, toolExamplesFor } from './tool-examples';
 import { createWebMcpTools } from './web-mcp-tools';
 import type { HookExplorerPage } from './web-mcp-tools';
 
@@ -21,6 +23,9 @@ type Answer = {
   payloadKind: PayloadKind;
   payload: string;
   status: string;
+  verdict: { headline: string; tone: string | null; steps: string[] };
+  toolExamples: string[];
+  detectedEvent: string | null;
   check:
     | null
     | { ok: true; message: string }
@@ -54,6 +59,22 @@ const setUp = (): { call: (name: string, input?: object) => Promise<unknown> } =
     state: () => ({
       ...state,
       checkerFailed: false,
+      toolExampleIds:
+        state.kind === 'input' &&
+        shapes[state.tool].events
+          .find((event) => event.name === state.event)
+          ?.input.some((field) => field.name === 'tool_input')
+          ? toolExamplesFor[state.tool].map((example) => example.id)
+          : [],
+      detectedEvent:
+        state.kind === 'input'
+          ? detectEvent(
+              state.draft,
+              shapes[state.tool].events.map((event) => event.name),
+              state.event,
+            )
+          : null,
+      startMessage: null,
       listedEvents: Object.entries(factsFor[state.tool])
         .filter(([name, fact]) => {
           const query = state.filter.trim().toLowerCase();
@@ -96,6 +117,37 @@ const setUp = (): { call: (name: string, input?: object) => Promise<unknown> } =
     resetDraft: () => {
       state.draft = drafts.reset(state.tool, state.event, state.kind);
       state.result = null;
+    },
+    useToolExample: (id) => {
+      const example = toolExamplesFor[state.tool].find((candidate) => candidate.id === id);
+      const offered = shapes[state.tool].events
+        .find((event) => event.name === state.event)
+        ?.input.some((field) => field.name === 'tool_input');
+      if (!example || !offered || state.kind !== 'input') return false;
+
+      const next = applyToolExample(
+        state.draft,
+        sampleFor(state.tool, state.event, 'input'),
+        example,
+      );
+      if (next === null) return false;
+      page.setDraft(next);
+
+      return true;
+    },
+    useDetectedEvent: async () => {
+      const name = detectEvent(
+        state.draft,
+        shapes[state.tool].events.map((event) => event.name),
+        state.event,
+      );
+      if (!name) return false;
+
+      const text = state.draft;
+      await page.selectEvent(name);
+      page.setDraft(text);
+
+      return true;
     },
     check: async () => {
       state.result = checkPayload(state.tool, state.event, state.kind, state.draft);
@@ -232,6 +284,71 @@ describe('hook explorer WebMCP tools', () => {
 
     const reset = (await call('reset_payload')) as Answer;
     expect(reset.payload).toContain('"hook_event_name": "PreToolUse"');
+  });
+
+  it('states the check in plain words with the next step, using the page’s words', async () => {
+    const { call } = setUp();
+
+    const before = (await call('get_explorer_state')) as Answer;
+    expect(before.verdict.headline).toContain('Not checked yet');
+
+    const valid = (await call('check_payload')) as Answer;
+    expect(valid.verdict).toMatchObject({
+      headline: 'Valid stdin for PreToolUse in Claude Code.',
+      tone: 'good',
+    });
+
+    const broken = (await call('check_payload', {
+      payload: '{ "session_id": 42, "cwd": "/tmp" }',
+    })) as Answer;
+    expect(broken.verdict.tone).toBe('problem');
+    expect(broken.verdict.steps[0]).toContain('Start with');
+  });
+
+  it('fills in a tool call only where the event has one', async () => {
+    const { call } = setUp();
+
+    const filled = (await call('use_tool_example', { example: 'bash' })) as Answer;
+    expect(filled.toolExamples).toContain('bash');
+    expect(JSON.parse(filled.payload).tool_input.command).toBe('npm test');
+    expect(((await call('check_payload')) as Answer).check).toMatchObject({ ok: true });
+
+    await call('select_event', { event: 'Stop' });
+    const refused = (await call('use_tool_example', { example: 'bash' })) as {
+      ok: boolean;
+      error: string;
+    };
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toContain('no tool call');
+  });
+
+  it('leaves text that is not a JSON object alone and says why', async () => {
+    const { call } = setUp();
+    await call('set_payload', { payload: '{ "broken": ' });
+
+    const refused = (await call('use_tool_example', { example: 'bash' })) as {
+      ok: boolean;
+      error: string;
+    };
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toContain('isn’t a JSON object');
+    expect(((await call('get_explorer_state')) as Answer).payload).toBe('{ "broken": ');
+  });
+
+  it('moves a pasted payload to the event it names', async () => {
+    const { call } = setUp();
+    const pasted = '{ "hook_event_name": "Stop", "session_id": "abc" }';
+
+    const edited = (await call('set_payload', { payload: pasted })) as Answer;
+    expect(edited.detectedEvent).toBe('Stop');
+
+    const moved = (await call('switch_to_detected_event')) as Answer;
+    expect(moved.event.name).toBe('Stop');
+    expect(moved.payload).toBe(pasted);
+    expect(moved.detectedEvent).toBeNull();
+
+    const none = (await call('switch_to_detected_event')) as { ok: boolean };
+    expect(none.ok).toBe(false);
   });
 
   it('refuses input that does not fit the schema', async () => {

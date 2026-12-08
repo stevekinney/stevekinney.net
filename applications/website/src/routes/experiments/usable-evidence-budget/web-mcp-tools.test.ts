@@ -2,9 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
 
+import { evaluateReadout } from './readout-verdict';
+import { sampleReadout } from './sample-readout';
 import { createWebMcpTools } from './web-mcp-tools';
 
 type Answer = {
+  verdict: {
+    headline: string;
+    tone: string | null;
+    toneLabel: string | null;
+    detail: string | null;
+    steps: string[];
+  };
   presets: { id: string; free: number; overBy: number }[];
   headline: { toolSearchOffFree: number; toolSearchOnFree: number };
   readout: {
@@ -146,5 +155,40 @@ describe('usable evidence budget WebMCP tools', () => {
 
     expect(state.text).toBe('');
     expect(cleared.readout).toMatchObject({ status: 'empty', yours: null });
+  });
+
+  it('returns the same verdict words the page shows', async () => {
+    const { call } = setUp();
+
+    const result = (await call('set_readout', { text: sampleReadout })) as Answer;
+    const { verdict } = evaluateReadout(sampleReadout);
+
+    expect(result.verdict).toMatchObject({
+      headline: verdict.headline,
+      tone: 'good',
+      toneLabel: 'Looks good',
+      detail: verdict.detail,
+      steps: verdict.steps,
+    });
+    expect(result.verdict.steps[0]).toContain('MCP tools hold 90K');
+  });
+
+  it('asks for a paste while the box is empty', async () => {
+    const { call } = setUp();
+
+    const result = (await call('get_context_budget')) as Answer;
+
+    expect(result.verdict.headline).toContain('Paste your /context output');
+    expect(result.verdict.tone).toBeNull();
+  });
+
+  it('loads the sample readout like the button does', async () => {
+    const { call, state } = setUp();
+
+    const result = (await call('load_sample_readout')) as Answer;
+
+    expect(state.text).toBe(sampleReadout);
+    expect(result.readout.status).toBe('ok');
+    expect(result.readout.yours?.capacity).toBe(1_000_000);
   });
 });

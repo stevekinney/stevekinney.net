@@ -71,15 +71,16 @@
     interactive = true;
   });
 
-  // Starts closed. Opening it is remembered, in one preference for every experiment. It's read after mount, so the prerendered HTML and the
-  // first client render agree, and storage can be missing or blocked.
+  // Starts open, so the buttons, the privacy line, and the guidance are there on arrival. Closing
+  // it is remembered, in one preference for every experiment. It's read after mount, so the
+  // prerendered HTML and the first client render agree, and storage can be missing or blocked.
   const COLLAPSED_KEY = 'experiments:file-drop-zone-collapsed';
-  let collapsed = $state(true);
+  let collapsed = $state(false);
   onMount(() => {
     try {
-      collapsed = localStorage.getItem(COLLAPSED_KEY) !== 'false';
+      collapsed = localStorage.getItem(COLLAPSED_KEY) === 'true';
     } catch {
-      // Storage is unavailable, so the zone starts closed.
+      // Storage is unavailable, so the zone stays open.
     }
   });
 

@@ -65,6 +65,11 @@ const setUp = (): {
       Object.assign(state.scenario, patch);
       for (const field of Object.keys(patch) as ScenarioField[]) delete state.imported[field];
     },
+    applyReadout: (readout) => {
+      const patch: Partial<Scenario> = { contextNow: readout.contextNow };
+      if (readout.baseline !== null) patch.baseline = readout.baseline;
+      page.change(patch);
+    },
     applyCalibration: (calibration) => {
       Object.assign(state.scenario, discardPatch(state.backup, state.imported));
       state.imported = {};
@@ -104,7 +109,13 @@ const setUp = (): {
 };
 
 type Answer = {
-  verdict: string;
+  verdict: {
+    headline: string;
+    tone: string | null;
+    toneLabel: string | null;
+    detail: string | null;
+    steps: string[];
+  };
   cheapest: string;
   paybacks: string;
   scenario: Record<string, unknown>;
@@ -143,7 +154,13 @@ describe('compact or clear WebMCP tools', () => {
 
     const answer = (await call('get_answer')) as Answer;
 
-    expect(answer.verdict).toMatch(/^Over the next 30 turns, /);
+    expect(answer.verdict).toMatchObject({
+      headline: 'Compact now.',
+      tone: 'caution',
+      toneLabel: 'Worth a look',
+    });
+    expect(answer.verdict.detail).toMatch(/^Over the next 30 turns, /);
+    expect(answer.verdict.steps[0]).toContain('/compact');
     expect(answer.paybacks).toContain('Compacting costs');
     expect(answer.paybacks).toContain('Switching to Claude Sonnet 5.5 costs');
     expect(answer.scenario).toMatchObject({ contextNow: 400_000, turns: 30, cacheWarm: true });
@@ -167,7 +184,7 @@ describe('compact or clear WebMCP tools', () => {
       contextNow: 800_000,
       inputPerTurn: 5_000,
     });
-    expect(answer.verdict).toContain('Over the next 60 turns');
+    expect(answer.verdict.detail).toContain('Over the next 60 turns');
     expect(answer.scenario).toMatchObject({ cacheWarm: false, cacheLifetime: '5m' });
   });
 
@@ -193,7 +210,7 @@ describe('compact or clear WebMCP tools', () => {
     const answer = (await call('set_scenario', { modelId: 'claude-sonnet-5-5' })) as Answer;
 
     expect(answer.scenario).toMatchObject({ switchModelId: 'claude-haiku-4-5' });
-    expect(answer.verdict).toContain('Claude Haiku 4.5');
+    expect(answer.verdict.detail).toContain('Claude Haiku 4.5');
   });
 
   it('reads one turn of the chart, and refuses a turn past the end', async () => {
@@ -252,6 +269,28 @@ describe('compact or clear WebMCP tools', () => {
       call('load_session', { files: [{ name: 'a.jsonl', text: 'not json\n' }] }),
     ).resolves.toMatchObject({ ok: false, error: expect.stringContaining('Claude Code session') });
     expect(state.calibration).toBeNull();
+  });
+
+  it('reads a pasted /context readout into context now and the baseline', async () => {
+    const { call, state } = setUp();
+
+    const answer = (await call('load_context_readout', {
+      text: 'Tokens: 120k / 1m (12%)\nSystem prompt: 20k tokens\nSystem tools: 10k tokens\nMessages: 90k tokens',
+    })) as Answer & { status: string };
+
+    expect(state.scenario).toMatchObject({ contextNow: 120_000, baseline: 30_000 });
+    expect(answer.status).toContain('Read 120K tokens');
+    expect(answer.scenario).toMatchObject({ contextNow: 120_000, baseline: 30_000 });
+  });
+
+  it('says what to paste when the readout can not be read, and changes nothing', async () => {
+    const { call, state } = setUp();
+
+    await expect(call('load_context_readout', { text: 'hello' })).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining('/context'),
+    });
+    expect(state.scenario).toEqual(createScenario(pricing));
   });
 
   it('uses the first turn as the baseline, then discards the import', async () => {

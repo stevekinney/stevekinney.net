@@ -15,7 +15,16 @@ import type { AgentEditorPage } from './web-mcp-tools';
 type Answer = {
   ok: true;
   target: Target;
-  verdict: { headline: string; errors: number; issues: { message: string }[] };
+  verdict: {
+    headline: string;
+    tone: string | null;
+    toneLabel: string | null;
+    detail: string | null;
+    steps: string[];
+    errors: number;
+    issues: { severity: string; message: string }[];
+  };
+  history: { canUndo: boolean; canRedo: boolean };
   fieldIssues: Record<string, { message: string }[]>;
   file: { name: string; text: string };
   load: { message: string | null; error: string | null; chooseOneOf: string[] };
@@ -48,8 +57,15 @@ const setUp = (
     error: null as string | null,
     choices: [] as { path: string; text: string }[],
     emptyAllowlist: false,
+    past: [] as AgentDocument[],
+    future: [] as AgentDocument[],
+  };
+  const remember = (): void => {
+    state.past.push(state.agent);
+    state.future = [];
   };
   const reset = (next: AgentDocument): void => {
+    remember();
     state.agent = next;
     state.draftErrors = {};
     state.choices = [];
@@ -82,7 +98,23 @@ const setUp = (
       loading: false,
     }),
     ready: async () => ready,
+    history: () => ({ canUndo: state.past.length > 0, canRedo: state.future.length > 0 }),
+    undo: () => {
+      const previous = state.past.pop();
+      if (!previous) return false;
+      state.future.unshift(state.agent);
+      state.agent = previous;
+      return true;
+    },
+    redo: () => {
+      const next = state.future.shift();
+      if (!next) return false;
+      state.past.push(state.agent);
+      state.agent = next;
+      return true;
+    },
     edit: (next) => {
+      remember();
       state.agent = next;
     },
     changeTarget: (next) => {
@@ -343,6 +375,59 @@ describe('agent editor WebMCP tools', () => {
 
     const sample = (await call('use_sample')) as Answer;
     expect(sample.verdict.headline).toBe('Ready for Claude Code');
+  });
+
+  it('speaks the page’s verdict words, errors first, with the next step', async () => {
+    const { call } = setUp();
+
+    const clean = (await call('get_agent')) as Answer;
+    expect(clean.verdict).toMatchObject({
+      headline: 'Ready for Claude Code',
+      tone: 'good',
+      toneLabel: 'Looks good',
+    });
+    expect(clean.verdict.steps[0]).toContain('.claude/agents/code-reviewer.md');
+
+    const broken = (await call('set_basics', { name: 'Code Reviewer' })) as Answer;
+    expect(broken.verdict.tone).toBe('problem');
+    expect(broken.verdict.steps[0]).toContain('Fix the error');
+    expect(broken.verdict.issues[0]?.severity).toBe('error');
+  });
+
+  it('warns that a Codex file drops the limits the Claude Code file sets', async () => {
+    const { call } = setUp();
+
+    const codex = (await call('set_target', { target: 'codex' })) as Answer;
+
+    expect(codex.verdict.headline).toBe('Ready for Codex');
+    expect(codex.verdict.tone).toBe('caution');
+    expect(codex.verdict.steps.join(' ')).toContain('tools');
+  });
+
+  it('undoes and redoes a change, and says when there is nothing to do', async () => {
+    const { call, state } = setUp();
+
+    expect(await call('undo')).toMatchObject({ ok: false });
+    expect(await call('redo')).toMatchObject({ ok: false });
+
+    const changed = (await call('set_basics', { name: 'other-name' })) as Answer;
+    expect(changed.history).toEqual({ canUndo: true, canRedo: false });
+
+    const undone = (await call('undo')) as Answer;
+    expect(state.agent.name).toBe('code-reviewer');
+    expect(undone.history).toEqual({ canUndo: false, canRedo: true });
+
+    await call('redo');
+    expect(state.agent.name).toBe('other-name');
+  });
+
+  it('brings the document back after starting blank', async () => {
+    const { call, state } = setUp();
+
+    await call('start_blank');
+    expect(state.agent.name).toBe('');
+    await call('undo');
+    expect(state.agent.name).toBe('code-reviewer');
   });
 
   it('exports the text a download or copy would carry', async () => {

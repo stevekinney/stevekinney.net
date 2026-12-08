@@ -63,6 +63,7 @@ test('the experiments index lists every experiment', async ({ page }) => {
 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1, name: 'Experiments' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Related experiments' })).toHaveCount(0);
 
   const listed = await page
     .getByRole('main')
@@ -93,6 +94,23 @@ for (const slug of slugs) {
       // The site header wraps the wordmark in its own `h1`, so count only the page's.
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(1);
       expect(errors).toEqual([]);
+    });
+
+    test('ends with links to two or three other experiments, once', async ({ page }) => {
+      await openExperiment(page, path);
+
+      const related = page.getByRole('navigation', { name: 'Related experiments' });
+      await expect(related).toHaveCount(1);
+
+      const hrefs = await related
+        .getByRole('link')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+      expect(hrefs.length).toBeGreaterThanOrEqual(2);
+      expect(hrefs.length).toBeLessThanOrEqual(3);
+      for (const href of hrefs) {
+        expect(href).not.toBe(path);
+        expect(slugs.map((other) => `/experiments/${other}`)).toContain(href);
+      }
     });
 
     test('lets the keyboard reach every scrolling region it shows', async ({ page }) => {
@@ -163,22 +181,25 @@ for (const slug of slugs) {
 test.describe('file drop zones', () => {
   const path = '/experiments/model-calculator';
 
-  test('start closed, and remember being opened', async ({ page }) => {
-    await openExperiment(page, path, { fileControlsOpen: false });
+  test('start open, and remember being closed', async ({ page }) => {
+    await openExperiment(page, path);
 
-    const toggle = page.getByRole('button', { name: 'Show file controls' });
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('button', { name: 'Choose files' })).toBeHidden();
+    const toggle = page.getByRole('button', { name: 'Hide file controls' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(
+      page.getByText('Files are read in your browser. Nothing is uploaded.'),
+    ).toBeVisible();
 
     await toggle.click();
-    await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeHidden();
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
-    await expect(page.getByRole('button', { name: 'Hide file controls' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Show file controls' })).toHaveAttribute(
       'aria-expanded',
-      'true',
+      'false',
     );
-    await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeHidden();
   });
 });

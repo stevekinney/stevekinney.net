@@ -1,8 +1,4 @@
 <script lang="ts">
-  import { RotateCcw } from '@lucide/svelte';
-
-  import Button from '$lib/components/button';
-
   import ColorField from './color-field.svelte';
   import { configurationLimits, defaultFontFamilies, harmonyNames } from './configuration';
   import type { Configuration, Harmony } from './configuration';
@@ -170,6 +166,4 @@
       onchange={actions.setTypeRatio}
     />
   </section>
-
-  <Button variant="secondary" icon={RotateCcw} onclick={actions.reset}>Reset to defaults</Button>
 </form>

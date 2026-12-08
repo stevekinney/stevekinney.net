@@ -43,6 +43,16 @@ export const createScenario = (
   switchId: pricing.defaultSwitchId,
 });
 
+/** Whether every field still holds the example it started with. */
+export const isDefaultScenario = (
+  scenario: Scenario,
+  pricing: Pick<SessionPricing, 'defaultModelId' | 'defaultSwitchId'>,
+): boolean => {
+  const initial = createScenario(pricing);
+
+  return (Object.keys(initial) as ScenarioField[]).every((key) => scenario[key] === initial[key]);
+};
+
 export type NumberRange = {
   /** The slider's range. */
   min: number;

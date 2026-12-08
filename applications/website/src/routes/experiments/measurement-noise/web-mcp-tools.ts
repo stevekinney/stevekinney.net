@@ -1,8 +1,11 @@
 import { z } from 'zod';
 
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
+import { answerFor } from './answer';
+import { describePaste, parseTimings } from './parse-timings';
 import {
   compare,
   describeComparison,
@@ -31,6 +34,12 @@ export type MeasurementNoisePage = {
   setCell: (index: number, side: 'a' | 'b', text: string) => void;
   /** Adds an empty row, as the "Add a task" button does. */
   addRow: () => Promise<void>;
+  /** Fills the grid with the sample and reads it as paired, as "Load the sample" does. */
+  loadSample: () => void;
+  /** Empties the grid, as "Start blank" does. */
+  startBlank: () => void;
+  /** Fills the grid from pasted text, as the paste box does, and returns what the page says about it. */
+  pasteTimings: (text: string) => string;
   /** Resolves once the page shows the latest state. */
   settled: () => Promise<void>;
 };
@@ -49,9 +58,8 @@ const verdict = (comparison: Comparison | null): object | null => {
 
   return {
     verdict: text.kind,
-    headline: text.headline,
-    body: text.body,
-    plan: text.plan,
+    // The page's own words: the answer, how much to worry about it, and what to do next.
+    answer: describeVerdict(answerFor(comparison)),
     minutesBSaves: round(test.difference),
     interval95: { lower: round(test.lower), upper: round(test.upper) },
     tasksNeeded: comparison.tasks,
@@ -209,6 +217,57 @@ export const createWebMcpTools = (page: MeasurementNoisePage): ExperimentTool[] 
       while (page.rows().length < needed) await page.addRow();
 
       for (const { task, side, text } of entries) page.setCell(task - 1, side, text);
+      await page.settled();
+
+      return answer(page);
+    },
+  }),
+  defineTool({
+    name: 'paste_timings',
+    title: 'Paste timings into the grid',
+    description:
+      'Replaces the typed grid with pasted timings, as the paste box does. One task per line: A minutes then B minutes, separated by a tab, comma, semicolon or space. A header row, blank lines, Windows line endings, a leading task name and units like "40 min" are tolerated; a cell that is still not a number stays in the grid and is reported in rowNotes. Fails, changing nothing, when no timings can be read. Returns both verdicts as the page now shows them.',
+    input: z.object({
+      text: z
+        .string()
+        .min(1)
+        .max(5000)
+        .describe('The timings, for example "40\\t35\\n55\\t46". Up to 30 tasks are used.'),
+    }),
+    untrustedContent: true,
+    run: async ({ text }) => {
+      const pasted = parseTimings(text);
+      if (pasted.rows.length === 0) return { ok: false, error: describePaste(pasted) };
+
+      const said = page.pasteTimings(text);
+      await page.settled();
+
+      return { pasteResult: said, ...answer(page) };
+    },
+  }),
+  defineTool({
+    name: 'load_sample',
+    title: 'Load the sample timings',
+    description:
+      'Fills the typed grid with the example timings (A: 40, 55, 30, 70, 45; B: 35, 46, 26, 60, 38) read as five tasks each done both ways, as "Load the sample" does. Returns both verdicts as the page now shows them.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      page.loadSample();
+      await page.settled();
+
+      return answer(page);
+    },
+  }),
+  defineTool({
+    name: 'start_blank',
+    title: 'Start with an empty grid',
+    description:
+      'Empties the typed grid back to five blank rows, as "Start blank" does. Returns both verdicts as the page now shows them.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      page.startBlank();
       await page.settled();
 
       return answer(page);

@@ -6,11 +6,16 @@
   import SEO from '$lib/components/seo.svelte';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
+  import Button from '$lib/components/button';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import ContrastReport from './contrast-report.svelte';
+  import { bodyClasses, errorClasses, fieldClasses } from './field-styles';
   import ControlsPanel from './controls-panel.svelte';
   import { defaultConfiguration } from './configuration';
   import type { Configuration, SemanticColorName } from './configuration';
@@ -26,6 +31,8 @@
   import type { ThemeMode } from './roles';
   import ScalesSection from './scales-section.svelte';
   import type { StylesheetOptions } from './stylesheet';
+  import { applyThemeInput, describeThemeInput, parseThemeInput } from './theme-input';
+  import { themeVerdict } from './theme-verdict';
   import { configurationFromSearch, mergeSearch } from './url-state';
 
   const { data } = $props();
@@ -49,10 +56,15 @@
   let copyStatus = $state<string | null>(null);
   let linkNotice = $state<string | null>(null);
   let announcement = $state('');
+  let startingMessage = $state<string | null>(null);
+  let pasteText = $state('');
+  let pasteResult = $state<{ ok: boolean; message: string } | null>(null);
+  let pasteField = $state<HTMLTextAreaElement | null>(null);
   // Set once the address has been read, so a prerendered page never writes to it first.
   let ready = $state(false);
 
   const files = $derived(buildOutputFiles(theme, stylesheetOptions));
+  const verdict = $derived(themeVerdict(theme));
 
   /** Drops the `fonts.sans:` path zod puts in front of a message, which a field does not need. */
   const readable = (message: string): string => message.replace(/^[\w.-]+: /, '');
@@ -98,6 +110,39 @@
       commit(defaultConfiguration);
       announcement = 'Reset to the default theme.';
     },
+  };
+
+  /**
+   * Reads pasted CSS variables or hex colors and applies them over the current theme. Returns a
+   * sentence when it cannot, and leaves the theme as it was.
+   */
+  const applyPastedTheme = (text: string): string | null => {
+    const parsed = parseThemeInput(text);
+    if (!parsed.ok) return parsed.message;
+
+    const error = commit(applyThemeInput(configuration, parsed.patch));
+    if (error) return error;
+
+    announcement = describeThemeInput(parsed.found);
+
+    return null;
+  };
+
+  const usePaste = (): void => {
+    const error = applyPastedTheme(pasteText);
+    pasteResult = error ? { ok: false, message: error } : { ok: true, message: announcement };
+    startingMessage = null;
+  };
+
+  const loadSample = (): void => {
+    actions.reset();
+    pasteResult = null;
+    startingMessage = startingPointMessage('sample', 'theme');
+  };
+
+  const focusPaste = (): void => {
+    startingMessage = startingPointMessage('own', 'theme');
+    pasteField?.focus();
   };
 
   const setPreviewMode = (mode: ThemeMode): void => {
@@ -155,6 +200,7 @@
         previewMode: () => previewMode,
         stylesheetOptions: () => $state.snapshot(stylesheetOptions),
         commit,
+        applyPastedTheme,
         reset: actions.reset,
         setPreviewMode,
         setStylesheetOptions,
@@ -210,6 +256,55 @@
       <code>app.css</code>, and token files in the Design Tokens Community Group format.
     </p>
   </header>
+
+  <section aria-labelledby="own-theme-heading" class="max-w-3xl space-y-3">
+    <h2 id="own-theme-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      Start from your own colors
+    </h2>
+    <StartingPoint
+      noun="theme"
+      onSample={loadSample}
+      onOwn={focusPaste}
+      disabled={!ready}
+      message={startingMessage}
+    />
+    <div class="space-y-1.5">
+      <label
+        for="paste-theme"
+        class="block text-sm font-semibold text-slate-700 dark:text-slate-200"
+      >
+        Paste a :root block or a list of hex colors
+      </label>
+      <textarea
+        id="paste-theme"
+        bind:this={pasteField}
+        bind:value={pasteText}
+        rows="4"
+        spellcheck="false"
+        aria-describedby="paste-theme-help"
+        aria-invalid={pasteResult && !pasteResult.ok ? 'true' : undefined}
+        placeholder={':root {\n  --primary: oklch(0.205 0 0);\n  --radius: 0.5rem;\n}'}
+        class="{fieldClasses} w-full font-mono text-sm"></textarea>
+      <p id="paste-theme-help" class={bodyClasses}>
+        From a :root block it reads --primary as the brand color, plus --destructive and --radius.
+        From a list of hex colors, the first is the brand color and the next two become the second
+        and third. Nothing leaves this page.
+      </p>
+    </div>
+    <Button variant="secondary" disabled={!ready || pasteText.trim() === ''} onclick={usePaste}>
+      Apply to the theme
+    </Button>
+    <p
+      role="status"
+      aria-live="polite"
+      data-testid="paste-result"
+      class={pasteResult && !pasteResult.ok ? errorClasses : bodyClasses}
+    >
+      {pasteResult?.message ?? ''}
+    </p>
+  </section>
+
+  <VerdictPanel {verdict} label="Contrast verdict" testId="verdict" />
 
   {#if linkNotice}
     <p

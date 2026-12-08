@@ -29,6 +29,9 @@ const pasteReadout = async (page: Page, contents: string): Promise<void> => {
   await box.fill(contents);
 };
 
+const answer = (page: Page): Locator =>
+  page.getByRole('region', { name: 'What your setup leaves free' });
+
 const presetFigures = [
   ['Lean CLI session', '810K'],
   ['MCP-heavy, tool search off', '603K'],
@@ -91,12 +94,83 @@ test('pasting the interactive readout adds a Yours bar', async ({ page }) => {
   await expect(free(page, 'Yours')).toContainText('778K free of 1M');
   await expect(yours).toContainText('The readout itself says 810K free.');
   await expect(yours.getByTestId('bar-segment-text').first()).toContainText('Instructions 25.5K');
-  await expect(page.getByTestId('readout-summary')).toContainText('778K of 1M tokens free');
+  await expect(page.getByTestId('verdict')).toContainText('778K of 1M tokens free');
   await expect(page.getByTestId('readout-margin-missing')).toHaveCount(0);
   await expect(yours.locator('[data-segment="instructions"]')).toHaveAttribute(
     'data-tokens',
     '25500',
   );
+});
+
+test('the paste box comes first, and Yours is the first bar once there is a paste', async ({
+  page,
+}) => {
+  await openExperiment(page, budgetPath);
+  await pasteReadout(page, readFixture('context-interactive.txt'));
+
+  const boxBeforeBars = await page
+    .getByRole('textbox', { name: /paste what it prints/ })
+    .evaluate(
+      (box) =>
+        !!(
+          box.compareDocumentPosition(document.querySelector('[data-testid="budget-bar"]')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+    );
+
+  expect(boxBeforeBars).toBe(true);
+  await expect(page.getByTestId('budget-bar').first()).toHaveAttribute('data-name', 'Yours');
+  await expect(page.getByTestId('budget-bar')).toHaveCount(presetFigures.length + 1);
+});
+
+test('the answer asks for a paste, then states the result and what to do next', async ({
+  page,
+}) => {
+  await openExperiment(page, budgetPath);
+  await expect(page.getByTestId('verdict')).toContainText('Paste your /context output');
+
+  await pasteReadout(page, readFixture('context-interactive.txt'));
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(answer(page)).toContainText('The readout itself says 810K free');
+  await expect(answer(page)).toContainText('The largest row is Messages at 40K');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Nothing stands out');
+  await expect(page.getByTestId('verdict-steps')).not.toContainText('tool search');
+});
+
+test('an MCP tools row earns a tool-search step with its own figures', async ({ page }) => {
+  await openExperiment(page, budgetPath);
+
+  await pasteReadout(
+    page,
+    'claude-opus-5 · 150k/1000k tokens (15%)\n⛁ System prompt: 18k tokens\n⛁ MCP tools: 90k tokens\n⛁ Messages: 40k tokens\n⛝ Autocompact buffer: 112k tokens',
+  );
+
+  const steps = page.getByTestId('verdict-steps');
+  await expect(steps).toContainText('MCP tools hold 90K');
+  await expect(steps).toContainText('about 82K');
+});
+
+test('Load the sample fills the box and adds a Yours bar, and Start blank removes it', async ({
+  page,
+}) => {
+  await openExperiment(page, budgetPath);
+  const group = page.getByRole('group', { name: 'Starting point for the readout' });
+
+  await group.getByRole('button', { name: 'Load the sample' }).click();
+  await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue(
+    /MCP tools: 90k tokens/,
+  );
+  await expect(page.getByText('Loaded the sample readout.')).toBeVisible();
+  await expect(page.getByTestId('budget-bar').first()).toHaveAttribute('data-name', 'Yours');
+  await expect(page.getByTestId('verdict-steps')).toContainText('MCP tools hold 90K');
+
+  await group.getByRole('button', { name: 'Start blank' }).click();
+  await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
+  await expect(bar(page, 'Yours')).toHaveCount(0);
+  await expect(page.getByText('Started a blank readout.')).toBeVisible();
+
+  await group.getByRole('button', { name: 'Use your own' }).click();
+  await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toBeFocused();
 });
 
 test('print mode leaves the deferred row out, and unknown rows are listed', async ({ page }) => {
@@ -117,11 +191,11 @@ test('text that isn’t a readout, or has no header, says so and adds no bar', a
   await openExperiment(page, budgetPath);
 
   await pasteReadout(page, 'hello world');
-  await expect(page.getByTestId('readout-result')).toContainText('No category rows found');
+  await expect(answer(page)).toContainText('No category rows found');
   await expect(bar(page, 'Yours')).toHaveCount(0);
 
   await pasteReadout(page, 'System prompt: 18k tokens\nMessages: 40k tokens');
-  await expect(page.getByTestId('readout-result')).toContainText('no header line');
+  await expect(answer(page)).toContainText('no header line');
   await expect(bar(page, 'Yours')).toHaveCount(0);
 });
 
@@ -156,7 +230,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openExperiment(page, budgetPath);
-    await expect.poll(async () => (await listTools(page)).length).toBe(3);
+    await expect.poll(async () => (await listTools(page)).length).toBe(4);
   };
 
   test('an agent pastes a readout and the page adds the Yours bar', async ({ page }) => {
@@ -168,7 +242,7 @@ test.describe('as WebMCP tools', () => {
 
     expect(result.readout.yours?.free).toBe(778_000);
     await expect(free(page, 'Yours')).toContainText('778K free of 1M');
-    await expect(page.getByTestId('readout-summary')).toContainText('778K of 1M tokens free');
+    await expect(page.getByTestId('verdict')).toContainText('778K of 1M tokens free');
   });
 
   test('an agent clears the readout and the Yours bar goes away', async ({ page }) => {
@@ -183,6 +257,20 @@ test.describe('as WebMCP tools', () => {
 
     await expect(bar(page, 'Yours')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
+  });
+
+  test('an agent loads the sample and reads the same verdict the page shows', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<{ verdict: { headline: string; steps: string[] } }>(
+      page,
+      'usable_evidence_budget_load_sample_readout',
+    );
+
+    await expect(page.getByTestId('verdict')).toHaveText(result.verdict.headline);
+    await expect(page.getByTestId('verdict-steps').getByRole('listitem').first()).toHaveText(
+      result.verdict.steps[0] ?? '',
+    );
   });
 
   test('an empty readout is refused and changes nothing', async ({ page }) => {

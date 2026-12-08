@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
+import { delegationVerdict } from './delegation-verdict';
 import { answerDetail, answerText } from './display';
 import { evaluate, speedupCurve } from './economics';
 import { parseFieldText } from './field-parsing';
@@ -28,6 +30,8 @@ export type DelegationEconomicsPage = {
   /** Changes inputs the way editing a field does, which clears the chosen preset. */
   change: (patch: Partial<Scenario>) => void;
   selectPreset: (id: PresetId) => void;
+  /** Resets every input to the sample scenario, as "Load the sample" does. */
+  loadSample: () => void;
   setHandoff: (handoff: Handoff) => void;
   /** Resolves once the page shows the latest state. */
   settled: () => Promise<void>;
@@ -51,6 +55,7 @@ const answer = (page: DelegationEconomicsPage): object => {
     preset: page.presetId(),
     model: { id: model.id, name: model.name, input: model.input, output: model.output },
     pricesUpdated: page.pricesUpdated,
+    verdict: describeVerdict(delegationVerdict(evaluation, scenario.sharedTokens)),
     answer: {
       headline: answerText(evaluation),
       detail: answerDetail(evaluation, scenario.sharedTokens),
@@ -102,7 +107,7 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
       name: 'get_scenario',
       title: 'Read the scenario and answer',
       description:
-        'Returns every input the page is using, the worker model and its prices, the answer the page shows (speedup, wall-clock minutes, tokens, dollars, the fastest worker count, and the ceiling no number of workers can beat), the handoff diagram result, and the speedup curve for 1 to 32 workers.',
+        'Returns every input the page is using, the worker model and its prices, the verdict in plain words with what to do next, the numbers the page shows (speedup, wall-clock minutes, tokens, dollars, the fastest worker count, and the ceiling no number of workers can beat), the handoff diagram result, and the speedup curve for 1 to 32 workers.',
       input: z.object({}),
       readOnly: true,
       run: () => ({
@@ -229,6 +234,19 @@ export const createWebMcpTools = (page: DelegationEconomicsPage): ExperimentTool
         if (!findPreset(preset)) return { ok: false, error: `No preset named ${preset}.` };
 
         page.selectPreset(preset);
+        await page.settled();
+
+        return answer(page);
+      },
+    }),
+    defineTool({
+      name: 'load_sample',
+      title: 'Load the sample scenario',
+      description:
+        'Resets the scenario to the sample, the handoff choice to waiting for every item, and clears the chosen preset, as the Load the sample button does. The worker model is kept. Returns the answer the page then shows.',
+      input: z.object({}),
+      run: async () => {
+        page.loadSample();
         await page.settled();
 
         return answer(page);

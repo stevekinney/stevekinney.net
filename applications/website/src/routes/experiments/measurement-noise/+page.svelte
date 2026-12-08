@@ -5,6 +5,8 @@
   import SEO from '$lib/components/seo.svelte';
   import Button from '$lib/components/button';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
@@ -20,6 +22,7 @@
   import DotPlot from './dot-plot.svelte';
   import { experiment } from './experiment';
   import { bodyClasses, fieldClasses, headingClasses } from './field-styles';
+  import { describePaste, parseTimings } from './parse-timings';
   import PerceptionGap from './perception-gap.svelte';
   import Verdict from './verdict.svelte';
 
@@ -44,6 +47,43 @@
   const report = $derived(reportRows(rows, gridPaired));
 
   let table: HTMLTableElement | undefined = $state();
+  let pasteBox: HTMLTextAreaElement | undefined = $state();
+  let pasteText = $state('');
+  let mounted = $state(false);
+  let message: string | null = $state(null);
+
+  const blankRows = (): { a: string; b: string }[] =>
+    Array.from({ length: 5 }, () => ({ a: '', b: '' }));
+
+  /** Fills the grid with the example, read as five tasks each done both ways. */
+  const loadSample = (): void => {
+    rows = EXAMPLE.a.map((a, index) => ({ a: String(a), b: String(EXAMPLE.b[index]) }));
+    gridPaired = true;
+    message = startingPointMessage('sample', 'grid');
+  };
+
+  const startBlank = (): void => {
+    rows = blankRows();
+    message = startingPointMessage('blank', 'grid');
+  };
+
+  const focusPasteBox = (): void => {
+    message = startingPointMessage('own', 'grid');
+    pasteBox?.focus();
+  };
+
+  /** Replaces the grid with pasted timings and returns what the page said about them. */
+  const pasteTimings = (text: string): string => {
+    const pasted = parseTimings(text);
+    message = describePaste(pasted);
+
+    if (pasted.rows.length > 0) {
+      rows = [...pasted.rows, ...blankRows()].slice(0, Math.max(5, pasted.rows.length));
+      pasteText = '';
+    }
+
+    return message;
+  };
 
   /** Adds a row and moves focus into it, so the keyboard doesn't have to tab back past it. */
   const addRow = async (): Promise<void> => {
@@ -53,6 +93,10 @@
   };
 
   const sides = ['a', 'b'] as const;
+
+  onMount(() => {
+    mounted = true;
+  });
 
   // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
   onMount(() =>
@@ -73,6 +117,9 @@
           rows[index][side] = text;
         },
         addRow,
+        loadSample,
+        startBlank,
+        pasteTimings,
         settled: tick,
       });
     }),
@@ -126,7 +173,7 @@
       {/each}
     </div>
 
-    <Verdict comparison={example} />
+    <Verdict comparison={example} label="Answer for the example" />
     <DotPlot comparison={example} />
   </section>
 
@@ -134,9 +181,44 @@
     <div class="max-w-3xl space-y-1">
       <h2 id="yours-heading" class={headingClasses}>Try your own numbers</h2>
       <p class={bodyClasses}>
-        Minutes per task, one row per task. Blank cells are skipped. Nothing you type leaves this
-        page.
+        Minutes per task, one row per task. Blank cells are skipped. Nothing you type or paste
+        leaves this page.
       </p>
+    </div>
+
+    <StartingPoint
+      noun="grid"
+      onSample={loadSample}
+      onBlank={startBlank}
+      onOwn={focusPasteBox}
+      disabled={!mounted}
+      {message}
+    />
+
+    <div class="max-w-xl space-y-2">
+      <label for="paste-timings" class="block text-sm font-semibold text-slate-900 dark:text-white">
+        Paste timings
+      </label>
+      <p id="paste-timings-help" class={bodyClasses}>
+        One task per line: A, then B, separated by a tab, comma or space. Copying two columns from a
+        spreadsheet works. A header row, a leading task name and units like “40 min” are fine.
+      </p>
+      <textarea
+        id="paste-timings"
+        bind:this={pasteBox}
+        bind:value={pasteText}
+        rows="4"
+        aria-describedby="paste-timings-help"
+        spellcheck="false"
+        class="{fieldClasses} w-full font-mono text-sm"></textarea>
+      <Button
+        variant="secondary"
+        size="small"
+        disabled={!mounted || pasteText.trim() === ''}
+        onclick={() => pasteTimings(pasteText)}
+      >
+        Fill the grid from the paste
+      </Button>
     </div>
 
     <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
@@ -210,7 +292,7 @@
     </p>
 
     {#if typed}
-      <Verdict comparison={typed} testId="your-verdict" />
+      <Verdict comparison={typed} testId="your-verdict" label="Answer for your numbers" />
     {:else}
       <p class={bodyClasses} data-testid="your-verdict-empty">
         {emptyVerdictMessage(gridPaired)}

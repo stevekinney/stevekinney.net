@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { RotateCcw } from '@lucide/svelte';
   import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
@@ -9,6 +8,8 @@
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import LazySection from '$lib/experiments/lazy-section.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
@@ -18,6 +19,7 @@
   import type { CodexExportOptions } from './codex-export-options';
   import { experiment } from './experiment';
   import WorkflowDiagram from './workflow-diagram.svelte';
+  import { blankWorkflow, stripByteOrderMark, stripCodeFence } from './workflow-input';
   import { maximumScriptBytes } from './workflow-model';
   import type { ParseError, WorkflowCheck, WorkflowDiagram as Diagram } from './workflow-model';
   import WorkflowSummary from './workflow-summary.svelte';
@@ -48,7 +50,12 @@
   let selectedLine = $state<number | null>(null);
 
   let loading = $state(false);
-  let loadMessage = $state<string | null>(null);
+  // The last thing a load or a starting-point choice did. A file's message sits with the drop
+  // zone and a starting-point message sits with its buttons, so each is said once.
+  let message = $state.raw<{ where: 'file' | 'start'; text: string } | null>(null);
+  const loadMessage = $derived(message?.text ?? null);
+  const fileMessage = $derived(message?.where === 'file' ? message.text : null);
+  const startMessage = $derived(message?.where === 'start' ? message.text : null);
   let loadError = $state<string | null>(null);
   // The script a load replaced, so a stray drop or click can be undone.
   let replacedScript = $state<string | null>(null);
@@ -106,6 +113,8 @@
         loadFiles: (files) => loadFiles(Promise.resolve(files)),
         choose: chooseByPath,
         useSample,
+        startBlank,
+        removeCodeFence,
         undoLoad,
         reveal,
         setExportOptions: (next) => {
@@ -150,12 +159,12 @@
       return;
     }
 
-    const text = await source.file.text();
+    const text = stripByteOrderMark(await source.file.text());
     if (text !== script) replacedScript = script;
     script = text;
     selectedLine = null;
     choices = [];
-    loadMessage = `Loaded ${source.path}.`;
+    message = { where: 'file', text: `Loaded ${source.path}.` };
   };
 
   const loadFiles = async (source: Promise<SourceFile[]>): Promise<void> => {
@@ -163,7 +172,7 @@
 
     loading = true;
     loadError = null;
-    loadMessage = null;
+    message = null;
 
     try {
       const scripts = (await source).filter((file) => isScript(file.path));
@@ -173,12 +182,15 @@
 
       if (files.length === 0) {
         loadError =
-          'That didn’t include a workflow script. Workflows are `.js` files, usually in `.claude/workflows/`.';
+          'That didn’t include a workflow script. Workflows are `.js` files, usually in `.claude/workflows/`. You can also paste the script into the editor.';
       } else if (files.length === 1 && files[0]) {
         await loadOne(files[0]);
       } else {
         choices = files;
-        loadMessage = `Found ${files.length} workflow scripts. Pick one below.`;
+        message = {
+          where: 'file',
+          text: `Found ${files.length} workflow scripts. Pick one below.`,
+        };
       }
     } catch {
       loadError = 'That couldn’t be read. Try choosing it again.';
@@ -206,7 +218,7 @@
     selectedLine = null;
     choices = [];
     loadError = null;
-    loadMessage = 'Restored your previous script.';
+    message = { where: 'start', text: 'Restored your previous script.' };
   };
 
   const chooseByPath = async (path: string): Promise<void> => {
@@ -222,13 +234,32 @@
     await tick();
   };
 
-  const useSample = (): void => {
-    if (data.sample.source !== script) replacedScript = script;
-    script = data.sample.source;
+  // Replaces the script, keeping the old one for "Undo the last load".
+  const replaceScript = (text: string, next: string): void => {
+    if (text !== script) replacedScript = script;
+    script = text;
     selectedLine = null;
     choices = [];
     loadError = null;
-    loadMessage = 'Loaded the sample workflow.';
+    message = { where: 'start', text: next };
+  };
+
+  const useSample = (): void =>
+    replaceScript(data.sample.source, startingPointMessage('sample', 'workflow'));
+
+  const startBlank = (): void =>
+    replaceScript(blankWorkflow, startingPointMessage('blank', 'workflow'));
+
+  // The fence is only offered while the script is exactly one fenced block.
+  const unfenced = $derived(parseError === null ? null : stripCodeFence(script));
+
+  const removeCodeFence = (): boolean => {
+    const text = stripCodeFence(script);
+    if (text === null) return false;
+
+    replaceScript(text, 'Removed the code fence around the script.');
+
+    return true;
   };
 </script>
 
@@ -244,11 +275,30 @@
       what waits, and where each phase starts. Edit the script and the diagram follows. Then export
       it as a Codex workflow.
     </p>
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+      It starts with a sample workflow. Edit it, paste your own script into the editor, or
+      <a href="#load-heading" class="text-primary-700 dark:text-primary-300 underline"
+        >load a file</a
+      >.
+    </p>
+    <StartingPoint
+      noun="workflow"
+      onSample={useSample}
+      onBlank={startBlank}
+      disabled={!mounted}
+      message={startMessage}
+    >
+      {#if replacedScript !== null}
+        <Button variant="secondary" disabled={!mounted} onclick={undoLoad}>
+          Undo the last load
+        </Button>
+      {/if}
+    </StartingPoint>
   </header>
 
   <section aria-label="Summary and checks" class="space-y-4">
-    <WorkflowSummary summary={diagram.summary} {stale} />
     <ChecksVerdict {checks} {checking} onReveal={reveal} />
+    <WorkflowSummary summary={diagram.summary} {stale} />
   </section>
 
   <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
@@ -274,6 +324,16 @@
             </span>
             {parseError.message}. The diagram below is the last version that parsed.
           </p>
+          {#if unfenced !== null}
+            <p
+              class="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-slate-300"
+            >
+              The script is wrapped in a Markdown code fence, which isn’t JavaScript.
+              <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
+                Remove the code fence
+              </Button>
+            </p>
+          {/if}
         {/if}
       </div>
       {#if toolsFailed}
@@ -365,7 +425,7 @@
       captureWindowDrops
       busy={loading}
       progress={loading ? 'Reading…' : null}
-      status={loadMessage}
+      status={fileMessage}
       onFiles={loadFiles}
     >
       <ul class="space-y-1">
@@ -381,7 +441,10 @@
           <span class="font-semibold text-slate-600 dark:text-slate-300">A plugin:</span>
           its <code>workflows/</code> folder.
         </li>
-        <li>These folders are hidden. In the macOS file picker, press ⌘⇧. to show them.</li>
+        <li>
+          These folders are hidden. In the macOS file picker, press ⌘⇧. to show them. In a Linux
+          file picker, press Ctrl+H.
+        </li>
       </ul>
     </FileDropZone>
 
@@ -412,17 +475,6 @@
         </ul>
       </div>
     {/if}
-
-    <div class="flex flex-wrap gap-3">
-      <Button variant="secondary" icon={RotateCcw} disabled={!mounted} onclick={useSample}>
-        Load the sample
-      </Button>
-      {#if replacedScript !== null}
-        <Button variant="secondary" disabled={!mounted} onclick={undoLoad}>
-          Undo the last load
-        </Button>
-      {/if}
-    </div>
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">

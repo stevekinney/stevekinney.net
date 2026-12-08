@@ -4,8 +4,9 @@ import type { SourceFile } from '$lib/experiments/dropped-files';
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
 
 import { analyze } from './analysis';
+import { buildAnswer } from './answer';
 import type { AuditData } from './audit-data';
-import { fixtureLines, fixturePaths } from './fixture-reader';
+import { fixtureLines, fixturePaths, readFixtures } from './fixture-reader';
 import { readSessionFiles } from './read-sessions';
 import { readSample } from './sample';
 import { createWebMcpTools } from './web-mcp-tools';
@@ -20,6 +21,7 @@ type Audit = {
   totalClusters: number;
   clusters: { rank: number; signature: string | null; verdict: string; sessionsHit: number }[];
   signaturesWithheld: string | null;
+  answer: { headline: string; tone: string | null; toneLabel: string | null; steps: string[] };
   status: string | null;
   error: string | null;
 };
@@ -99,6 +101,26 @@ describe('session log auditor WebMCP tools', () => {
     expect(result.sessions).toBe(24);
     expect(result.totalClusters).toBe(9);
     expect(result.clusters).toHaveLength(9);
+  });
+
+  it('returns the same answer and next steps the page shows, for the sample and for files', async () => {
+    const { call } = setUp();
+
+    const sampleAudit = (await call('get_audit')) as Audit;
+    expect(sampleAudit.answer).toMatchObject({
+      headline: sampleAudit.headline,
+      tone: 'problem',
+      toneLabel: 'Needs a fix',
+    });
+    expect(sampleAudit.answer.steps.length).toBeGreaterThan(0);
+    expect(sampleAudit.answer.steps).toEqual(buildAnswer(analyze(sample)).steps);
+
+    const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit;
+    const words = JSON.stringify(loaded.answer);
+    expect(loaded.answer.headline).toBe(loaded.headline);
+    for (const cluster of analyze(readFixtures()).clusters) {
+      expect(words).not.toContain(cluster.signature);
+    }
   });
 
   it('returns only as many clusters as asked for', async () => {

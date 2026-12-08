@@ -6,21 +6,19 @@
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import { formatTokenCount } from '$lib/experiments/format';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
   import { analyze } from './analysis';
+  import { buildAnswer } from './answer';
   import type { AuditData } from './audit-data';
   import ClustersTable from './clusters-table.svelte';
   import { experiment } from './experiment';
-  import {
-    bodyClasses,
-    buttonClasses,
-    codeClasses,
-    headingClasses,
-    linkButtonClasses,
-  } from './field-styles';
+  import { bodyClasses, buttonClasses, codeClasses, headingClasses } from './field-styles';
   import { createLatestRequest } from './latest-request';
   import { isAbortError, isSessionFile, readSessionFiles } from './read-sessions';
   import type { ReadProgress } from './read-sessions';
@@ -43,13 +41,13 @@
   let progress = $state<ReadProgress | null>(null);
   let status = $state<string | null>(null);
   let error = $state<string | null>(null);
+  let startingMessage = $state<string | null>(null);
+  let mounted = $state(false);
   let controller: AbortController | null = null;
 
   const isSample = $derived(records === sample);
   const analysis = $derived(analyze(records));
-  const floorPercent = $derived(
-    analysis.floorShare === null ? null : Math.round(analysis.floorShare * 100),
-  );
+  const answer = $derived(buildAnswer(analysis));
 
   const percent = $derived(
     progress && progress.total > 0
@@ -75,6 +73,7 @@
     busy = true;
     error = null;
     status = null;
+    startingMessage = null;
     progress = null;
 
     try {
@@ -134,9 +133,18 @@
     records = sample;
     status = null;
     error = null;
+    // Clear first so a second press changes the live region's text and is announced again.
+    startingMessage = null;
+    void tick().then(() => {
+      startingMessage = startingPointMessage('sample', 'audit');
+    });
   };
 
-  onMount(() => () => controller?.abort());
+  onMount(() => {
+    mounted = true;
+
+    return () => controller?.abort();
+  });
 
   // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
   onMount(() =>
@@ -178,8 +186,8 @@
     </p>
   </header>
 
-  <section aria-labelledby="answer-heading" class="max-w-3xl space-y-5">
-    <div class="space-y-2" data-testid="verdict">
+  <section aria-label="Your audit" class="max-w-4xl space-y-5">
+    <div class="space-y-3" data-testid="answer">
       {#if isSample}
         <p
           class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold tracking-wide text-slate-700 uppercase dark:bg-slate-800 dark:text-slate-200"
@@ -188,34 +196,16 @@
           Sample data
         </p>
       {/if}
-      <div aria-live="polite" class="space-y-2" data-testid="headline-live">
-        <h2 id="answer-heading" class="text-2xl font-bold text-slate-900 dark:text-white">
-          {#if floorPercent === null}
-            No failed tool calls in {plural(analysis.sessions, 'session')}.
-          {:else}
-            <span data-testid="floor-share">{floorPercent}%</span> of failed tool calls came from your
-            environment, not the model.
-          {/if}
-        </h2>
-        {#if floorPercent !== null}
-          <p class={bodyClasses}>
-            {plural(analysis.floorFailures, 'failed tool call')} out of {formatTokenCount(
-              analysis.failures,
-            )}, in {formatTokenCount(analysis.floorSessions)} of {plural(
-              analysis.sessions,
-              'session',
-            )}, came from the environment rather than the work. Fix those once and they stop for
-            every model.
-          </p>
-        {/if}
-      </div>
+      <VerdictPanel verdict={answer} label="Answer" {busy} />
       {#if isSample}
         <p class={bodyClasses} data-testid="sample-notice">{SAMPLE_NOTICE}</p>
-      {:else}
-        <button type="button" class={linkButtonClasses} onclick={showSample}>
-          Show the sample again
-        </button>
       {/if}
+      <StartingPoint
+        noun="audit"
+        onSample={showSample}
+        disabled={!mounted}
+        message={startingMessage}
+      />
     </div>
 
     <p

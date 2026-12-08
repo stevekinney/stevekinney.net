@@ -4,19 +4,26 @@
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import { formatCalendarDate } from '$lib/experiments/format';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
+  import { buildCostVerdict } from './cost-verdict';
   import { experiment } from './experiment';
   import { findModelPricing } from '$lib/experiments/model-pricing';
   import ModelPricingTable from './model-pricing-table.svelte';
+  import PasteUsage from './paste-usage.svelte';
+  import { readPastedText } from './read-pasted-text';
+  import { sampleSessionText } from './sample-session';
   import SessionFileInput from './session-file-input.svelte';
   import { readSessionFiles } from './session-files';
   import SessionSummary from './session-summary.svelte';
   import type { SessionUsage } from './session-usage';
   import TokenCountField from './token-count-field.svelte';
-  import { tokenUsageEquals } from './token-usage';
+  import { emptyTokenUsage, tokenUsageEquals } from './token-usage';
   import type { TokenUsage } from './token-usage';
 
   const { data } = $props();
@@ -44,6 +51,10 @@
   let readError = $state<string | null>(null);
   let readMessage = $state<string | null>(null);
   let cacheWritesOpen = $state(false);
+  let mounted = $state(false);
+  let startMessage = $state<string | null>(null);
+  let pasteMessage = $state<string | null>(null);
+  let pasteError = $state<string | null>(null);
 
   const usedModelIds = $derived(
     new Set(
@@ -58,6 +69,8 @@
   // True until the counts change or a session loads, so the starting numbers read as an example.
   const showingExample = $derived(session === null && tokenUsageEquals(usage, defaultUsage));
 
+  const verdict = $derived(buildCostVerdict({ models: data.catalog.models, usage, session }));
+
   const totalsApplied = $derived(session !== null && tokenUsageEquals(usage, session.total));
 
   const applySessionTotals = (): void => {
@@ -67,12 +80,35 @@
     if (usage.cacheWrite5m + usage.cacheWrite1h > 0) cacheWritesOpen = true;
   };
 
+  const setUsage = (next: TokenUsage): void => {
+    usage = { ...next };
+    if (next.cacheWrite5m + next.cacheWrite1h > 0) cacheWritesOpen = true;
+  };
+
+  const showSession = (next: SessionUsage): void => {
+    readError = null;
+    readMessage = null;
+    session = next;
+    applySessionTotals();
+  };
+
+  // Counts with no session behind them, such as the usage from one API response.
+  const showUsage = (next: TokenUsage): void => {
+    readError = null;
+    readMessage = null;
+    session = null;
+    setUsage(next);
+  };
+
   const loadFiles = async (source: Promise<SourceFile[]>): Promise<void> => {
     if (loading) return;
 
     loading = true;
     readError = null;
     readMessage = null;
+    startMessage = null;
+    pasteMessage = null;
+    pasteError = null;
 
     try {
       const files = await source;
@@ -108,13 +144,77 @@
   const clearSession = (): void => {
     session = null;
     readMessage = null;
+    startMessage = null;
+    pasteMessage = null;
+    pasteError = null;
     usage = { ...defaultUsage };
     cacheWritesOpen = false;
   };
 
+  const loadSample = async (): Promise<void> => {
+    if (loading) return;
+
+    const sample = await readSessionFiles([
+      { file: new File([sampleSessionText], 'sample-session.jsonl'), path: 'sample-session.jsonl' },
+    ]);
+
+    showSession(sample);
+    pasteMessage = null;
+    pasteError = null;
+    startMessage = startingPointMessage('sample', 'session');
+  };
+
+  const startBlank = (): void => {
+    showUsage(emptyTokenUsage());
+    cacheWritesOpen = false;
+    pasteMessage = null;
+    pasteError = null;
+    startMessage = startingPointMessage('blank', 'session');
+  };
+
+  const readPasted = async (text: string): Promise<boolean> => {
+    if (loading) return false;
+
+    loading = true;
+    pasteMessage = null;
+    pasteError = null;
+    startMessage = null;
+
+    try {
+      const reading = await readPastedText(text);
+
+      if (reading.kind === 'unreadable') {
+        pasteError = reading.message;
+
+        return false;
+      }
+
+      if (reading.kind === 'session') {
+        showSession(reading.session);
+        pasteMessage = 'Read the pasted transcript. The session’s usage is below.';
+      } else {
+        showUsage(reading.usage);
+        pasteMessage =
+          reading.responses === 1
+            ? 'Read the usage from the pasted text.'
+            : `Added up the usage from ${reading.responses} pasted responses.`;
+      }
+
+      return true;
+    } catch {
+      pasteError = 'That text couldn’t be read. Try pasting it again.';
+
+      return false;
+    } finally {
+      loading = false;
+    }
+  };
+
   // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
-  onMount(() =>
-    connectWebMcpTools('model-calculator', async () => {
+  onMount(() => {
+    mounted = true;
+
+    return connectWebMcpTools('model-calculator', async () => {
       const { createWebMcpTools } = await import('./web-mcp-tools');
 
       return createWebMcpTools({
@@ -122,21 +222,17 @@
         pricesUpdated: data.catalog.updated,
         usage: () => $state.snapshot(usage),
         session: () => session,
-        setUsage: (next) => {
-          usage = { ...next };
-          if (next.cacheWrite5m + next.cacheWrite1h > 0) cacheWritesOpen = true;
-        },
-        showSession: (next) => {
-          readError = null;
-          readMessage = null;
-          session = next;
-          applySessionTotals();
-        },
+        verdict: () => verdict,
+        setUsage,
+        showSession,
+        showUsage,
+        loadSample,
+        startBlank,
         clearSession,
         settled: tick,
       });
-    }),
-  );
+    });
+  });
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
@@ -151,6 +247,17 @@
       Code or Codex session to price its real usage on every model below.
     </p>
   </header>
+
+  <div class="space-y-4">
+    <StartingPoint
+      noun="session"
+      onSample={loadSample}
+      onBlank={startBlank}
+      disabled={!mounted}
+      message={startMessage}
+    />
+    <VerdictPanel {verdict} label="Cheapest model" testId="verdict" />
+  </div>
 
   <div class="grid gap-8 lg:grid-cols-2">
     <section aria-labelledby="token-counts-heading" class="space-y-4">
@@ -228,6 +335,12 @@
       {#if readError}
         <p role="alert" class="text-sm text-red-700 dark:text-red-400">{readError}</p>
       {/if}
+      <PasteUsage
+        onRead={readPasted}
+        message={pasteMessage}
+        error={pasteError}
+        disabled={!mounted || loading}
+      />
     </section>
   </div>
 
@@ -249,7 +362,8 @@
       <p class="text-sm text-slate-600 dark:text-slate-300">
         Prices are US dollars per million tokens, last updated {formatCalendarDate(
           data.catalog.updated,
-        )}. The cost column prices the token counts above.
+        )}. The table starts with the cheapest model, and its cost column prices the token counts
+        above.
       </p>
     </div>
 

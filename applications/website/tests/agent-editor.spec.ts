@@ -237,8 +237,114 @@ test('starts blank and flags what’s missing', async ({ page }) => {
   await expect(page.locator('#agent-name')).toHaveValue('');
   await expect(verdict(page)).toHaveText(/errors? to fix/);
 
-  await page.getByRole('button', { name: 'Use the sample' }).click();
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+  await expect(page.getByText('Loaded the sample agent.')).toBeVisible();
   await expect(verdict(page)).toHaveText('Ready for Claude Code');
+});
+
+test('leads with the starting point and the tool choice, above the form', async ({ page }) => {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 360, height: 740 },
+  ]) {
+    await page.setViewportSize(size);
+    await openExperiment(page, editorPath);
+
+    const name = await page.locator('#agent-name').boundingBox();
+    const toggle = await page.getByRole('group', { name: 'Export for' }).boundingBox();
+    const sampleNote = await page.getByTestId('sample-note').boundingBox();
+    expect(toggle?.y).toBeLessThan(name?.y ?? 0);
+    expect(sampleNote?.y).toBeLessThan(name?.y ?? 0);
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openExperiment(page, editorPath);
+  await expect(page.getByTestId('sample-note')).toContainText('sample code reviewer');
+  await expect(page.getByRole('button', { name: 'Start blank' })).toBeInViewport();
+
+  await page.locator('#agent-name').fill('mine');
+  await expect(page.getByTestId('sample-note')).toHaveCount(0);
+});
+
+test('opens the system prompt by default', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  await expect(page.getByTestId('body-section')).toHaveAttribute('open', '');
+});
+
+test('says what to do next, and what a Codex file leaves behind', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(page.getByTestId('verdict-steps')).toContainText('.claude/agents/code-reviewer.md');
+
+  await page.locator('#agent-name').fill('Code Reviewer');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Fix the error');
+
+  await page.locator('#agent-name').fill('code-reviewer');
+  await chooseTarget(page, 'Codex');
+  await expect(verdict(page)).toHaveText('Ready for Codex');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+  await expect(page.getByTestId('verdict-steps')).toContainText('tools');
+});
+
+test('undoes and redoes edits with the buttons', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  const undoButton = page.getByRole('button', { name: 'Undo', exact: true });
+  const redoButton = page.getByRole('button', { name: 'Redo', exact: true });
+  await expect(undoButton).toBeDisabled();
+  await expect(redoButton).toBeDisabled();
+
+  await page.locator('#agent-name').fill('first-name');
+  await expect(undoButton).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  await expect(page.locator('#agent-name')).toHaveValue('');
+
+  await undoButton.click();
+  await expect(page.locator('#agent-name')).toHaveValue('first-name');
+  await expect(page.getByText('Undid the last change.')).toBeVisible();
+
+  await undoButton.click();
+  await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
+  await expect(undoButton).toBeDisabled();
+
+  await redoButton.click();
+  await expect(page.locator('#agent-name')).toHaveValue('first-name');
+});
+
+test('undoes with the keyboard outside a text field only', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  await page.locator('#agent-name').fill('first-name');
+  await page.getByRole('heading', { level: 1, name: 'Agent Editor' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
+
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.locator('#agent-name')).toHaveValue('first-name');
+});
+
+test('loads an agent file pasted as text', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  const paste = page.getByLabel('Or paste an agent file');
+  const load = page.getByRole('button', { name: 'Load pasted text' });
+  await expect(load).toBeDisabled();
+
+  await paste.fill('You are a helpful reviewer.');
+  await load.click();
+  await expect(page.getByRole('alert')).toContainText('doesn’t look like an agent file');
+  await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
+
+  await paste.fill(`\`\`\`markdown\n${await readFile(claudeFixture, 'utf8')}\`\`\``);
+  await load.click();
+  await expect(page.getByText('Loaded the pasted text as a Claude Code agent.')).toBeVisible();
+  await expect(page.locator('#agent-name')).toHaveValue('test-writer');
+  await expect(paste).toHaveValue('');
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -275,7 +381,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openExperiment(page, editorPath);
-    await expect.poll(async () => (await listTools(page)).length).toBe(12);
+    await expect.poll(async () => (await listTools(page)).length).toBe(14);
   };
 
   test('an agent sets a field and the page shows the verdict and file', async ({ page }) => {
@@ -302,6 +408,21 @@ test.describe('as WebMCP tools', () => {
     expect(result.file.name).toBe('docs-writer.toml');
     await expect(page.getByRole('radio', { name: 'Codex' })).toBeChecked();
     await expect(page.locator('#agent-name')).toHaveValue('docs-writer');
+  });
+
+  test('an agent undoes a change and gets the page’s verdict words', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool<Answer>(page, 'agent_editor_set_basics', { name: 'Code Reviewer' });
+    const undone = await callTool<Answer & { verdict: { tone: string; steps: string[] } }>(
+      page,
+      'agent_editor_undo',
+    );
+
+    expect(undone.verdict.tone).toBe('good');
+    expect(undone.verdict.steps[0]).toContain('code-reviewer.md');
+    await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
+    await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
   });
 
   test('an agent that sends a bad choice is told why, and nothing changes', async ({ page }) => {
