@@ -135,12 +135,4 @@
     <h2 id="explanation-heading" class={headingClasses}>How this is calculated</h2>
     <Explanation />
   </section>
-
-  <p class={bodyClasses}>
-    Faster output still has to be reviewed: see <a
-      href="/experiments/review-capacity"
-      class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
-      >how much agent output you can actually review</a
-    >.
-  </p>
 </div>

@@ -7,3 +7,7 @@
 /courses/ai-development-setup.md /courses/agentic-engineering-playbook 301
 /courses/ai-development-setup/* /courses/agentic-engineering-playbook/:splat 301
 /generated/playgrounds/:file.html /generated/playgrounds/:file 200
+/experiments/mechanism-picker /experiments 301
+/experiments/review-capacity /experiments 301
+/experiments/mechanism-picker/* /experiments 301
+/experiments/review-capacity/* /experiments 301
