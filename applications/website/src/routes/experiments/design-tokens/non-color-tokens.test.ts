@@ -64,4 +64,9 @@ describe('fontFamilyNames', () => {
     ]);
     expect(fontFamilyNames('"Inter",system-ui')).toEqual(['Inter', 'system-ui']);
   });
+
+  it('keeps a comma inside a quoted name with the name', () => {
+    expect(fontFamilyNames("'ACME, Inc.', sans-serif")).toEqual(['ACME, Inc.', 'sans-serif']);
+    expect(fontFamilyNames('"A, B", \'C, D\', serif')).toEqual(['A, B', 'C, D', 'serif']);
+  });
 });

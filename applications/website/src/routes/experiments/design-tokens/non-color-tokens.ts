@@ -79,9 +79,28 @@ export const generateNonColorTokens = (configuration: Configuration): NonColorTo
   };
 };
 
-/** Splits a CSS font-family list into names, without their quotes, for the Design Tokens format. */
-export const fontFamilyNames = (cssList: string): string[] =>
-  cssList
-    .split(',')
+/**
+ * Splits a CSS font-family list into names, without their quotes, for the Design Tokens format.
+ * A comma inside a quoted name, as in 'ACME, Inc.', belongs to the name.
+ */
+export const fontFamilyNames = (cssList: string): string[] => {
+  const names: string[] = [];
+  let current = '';
+  let quote: string | null = null;
+
+  for (const character of cssList) {
+    if (quote === null && character === ',') {
+      names.push(current);
+      current = '';
+      continue;
+    }
+    if (quote === null && (character === "'" || character === '"')) quote = character;
+    else if (character === quote) quote = null;
+    current += character;
+  }
+  names.push(current);
+
+  return names
     .map((name) => name.trim().replace(/^(['"])(.*)\1$/, '$2'))
     .filter((name) => name.length > 0);
+};

@@ -62,3 +62,11 @@ export const themeAnnouncement = (summary: ContrastSummary, mode: ThemeMode): st
       : ` ${summary.advisoryFailing} advisory ${summary.advisoryFailing === 1 ? 'pair falls' : 'pairs fall'} short.`;
   return `Theme updated. In ${mode} mode, ${summary.requiredPassing} of ${summary.requiredTotal} required contrast checks pass.${advisory}`;
 };
+
+/** How many lines a file holds. A final newline ends the last line; it does not start another. */
+export const countLines = (content: string): number => {
+  if (content === '') return 0;
+  const breaks = content.split('\n').length - 1;
+
+  return content.endsWith('\n') ? breaks : breaks + 1;
+};
