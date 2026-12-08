@@ -18,7 +18,8 @@ type Audit = {
   failedToolCalls: number;
   floorShare: number | null;
   totalClusters: number;
-  clusters: { signature: string; verdict: string; sessionsHit: number }[];
+  clusters: { rank: number; signature: string | null; verdict: string; sessionsHit: number }[];
+  signaturesWithheld: string | null;
   status: string | null;
   error: string | null;
 };
@@ -193,10 +194,7 @@ describe('session log auditor WebMCP tools', () => {
     expect(fromSample).toHaveProperty('firstCommand');
     await expect(call('get_cluster', { rank: fromSample.rank })).resolves.toEqual(fromSample);
 
-    const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit & {
-      clusters: { rank: number; signature: string | null }[];
-      signaturesWithheld: string | null;
-    };
+    const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit;
 
     expect(loaded.clusters.length).toBeGreaterThan(0);
     expect(loaded.signaturesWithheld).toContain('shown on the page only');
