@@ -115,13 +115,16 @@ Send it to CI, covered in [GitHub Actions for Agents](github-actions-for-agents.
 
 ```sh
 name="narrowleaf-check-$(git rev-parse --short HEAD)-$(openssl rand -hex 4)"
-if sprite create --skip-console "$name"; then
-  sprite exec -s "$name" -- <command>
-  sprite destroy --force "$name"
-fi
+sprite create --skip-console "$name" || exit 1
+sprite exec -s "$name" -- <command>
+result=$?
+sprite destroy --force "$name" || echo "Could not destroy $name. Remove it by hand." >&2
+exit "$result"
 ```
 
-`--skip-console` stops `create` from opening an interactive console. The eight random characters make the name this run's alone, and `destroy` only runs after this run's `create` succeeded, so it can only reach the Sprite this run made. `destroy` is irreversible, so never point it at a fixed name another run might share.
+Run it as a script, so `exit` ends the script and not your terminal. `--skip-console` stops `create` from opening an interactive console. The eight random characters make the name this run's alone, and `destroy` only runs after this run's `create` succeeded, so it can only reach the Sprite this run made. `destroy` is irreversible, so never point it at a fixed name another run might share.
+
+The script exits with the check's status, not the cleanup's. Without `result`, a failed check followed by a clean `destroy` exits zero, and the caller reads a red run as green.
 
 A Sprite tests what you pushed, not your working tree. Commit and push first, check out that exact commit inside the Sprite, run the check there, and record the commit's SHA with the result. A run there never covers uncommitted edits.
 

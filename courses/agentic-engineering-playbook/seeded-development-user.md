@@ -88,7 +88,7 @@ The seeded user and a hosted session must produce the same kind of owner value, 
 
 ![Two accepted sources, a local-only setting naming Alex and a verified session added later, both feed one single owner resolver in the center. Above it, a red dashed card lists what the client can edit: body, URL, header, a cookie the client can edit, and query. A crossed-out dashed arrow shows these are ignored. The resolver passes the owner to one card for the five task operations, where the owner is required and every query filters on it.](assets/seeded-development-user-owner-resolver.svg)
 
-The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Once [tasks are stored on the server](persistence-check.md), everything downstream (list, add, complete, read one, update one) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
+The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Once [tasks are stored on the server](persistence-check.md), everything downstream (list, add, complete, and whatever a later slice adds) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
 
 Ask the agent to prove it:
 

@@ -111,6 +111,8 @@ The project starts with four issues, in this order:
 | Deploy a private task list        | A captured task survives reload | Real sign-in, owner isolation on the candidate, and a live smoke check on that revision |
 | Add Inbox state to existing tasks | Deploy a private task list      | An upgrade fixture that preserves existing task IDs and completion                      |
 
+Each of the first three gets its full text in the step that builds it. The fourth stays a title, a blocker, and its closing evidence until [the first upgrade](delivery-loop.md#ship-the-first-upgrade-twice) gives it a check.
+
 Have the agent show its changes before applying them, then read every issue and relation back. The trap is an arrow pointing the wrong way: a tidy board that says to start with the deployment. Check that exactly one issue has no unresolved blocker.
 
 ## Write the first ticket
@@ -171,16 +173,32 @@ name: groom-workshop-issue
 description: Prepare a workshop issue for implementation and report acceptance gaps.
 ---
 
-Read the draft and relevant source. Return the caller, starting state, user
-action, observable result, verification, and delivery boundary. Identify the
-smallest plausible faulty implementation. Explain whether the proposed check
-would fail against it. Return Ready only when the contract and required
+Run `node .claude/skills/groom-workshop-issue/scripts/check-structure.ts` on the
+draft first. If it exits non-zero, return its message and stop. Then read the
+draft and relevant source. Return the caller, starting state, user action,
+expected observation, check, failure witness, and delivery boundary. Identify
+the smallest plausible faulty implementation. Explain whether the proposed
+check would fail against it. Return Ready only when the contract and required
 verification are usable. Return a draft and one decision question otherwise.
 Report the revision you inspected. Leave tracker updates with the coordinating
 session.
 ```
 
-Ask the agent to add the structure script to the skill's `scripts` folder, and run it before the reviewer.
+The skill's first line runs a script that doesn't exist yet. Ask the agent for it:
+
+```text
+Add a structure check to the groom-workshop-issue skill:
+.claude/skills/groom-workshop-issue/scripts/check-structure.ts, with no new
+dependency. It reads a draft ticket from the file path it is given, or from
+standard input when there is none. A draft has seven fields, each on a line
+that starts with its label and a colon: Caller, Starting state, User action,
+Expected observation, Check, Failure witness, Delivery boundary. Exit 0 when
+all seven are present and non-empty. Otherwise print each missing or empty
+field and exit 1. Run it on a draft with one field removed and show me the
+exit code.
+```
+
+Those are the ticket's own seven labels, so the script and the tickets can't drift apart. [Node.js](https://nodejs.org/) 24 runs a TypeScript file like this one directly, with nothing to build.
 
 The reviewer is a [subagent definition](subagent-configuration.md#where-definitions-live) in `.claude/agents/`. Give it a `tools` allowlist of read-only tools. An allowlist is firmer than asking nicely, and [a `plan` permission mode isn't read-only under `auto`](subagent-configuration.md#fields).
 
@@ -195,16 +213,33 @@ You have not seen the conversation behind this draft. For each place you would
 have to guess, name the wrong implementation that could pass the proposed
 verification. Return only the choices that would change what gets built, ranked
 by risk, each with your recommended answer. End with the line "Open questions:
-N". Ready means N is 0.
+N".
 ```
 
-Run a weak draft through both gates first (one that seeds the task before the browser opens, so it passes even when saving does nothing). Then try the borderline case, where a reviewer should object.
+Run a weak draft through both gates first. This one seeds the task before the browser opens, so it passes even when saving does nothing.
 
 ```text
-Caller: Alex, using a fresh profile and an empty disposable store.
-Action: Add "Organize a meetup." Reload. Open the first row.
-Expected: The row opens and the title matches the submitted title.
-Verification: Follow the browser steps above.
+Caller: Alex.
+Starting state: The store already holds "Organize a meetup."
+User action: Open the app.
+Expected observation: The row is there.
+Check: Open the page and look for the row.
+Failure witness: None.
+Delivery boundary: Saving works.
+```
+
+Type `/groom-workshop-issue` and paste the draft after it. Then ask for the second gate by name: "Use the ready-reviewer subagent to review this draft," with the draft pasted again. The script passes it, because every field has something in it, even a witness that says "None." Meaning is the reviewer's job, and the reviewer should object that nothing here exercises a save.
+
+Then try the borderline case, where the structure is fine and the hole is harder to see.
+
+```text
+Caller: Alex, using a fresh browser profile.
+Starting state: An empty disposable store.
+User action: Add "Organize a meetup." Reload. Open the first row.
+Expected observation: The row opens and the title matches the submitted title.
+Check: Follow the browser steps above.
+Failure witness: The in-memory variant loses the row on reload.
+Delivery boundary: Local behavior demonstrated on the candidate.
 ```
 
 It starts empty and survives a reload, so it feels right. Trace a faulty implementation:
@@ -215,7 +250,15 @@ Reload -> the list shows both rows.
 Open the first row -> its title still matches.
 ```
 
-The reviewer should say something close to this: _Hold. The proposed steps check one selected row and never assert the count. A double insert can pass. Require exactly one new matching row after submission and exactly one after reload, with none in the starting state._ If it approves the draft, ask it to trace the two-row example.
+A reviewer will find several holes in this draft. The one to make sure it finds is the count: _The proposed steps check one selected row and never assert how many there are. A double insert can pass. Require exactly one new matching row after submission and exactly one after reload, with none in the starting state._ If it doesn't raise the count on its own, ask it to trace the two-row example.
+
+Don't wait for the count of open questions to reach zero. A reviewer asked to find guesses always finds some, and ours came back with ten on the first ticket above. Sort what it returns into three piles.
+
+- **Already answered**: The ticket or the prototype settles it. Where do tasks live? The delivery boundary says they live in the page.
+- **The builder's call**: Every reasonable answer builds the same thing, or the check would catch a bad one. Which key completes a task is one of these.
+- **Changes what gets built**: Nobody has decided, and two builders would ship different things. What does a request with no owner get? Answer that one on the ticket: the Inbox refuses the request.
+
+The issue is Ready when the third pile is empty. If you move it with a question still open, write down which one and why on the ticket, so the next reader knows it was a decision and not an oversight.
 
 Afterward, compare yours with [Peanut Gallery](https://github.com/stevekinney/peanut-gallery)'s `planning` skill and `junior-engineer` reviewer, the grown-up reference, not the first install. (Use version 0.14.0 or later; `claude plugin list` shows yours.)
 
@@ -227,7 +270,7 @@ When you groom a ticket, write down what you checked it against: the **anchor co
 git rev-parse HEAD
 ```
 
-Write `Anchor: <that commit>` and the date on the ticket. Do that for the first ticket now: commit the grooming skill and the reviewer and push, run the ticket through both gates, add the anchor line, and move it to Ready. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
+Write `Anchor: <that commit>`, the date, and the paths the ticket leans on, because the recheck at the claim compares only those paths. Do that for the first ticket now: commit the grooming skill and the reviewer and push, run the ticket through both gates, answer whatever lands in the third pile, add the anchor line, and move it to Ready. Its paths are `app/routes.ts` and `app/components`. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
 
 Here's the demonstration, on the second ticket. After you groom it, one of two changes lands:
 

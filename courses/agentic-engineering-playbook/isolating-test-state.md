@@ -145,7 +145,7 @@ Inside one file, delete the rows a test created, give each test unique keys, or 
 
 ## Isolate the browser
 
-Every Playwright test gets a fresh [browser context](https://playwright.dev/docs/browser-contexts), so cookies and storage never leak between tests. A test that needs two people, such as Sam trying to open Alex's task, can create a second context. [Test with Alex and Sam](sign-in-and-authorization.md#test-with-alex-and-sam) is the same pair at the handler level.
+Every Playwright test gets a fresh [browser context](https://playwright.dev/docs/browser-contexts), so cookies and storage never leak between tests. A test that needs two people, such as Sam trying to complete Alex's task, can create a second context. [Test with Alex and Sam](sign-in-and-authorization.md#test-with-alex-and-sam) is the same pair at the handler level.
 
 Playwright's [authentication guide](https://playwright.dev/docs/auth) saves signed-in state with `storageState` and warns that the file can hold sensitive cookies, so keep it out of Git. For tests that change server-side state it describes one account per parallel worker, keyed on `testInfo.parallelIndex`.
 
