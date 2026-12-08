@@ -14,13 +14,13 @@
     undo,
   } from '$lib/experiments/edit-history';
   import type { EditHistory } from '$lib/experiments/edit-history';
+  import { readEditorFile } from '$lib/experiments/dropped-files';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
   import TargetToggle from '$lib/experiments/editor-fields/target-toggle.svelte';
   import TextField from '$lib/experiments/editor-fields/text-field.svelte';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
-  import { readEditorFile } from '$lib/experiments/frontmatter-file';
   import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
   import PasteBox from '$lib/experiments/paste-box.svelte';
