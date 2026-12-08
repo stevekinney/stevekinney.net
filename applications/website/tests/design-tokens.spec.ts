@@ -438,6 +438,23 @@ test('the preview says which first-choice font the device lacks', async ({ page 
   );
 });
 
+test('one missing font named by two roles, with different fallbacks, gets a line for each', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openGenerator(page);
+
+  await page.getByLabel('Sans font', { exact: true }).fill("'No Such Font 9x7', sans-serif");
+  await page.getByLabel('Heading font', { exact: true }).fill("'No Such Font 9x7', serif");
+
+  const lines = page.getByTestId('font-fallback').filter({ hasText: 'No Such Font 9x7' });
+  await expect(lines).toHaveCount(2);
+  await expect(lines.nth(0)).toContainText('shows sans-serif in its place');
+  await expect(lines.nth(1)).toContainText('shows serif in its place');
+  expect(errors).toEqual([]);
+});
+
 test('at phone width every text field is at least 16 pixels, so a phone does not zoom in', async ({
   page,
 }) => {
