@@ -7,6 +7,7 @@
   import { formatCompactTokenCount, formatCost, formatTokenCount } from '$lib/experiments/format';
   import { findModelPricing } from '$lib/experiments/model-pricing';
   import type { ModelPricing } from '$lib/experiments/model-pricing';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
   import type { SessionFormat, SessionUsage } from './session-usage';
   import { totalInputTokens } from './token-usage';
 
@@ -195,13 +196,8 @@
     </ul>
   {/if}
 
-  <details class="text-sm">
-    <summary
-      class="cursor-pointer font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-    >
-      Files read
-    </summary>
-    <ul class="mt-2 space-y-1">
+  <Disclosure summary="Files read">
+    <ul class="space-y-1 text-sm">
       {#each session.files as file, index (index)}
         <li class="flex flex-wrap justify-between gap-x-4 text-slate-600 dark:text-slate-300">
           <span class="font-mono text-xs break-all">{file.name}</span>
@@ -214,5 +210,5 @@
         </li>
       {/each}
     </ul>
-  </details>
+  </Disclosure>
 </section>

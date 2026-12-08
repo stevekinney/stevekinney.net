@@ -14,6 +14,7 @@
   import { buildCostVerdict } from './cost-verdict';
   import { experiment } from './experiment';
   import { findModelPricing } from '$lib/experiments/model-pricing';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
   import ModelPricingTable from './model-pricing-table.svelte';
   import PasteUsage from './paste-usage.svelte';
   import { readPastedText } from './read-pasted-text';
@@ -295,13 +296,8 @@
         />
       </div>
 
-      <details bind:open={cacheWritesOpen} class="group space-y-3">
-        <summary
-          class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-        >
-          Cache writes
-        </summary>
-        <p class="text-sm text-slate-600 dark:text-slate-300">
+      <Disclosure summary="Cache writes" bind:open={cacheWritesOpen}>
+        <p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
           Anthropic charges extra to write to its prompt cache: 1.25 times the input price for an
           entry that lasts five minutes, and twice the input price for one that lasts an hour. Other
           providers bill these tokens as uncached input.
@@ -318,7 +314,7 @@
             bind:value={usage.cacheWrite1h}
           />
         </div>
-      </details>
+      </Disclosure>
 
       <PasteUsage
         onRead={readPasted}

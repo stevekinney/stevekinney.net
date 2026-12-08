@@ -419,3 +419,18 @@ test.describe('as WebMCP tools', () => {
     await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
   });
 });
+
+test('Assumptions is the shared disclosure, with a chevron in place of the browser’s triangle', async ({
+  page,
+}) => {
+  await openExperiment(page, path);
+
+  const summary = page
+    .locator('details')
+    .filter({ hasText: 'Assumptions' })
+    .first()
+    .locator('summary')
+    .first();
+  await expect(summary.locator('svg')).toBeVisible();
+  expect(await summary.evaluate((node) => getComputedStyle(node).display)).toBe('flex');
+});

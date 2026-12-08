@@ -8,6 +8,7 @@
   import type { CacheAssessment, Calibration } from './calibrate';
   import { bodyClasses, codeClasses } from './field-styles';
   import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
   import { formatPercent } from './field-parsing';
   import type { ModelPrice } from './pricing';
   import { isTranscript, NO_TRANSCRIPTS_MESSAGE, readSessionFiles } from './read-session';
@@ -241,15 +242,12 @@
       </ul>
 
       {#if calibration.compactions.length > 0}
-        <details>
-          <summary
-            class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-          >
-            {plural(calibration.compactions.length, 'compaction')} found ({triggerCounts})
-          </summary>
+        <Disclosure
+          summary="{plural(calibration.compactions.length, 'compaction')} found ({triggerCounts})"
+        >
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div
-            class="focus-visible:outline-primary-600 relative mt-2 max-h-52 overflow-y-auto focus-visible:outline-2"
+            class="focus-visible:outline-primary-600 relative max-h-52 overflow-y-auto focus-visible:outline-2"
             tabindex="0"
             role="region"
             aria-label="Compaction events"
@@ -260,7 +258,7 @@
               {/each}
             </ul>
           </div>
-        </details>
+        </Disclosure>
       {/if}
     </section>
   {/if}

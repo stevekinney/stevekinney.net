@@ -1,7 +1,8 @@
 <script lang="ts">
+  import Disclosure from '$lib/experiments/disclosure.svelte';
+
   import { colorToHex, formatOklch } from './color-math';
   import { semanticColorNames } from './configuration';
-  import Disclosure from './disclosure.svelte';
   import { bodyClasses, headingClasses } from './field-styles';
   import type { Theme } from './generate-theme';
   import { namedColors } from './palette';

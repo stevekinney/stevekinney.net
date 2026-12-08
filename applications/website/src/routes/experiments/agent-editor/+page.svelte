@@ -755,12 +755,18 @@
         <details
           open={group.open}
           data-testid="group-{group.id}"
-          class="group rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+          class="group rounded-lg border border-slate-200 dark:border-slate-700"
         >
           <summary
-            class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
+            class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 dark:text-slate-100 dark:hover:bg-slate-800/60"
           >
-            <span>{group.title}</span>
+            <span class="flex items-center gap-1.5">
+              <ChevronRight
+                aria-hidden="true"
+                class="size-4 flex-none transition-transform group-open:rotate-90"
+              />
+              {group.title}
+            </span>
             {#if summary}
               <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{summary}</span>
             {/if}

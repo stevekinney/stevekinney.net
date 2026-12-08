@@ -490,3 +490,14 @@ for (const width of [1280, 375]) {
     await expectAlignedVerdictPanel(page, 'Checks');
   });
 }
+
+test('every group shows the chevron that says it opens', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  const summaries = page.locator('details[data-testid^="group-"] > summary');
+  const count = await summaries.count();
+  expect(count).toBeGreaterThan(3);
+  for (let index = 0; index < count; index += 1) {
+    await expect(summaries.nth(index).locator('svg')).toBeVisible();
+  }
+});

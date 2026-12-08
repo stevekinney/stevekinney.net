@@ -14,12 +14,12 @@
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import ControlsPanel from './controls-panel.svelte';
   import { defaultConfiguration } from './configuration';
   import type { Configuration, SemanticColorName } from './configuration';
   import type { ConfigurationActions } from './configuration-actions';
-  import Disclosure from './disclosure.svelte';
   import { summarizeContrast, themeAnnouncement } from './display';
   import { experiment } from './experiment';
   import { generateTheme, safeGenerateTheme } from './generate-theme';

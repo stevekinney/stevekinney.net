@@ -1,11 +1,11 @@
 <script lang="ts">
   import Button from '$lib/components/button';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import ColorField from './color-field.svelte';
   import type { ConfigurationActions } from './configuration-actions';
   import { semanticColorNames } from './configuration';
   import type { Configuration, SemanticColorName } from './configuration';
-  import Disclosure from './disclosure.svelte';
   import { derivedSemanticHex, semanticFillHex } from './display';
   import { hintClasses } from './field-styles';
   import type { Theme } from './generate-theme';
