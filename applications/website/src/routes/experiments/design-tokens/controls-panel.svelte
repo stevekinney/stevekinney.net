@@ -21,11 +21,13 @@
     preview: Snippet;
     /** A way to bring colors in from elsewhere. It closes the colors section. */
     paste?: Snippet;
-    /** The way back to the page's sample theme. It closes the controls. */
+    /** The sample resets the colors and other settings. */
     start?: Snippet;
+    answer?: Snippet<[brandInvalid: boolean]>;
   };
 
-  const { configuration, theme, actions, preview, paste, start }: Props = $props();
+  const { configuration, theme, actions, preview, paste, start, answer }: Props = $props();
+  let brandError = $state<string | null>(null);
 
   const harmonyLabels: Record<Harmony, string> = {
     analogous: 'Analogous (30° either side)',
@@ -59,12 +61,15 @@
     <h2 id="brand-heading" class={headingClasses}>Colors</h2>
     <ColorField
       id="brand-color"
+      bind:error={brandError}
       label="Brand color"
       value={theme.brand.hex}
       description="Becomes brand-{theme.brand
         .step} and the primary color. Dark mode uses a lighter step."
       onchange={actions.setBrand}
     />
+
+    {@render start?.()}
 
     <div class="space-y-5">
       <ExtraColorControl
@@ -198,7 +203,8 @@
         onchange={actions.setTypeRatio}
       />
     </section>
-
-    {@render start?.()}
+  </div>
+  <div class="lg:col-span-2">
+    {@render answer?.(brandError !== null)}
   </div>
 </form>

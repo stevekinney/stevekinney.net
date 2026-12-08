@@ -113,27 +113,12 @@ const collectNodes = (node: unknown, output: Positioned[] = []): Positioned[] =>
   return output;
 };
 
-const bodyStartOf = (source: string): number => {
-  const frontmatter = source.match(/^(?:\uFEFF)?---(?:\r?\n|$)[\s\S]*?\r?\n---(?:\r?\n|$)/u);
-  return frontmatter ? frontmatter[0].length : 0;
-};
+const collectHtmlIds = (source: string, nodes: readonly ObsidianNode[]): string[] => {
+  // Raw HTML nodes preserve the literal tag opener and attribute name.
+  if (!source.includes('<') || !/id/iu.test(source)) return [];
 
-/** Builds and caches positioned metadata for one publication document identity. */
-export const getObsidianDocumentMetadata = (
-  document: PublicationDocument,
-): ObsidianDocumentMetadata => {
-  const existing = cache.get(document);
-  if (existing) return existing;
-
-  const source = document.source;
-  const parsed = parseObsidianSource(source);
-  const tree = parsed.nodes.some((node) => node.type === 'blockDefinition')
-    ? (parser.parse(maskProtected(source, parsed.nodes)) as Root)
-    : parsed.tree;
-  const slugger = new GithubSlugger();
-  const headings: ObsidianDocumentMetadata['headings'] = [];
   const htmlIds: string[] = [];
-  const protectedSourceRanges = protectedRanges(source, parsed.nodes);
+  const protectedSourceRanges = protectedRanges(source, nodes);
   for (const node of collectNodes(parser.parse(source))) {
     const candidate = node as Positioned & { type?: string; value?: string };
     if (candidate.type !== 'html' || typeof candidate.value !== 'string') continue;
@@ -153,6 +138,29 @@ export const getObsidianDocumentMetadata = (
       if (id) htmlIds.push(id);
     }
   }
+  return htmlIds;
+};
+
+const bodyStartOf = (source: string): number => {
+  const frontmatter = source.match(/^(?:\uFEFF)?---(?:\r?\n|$)[\s\S]*?\r?\n---(?:\r?\n|$)/u);
+  return frontmatter ? frontmatter[0].length : 0;
+};
+
+/** Builds and caches positioned metadata for one publication document identity. */
+export const getObsidianDocumentMetadata = (
+  document: PublicationDocument,
+): ObsidianDocumentMetadata => {
+  const existing = cache.get(document);
+  if (existing) return existing;
+
+  const source = document.source;
+  const parsed = parseObsidianSource(source);
+  const tree = parsed.nodes.some((node) => node.type === 'blockDefinition')
+    ? (parser.parse(maskProtected(source, parsed.nodes)) as Root)
+    : parsed.tree;
+  const slugger = new GithubSlugger();
+  const headings: ObsidianDocumentMetadata['headings'] = [];
+  const htmlIds = collectHtmlIds(source, parsed.nodes);
   const headingNodes = collectNodes(tree).filter((node) => {
     const candidate = node as Positioned & { type?: string };
     return candidate.type === 'heading';

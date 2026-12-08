@@ -59,6 +59,9 @@ export const readFrontmatterFile = (text: string): FrontmatterReadResult => {
   }
 
   const { frontmatter, body } = splitFrontmatter(normalized);
+  if (frontmatter === null && FENCE.test(normalized.split(/\r\n?|\n/, 1)[0] ?? '')) {
+    return { ok: false, message: 'The frontmatter has no closing --- line.', body };
+  }
   const document = parseDocument(frontmatter ?? '');
 
   if (document.errors.length > 0) {

@@ -49,6 +49,32 @@ These are the details that don't show up until the third week:
 - **A run can stall waiting for you**: A cloud run starts in auto mode by default, where a classifier allows or blocks actions instead of asking. After repeated blocks, or on an action that matches an ask rule, a [permission prompt](https://code.claude.com/docs/en/routines#permission-prompts-during-a-run) appears in the run's session and waits until someone answers it. At 3 a.m., nobody will. The dead-man's switch catches this one too.
 - **Paused fleets look like coverage**: A fleet of paused jobs with broken paths is _worse_ than no fleet at all. I know this because I built 11 scheduled Codex automations, and all 11 ended up paused. Several pointed at skill paths that no longer existed.
 
+## Schedule a review of one change
+
+The [retrospective](retrospectives.md#schedule-the-review) ends with a date and a question: did the change stop the failure from coming back? A scheduled task can ask it for you, once, and then go away. Tie it to exactly one change. A task that reviews "how things are going" never has an answer, so it never ends.
+
+Write it as a run contract, small enough to fit in a paragraph:
+
+- **Trigger**: A weekly run until the review window closes.
+- **Authority**: Read-only. It reads the tracker, the history, and the repository, and writes nothing.
+- **Oracle**: A script with an exit code that counts the failure since the change, not the agent's impression of it.
+- **Notification**: A one-line verdict, even when the answer is "no recurrence." Silence must not look like success, so the dead-man's switch still applies.
+- **Stop path**: The task ends when it has answered. Say who deletes it, and when.
+
+```text
+Review one change. The change: the persistence case now fails if the starting
+store is not empty (decision record dated <date>, commit <commit>). Baseline:
+the failure happened <n> times in the <window> before. Run <the failure check>
+against everything since <date>. Report one of three verdicts: helped (no
+recurrence), did not help (it recurred; cite each occurrence), or too early
+(fewer than <n> opportunities since the change). Change nothing. When you report
+helped, say that this task can be deleted.
+```
+
+Pick the kind that can see the evidence. A cloud scheduled task starts from a fresh clone of your GitHub repository, so it cannot read a vault on your laptop. A [desktop scheduled task](https://code.claude.com/docs/en/desktop-scheduled-tasks) can, though it only fires while the app is open and the computer is awake. To make one, open the Code tab in the Claude desktop app, click Scheduled in the sidebar, then New task. Give the task a name and paste the prompt above as the instructions. Make it a local task: turn on Only on this computer, which may sit under Advanced settings, or choose Local if the app offers Local and Cloud. Then pick the Narrowleaf folder, choose the Weekly trigger, and click Create. If Create stays unavailable, the form still needs something, such as a description. Make the alert window wider than the scheduler's jitter, and put the review date on the calendar too. A fleet of tasks nobody removes is the paused-fleet problem again.
+
+A "too early" verdict is a real answer. Renew the task for one more window, or decide to measure something else. Once the review is scheduled, what's left is sharing the tool that earned it, in [Packaging and Publishing Plugins](packaging-plugins.md).
+
 ## Agents in CI
 
 A CI agent is a credential-bearing process whose prompt is partly written by anyone who can open an issue. That sentence is the whole threat model. ([Blast radius](the-enforcement-ladder.md#blast-radius) goes further on why an agent's input can't be trusted.) Here's what follows from it:
@@ -61,3 +87,5 @@ A CI agent is a credential-bearing process whose prompt is partly written by any
 - **Enforce code-owner review for workflows and tests**: Add those paths and the `CODEOWNERS` file itself to `CODEOWNERS`, with owners outside the agent's control. Then enable **Require review from Code Owners** in branch protection or a ruleset for the target branch, and keep bypass authority away from the agent. As [GitHub explains](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-and-branch-protection), the file alone requests reviews; the branch rule enforces them.
 
 The pattern is: **automate proposing, gate disposing.** An agent can open the pull request, write the review comment, and propose the fix. A human or a deterministic check decides what merges.
+
+![Two zones separated by a red line. Above the line, left to right: a proposing agent with no secrets and no id-token write permission, the proposal it produces, and a gates card, which decides what merges, listing the process then the result, named checks on the head SHA, and code-owner review. Below the line, a downstream privileged job that authorizes the action independently and never runs agent code. The gates card decides what merges. Only a narrowly validated artifact crosses the line.](assets/routines-and-schedules-propose-and-dispose.svg)

@@ -1,81 +1,158 @@
 ---
 title: Cloudflare Wrangler
-description: 'Run a Worker locally with Wrangler, isolate development and test state, generate binding types, and verify a deployed revision.'
+description: 'Run Narrowleaf with Wrangler, isolate development and test state, then prove the deployed revision is the reviewed one and works for a real user.'
 ---
 
-Say your agent needs to build an inbox backed by a database. You should be able to open a second checkout, run the Worker there, and let the tests write rows without touching the inbox you're clicking through. If you're building on [Cloudflare Workers](cloudflare-workers.md), [Wrangler](https://developers.cloudflare.com/workers/wrangler/) is the command-line tool that makes the runtime and its resources visible in the repository.
+"Deployed" and "the thing we reviewed is what is running" are different claims. A green upload tells you Cloudflare accepted something. It doesn't tell you which commit it came from, or whether a real person can sign in, add a task, and still see it after a reload.
 
-```mermaid
-flowchart TD
-  accTitle: Where Wrangler fits
-  accDescr: Wrangler reads the project and its checked-in configuration. It runs a local Worker for development and can deploy a Worker on Cloudflare with bindings to its deployed resources.
-  Code["Application code and framework build"] --> Wrangler["Wrangler reads wrangler.jsonc"]
-  Wrangler --> Local["Local Worker in workerd"]
-  Wrangler --> Deployed["Deployed Worker on Cloudflare"]
-  Local --> Simulated["Simulated D1, KV, and R2"]
-  Deployed --> Bound["Cloud D1, KV, R2, and other bound resources"]
-```
+[Wrangler](https://developers.cloudflare.com/workers/wrangler/) is the command-line tool for [Cloudflare Workers](cloudflare-workers.md). It makes the runtime and its resources visible in the repository, and it's where the evidence for both claims comes from.
+
+> [!NOTE] Cloudflare-specific: this whole page
+> The general idea is the same on any host: the runtime configuration lives in the repository, each environment gets its own state, and every release records which source revision it came from so you can read it back. On a hosted Node.js server that record is your platform's release or image tag; here it's a Worker version and its message.
+
+![A fork. Application code and framework build feed Wrangler, which reads wrangler.jsonc. Wrangler splits into two groups. On your machine, a local Worker in workerd uses bindings that Miniflare simulates. On Cloudflare, a deployed Worker uses resources bound to that Worker. The bindings are what differ between the two, so the same code meets different data.](assets/cloudflare-wrangler-local-and-deployed.svg)
 
 ## Put the runtime in the repository
 
-Install Wrangler as a development dependency alongside the Worker application and commit the [pnpm lockfile](https://pnpm.io/).
+The Narrowleaf scaffold lists Wrangler as a development dependency, and the [pnpm lockfile](https://pnpm.io/) pins it. In an existing project, run `pnpm add -D wrangler`. Check it with `pnpm exec wrangler --version`. To manage remote resources, run `pnpm exec wrangler login` and confirm the account with `pnpm exec wrangler whoami`.
 
-```sh
-pnpm add -D wrangler
-pnpm exec wrangler --version
-```
+The [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) names the Worker and its entry point, sets a compatibility date and flags, and declares the resources the code can reach. A **binding** is the object the runtime hands your code for a named resource, so the Worker needs no connection string in the source. Keep binding names stable. [Bindings and variables](https://developers.cloudflare.com/workers/wrangler/environments/) must be declared for each named environment, and each supplies its own resource behind the same name.
 
-When you need to manage remote resources, run `pnpm exec wrangler login` and confirm the account with `pnpm exec wrangler whoami`.
-
-The [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) names the Worker and its entry point, sets a compatibility date and flags, and declares the resources the code can reach. A **binding** is the object the runtime hands your code for a named resource. A `DATABASE` binding gives the Worker a handle to one [D1 database](https://developers.cloudflare.com/d1/), so the Worker can call `env.DATABASE.prepare()` without a connection string. [KV](https://developers.cloudflare.com/kv/), [R2](https://developers.cloudflare.com/r2/), [Durable Objects](https://developers.cloudflare.com/durable-objects/), [Queues](https://developers.cloudflare.com/queues/), [Workflows](https://developers.cloudflare.com/workflows/), and [other Workers](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/) have bindings too.
-
-When you set up D1, you can provision it with `wrangler d1 create` and use the returned database ID in the configuration. Keep the binding name stable. [Bindings and variables](https://developers.cloudflare.com/workers/wrangler/environments/) must be declared for each named environment that needs them. Compare resource IDs before using staging. The application can keep calling `env.DATABASE` as each environment supplies its own database. A section named `staging` can still point to your production database if you copy the wrong ID. For preview isolation, verify the database the preview actually binds to. A separate Worker version can share the same data as the active version.
+The trap: a section named `staging` can still point at your production resource if you copy the wrong ID. Compare resource IDs before you trust an environment. A separate Worker version can share the same data as the active one.
 
 ## Type the environment
 
-Run `pnpm exec wrangler types` when the runtime configuration or bindings change. The [generated types](https://developers.cloudflare.com/workers/languages/typescript/) describe the Worker APIs and environment your code can use. If the configuration says `DATABASE` and the source says `env.DB`, you want to see the error before you deploy. Have CI generate the types before checking the project, or run `wrangler types --check` if you commit the generated file. [Compatibility dates](https://developers.cloudflare.com/workers/configuration/compatibility-dates/) control behavior changes in the runtime, and [`nodejs_compat`](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) gives you a documented set of Node APIs. Review those settings and run the important path in the Worker runtime when you add a new server dependency.
+Run `pnpm run cf-typegen` when the configuration or bindings change. The scaffold's `postinstall` and `typecheck` scripts run `wrangler types` too, which writes `worker-configuration.d.ts` with your `Env` type. If the configuration declares one binding name and the source reads another, you want the type error before you deploy, not a 500 after. `wrangler types --check` exits non-zero when a committed file is out of date. Review the [compatibility date](https://developers.cloudflare.com/workers/configuration/compatibility-dates/) and [`nodejs_compat`](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) when you add a server dependency.
 
-Keep local secrets in a gitignored `.dev.vars` or `.env` file following [Cloudflare's local secrets conventions](https://developers.cloudflare.com/workers/configuration/secrets/#local-development-with-secrets). Provision deployment secrets separately with `wrangler secret put` against the intended environment. A production credential belongs in the protected deployment environment, outside the local agent session.
+Keep local secrets in a gitignored `.dev.vars` or `.env` file (the scaffold's `.gitignore` already covers both), following [Cloudflare's local secrets conventions](https://developers.cloudflare.com/workers/configuration/secrets/#local-development-with-secrets). Don't put a secret in the configuration's `vars`. Provision deployment secrets separately with `wrangler secret put` against the intended environment. A production credential belongs outside the local agent session.
 
 ## Separate development state from test state
 
-[Local development](https://developers.cloudflare.com/workers/local-development/) runs your Worker in [`workerd`](https://github.com/cloudflare/workerd), the runtime that powers hosted Workers. [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) simulates supported bindings locally. Keeping the default persistence inside each checkout separates two development servers. You still need a separate state directory when a browser test starts another server inside the same checkout.
+[Local development](https://developers.cloudflare.com/workers/local-development/) runs your Worker in [`workerd`](https://github.com/cloudflare/workerd), the runtime that powers hosted Workers. [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) simulates supported bindings locally. By default that state lives in each checkout's `.wrangler/state`, so two checkouts of the repository don't share a task store. A browser test that starts another server inside the same checkout still needs its own directory.
 
-```mermaid
-flowchart TD
-  accTitle: Development, test, and production state
-  accDescr: The same Worker code can run against persistent local development data, disposable per-run test data, or Cloudflare resources in the deployment environment.
-  Worker["Worker code and binding names"] --> Dev["Development server"]
-  Worker --> Test["Test server or Workers test pool"]
-  Worker --> Cloud["Deployed Worker"]
-  Dev --> DevState["Per-worktree development state"]
-  Test --> TestState["Disposable test state"]
-  Cloud --> ProdState["Resources bound to that environment"]
-```
+![Three rows pair a server with its state. The development server keeps per-checkout state in .wrangler/state. The browser test server gets a fresh directory set with persist-to or persistState, and the Workers test pool isolates state per test file. The deployed Worker uses resources bound to its environment. A warning card under the test row says a reused Playwright server quietly tests the development state.](assets/cloudflare-wrangler-state-by-server.svg)
 
-For a plain Worker with a D1 binding named `DATABASE`, use the same persistence directory for the [local migration](https://developers.cloudflare.com/d1/wrangler-commands/#d1-migrations-apply) and the server that will read it:
+`pnpm exec wrangler dev --persist-to <directory>` moves a standalone Worker's state. In the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/reference/api/#persiststate), pass `persistState: { path: testStateDirectory }`. Give the browser test its own server with a fresh directory, set up the task store there the same way you do for development, and seed only the rows the test needs. Disable [reuse of an existing server](https://playwright.dev/docs/test-webserver) for that run, or Playwright will quietly test your development server and its state. The [Workers Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/) isolates local storage per test file by default, but tests sharing a file still need their own fixtures or a reset.
 
-```sh
-pnpm exec wrangler d1 migrations apply DATABASE --local --persist-to .wrangler/dev
-pnpm exec wrangler dev --persist-to .wrangler/dev
-```
+Check it: put a row in the development task store, run the tests, and confirm the row is still there.
 
-Have the browser test start its own server with a fresh persistence directory, apply the same migrations there, and seed only the rows the test needs. In the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/reference/api/#persiststate), pass the directory through `persistState: { path: testStateDirectory }`. Use the same directory for `wrangler d1 migrations apply --local --persist-to`. Disable [reuse of an existing server](https://playwright.dev/docs/test-webserver) for that test run so it can't accidentally target your development server. Point the test at that server's actual URL. The [Workers Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/) isolates local storage per test file by default. Tests sharing a file still need their own fixtures or reset when their mutations could interfere. Put a row in the development database, run the tests, and check that the row is still there.
-
-A supported binding with `remote: true` accesses a real resource from local code. Use an explicitly designated development resource for that, and assume writes there are real. Local simulation gives you a fast feedback loop. A preview or deployment smoke test covers the behavior that depends on the hosted platform. For the wider environment model, see [Worktrees](worktrees.md#choose-the-smallest-isolation-boundary-that-holds).
+A binding with `remote: true` reaches a real resource from local code, so assume writes are real. [Worktrees](worktrees.md#choose-the-smallest-isolation-boundary-that-holds) picks this up when two agents share the repository.
 
 ## Use the framework's entry point
 
-Narrowleaf uses [React Router 8 in Framework Mode](https://reactrouter.com/start/modes) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/). Start the app with `pnpm run dev`, which runs Vite with both plugins. Use `pnpm run build` and `pnpm run preview` to check the built app before deployment. Use `pnpm exec wrangler dev` when developing a standalone Worker directly. See [how requests reach React Router and the realtime backend](durable-objects-and-d1.md#follow-the-request-through-react-router).
+Narrowleaf uses [React Router 8 in Framework Mode](https://reactrouter.com/start/modes) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/). The Wrangler configuration's `main` points at `workers/app.ts`. That file is the whole Worker: it builds a request handler from `createRequestHandler` and the generated server build, and its `fetch` hands every request to it.
 
-For an existing framework project without Cloudflare configuration, run `pnpm exec wrangler setup --dry-run` to see what [automatic configuration](https://developers.cloudflare.com/workers/framework-guides/automatic-configuration/) would change before you apply it. Review the adapter, build script, and deployment target it proposes.
+Read a binding by importing `env` from `cloudflare:workers` inside a loader or action. React Router 8 removed the plain-object load context, so the older `context.cloudflare.env` pattern and a `getLoadContext` function return nothing useful. Cloudflare's own framework guide still shows that pattern, which is why an agent will happily write it.
 
-Wrangler manages the app's contact with Cloudflare. A broader platform may also use [Terraform](https://developer.hashicorp.com/terraform) to provision resources with their own ownership and lifecycle. Check which tool owns a resource before editing it from a second tool. Cloudflare also documents its broader [`cf` command-line tool](https://developers.cloudflare.com/cf/). Use the Wrangler commands in this lesson for the Worker lifecycle.
+> [!NOTE] Cloudflare-specific: bindings come from `cloudflare:workers`
+> A binding is the Worker's version of an environment variable that holds a live handle instead of a string. On a hosted Node.js server you'd read `process.env` or a client you construct at startup, and the entry point would be your server file.
+
+Run `pnpm run dev` for development. Run `pnpm run preview`, which builds and then serves the built app, before you deploy. Use `pnpm exec wrangler dev` for a standalone Worker. See [how requests reach React Router](durable-objects-and-d1.md#follow-the-request-through-react-router).
+
+## Before the first deploy
+
+A first deploy needs four things the course can't hand you. Two of them shape the sign-in change, so settle all four before that change is reviewed.
+
+- **An account**: `pnpm exec wrangler login` signs Wrangler in through your browser, and `pnpm exec wrangler whoami` shows who it will act as.
+- **The production URL**: Without a domain of your own, a Worker is served at `<worker name>.<your subdomain>.workers.dev`. The name is the `name` in `wrangler.jsonc`. The subdomain belongs to your account, and the dashboard shows it under Workers & Pages as "Your subdomain," with a link to change it. That hostname is the passkey's relying party ID, and its `https://` form is the expected origin.
+- **The production task store**: If you chose D1, `pnpm exec wrangler d1 create <name>` prints the database ID. The persistence step already wrote a binding for the local store, so copy the printed `database_id` into that entry. Leave `--update-config` off: it appends a second binding next to the one you have. The local store is keyed by that ID, so the next local run starts from a new, empty file. Run `pnpm exec wrangler d1 migrations apply <name> --local` again before you start the dev server. The schema goes on the real database later, from the reviewed commit and [right before the deploy](#match-the-deployed-revision), because the sign-in change adds tables of its own. If you chose a Durable Object, there is no store to create by hand: the class is declared under `migrations` in the configuration, with a tag and `new_sqlite_classes`. Either way, commit the configuration before the review, so the commit the reviewer reads is the one you deploy.
+- **The first-enrollment secret**: `pnpm exec wrangler secret put FIRST_ENROLLMENT_SECRET` prompts for the value, so it never sits in a file. Pick a value you can paste again, such as one your password manager generates: the smoke check asks for it, and Cloudflare never shows it back. On a Worker that has never been deployed, Wrangler asks whether to create it and add the secret. Say yes. Set every secret before the deploy you mean to check: `secret put` on a live Worker creates a new version and deploys it at once, and that version won't carry your commit. A later deploy leaves secrets in place.
 
 ## Deploy and check the result
 
-Start with a configured staging environment. Verify its bindings, run any required remote migrations deliberately against that target, and deploy with `pnpm exec wrangler deploy --env staging` for a plain Worker. In the [Wrangler-based Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/), choose staging at build time with `CLOUDFLARE_ENV=staging pnpm run build`. Preview that output with `pnpm run preview` and deploy the same build with `pnpm exec wrangler deploy`. The build generates the deployment configuration, so inspect its Worker name and resource IDs before deploying. A different target requires a build for that target. Use `wrangler deployments list` to identify what's active, `wrangler versions list` to inspect uploaded Worker versions, and `wrangler tail` for live invocation logs. The [Wrangler command reference](https://developers.cloudflare.com/workers/wrangler/commands/) covers flags and resource commands for the installed version.
+The workshop deploys the private list to the production URL and proves it there. A staging environment is an option, not a prerequisite. If you want one, the [Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/) selects it at build time with `CLOUDFLARE_ENV=staging pnpm run build`. The build generates the deployment configuration, so read its Worker name and resource IDs, and run `pnpm exec wrangler deploy` only after a build that succeeded.
 
-Uploading a version and routing traffic to it are separate operations in [Cloudflare's versions and deployments model](https://developers.cloudflare.com/workers/versions-and-deployments/). A Worker rollback changes which code receives traffic. Modified data and applied schema changes stay in place, so test an upgrade against an older database fixture before release.
+Uploading a version and routing traffic to it are separate operations in [Cloudflare's versions and deployments model](https://developers.cloudflare.com/workers/versions-and-deployments/). `pnpm exec wrangler deployments status` shows the current state of production, `pnpm exec wrangler versions list` shows recent versions, and `pnpm exec wrangler tail` streams live logs. The [Wrangler command reference](https://developers.cloudflare.com/workers/wrangler/commands/workers/) covers the flags for your installed version.
 
-[GitHub Actions](github-actions-for-agents.md) can run the build and release from a protected environment. Save the source revision and deployment identity, then check a live URL with the behavior that justified the release. For the inbox, load an existing record after the upgrade. The fact that Wrangler finished uploading is only the beginning of that check.
+If the release changes the shape of stored data, decide before you deploy whether data or code goes first, and apply the change deliberately to the target.
+
+On a first deploy the target starts with nothing. [Before the first deploy](#before-the-first-deploy) lists what has to be in place, and all of it comes before the deploy you check.
+
+## Match the deployed revision
+
+An address bar gives you the origin. You can be at the right address and still be looking at the wrong version. So before you open the URL, connect the commit that passed review and the Alex and Sam test to the version the platform is running. That commit is the one that came out of [the review of the sign-in change](sign-in-and-authorization.md#review-it-before-it-ships).
+
+![Three stacked stages. First, deploy from a clean checkout of the reviewed commit: git status prints nothing, with D1 the schema is applied from that checkout, then one chained command builds and deploys with the commit as the message, and the live version carries it. Second, read it back with wrangler deployments status and wrangler versions list. Third, the reviewed revision and the live version message must both say Commit C, beside the replaced version: on a first deploy nothing with a commit, at most a placeholder Worker, and after that an older one from commit B.](assets/cloudflare-wrangler-reviewed-commit-to-live.svg)
+
+First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. With D1, apply the schema from that same checkout now: `pnpm exec wrangler d1 migrations apply <name> --remote` runs every migration the real database hasn't seen, the sign-in tables included. Then build and deploy in one chained command, instead of the scaffold's `pnpm run deploy`, so a failed build stops before anything uploads and the deployment carries the commit:
+
+```sh
+pnpm run build && pnpm exec wrangler deploy --message "$(git rev-parse HEAD)"
+```
+
+`--message` labels both the Worker version and the deployment. Read it back:
+
+```sh
+pnpm exec wrangler deployments status
+pnpm exec wrangler versions list
+```
+
+Find the live version in the `deployments status` output, look it up in `versions list`, which shows a message for each version that has one, and read the commit. Wrangler's documentation doesn't list the fields `deployments status` prints, so check what yours shows. Then fill in the table.
+
+| Evidence                                           | Should say                                                                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The reviewed revision and its Alex and Sam receipt | Commit C                                                                                                                                           |
+| The live version's message                         | Commit C                                                                                                                                           |
+| The version it replaced at the same URL            | On a first deploy, nothing that carries a commit: at most the placeholder Worker `secret put` created. After that, an older version, from commit B |
+
+Every row must agree before you open the URL. If you set a secret after this deploy, the live version is a newer one with no commit in its message. Run the chained command again and read the versions back.
+
+The trap is a message that's true only because you typed it. A dirty working tree deployed under a clean commit message is a lie that reads well, which is why `git status --short` comes first.
+
+This first release goes out by hand. Later ones come from a protected workflow, which [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge) sets up.
+
+## Run the live smoke check
+
+The Alex and Sam test proves the boundary. This check proves the build, origin, sign-in, and storage work together for one real session. Use a fresh browser profile, a synthetic account, and the production URL, with credentials off the screen.
+
+The deployed app must [refuse the development identity](seeded-development-user.md#refuse-the-shortcut-in-production), so start from outside with no session. The synthetic account doesn't exist on the live target yet, so the walk enrolls it with the secret you set [before the deploy](#before-the-first-deploy), then uses the [real sign-in](sign-in-and-authorization.md) you built.
+
+| Step                                                                          | Expected observation                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------- |
+| Open the URL with no session                                                  | The sign-in screen, never Alex's Inbox      |
+| Enroll a passkey for the synthetic account, using the first-enrollment secret | Enrollment succeeds                         |
+| Sign out, then sign in with that passkey                                      | The deployed Inbox loads under that account |
+| Confirm "Organize a meetup" isn't already there                               | The Inbox has no row by that name           |
+| Add "Organize a meetup"                                                       | One new row appears                         |
+| Reload                                                                        | The same single row remains                 |
+| Complete it, then reload again                                                | It stays completed                          |
+| Compare with the match table                                                  | The live version is the reviewed commit     |
+
+Keep the browser's reload request (status, route, origin, time) as a witness, and find the same request in `pnpm exec wrangler tail`. Start the tail first, then make that reload on its own. The tail is a live sample, not a ledger: under a burst it [drops lines](https://developers.cloudflare.com/workers/wrangler/commands/workers/#tail). Cloudflare's documentation promises a warning when that happens. Expect the dropping and don't count on the warning: an agent driving this walk can send thirty requests in a second, see a third of them, and get nothing that says the rest are missing. Keep cookies out of any recording.
+
+> [!NOTE] The deploy gave this version a second address
+> Wrangler warned that `preview_urls` isn't in `wrangler.jsonc` and defaults to on along with `workers_dev`. So the version you just checked also answers at a public [Version URL](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/), `<version prefix>-<worker name>.<your subdomain>.workers.dev`, where the prefix is the first eight characters of the version ID. It runs the same code against the same data. It isn't an origin you configured, so the sign-in must refuse it: open it with no session, try to sign in, and expect a refusal. Set `"preview_urls": false` in a later change if you don't want a second address at all.
+
+Keep the profile that holds the passkey, too. On every later release the account already exists, with its completed "Organize a meetup" row. Sign in with that passkey, skip the enrollment row, confirm the rows from the last release are still there, and add a title the account hasn't used. If the passkey is gone, enroll a new synthetic account with the secret.
+
+Now suppose it fails. Here's a receipt worth reading slowly.
+
+```text
+Target and version: workshop Worker, V2 from candidate C
+Sign-in page: 200
+Sign-in flow returns: expected application origin
+First authenticated Inbox request: 500
+Log for the same request: missing task store binding
+Older version V1: previously verified on this target
+Data change in this deployment: none
+```
+
+Sign-in works and the origin is right, so don't rebuild authentication. The log names a missing binding: fix the deployment's configuration. With no data change, `pnpm exec wrangler rollback` to V1 is also safe; it creates a new deployment that sends traffic to the older version.
+
+Change one fact: V2 also changed stored data in a way V1 can't read. A rollback changes which code receives traffic. Connected resources aren't touched, and Cloudflare's [rollback documentation](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) warns that a prior version can fail if the data's structure changed. Establish data recovery or a forward fix before you assume a rollback restores the app.
+
+If a step fails, say which one. With no prior verified version, stay on the last working local checkpoint and keep the release open until this check passes.
+
+## Save the checkpoint
+
+When every row passes, save the checkpoint. The commit is the one the live version's message names, not whatever happens to be checked out. If it sits on a branch, merge it into `main`. Push `main`, tag that commit, and push the tag.
+
+```sh
+git push origin main
+git tag private-list <commit>
+git push origin private-list
+```
+
+Then write the rejoin card: the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. [The steel thread](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint) explains what a rejoin card is for. Last, mark "Deploy a private task list" Done in Linear with those results. That unblocks "Add Inbox state to existing tasks."
+
+That's the first release: one journey, live, on a revision you can name. The next problem is a second agent in the same repository, and it starts with [Worktrees](worktrees.md).

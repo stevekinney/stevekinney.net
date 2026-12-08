@@ -7,7 +7,7 @@ import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 import type { HookShapes } from './build-shapes';
 import type { CheckResult, PayloadKind } from './check';
 import { buildCheckVerdict } from './check-verdict';
-import { exitCodes, factsFor, toolLabels, verifiedVersions } from './facts';
+import { exitCodes, factsFor, toolLabels, documentationCheckedOn } from './facts';
 import type { Tool } from './facts';
 
 /** What the page is showing right now. */
@@ -126,7 +126,7 @@ export const createWebMcpTools = (page: HookExplorerPage): ExperimentTool[] => [
     untrustedContent: true,
     run: () => ({
       ...answer(page),
-      verifiedVersions,
+      documentationCheckedOn,
       exitCodes,
     }),
   }),

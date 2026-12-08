@@ -35,6 +35,8 @@ Inside the harness, the decision points look like this, in loop order:
 5. Deciding when to compact, meaning summarize the conversation to free up context. See [Managing a Long Session](managing-a-long-session.md).
 6. Checking that the work is verified before the agent stops.
 
+![Six equal cards in two rows of three, numbered in loop order. One routes the request, two picks a skill and tools, three gates each tool call through the PreToolUse hook, four screens tool output, five decides when to compact, and six checks that work is verified before the agent stops. Step three carries a PreToolUse chip.](assets/jev-decision-points.svg)
+
 It's only worth asking Jev when you can name the possible answers _before_ the call. If you can't list the options, you want a model that writes, not one that picks.
 
 ## Setting up Jev
@@ -96,6 +98,19 @@ TypeSafe's own list of Jev's jagged edges:
 - **Tier guard**: Block dispatches that send a [subagent](subagents.md), a helper agent with its own fresh context, to a model tier well above what the task needs.
 - **Agentic Jev**: Give the agent an `ask_jev` tool and let it write its own questions.
 - **Observability**: Rerun questions and shuffle the option order to check consistency, and record a receipt for every decision.
+
+## Triage a Linear intake queue
+
+This is the optional, bounded use in the Narrowleaf workshop. The [Linear project](planning-and-task-contracts.md#set-up-the-linear-project) has an intake queue for unsorted requests, and each request needs a few quick calls before anyone reads it closely.
+
+Ask about one incoming request at a time. The state is the request's text plus the team's label list. The questions are ones you can enumerate before the call, in one batch:
+
+- **Choice**: Which label fits? Give every label a distinct description, and include "other".
+- **Noul**: Does the request name a caller and something observable? Is it a duplicate of an issue in the list you pass in?
+
+Record the answers as a comment on the issue, with the model version and the probabilities, so a person reading the queue sees a suggestion with its evidence. Then a person decides: accepts, declines, or sends it back with a question. Jev's pick is not permission to act, and it never moves an issue to Ready. [Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready) is the reviewer's call and then yours.
+
+Keep scope decisions out of it. "Should the first release include sign-in?" is a product choice, and Jev can only raise a flag on it. Start in shadow mode: record what it would have said for a batch of real requests, compare against what you decided, and only then let the comment show up in the queue. A timeout or low confidence should change nothing.
 
 ## Where to start
 

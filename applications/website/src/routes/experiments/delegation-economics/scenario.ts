@@ -1,10 +1,14 @@
 import type { EconomicsInputs } from './economics';
+import { findModel } from './pricing';
 import type { WorkerModel } from './pricing';
 
 /** The one state object the calculator is derived from. */
-export type Scenario = Omit<EconomicsInputs, 'prices'> & { modelId: string };
+export type Scenario = Omit<EconomicsInputs, 'prices' | 'soloPrices'> & {
+  modelId: string;
+  soloModelId?: string;
+};
 
-export type NumericField = Exclude<keyof Scenario, 'modelId'>;
+export type NumericField = Exclude<keyof Scenario, 'modelId' | 'soloModelId'>;
 
 /** The defaults. The model is filled in from the shared price table. */
 export const defaultScenario = (modelId: string): Scenario => ({
@@ -15,7 +19,7 @@ export const defaultScenario = (modelId: string): Scenario => ({
   sharedTokens: 50_000,
   spawnTokens: 20_000,
   uniqueTokens: 300_000,
-  outputTokens: 5_000,
+  outputTokens: 20_000,
   reportTokens: 2_000,
   modelId,
 });
@@ -39,7 +43,7 @@ export const ranges: Record<NumericField, NumberRange> = {
   sharedTokens: { min: 0, max: 1_000_000, step: 5_000, typedMin: 0, typedMax: 1_000_000 },
   spawnTokens: { min: 0, max: 50_000, step: 500, typedMin: 0, typedMax: 1_000_000 },
   uniqueTokens: { min: 0, max: 5_000_000, step: 10_000, typedMin: 0, typedMax: 5_000_000 },
-  outputTokens: { min: 0, max: 200_000, step: 1_000, typedMin: 0, typedMax: 200_000 },
+  outputTokens: { min: 0, max: 200_000, step: 1_000, typedMin: 0, typedMax: 6_400_000 },
   reportTokens: { min: 0, max: 50_000, step: 500, typedMin: 0, typedMax: 50_000 },
 };
 
@@ -53,7 +57,11 @@ export const clampTo = (range: NumberRange, value: number): number =>
 export const sliderPosition = (range: NumberRange, value: number): number =>
   clamp(value, range.min, range.max);
 
-export const toInputs = (scenario: Scenario, model: WorkerModel): EconomicsInputs => ({
+export const toInputs = (
+  scenario: Scenario,
+  model: WorkerModel,
+  soloModel?: WorkerModel,
+): EconomicsInputs => ({
   soloMinutes: scenario.soloMinutes,
   serialFraction: scenario.serialFraction,
   workers: scenario.workers,
@@ -63,5 +71,14 @@ export const toInputs = (scenario: Scenario, model: WorkerModel): EconomicsInput
   uniqueTokens: scenario.uniqueTokens,
   outputTokens: scenario.outputTokens,
   reportTokens: scenario.reportTokens,
-  prices: { input: model.input, output: model.output },
+  prices: model,
+  ...(soloModel && { soloPrices: soloModel }),
 });
+
+export const scenarioModels = (
+  scenario: Scenario,
+  models: readonly WorkerModel[],
+): { worker: WorkerModel; solo: WorkerModel } => {
+  const worker = findModel(models, scenario.modelId);
+  return { worker, solo: scenario.soloModelId ? findModel(models, scenario.soloModelId) : worker };
+};

@@ -39,14 +39,13 @@
   const example = $derived(compare(EXAMPLE.a, EXAMPLE.b, paired)!);
 
   let rows = $state(Array.from({ length: 5 }, () => ({ a: '', b: '' })));
-  let gridPaired = $state(true);
   const typed = $derived.by(() => {
-    const { a, b } = readGrid(rows, gridPaired);
+    const { a, b } = readGrid(rows, paired);
 
-    return compare(a, b, gridPaired);
+    return compare(a, b, paired);
   });
 
-  const report = $derived(reportRows(rows, gridPaired));
+  const report = $derived(reportRows(rows, paired));
 
   let table: HTMLTableElement | undefined = $state();
   let mounted = $state(false);
@@ -60,7 +59,7 @@
   /** Fills the grid with the example, read as five tasks each done both ways. */
   const loadSample = (): void => {
     rows = EXAMPLE.a.map((a, index) => ({ a: String(a), b: String(EXAMPLE.b[index]) }));
-    gridPaired = true;
+    paired = true;
     message = startingPointMessage('sample', 'grid');
     pasteMessage = null;
     pasteError = null;
@@ -91,13 +90,6 @@
     return said;
   };
 
-  /** The paste box empties once its timings are in the grid, and keeps text it couldn't read. */
-  const fillFromPaste = (text: string): boolean => {
-    pasteTimings(text);
-
-    return !pasteFailed(parseTimings(text));
-  };
-
   /** Adds a row and moves focus into it, so the keyboard doesn't have to tab back past it. */
   const addRow = async (): Promise<void> => {
     rows.push({ a: '', b: '' });
@@ -122,9 +114,9 @@
           paired = next;
         },
         rows: () => $state.snapshot(rows),
-        gridPaired: () => gridPaired,
+        gridPaired: () => paired,
         setGridPaired: (next) => {
-          gridPaired = next;
+          paired = next;
         },
         setCell: (index, side, text) => {
           rows[index][side] = text;
@@ -139,8 +131,8 @@
   );
 
   const designs = [
-    { paired: false, label: 'Ten different tasks' },
-    { paired: true, label: 'Five tasks, each done both ways' },
+    { paired: false, label: 'Different tasks' },
+    { paired: true, label: 'Same tasks, done both ways' },
   ];
 </script>
 
@@ -153,38 +145,23 @@
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       You tried a new way of working and it felt faster. Whether five timings can prove it depends
-      less on the timings than on how you collected them. Here are the same ten numbers, read two
-      ways. A is your usual way of working and B is the new one.
+      less on the timings than on how you collected them. Choose a design for both your grid and the
+      example. A is your usual way of working and B is the new one.
     </p>
   </header>
 
-  <section aria-labelledby="example-heading" class="space-y-5">
-    <div class="max-w-3xl space-y-1">
-      <h2 id="example-heading" class={headingClasses}>The same numbers, two designs</h2>
-      <p class={bodyClasses}>
-        A took 40, 55, 30, 70, and 45 minutes. B took 35, 46, 26, 60, and 38. If those are ten
-        different tasks, the gap between a 26-minute task and a 70-minute one swamps the 7 minutes B
-        saves. If they’re the same five tasks done both ways, each task is compared with itself, and
-        that spread drops out.
-      </p>
-    </div>
-
-    <div role="group" aria-label="How the tasks were run" class="flex max-w-xl {toggleTrack}">
-      {#each designs as design (design.label)}
-        <button
-          type="button"
-          aria-pressed={paired === design.paired}
-          onclick={() => (paired = design.paired)}
-          class="flex-1 {toggleOption(paired === design.paired)}"
-        >
-          {design.label}
-        </button>
-      {/each}
-    </div>
-
-    <Verdict comparison={example} label="Answer for the example" />
-    <DotPlot comparison={example} />
-  </section>
+  <div role="group" aria-label="How the tasks were run" class="flex max-w-xl {toggleTrack}">
+    {#each designs as design (design.label)}
+      <button
+        type="button"
+        aria-pressed={paired === design.paired}
+        onclick={() => (paired = design.paired)}
+        class="flex-1 {toggleOption(paired === design.paired)}"
+      >
+        {design.label}
+      </button>
+    {/each}
+  </div>
 
   <section aria-labelledby="yours-heading" class="space-y-5">
     <div class="max-w-3xl space-y-1">
@@ -202,12 +179,6 @@
 
     <div class="grid max-w-3xl gap-x-10 gap-y-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <div class="space-y-3">
-        <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
-          <input type="checkbox" bind:checked={gridPaired} class="accent-primary-600 mt-1" />
-          <span>Each row is the same task, done both ways. Leave this off for different tasks.</span
-          >
-        </label>
-
         <table bind:this={table} class="w-full text-left text-sm">
           <caption class="sr-only">Minutes per task</caption>
           <thead>
@@ -276,7 +247,7 @@
         label="Or paste timings"
         action="Fill the grid"
         rows={7}
-        onSubmit={fillFromPaste}
+        onSubmit={pasteTimings}
         message={pasteMessage}
         error={pasteError}
         disabled={!mounted}
@@ -296,9 +267,24 @@
       <Verdict comparison={typed} testId="your-verdict" label="Answer for your numbers" />
     {:else}
       <p class={bodyClasses} data-testid="your-verdict-empty">
-        {emptyVerdictMessage(gridPaired)}
+        {emptyVerdictMessage(paired)}
       </p>
     {/if}
+  </section>
+
+  <section aria-labelledby="example-heading" class="space-y-5">
+    <div class="max-w-3xl space-y-1">
+      <h2 id="example-heading" class={headingClasses}>The same numbers, two designs</h2>
+      <p class={bodyClasses}>
+        A took 40, 55, 30, 70, and 45 minutes. B took 35, 46, 26, 60, and 38. If those are ten
+        different tasks, the gap between a 26-minute task and a 70-minute one swamps the 7 minutes B
+        saves. If they’re the same five tasks done both ways, each task is compared with itself, and
+        that spread drops out.
+      </p>
+    </div>
+
+    <Verdict comparison={example} label="Answer for the example" />
+    <DotPlot comparison={example} />
   </section>
 
   <section aria-labelledby="perception-heading" class="space-y-3">
@@ -327,10 +313,9 @@
     <p class={bodyClasses}>
       The verdict is a 95% t interval for A − B. Unpaired, it’s Welch’s interval, which doesn’t
       assume the two groups vary the same amount. Paired, it’s a one-sample interval on each task’s
-      own difference. If the interval leaves out zero, the data can tell A and B apart. The
-      task-count sentence finds the smallest number of tasks at which that same t interval would
-      leave out zero, for a two-sided test at α = 0.05 with 80% power. It takes the spread and the
-      difference from your data, so it assumes the gap you saw is the real one.
+      own difference. If the interval leaves out zero, the data can tell A and B apart. When you
+      time the same task both ways, alternate which way goes first so practice or fatigue doesn’t
+      always favor the same condition.
     </p>
   </section>
 </div>

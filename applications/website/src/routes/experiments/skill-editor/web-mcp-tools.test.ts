@@ -185,7 +185,8 @@ describe('skill editor WebMCP tools', () => {
     const { call } = setUp();
 
     const bad = await call('set_field', { key: 'name', value: 'Release Notes' });
-    expect(bad.verdict.headline).toBe('1 error to fix');
+    expect(bad.verdict.headline).toBe('Ready for Claude Code');
+    expect(bad.verdict.detail).toContain('1 warning');
     expect(bad.fieldIssues.name?.[0]?.message).toContain('Use lowercase letters');
 
     const fixed = await call('set_field', { key: 'name', value: 'changelog-entry' });
@@ -412,8 +413,8 @@ describe('skill editor WebMCP tools', () => {
     );
 
     const bad = await call('set_field', { key: 'name', value: 'Release Notes' });
-    expect(bad.verdict).toMatchObject({ tone: 'problem', toneLabel: 'Needs a fix' });
-    expect(bad.verdict.steps[0]).toContain('the error');
+    expect(bad.verdict).toMatchObject({ tone: 'caution', toneLabel: 'Worth a look' });
+    expect(bad.verdict.steps.join(' ')).toContain('warning');
 
     const blank = await call('start_blank');
     expect(blank.verdict.tone).toBeNull();

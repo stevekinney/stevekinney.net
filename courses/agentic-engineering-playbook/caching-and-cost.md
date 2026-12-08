@@ -16,6 +16,8 @@ Every request the harness sends to the model carries the entire conversation so 
 
 **Prompt caching** lets the provider remember the part of your input it has already processed, so it charges a fraction of the normal input price for reading those messages back. Writing the cache in the first place costs a bit more than normal input on Claude: about 1.25× for the five-minute cache and 2× for the one-hour cache. It's easy to accidentally opt out of the savings—the next section lists how—and a growing conversation still means a growing bill. Caching makes context cheaper, not free. The Claude Code documentation on [prompt caching](https://code.claude.com/docs/en/prompt-caching) and [managing costs](https://code.claude.com/docs/en/costs) goes deeper.
 
+![A group labeled one turn, many requests, holds three horizontal bars, one per request, each longer than the last. Every bar starts with a teal cached prefix, the whole history sent again, followed by a short orange tail of new text. Below, two cards explain the bar colors: the cached prefix is read back at a fraction of normal input price, and new text is sent fresh as input. A third card notes that writing the cache costs more.](assets/caching-and-cost-request-resends-history.svg)
+
 ### What invalidates the cache
 
 Three things do most of the damage:
@@ -28,32 +30,41 @@ They aren't the only ones. Toggling fast mode mid-session and connecting an MCP 
 
 ## Model costs
 
-Prices are in dollars per million tokens. "Cached input" is the price of _reading_ a cache hit. The `≤200K`, `<200K`, and `≤100K` rows are the tier for requests up to about that many tokens of context. Past the threshold, prices jump: Gemini 3.1 Pro and Grok 4.7 double their input price, and Haiku 5.5 costs five times as much. DeepSeek publishes separate peak and off-peak rates. To price your own token counts, or a real session, against every model in the table, use the [model pricing calculator](/experiments/model-calculator).
+Prices are in dollars per million tokens. “Cached input” is the price of reading a cache hit. Haiku 5.5 and GPT-6.2 apply the rate for each request’s input size to all tokens in that request. DeepSeek publishes separate peak and off-peak rates. The [model pricing calculator](/experiments/model-calculator) compares these rates for your token counts or a session.
 
-| Model                             | Uncached input | Cached input | Output | 1M in + 1M out |
-| --------------------------------- | -------------: | -----------: | -----: | -------------: |
-| **GPT-6 Astra**                   |         $10.00 |        $1.00 | $50.00 |     **$60.00** |
-| **Claude Fable 5.1**              |         $10.00 |        $0.25 | $50.00 |     **$60.00** |
-| **Claude Fable 5.2**              |          $8.00 |        $0.20 | $40.00 |     **$48.00** |
-| **Claude Opus 5.5**               |          $4.00 |        $0.20 | $20.00 |     **$24.00** |
-| **Kimi K3**                       |          $3.00 |        $0.30 | $15.00 |     **$18.00** |
-| **Gemini 3.1 Pro Preview** ≤200K  |          $2.00 |        $0.20 | $12.00 |     **$14.00** |
-| **GPT-6.1 Sol**                   |          $2.00 |        $0.10 | $10.00 |     **$12.00** |
-| **Claude Sonnet 5.5**             |          $2.00 |        $0.10 | $10.00 |     **$12.00** |
-| **Kimi K3.1 Pro**                 |          $2.00 |        $0.20 | $10.00 |     **$12.00** |
-| **Grok 4.7** <200K                |          $2.00 |        $0.50 |  $6.00 |      **$8.00** |
-| **Qwen3.8-Max**                   |          $1.65 |       $0.206 | $4.951 |     **$6.601** |
-| **GLM-5.3**                       |          $1.40 |        $0.26 |  $4.40 |      **$5.80** |
-| **DeepSeek V4 Pro**, peak         |          $1.32 |       $0.044 |  $3.96 |      **$5.28** |
-| **Gemini 3.8 Flash**              |          $0.75 |       $0.075 |  $3.75 |      **$4.50** |
-| **Gemini 3.5 Flash-Lite**         |          $0.30 |        $0.03 |  $2.50 |      **$2.80** |
-| **DeepSeek V4 Pro**, off-peak     |          $0.66 |       $0.022 |  $1.98 |      **$2.64** |
-| **DeepSeek V4.1 Flash**, peak     |          $0.30 |       $0.006 |  $1.20 |      **$1.50** |
-| **DeepSeek V4.1 Flash**, off-peak |          $0.15 |       $0.003 |  $0.60 |      **$0.75** |
-| **GLM-5.3-Flash**                 |          $0.15 |        $0.03 |  $0.50 |      **$0.65** |
-| **GPT-6 Luna**                    |          $0.10 |        $0.01 |  $0.50 |      **$0.60** |
-| **Claude Haiku 5.5** ≤100K        |          $0.10 |        $0.01 |  $0.50 |      **$0.60** |
-| **Qwen3.8-Flash**                 |         $0.113 |       $0.014 | $0.382 |     **$0.495** |
+| Model                            | Uncached input | Cached input | Output | 1M in + 1M out |
+| -------------------------------- | -------------: | -----------: | -----: | -------------: |
+| **GPT-6.2 Astra** ≤272K          |          $8.00 |        $0.40 | $40.00 |     **$48.00** |
+| **GPT-6.2 Astra** >272K          |         $16.00 |        $0.80 | $60.00 |     **$76.00** |
+| **GPT-6.2 Sol** ≤272K            |          $2.00 |        $0.10 | $10.00 |     **$12.00** |
+| **GPT-6.2 Sol** >272K            |          $4.00 |        $0.20 | $15.00 |     **$19.00** |
+| **Claude Fable 5.2**             |          $8.00 |        $0.20 | $40.00 |     **$48.00** |
+| **GPT-6 Astra**                  |         $10.00 |        $1.00 | $50.00 |     **$60.00** |
+| **Claude Fable 5.1**             |         $10.00 |        $0.25 | $50.00 |     **$60.00** |
+| **Claude Opus 5.5**              |          $4.00 |        $0.20 | $20.00 |     **$24.00** |
+| **Kimi K3**                      |          $3.00 |        $0.30 | $15.00 |     **$18.00** |
+| **Gemini 3.1 Pro Preview** ≤200K |          $2.00 |        $0.20 | $12.00 |     **$14.00** |
+| **GPT-6.1 Sol**                  |          $2.00 |        $0.10 | $10.00 |     **$12.00** |
+| **Claude Sonnet 5.5**            |          $2.00 |        $0.10 | $10.00 |     **$12.00** |
+| **Grok 4.7** <200K               |          $2.00 |        $0.50 |  $6.00 |      **$8.00** |
+| **Qwen3.8-Max**                  |          $1.65 |       $0.206 | $4.951 |     **$6.601** |
+| **Claude Haiku 5.5** ≤100K       |          $0.10 |        $0.01 |  $0.50 |      **$0.60** |
+| **Claude Haiku 5.5** >100K       |          $0.50 |        $0.05 |  $2.50 |      **$3.00** |
+| **Claude Haiku 4.5**             |          $1.00 |        $0.10 |  $5.00 |      **$6.00** |
+| **GLM-5.3**                      |          $1.40 |        $0.26 |  $4.40 |      **$5.80** |
+| **DeepSeek V4 Pro** peak         |          $1.32 |       $0.044 |  $3.96 |      **$5.28** |
+| **Kimi K2.7 Code**               |          $0.95 |        $0.19 |  $4.00 |      **$4.95** |
+| **Gemini 3.8 Flash**             |          $0.75 |       $0.075 |  $3.75 |      **$4.50** |
+| **Gemini 3.5 Flash-Lite**        |          $0.30 |        $0.03 |  $2.50 |      **$2.80** |
+| **DeepSeek V4 Pro** off-peak     |          $0.66 |       $0.022 |  $1.98 |      **$2.64** |
+| **DeepSeek V4.1 Flash** peak     |          $0.30 |       $0.006 |  $1.20 |      **$1.50** |
+| **DeepSeek V4.1 Flash** off-peak |          $0.15 |       $0.003 |  $0.60 |      **$0.75** |
+| **GLM-5.3-Flash**                |          $0.15 |        $0.03 |  $0.50 |      **$0.65** |
+| **Inkling 2 Small**              |          $0.15 |        $0.03 |  $0.50 |      **$0.65** |
+| **GPT-6 Luna**                   |          $0.10 |        $0.01 |  $0.50 |      **$0.60** |
+| **Qwen3.8-Flash**                |         $0.113 |       $0.014 | $0.382 |     **$0.495** |
+| **Inkling 2 Mini**               |          $0.06 |       $0.012 |  $0.24 |      **$0.30** |
+| **Flint** free                   |          $0.00 |        $0.00 |  $0.00 |      **$0.00** |
 
 > [!NOTE] Prices and model names move quickly
 > These are December 2026 numbers. Treat the ratios as the lesson, not the exact figures. Case in point: the Gemini 3.8 Flash row doubles on January 1, 2027.

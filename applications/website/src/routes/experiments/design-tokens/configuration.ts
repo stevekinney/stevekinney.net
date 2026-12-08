@@ -43,7 +43,7 @@ export const defaultFontFamilies = {
 } as const;
 
 export const defaultConfiguration: Configuration = {
-  brand: '#4f46e5',
+  brand: '#4338ca',
   harmony: 'analogous',
   secondary: { mode: 'off' },
   tertiary: { mode: 'off' },

@@ -54,7 +54,8 @@ test('mermaid diagrams are progressively enhanced on content pages', async ({ pa
 });
 
 test('every Mermaid diagram renders on lessons with multiple diagrams', async ({ page }) => {
-  await page.goto('/courses/agentic-engineering-playbook/cloudflare-wrangler');
+  // Any lesson with exactly two Mermaid diagrams works as the fixture.
+  await page.goto('/courses/enterprise-ui/dependency-management');
 
   const diagrams = page.locator('[data-mermaid]');
   await expect(diagrams).toHaveCount(2);
@@ -63,7 +64,9 @@ test('every Mermaid diagram renders on lessons with multiple diagrams', async ({
 });
 
 test('lesson Mermaid renders when the table-of-contents chunk fails', async ({ page }) => {
-  const coursePath = '/courses/agentic-engineering-playbook';
+  // Any lesson with exactly one Mermaid diagram, linked by title from its course page, works as
+  // the fixture.
+  const coursePath = '/courses/enterprise-ui';
   await page.goto(coursePath);
 
   const entryUrl = new URL('/generated/content-enhancements/content-enhancements.js', page.url());
@@ -78,10 +81,7 @@ test('lesson Mermaid renders when the table-of-contents chunk fails', async ({ p
   );
   await page.route(chunkUrl.href, (route) => route.abort());
 
-  await page
-    .getByRole('link', { name: 'Planning and Task Contracts', exact: true })
-    .first()
-    .click();
+  await page.getByRole('link', { name: 'The Strangler Fig Pattern', exact: true }).first().click();
   await failedChunk;
   await expect(page.locator('[data-mermaid] .mermaid-diagram > svg')).toBeVisible();
   await expect(page.locator('[data-mermaid] .mermaid-source')).toHaveCount(0);

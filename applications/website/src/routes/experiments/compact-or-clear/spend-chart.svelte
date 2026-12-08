@@ -106,8 +106,8 @@
 
   const valueText = $derived(
     activeTurn === null
-      ? `Turn 0 of ${turns}. Use the arrow keys to move between turns.`
-      : `Turn ${activeTurn}: ${readings.map((reading) => `${reading.style.name} ${formatCost(reading.dollars)}`).join(', ')}.`,
+      ? `Request 0 of ${turns}. Use the arrow keys to move between requests.`
+      : `Request ${activeTurn}: ${readings.map((reading) => `${reading.style.name} ${formatCost(reading.dollars)}`).join(', ')}.`,
   );
 
   const turnAt = (event: PointerEvent | MouseEvent): number => {
@@ -176,7 +176,7 @@
     bind:clientWidth={measuredWidth}
     role="slider"
     tabindex="0"
-    aria-label="Cumulative spend by turn. Arrow keys move between turns."
+    aria-label="Cumulative spend by request. Tap, point, or use the arrow keys to explore."
     aria-valuemin={0}
     aria-valuemax={turns}
     aria-valuenow={activeTurn ?? 0}
@@ -242,7 +242,7 @@
         text-anchor="middle"
         class="fill-slate-700 text-xs font-medium dark:fill-slate-200"
       >
-        Turns from now
+        Requests from now
       </text>
 
       {#each crossovers as marker (marker.id)}
@@ -291,7 +291,7 @@
           class="stroke-white text-[11px] font-semibold tabular-nums dark:stroke-slate-900 {marker
             .style.text}"
         >
-          turn {marker.turn}
+          request {marker.turn}
         </text>
       {/each}
 
@@ -336,7 +336,7 @@
         style:width="{TOOLTIP_WIDTH}px"
       >
         <p class="font-semibold">
-          Turn {activeTurn}{activeTurn === 0 ? ' (up front only)' : ''}
+          Request {activeTurn}{activeTurn === 0 ? ' (up front only)' : ''}
         </p>
         <dl class="mt-1 space-y-0.5 tabular-nums">
           {#each readings as reading (reading.id)}
@@ -350,8 +350,8 @@
     {/if}
   </div>
 
-  <p class="text-sm text-slate-600 dark:text-slate-300">
-    Hover or use the arrow keys to read a turn. A dot marks the turn each move first costs no more
-    than keeping going.
+  <p class="text-base text-slate-600 dark:text-slate-300">
+    Point, tap, or use the arrow keys to read a request. A dot marks the request each move first
+    costs no more than keeping going.
   </p>
 </div>

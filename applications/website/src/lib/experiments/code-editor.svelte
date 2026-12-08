@@ -82,7 +82,7 @@
   });
 </script>
 
-<div class="code-editor overflow-hidden rounded-md border border-slate-300 dark:border-slate-600">
+<div class="code-editor overflow-hidden rounded-md border border-slate-500">
   {#if !view}
     <textarea
       bind:this={textarea}
@@ -100,17 +100,17 @@
 
 <style>
   .code-editor {
-    --code-editor-background: #ffffff;
-    --code-editor-text: #0f172a;
-    --code-editor-muted: #64748b;
-    --code-editor-heading: #0f172a;
-    --code-editor-link: #1d4ed8;
-    --code-editor-keyword: #6d28d9;
-    --code-editor-string: #9d174d;
-    --code-editor-number: #b45309;
-    --code-editor-function: #1d4ed8;
-    --code-editor-property: #0f766e;
-    --code-editor-selection: #bfdbfe;
+    --code-editor-background: var(--color-white);
+    --code-editor-text: var(--color-slate-900);
+    --code-editor-muted: var(--color-slate-600);
+    --code-editor-heading: var(--color-slate-900);
+    --code-editor-link: var(--color-blue-700);
+    --code-editor-keyword: var(--color-sky-800);
+    --code-editor-string: var(--color-rose-800);
+    --code-editor-number: var(--color-amber-800);
+    --code-editor-function: var(--color-blue-700);
+    --code-editor-property: var(--color-teal-700);
+    --code-editor-selection: var(--color-blue-200);
   }
 
   .code-editor:focus-within {
@@ -120,17 +120,17 @@
 
   @media (prefers-color-scheme: dark) {
     .code-editor {
-      --code-editor-background: #1e293b;
-      --code-editor-text: #f1f5f9;
-      --code-editor-muted: #94a3b8;
-      --code-editor-heading: #ffffff;
-      --code-editor-link: #93c5fd;
-      --code-editor-keyword: #c4b5fd;
-      --code-editor-string: #f9a8d4;
-      --code-editor-number: #fcd34d;
-      --code-editor-function: #93c5fd;
-      --code-editor-property: #5eead4;
-      --code-editor-selection: #1e40af;
+      --code-editor-background: var(--color-slate-800);
+      --code-editor-text: var(--color-slate-100);
+      --code-editor-muted: var(--color-slate-400);
+      --code-editor-heading: var(--color-white);
+      --code-editor-link: var(--color-blue-300);
+      --code-editor-keyword: var(--color-sky-300);
+      --code-editor-string: var(--color-rose-300);
+      --code-editor-number: var(--color-amber-300);
+      --code-editor-function: var(--color-blue-300);
+      --code-editor-property: var(--color-teal-300);
+      --code-editor-selection: var(--color-blue-800);
     }
   }
 </style>

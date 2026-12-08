@@ -131,7 +131,7 @@ export const fields: readonly FieldDefinition[] = [
     file: 'skill',
     label: 'Description',
     kind: 'text',
-    rows: 4,
+    rows: 6,
     limit: 1024,
     groups: { claude: 'essentials', codex: 'essentials' },
     hint: ({ target }) =>

@@ -1,10 +1,12 @@
 <script lang="ts">
+  import ScrollTable from '$lib/experiments/scroll-table.svelte';
   import { ArrowDown, ArrowUp, ArrowUpDown, TriangleAlert } from '@lucide/svelte';
 
-  import { calculateCost } from './calculate-cost';
+  import { calculateModelCost, mayNeedLongPromptRates } from './calculate-cost';
   import { formatCompactTokenCount, formatCost, formatPrice } from '$lib/experiments/format';
   import { blendedPrice } from '$lib/experiments/model-pricing';
-  import type { ModelPricing } from '$lib/experiments/model-pricing';
+  import type { ModelPricing, PricingRates } from '$lib/experiments/model-pricing';
+  import type { SessionUsage } from './session-usage';
   import type { TokenUsage } from './token-usage';
 
   type SortKey = 'name' | 'input' | 'cachedInput' | 'output' | 'blended' | 'cost';
@@ -15,11 +17,10 @@
     usage: TokenUsage;
     /** Catalog IDs of the models a loaded session actually used. */
     usedModelIds?: ReadonlySet<string>;
-    /** The largest single prompt in a loaded session, to flag prompt-size price tiers. */
-    largestPrompt?: number | null;
+    session?: SessionUsage | null;
   };
 
-  const { models, usage, usedModelIds = new Set(), largestPrompt = null }: Props = $props();
+  const { models, usage, usedModelIds = new Set(), session = null }: Props = $props();
 
   // Cheapest first, so the top row answers the page's question.
   let sortKey = $state<SortKey | null>('cost');
@@ -30,7 +31,7 @@
       model,
       index,
       blended: blendedPrice(model),
-      cost: calculateCost(usage, model),
+      cost: calculateModelCost(usage, model, session?.models),
     })),
   );
 
@@ -73,14 +74,14 @@
   };
 
   const exceedsPromptLimit = (model: ModelPricing): boolean =>
-    largestPrompt !== null &&
+    session !== null &&
     model.maximumPromptTokens !== undefined &&
-    largestPrompt > model.maximumPromptTokens;
+    session.largestPrompt > model.maximumPromptTokens;
 
-  const hasCacheWritePrices = (model: ModelPricing): boolean =>
+  const hasCacheWritePrices = (model: PricingRates): boolean =>
     model.cacheWrite5m !== undefined || model.cacheWrite1h !== undefined;
 
-  const numericCell = 'px-3 py-3 text-right whitespace-nowrap tabular-nums';
+  const numericCell = 'px-3 py-3 text-right align-top whitespace-nowrap tabular-nums';
 </script>
 
 {#snippet sortableHeader(key: SortKey, label: string, align: 'left' | 'right')}
@@ -109,13 +110,14 @@
   </th>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div
-  class="focus-visible:outline-primary-600 relative -mx-4 overflow-x-auto px-4 focus-visible:outline-2 md:mx-0 md:px-0"
-  tabindex="0"
-  role="region"
-  aria-label="Model pricing comparison"
->
+{#snippet price(short: number, long?: number)}
+  {formatPrice(short)}
+  {#if long !== undefined}
+    <span class="block text-xs text-slate-600 dark:text-slate-300">{formatPrice(long)}</span>
+  {/if}
+{/snippet}
+
+<ScrollTable label="Model pricing comparison" class="-mx-4 px-4 md:mx-0 md:px-0">
   <table class="w-full min-w-[56rem] border-collapse text-sm">
     <caption class="sr-only">
       Prices in US dollars per million tokens, and what the token counts above cost on each model.
@@ -140,6 +142,7 @@
     <tbody>
       {#each sortedRows as row (row.model.id)}
         {@const used = usedModelIds.has(row.model.id)}
+        {@const tier = row.model.longPrompt}
         <tr
           class="border-b border-slate-200 dark:border-slate-800 {used
             ? 'bg-primary-50 dark:bg-primary-950/40'
@@ -185,9 +188,20 @@
             <span class="block text-xs text-slate-500 dark:text-slate-400">
               {row.model.provider}
             </span>
+            {#if tier}
+              <span class="block text-xs text-slate-600 dark:text-slate-300">
+                Up to {formatCompactTokenCount(tier.above)} input tokens
+              </span>
+              <span class="block text-xs text-slate-600 dark:text-slate-300">
+                Over {formatCompactTokenCount(tier.above)} input tokens
+              </span>
+            {/if}
           </th>
           <td class="{numericCell} w-40 align-top">
             <span class="font-semibold text-slate-900 dark:text-white">{formatCost(row.cost)}</span>
+            {#if !session && mayNeedLongPromptRates(usage, row.model)}
+              <span class="block text-xs text-slate-600 dark:text-slate-300">Short prompts</span>
+            {/if}
             <span
               aria-hidden="true"
               class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
@@ -198,22 +212,31 @@
               ></span>
             </span>
           </td>
-          <td class={numericCell}>{formatPrice(row.model.input)}</td>
-          <td class={numericCell}>{formatPrice(row.model.cachedInput)}</td>
+          <td class={numericCell}>{@render price(row.model.input, tier?.input)}</td>
+          <td class={numericCell}>{@render price(row.model.cachedInput, tier?.cachedInput)}</td>
           <td class={numericCell}>
             {#if hasCacheWritePrices(row.model)}
               {formatPrice(row.model.cacheWrite5m ?? row.model.input)}
               <span class="text-slate-400 dark:text-slate-500">/</span>
               {formatPrice(row.model.cacheWrite1h ?? row.model.input)}
+              {#if tier}
+                <span class="block text-xs text-slate-600 dark:text-slate-300">
+                  {formatPrice(tier.cacheWrite5m ?? tier.input)} / {formatPrice(
+                    tier.cacheWrite1h ?? tier.input,
+                  )}
+                </span>
+              {/if}
             {:else}
               <span aria-hidden="true" class="text-slate-400 dark:text-slate-500">—</span>
               <span class="sr-only">Billed as uncached input</span>
             {/if}
           </td>
-          <td class={numericCell}>{formatPrice(row.model.output)}</td>
-          <td class={numericCell}>{formatPrice(row.blended)}</td>
+          <td class={numericCell}>{@render price(row.model.output, tier?.output)}</td>
+          <td class={numericCell}
+            >{@render price(row.blended, tier ? blendedPrice(tier) : undefined)}</td
+          >
         </tr>
       {/each}
     </tbody>
   </table>
-</div>
+</ScrollTable>

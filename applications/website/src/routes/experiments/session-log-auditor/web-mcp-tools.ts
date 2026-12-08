@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { SourceFile } from '$lib/experiments/dropped-files';
 import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
@@ -25,7 +24,6 @@ export type SessionLogAuditorPage = {
   /** The alert the page is showing, or `null`. */
   error: () => string | null;
   /** Reads files as if they were dropped, and resolves when the read ends. */
-  loadFiles: (files: SourceFile[]) => Promise<void>;
   /** Goes back to the sample. */
   showSample: () => void;
   /** Presses Cancel. Returns whether a read was running. */
@@ -227,50 +225,6 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     },
   }),
   defineTool({
-    name: 'load_transcripts',
-    title: 'Read session transcripts',
-    description:
-      'Reads Claude Code session transcripts given as text, in place of dropping or choosing files, waits until the read ends, and returns the audit the page then shows. The text is read in the browser and is not uploaded. A transcript with no sessions in it leaves the page unchanged and returns ok: false.',
-    input: z.object({
-      files: z
-        .array(
-          z.object({
-            name: z
-              .string()
-              .min(1)
-              .describe(
-                'The file name, such as session.jsonl. For a subagent transcript use its folder path, such as <session>/subagents/agent-a1.jsonl, so it counts toward its session.',
-              ),
-            text: z.string().describe('The whole contents of the .jsonl file.'),
-          }),
-        )
-        .min(1)
-        .max(500)
-        .describe('The transcripts to read.'),
-    }),
-    untrustedContent: true,
-    run: async ({ files }) => {
-      const before = page.records();
-
-      await page.loadFiles(
-        files.map(({ name, text }) => ({ file: new File([text], name), path: name })),
-      );
-      await page.settled();
-
-      if (page.records() === before) {
-        return {
-          ok: false,
-          error:
-            page.error() ??
-            page.status() ??
-            'Nothing was loaded. Another read may have replaced this one.',
-        };
-      }
-
-      return { ok: true, ...audit(page) };
-    },
-  }),
-  defineTool({
     name: 'show_sample',
     title: 'Show the sample',
     description:
@@ -287,7 +241,7 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     name: 'cancel_read',
     title: 'Cancel the read',
     description:
-      'Presses Cancel on a read that is running, keeping what was loaded before, and returns the audit the page shows. Use it from a second call while load_transcripts is still waiting. Returns cancelled: false when nothing was being read.',
+      'Presses Cancel on a read that is running, keeping what was loaded before, and returns the audit the page shows. Use it while the page is reading files the visitor selected. Returns cancelled: false when nothing was being read.',
     input: z.object({}),
     untrustedContent: true,
     run: async () => {

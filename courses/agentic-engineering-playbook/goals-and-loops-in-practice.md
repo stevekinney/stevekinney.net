@@ -45,6 +45,8 @@ If you recognize your plan in that list, you need a different mechanism. [Choosi
 
 Anthropic [describes a ladder of checks](https://code.claude.com/docs/en/best-practices), ordered by how strict the check is. (This one measures how strongly you verify the work; [The Enforcement Ladder](the-enforcement-ladder.md) measures how firmly you enforce a rule.)
 
+![Four steps rise from left to right, ordered by how strict the check is. First, a check in a single prompt. Second, a /goal condition, whose evaluator can only judge what it can see. Third, a Stop hook that runs a script, which is deterministic and cannot be talked into anything. Fourth, a review by something that did not write the code, like /code-review in a fresh subagent. All four are the same color; height carries strictness.](assets/goals-and-loops-in-practice-verification-ladder.svg)
+
 1. A check in a single prompt.
 2. A `/goal` condition.
 3. A `Stop` hook that runs a script.

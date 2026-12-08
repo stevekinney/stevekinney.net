@@ -1,3 +1,4 @@
+import type { ToolAccess } from '$lib/experiments/tool-rules/tool-rules';
 import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
 import { readOnlyTools } from '$lib/experiments/tool-rules/claude-tools';
 import {
@@ -14,23 +15,30 @@ import {
   ruleTarget,
   skillRules,
 } from './codex-skills';
-import {
-  claudeModelAliases,
-  codexCheckedVersion,
-  effectiveFileName,
-  targetLabels,
-} from './document';
+import { claudeModelAliases, codexCheckedVersion, targetLabels } from './document';
 import type { AgentDocument, FieldPath, Target } from './document';
 
-/**
- * A best-practice check this page runs itself, beside skillset's. `verdict`
- * puts it in the verdict list too; for Claude Code, skillset's own verdict
- * already covers the rules these field-level copies repeat.
- */
-export type OwnIssue = FieldIssue & { field: FieldPath; verdict?: boolean };
+export type OwnIssue = FieldIssue & { field: FieldPath };
 
-/** Skillset's naming rule for agents, which Claude Code's own `name` rules fit inside. */
-const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** An empty draft allowlist serializes as inheritance. */
+export const emptyToolsIssue = (access: ToolAccess): (OwnIssue & { severity: 'warning' }) | null =>
+  access.mode === 'only' && access.allowed.length === 0
+    ? {
+        field: 'claude.tools',
+        severity: 'warning',
+        message:
+          'Check at least one tool. An empty list is left out of the file, so the agent inherits the session’s tools.',
+      }
+    : null;
+
+export const draftIssues = (
+  errors: Record<FieldPath, string>,
+): (OwnIssue & { severity: 'error' })[] =>
+  Object.entries(errors).map(([field, message]) => ({
+    field,
+    severity: 'error',
+    message: `${message} The export keeps the last version that parsed.`,
+  }));
 
 /** Names that say nothing about the job, after skillset's list for skills. */
 const VAGUE_NAMES = new Set([
@@ -68,17 +76,13 @@ const isClaudeModel = (model: string): boolean =>
 const shared = (document: AgentDocument, target: Target): OwnIssue[] => {
   const issues: OwnIssue[] = [];
   const { name, description, body } = document;
-  const fileName = effectiveFileName(document);
   const forCodex = target === 'codex';
 
-  if (name.length > 0 && !NAME_PATTERN.test(name)) {
+  if (!forCodex && (name.startsWith('-') || name.includes(':') || name.length > 256)) {
     issues.push({
       field: 'name',
-      severity: forCodex ? 'warning' : 'error',
-      message: forCodex
-        ? 'Use lowercase letters, digits, and single hyphens, such as `code-reviewer`. Claude Code requires that, so the same name works for both tools.'
-        : 'Use lowercase letters, digits, and single hyphens, such as `code-reviewer`.',
-      verdict: forCodex,
+      severity: 'error',
+      message: 'Use up to 256 characters, avoid a leading hyphen, and leave out colons.',
     });
   }
   if (VAGUE_NAMES.has(name)) {
@@ -88,28 +92,7 @@ const shared = (document: AgentDocument, target: Target): OwnIssue[] => {
       message: 'Name the agent for its job, such as `code-reviewer` or `test-writer`.',
     });
   }
-  if (forCodex && name.trim().length === 0) {
-    issues.push({ field: 'name', severity: 'warning', message: '`name` is empty.', verdict: true });
-  }
-  if (document.fileName !== null && fileName !== name) {
-    issues.push({
-      field: 'fileName',
-      severity: forCodex ? 'warning' : 'error',
-      message: `The name ${name ? code(name) : '(empty)'} doesn’t match the file name ${code(`${fileName}${forCodex ? '.toml' : '.md'}`)}.`,
-      verdict: forCodex,
-    });
-  }
-
-  if (description.trim().length === 0) {
-    if (forCodex) {
-      issues.push({
-        field: 'description',
-        severity: 'warning',
-        message: '`description` is empty.',
-        verdict: true,
-      });
-    }
-  } else if (!forCodex && description.trim().length < SHORT_DESCRIPTION) {
+  if (!forCodex && description.trim().length > 0 && description.trim().length < SHORT_DESCRIPTION) {
     issues.push({
       field: 'description',
       severity: 'tip',
@@ -133,7 +116,6 @@ const shared = (document: AgentDocument, target: Target): OwnIssue[] => {
       message: forCodex
         ? '`developer_instructions` is empty. It’s everything the agent is told about its job.'
         : 'The body is empty. It’s the agent’s system prompt.',
-      verdict: forCodex,
     });
   }
 
@@ -157,7 +139,7 @@ const claudeChecks = (document: AgentDocument, codexModels: readonly string[]): 
   // A list where nothing resolves to a tool stops the agent from launching,
   // so that one belongs in the verdict, not just under the field.
   for (const issue of accessIssues(readToolAccess(claude['tools'], claude['disallowedTools']))) {
-    if (issue.severity === 'error') issues.push({ ...issue, field: 'claude.tools', verdict: true });
+    issues.push({ ...issue, field: 'claude.tools' });
   }
 
   const tools = toList(claude['tools']).map(toolName);
@@ -211,7 +193,6 @@ const codexChecks = (document: AgentDocument): OwnIssue[] => {
       field: 'codex.sandbox_mode',
       severity: 'warning',
       message: `\`danger-full-access\` asks for no sandbox. Codex ${codexCheckedVersion} drops \`sandbox_mode\` from an agent file, but the file says something you may not mean.`,
-      verdict: true,
     });
   }
 
@@ -223,7 +204,6 @@ const codexChecks = (document: AgentDocument): OwnIssue[] => {
         field: 'codex.skills',
         severity: 'warning',
         message: `${label} has no \`${ruleMatch(rule)}\`, so it turns nothing off.`,
-        verdict: true,
       });
     }
     if (rule['enabled'] !== false) {

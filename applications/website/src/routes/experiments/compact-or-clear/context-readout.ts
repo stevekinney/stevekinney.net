@@ -13,6 +13,10 @@ export type ContextReadout = {
   baseline: number | null;
   /** The sentence that says what was read. */
   summary: string;
+  rows?: Row[];
+  capacity?: number;
+  reportedUsed?: number;
+  residentRowTotal?: number;
 };
 
 export type ContextReadoutResult =
@@ -89,14 +93,15 @@ const readRow = (raw: string): Row | null => {
 const headerPair =
   /(?<![\d./\w])(\d[\d,]*(?:\.\d+)?\s*[kKmM]?)\s*\/\s*(\d[\d,]*(?:\.\d+)?\s*[kKmM]?)(?![\d/\w])/;
 
-const readUsed = (lines: string[]): number | null => {
+const readHeader = (lines: string[]): { used: number; capacity: number } | null => {
   for (const line of lines) {
     const match = headerPair.exec(line);
     if (!match) continue;
 
     const used = parseTokenCount(match[1]);
     const total = parseTokenCount(match[2]);
-    if (used !== null && total !== null && total >= 1000 && used <= total) return used;
+    if (used !== null && total !== null && total >= 1000 && used <= total)
+      return { used, capacity: total };
   }
 
   return null;
@@ -120,28 +125,32 @@ export const parseContextReadout = (text: string): ContextReadoutResult => {
   const prefix = resident.filter((row) => PREFIX_LABELS.has(row.label));
 
   const fromRows = resident.reduce((sum, row) => sum + row.tokens, 0);
-  const used = readUsed(lines) ?? (resident.length > 0 ? fromRows : null);
+  const header = readHeader(lines);
+  const used = header?.used ?? (resident.length > 0 ? fromRows : null);
 
   if (used === null || used <= 0) return { ok: false, error: NO_READOUT_MESSAGE };
 
   // The page keeps these inside the ranges its fields accept, so the summary says what it will show.
   const contextNow = clampTo(ranges.contextNow, used);
+  const prefixTokens = prefix.reduce((sum, row) => sum + row.tokens, 0);
+  const inconsistentPrefix = prefixTokens > used;
   const baseline =
-    prefix.length > 0
-      ? clampTo(
-          ranges.baseline,
-          prefix.reduce((sum, row) => sum + row.tokens, 0),
-        )
-      : null;
+    prefix.length > 0 && !inconsistentPrefix ? clampTo(ranges.baseline, prefixTokens) : null;
 
   return {
     ok: true,
     readout: {
       contextNow,
       baseline,
+      ...(rows.length > 0 && { rows, residentRowTotal: fromRows }),
+      ...(header && { capacity: header.capacity, reportedUsed: header.used }),
       summary:
         baseline === null
-          ? `Read ${formatTokens(contextNow)} tokens in the window. The paste had no system or tool rows, so the baseline prefix is unchanged.`
+          ? `Read ${formatTokens(contextNow)} tokens in the window. ${
+              inconsistentPrefix
+                ? 'The baseline rows exceed the reported total.'
+                : 'The paste had no resident system or tool rows.'
+            } The baseline prefix is unchanged.`
           : `Read ${formatTokens(contextNow)} tokens in the window, ${formatTokens(baseline)} of them the system prompt, tools, and memory that compacting keeps.`,
     },
   };

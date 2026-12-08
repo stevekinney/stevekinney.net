@@ -7,7 +7,9 @@ Ask an agent whether the code it just wrote is ready for a pull request and it w
 
 My `/committee-review` skill is how I get a second opinion that isn't a mirror. It puts a panel of reviewers between "the code is ready" and [`gh pr create`](https://cli.github.com/manual/gh_pr_create): a handful of [subagents](subagents.md), each reading the diff from a different angle, plus a second model from a different family. The agent fixes what they find, they look again, and the pull request opens only once everyone approves or the fifth round runs out.
 
-It's also the most sentinel-dense thing I own. (A sentinel is a marker whose presence ends a loop or unlocks an action.) A file gates the pull request, a string ends the loop, and two more files carry state from one round to the next. So this lesson is [Sentinels](sentinels.md) applied, and it reads better if you've done that one first.
+If what you want is a review against the issue itself, with a verdict for each acceptance criterion, start with [Independent Code Review](independent-code-review.md). The two answer different questions: a committee widens the search for problems, and a contract review checks the change against what was asked.
+
+The skill is also the most sentinel-dense thing I own. (A sentinel is a marker whose presence ends a loop or unlocks an action.) A file gates the pull request, a string ends the loop, and two more files carry state from one round to the next. So this lesson is [Sentinels](sentinels.md) applied, and it reads better if you've done that one first.
 
 > [!NOTE] The skill is a prompt, not a program
 > Claude follows the steps because it's told to. The skill leans on a pair of [hooks](hooks.md) for the only real enforcement, and the last section is about how much they can't see.
@@ -58,6 +60,8 @@ Each must-fix item becomes a task, and the agent works through them along with a
 
 Reviewers will disagree, so the tiebreaker is built in: pick the simpler option, and when `simplicity-engineer` is one of the two sides, it wins. The skill never asks you to arbitrate. Ties go to the reviewer whose whole job is cutting machinery.
 
+![Three stages left to right. A card lists what a round-one reviewer gets: the diff, a stat summary and the commit log, but not the conversation. It feeds a panel that runs in parallel: subagent reviewers picked from the diff, at least two, and Codex, which is never picked and always seated, in red. Their reports go into four piles, and conflicts go to a tiebreaker: the simpler option wins, and simplicity-engineer wins whenever it is a side.](assets/committee-review-assembly.svg)
+
 ## Keeping the loop alive
 
 One round never finishes the job. Even a unanimous round one goes around again, because the pull request only opens from the loop prompt. After round one, the skill writes two files into `tmp/` (adding `tmp/` to `.gitignore` if it isn't there) and then stops.
@@ -81,6 +85,8 @@ You are running a review round for the committee-review skill. Read
 ```
 
 Five rounds means round one, which runs inline, plus four more that the hook feeds back.
+
+![A loop of review rounds. Round one runs inline, then the agent writes two state files, the memory and the control file with its prompt, and tries to stop. The Stop hook checks the promise and the cap. It allows the stop when the agent printed the promise or the cap of max_iterations: 5 hit. Otherwise it blocks the stop and feeds the stored prompt back, in red, which sends the agent into a re-review round and another stop attempt.](assets/committee-review-stop-hook-loop.svg)
 
 Stopping is the trigger. The skill ships a `Stop` hook, `scripts/stop-hook.sh`, meant to run whenever the agent tries to end its turn. Roughly in order, it:
 

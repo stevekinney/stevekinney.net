@@ -78,7 +78,7 @@ describe('buildCostVerdict', () => {
       session: sessionOf([{ model: 'costly', usage: total }]),
     });
 
-    expect(verdict.tone).toBe('caution');
+    expect(verdict.tone).toBeUndefined();
     expect(verdict.headline).toContain('for this session');
     expect(verdict.detail).toContain('At API prices the session cost $60.00');
     expect(verdict.steps?.[0]).toContain('Try Cheap on a small task');

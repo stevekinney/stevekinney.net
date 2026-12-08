@@ -9,7 +9,8 @@ import { TOKENS_PER_PRICE_UNIT } from './pricing';
 /** The most workers the page models, and the right end of the speedup chart. */
 export const MAXIMUM_WORKERS = 32;
 
-export type Prices = { input: number; output: number };
+type FlatPrices = { input: number; output: number };
+export type Prices = FlatPrices & { longPrompt?: FlatPrices & { above: number } };
 
 export type EconomicsInputs = {
   /** W: how long the task takes in one session, in minutes. */
@@ -26,11 +27,12 @@ export type EconomicsInputs = {
   spawnTokens: number;
   /** U: input unique to the work, split evenly across workers. */
   uniqueTokens: number;
-  /** O: output each worker writes. */
+  /** O: total output for the task, split across workers. */
   outputTokens: number;
   /** R: the report each worker returns, which the coordinator reads. */
   reportTokens: number;
   prices: Prices;
+  soloPrices?: Prices;
 };
 
 export type Tokens = { input: number; output: number; total: number };
@@ -61,6 +63,7 @@ export type Evaluation = {
   costMultiplier: number | null;
   /** The fan-out finishes after the solo session would. */
   slower: boolean;
+  usesPromptEstimate?: boolean;
 };
 
 /** Floating-point slack for comparing minutes, so 36.00000000000001 ties with 36. */
@@ -133,15 +136,15 @@ const tokens = (input: number, output: number): Tokens => ({
   total: input + output,
 });
 
-/** One session reads the shared context and the unique work once: `C + U` in, `n × O` out. */
+/** One session reads the shared context and the unique work once: `C + U` in, `O` out. */
 export const soloTokens = (inputs: EconomicsInputs): Tokens =>
   tokens(
     nonNegative(inputs.sharedTokens) + nonNegative(inputs.uniqueTokens),
-    wholeWorkers(inputs.workers) * nonNegative(inputs.outputTokens),
+    nonNegative(inputs.outputTokens),
   );
 
 /**
- * Fanned out: `n × (spawn + C) + U + n × R` in, `n × O` out. Every worker reads
+ * Fanned out: `n × (spawn + C) + U + n × R` in, `O` out. Every worker reads
  * the shared context for itself. One worker is the solo session.
  */
 export const fanTokens = (inputs: EconomicsInputs): Tokens => {
@@ -152,13 +155,33 @@ export const fanTokens = (inputs: EconomicsInputs): Tokens => {
     n * (nonNegative(inputs.spawnTokens) + nonNegative(inputs.sharedTokens)) +
       nonNegative(inputs.uniqueTokens) +
       n * nonNegative(inputs.reportTokens),
-    n * nonNegative(inputs.outputTokens),
+    nonNegative(inputs.outputTokens),
   );
 };
 
 /** Dollars for some tokens, summed in tokens × dollars before dividing by a million. */
-export const dollars = (count: Tokens, prices: Prices): number =>
-  (count.input * prices.input + count.output * prices.output) / TOKENS_PER_PRICE_UNIT;
+const tokenPrice = (count: Tokens, prices: Prices): number => {
+  const rates =
+    prices.longPrompt && count.input > prices.longPrompt.above ? prices.longPrompt : prices;
+  return count.input * rates.input + count.output * rates.output;
+};
+
+const fanDollars = (inputs: EconomicsInputs, workers: number, fan: Tokens): number => {
+  if (workers === 1 || (!inputs.prices.longPrompt && !inputs.soloPrices)) {
+    const prices = workers === 1 ? (inputs.soloPrices ?? inputs.prices) : inputs.prices;
+    return tokenPrice(fan, prices) / TOKENS_PER_PRICE_UNIT;
+  }
+
+  // With aggregate counts, model one prompt per worker and one to read the reports.
+  const coordinatorInput = workers * nonNegative(inputs.reportTokens);
+  const worker = tokens((fan.input - coordinatorInput) / workers, fan.output / workers);
+
+  return (
+    (workers * tokenPrice(worker, inputs.prices) +
+      tokenPrice(tokens(coordinatorInput, 0), inputs.soloPrices ?? inputs.prices)) /
+    TOKENS_PER_PRICE_UNIT
+  );
+};
 
 export const evaluate = (inputs: EconomicsInputs): Evaluation => {
   const workers = wholeWorkers(inputs.workers);
@@ -166,8 +189,8 @@ export const evaluate = (inputs: EconomicsInputs): Evaluation => {
   const fanMinutes = wallClockMinutes(W, inputs.serialFraction, inputs.integrationMinutes, workers);
   const solo = soloTokens(inputs);
   const fan = fanTokens(inputs);
-  const soloCost = dollars(solo, inputs.prices);
-  const fanCost = dollars(fan, inputs.prices);
+  const soloCost = tokenPrice(solo, inputs.soloPrices ?? inputs.prices) / TOKENS_PER_PRICE_UNIT;
+  const fanCost = fanDollars(inputs, workers, fan);
 
   return {
     workers,
@@ -183,6 +206,9 @@ export const evaluate = (inputs: EconomicsInputs): Evaluation => {
     fanCost,
     costMultiplier: ratio(fanCost, soloCost),
     slower: fanMinutes > W + EPSILON,
+    ...((inputs.prices.longPrompt || inputs.soloPrices?.longPrompt) && {
+      usesPromptEstimate: true,
+    }),
   };
 };
 
@@ -215,6 +241,6 @@ export const speedupCurve = (inputs: EconomicsInputs): CurvePoint[] =>
       speedup: ratio(nonNegative(inputs.soloMinutes), minutes),
       minutes,
       tokens: fan.total,
-      cost: dollars(fan, inputs.prices),
+      cost: fanDollars(at, at.workers, fan),
     };
   });

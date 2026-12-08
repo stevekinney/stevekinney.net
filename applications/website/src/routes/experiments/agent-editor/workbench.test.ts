@@ -93,7 +93,7 @@ describe('the sample', () => {
     expect(report.fieldIssues).toEqual({});
     expect(report.fileName).toBe('code-reviewer.md');
     expect(report.text).toMatch(/^---\nname: code-reviewer\ndescription: Reviews/);
-    expect(report.text).toContain('tools:\n  - Read\n  - Grep\n  - Glob\nmodel: sonnet\n---\n');
+    expect(report.text).toContain('tools:\n  - Read\n  - Grep\n  - Glob\n---\n');
   });
 
   it('passes every Codex check once switched, with nothing that has no effect', () => {
@@ -106,9 +106,32 @@ describe('the sample', () => {
     expect(parse(report.text)).toMatchObject({
       name: 'code-reviewer',
       developer_instructions: document.body,
+      features: { shell_tool: false },
     });
     expect(report.text).not.toContain('sandbox_mode');
     expect(report.text).toContain("developer_instructions = '''\nYou review code changes.");
+  });
+});
+
+describe('preserving loaded agent files', () => {
+  it.each([
+    ['review.md', '---\nname: reviewer # keep this\ndescription: Reviews code\n---\n\nReview.'],
+    [
+      'review.toml',
+      'name="reviewer" # keep this\ndescription = "Reviews changes"\ndeveloper_instructions = "Review."',
+    ],
+  ])('preserves BOM, CRLF, comments, and the missing final newline in %s', (path, payload) => {
+    const input = `\uFEFF${payload.replaceAll('\n', '\r\n')}`;
+    const { document, target, source } = load(path, input);
+
+    expect(buildReport(document, target, source).text).toBe(input);
+  });
+
+  it('diagnoses an unclosed agent header', () => {
+    expect(readAgentFile('reviewer.md', '---\nname: reviewer\n')).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('no closing'),
+    });
   });
 });
 
@@ -209,10 +232,10 @@ describe('switching targets', () => {
 
     expect(document.claude['tools']).toEqual(['Read', 'Grep', 'Glob']);
     expect(notWrittenFor(document, 'codex')).toEqual(['tools']);
-    expect(notWrittenFor(document, 'claude')).toEqual([]);
+    expect(notWrittenFor(document, 'claude')).toEqual(['features']);
     expect(
       notWrittenFor(writeValue(document, 'codex', 'sandbox_mode', 'read-only'), 'claude'),
-    ).toEqual(['sandbox_mode']);
+    ).toEqual(['features', 'sandbox_mode']);
     expect(switchTarget(document, 'claude').claude).toEqual(sampleDocument().claude);
   });
 });
@@ -242,7 +265,7 @@ describe('field issues', () => {
       (issue) => issue.message,
     );
 
-    expect(claude).toEqual(['invalid frontmatter — name: missing (it takes text)']);
+    expect(claude).toEqual(['missing (it takes text)']);
     for (const message of codex) expect(message).not.toContain('undefined');
   });
 
@@ -258,11 +281,11 @@ describe('field issues', () => {
     expect(issues[0]?.message).toMatch(/^Item 2 \(`docs\.url`: .*expected string/);
   });
 
-  it('reports a name that does not match the file name as skillset does', () => {
-    const document = { ...sampleDocument(), fileName: 'reviewer' };
+  it('accepts a mixed-case name and a different file name for Claude Code', () => {
+    const document = { ...sampleDocument(), name: 'Code Reviewer', fileName: 'reviewer' };
     const messages = buildReport(document, 'claude').issues.map((issue) => issue.message);
 
-    expect(messages).toContain('name `code-reviewer` must match its filename `reviewer.md`');
+    expect(messages).toEqual([]);
   });
 
   it('maps Codex schema problems to fields and the verdict', () => {
@@ -280,14 +303,14 @@ describe('field issues', () => {
 
   it('puts this page’s Codex rules in the verdict as warnings', () => {
     const document = writeValue(
-      { ...blankDocument(), name: 'Docs Writer', body: 'Write docs.' },
+      { ...sampleDocument(), name: 'Docs Writer', model: 'sonnet', body: 'Write docs.' },
       'codex',
       'sandbox_mode',
       'danger-full-access',
     );
     const report = buildReport(document, 'codex');
 
-    expect(report.issues.map((issue) => issue.severity)).toEqual(['warning', 'warning', 'warning']);
+    expect(report.issues.map((issue) => issue.severity)).toEqual(['warning', 'warning']);
   });
 });
 
@@ -428,7 +451,11 @@ enabled = false
     const report = buildReport(withSkills(withRules({}, [disableRule('path')])), 'codex');
 
     expect(report.issues).toEqual([
-      { severity: 'warning', message: 'Skill rule 1 has no `path`, so it turns nothing off.' },
+      {
+        severity: 'warning',
+        field: 'codex.skills',
+        message: 'Skill rule 1 has no `path`, so it turns nothing off.',
+      },
     ]);
   });
 });
@@ -439,11 +466,10 @@ describe('a tools list Claude Code can’t launch', () => {
       'spaced.md',
       '---\nname: spaced\ndescription: Reviews code.\ntools: Read Grep\n---\n\nYou review code.\n',
     );
-    const launch = ownChecks(document, 'claude').find(
+    const launch = buildReport(document, 'claude').issues.find(
       (issue) => issue.field === 'claude.tools' && issue.severity === 'error',
     );
 
-    expect(launch?.verdict).toBe(true);
     expect(launch?.message).toContain('won’t launch');
   });
 });

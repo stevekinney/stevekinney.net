@@ -86,6 +86,18 @@ describe('the defaults', () => {
     expect(formatCost(evaluation.fanCost)).toBe('$1.38');
   });
 
+  it('can make fan-out cheaper with a separate worker model', () => {
+    const workerModel = findModel(pricing.models, 'claude-haiku-5-5');
+    const soloModel = findModel(pricing.models, 'claude-opus-5-5');
+    const evaluation = evaluate(
+      toInputs(scenario({ sharedTokens: 20_000, uniqueTokens: 120_000 }), workerModel, soloModel),
+    );
+
+    expect(workerModel.id).toBe('claude-haiku-5-5');
+    expect(evaluation.fanCost).toBeLessThan(evaluation.soloCost);
+    expect(evaluation.fan.output).toBe(evaluation.solo.output);
+  });
+
   it('answer in one line', () => {
     const evaluation = evaluate(inputs());
 

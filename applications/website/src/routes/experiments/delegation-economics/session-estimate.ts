@@ -162,11 +162,9 @@ const plural = (count: number, noun: string): string => `${count} ${noun}${count
 
 /**
  * Turns what a session shows into scenario inputs. The session's active minutes are the task's
- * minutes in one session. Its output tokens are the solo session's output, which is the output
- * per worker times the workers, so each worker gets its share. The serial share and integration
- * minutes can't be read from a transcript, so they stay as they are.
+ * minutes in one session. Its output tokens are the total output for the task.
  */
-export const estimateFill = (estimate: SessionEstimate, workers: number): EstimateFill => {
+export const estimateFill = (estimate: SessionEstimate): EstimateFill => {
   if (estimate.sessions === 0) {
     return {
       patch: {},
@@ -192,13 +190,12 @@ export const estimateFill = (estimate: SessionEstimate, workers: number): Estima
   }
 
   if (estimate.outputTokens > 0) {
-    const perWorker = Math.round(estimate.outputTokens / Math.max(1, workers));
-    patch.outputTokens = clampTo(ranges.outputTokens, perWorker);
+    patch.outputTokens = clampTo(ranges.outputTokens, estimate.outputTokens);
     parts.push(`${formatTokens(estimate.outputTokens)} output tokens`);
 
-    if (perWorker > ranges.outputTokens.typedMax) {
+    if (estimate.outputTokens > ranges.outputTokens.typedMax) {
       caps.push(
-        `Output per worker is capped at ${formatTokens(ranges.outputTokens.typedMax)}, so the session’s output is understated.`,
+        `Task output is capped at ${formatTokens(ranges.outputTokens.typedMax)}, so the session’s output is understated.`,
       );
     }
   }
@@ -214,9 +211,7 @@ export const estimateFill = (estimate: SessionEstimate, workers: number): Estima
 
   const filled = [
     patch.soloMinutes === undefined ? null : 'Task minutes in one session',
-    patch.outputTokens === undefined
-      ? null
-      : `Output per worker (that total shared across ${plural(Math.max(1, workers), 'worker')})`,
+    patch.outputTokens === undefined ? null : 'Total task output',
   ].filter((name): name is string => name !== null);
 
   return {

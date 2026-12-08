@@ -63,15 +63,13 @@ test('responds with 200 and a descriptive title', async ({ page }) => {
 test('renders a theme for the default brand color', async ({ page }) => {
   await openGenerator(page);
 
-  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(brandField(page)).toHaveValue('#4338ca');
   await expect(preview(page)).toHaveAttribute('data-mode', 'light');
   expect(await appliedVariable(page, '--primary')).toMatch(/^oklch\(/);
   await expect(page.getByRole('group', { name: 'brand scale', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'neutral scale', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'brand-secondary scale' })).toHaveCount(0);
-  await expect(
-    page.getByRole('region', { name: /^Contents of app\.css, \d+ lines$/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Preview of app.css' })).toBeVisible();
 });
 
 test('changing the brand color changes the preview and the stylesheet', async ({ page }) => {
@@ -382,9 +380,9 @@ test('the report leads with the pairs that fall short and keeps the rest one cli
   await openGenerator(page);
   const table = page.getByTestId('contrast-table');
 
-  // The default theme has two advisory pairs under their ratio, and a heading row above them.
-  await expect(table.getByRole('row')).toHaveCount(3);
-  await expect(table.getByText('Falls short', { exact: true })).toHaveCount(2);
+  // The default theme has an advisory border under its ratio, and a heading row above it.
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table.getByText('Falls short', { exact: true })).toHaveCount(1);
   await expect(table.getByText('Passes', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Show all \d+ pairs$/ }).click();
@@ -444,7 +442,7 @@ test('the preview says which first-choice font the device lacks', async ({ page 
 
   await expect(
     page.getByTestId('font-fallback').filter({ hasText: 'No Such Font 9x7' }),
-  ).toContainText('shows sans-serif in its place');
+  ).toContainText('Using sans-serif.');
 
   await stack.fill('sans-serif');
 
@@ -467,8 +465,8 @@ test('one missing font named by two roles, with different fallbacks, gets a line
 
   const lines = page.getByTestId('font-fallback').filter({ hasText: 'No Such Font 9x7' });
   await expect(lines).toHaveCount(2);
-  await expect(lines.nth(0)).toContainText('shows sans-serif in its place');
-  await expect(lines.nth(1)).toContainText('shows serif in its place');
+  await expect(lines.nth(0)).toContainText('Using sans-serif.');
+  await expect(lines.nth(1)).toContainText('Using serif.');
   expect(errors).toEqual([]);
 });
 
@@ -526,7 +524,7 @@ test('the primitives file is JSON that holds the brand’s exact hex', async ({ 
 
   await selectFile(page, 'primitives');
   await expect(
-    page.getByRole('region', { name: /^Contents of primitives\.tokens\.json/ }),
+    page.getByRole('region', { name: 'Preview of primitives.tokens.json' }),
   ).toBeVisible();
 
   const text = await fileText(page);
@@ -593,17 +591,21 @@ test('both setup prompts copy the current theme and instructions for the target 
   expect(tailwind).toContain('Inspect the repository first');
   expect(tailwind).toContain(stylesheet);
 
-  await selectFile(page, 'combined');
-  await expect(
-    page.getByRole('region', { name: /^Contents of theme\.tokens\.json/ }),
-  ).toBeVisible();
-  const tokens = await fileText(page);
   await page.getByRole('button', { name: 'Copy design tokens prompt' }).click();
   await expect(page.getByTestId('copy-status')).toContainText('Copied the design tokens');
   const portable = await readClipboard();
   expect(portable).toContain('the token aliases resolve');
   expect(portable).toContain('family=Inter:wght@100..900');
-  expect(portable).toContain(tokens);
+  for (const [id, fileName] of [
+    ['primitives', 'primitives.tokens.json'],
+    ['light', 'light.tokens.json'],
+    ['dark', 'dark.tokens.json'],
+    ['resolver', 'theme.resolver.json'],
+  ]) {
+    await selectFile(page, id);
+    await expect(page.getByRole('region', { name: `Preview of ${fileName}` })).toBeVisible();
+    expect(portable).toContain(`## ${fileName}\n\n\`\`\`json\n${await fileText(page)}\`\`\``);
+  }
 });
 
 test('a link with the configuration reproduces it', async ({ page }) => {
@@ -626,7 +628,7 @@ test('a link that cannot be read shows a notice and the defaults', async ({ page
   await openGenerator(page, '?brand=teal');
 
   await expect(page.getByTestId('link-notice')).toContainText('could not be read');
-  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(brandField(page)).toHaveValue('#4338ca');
 });
 
 test('states the verdict in words and changes it for a pale brand color', async ({ page }) => {
@@ -660,11 +662,21 @@ for (const width of [375, 1280]) {
     await expect(verdict).toContainText('Primary buttons will not stand out');
     expect(await editorPositions()).toEqual(initialPositions);
 
-    await picker.fill('#4f46e5');
+    await picker.fill('#4338ca');
     await expect(verdict).toContainText('Every required contrast check passes');
     expect(await editorPositions()).toEqual(initialPositions);
   });
 }
+
+test('the former sample exposes a Nova hover failure from the brand field', async ({ page }) => {
+  await openGenerator(page);
+
+  await brandField(page).fill('#4f46e5');
+
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Nova primary button on hover');
+  await expect(page.getByTestId('contrast-table').getByRole('row').nth(1)).toContainText('4.01:1');
+});
 
 test('the first screen holds the brand color and the start of the preview', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -680,9 +692,11 @@ test('the first screen holds the brand color and the start of the preview', asyn
 test('pasted hex colors set the brand and the extra colors', async ({ page }) => {
   await openGenerator(page);
 
-  await (await openPasteBox(page)).fill('#0d9488 #f59e0b');
+  const pasted = await openPasteBox(page);
+  await pasted.fill('#0d9488 #f59e0b');
   await page.getByRole('button', { name: 'Apply to the theme' }).click();
 
+  await expect(pasted).toHaveValue('#0d9488 #f59e0b');
   await expect(brandField(page)).toHaveValue('#0d9488');
   await expect(page.getByRole('switch', { name: 'Second brand color' })).toBeChecked();
   await expect(page.getByTestId('paste-message')).toContainText('Applied brand color');
@@ -705,7 +719,7 @@ test('a paste that cannot be read says so and keeps the theme', async ({ page })
   await page.getByRole('button', { name: 'Apply to the theme' }).click();
 
   await expect(page.getByTestId('paste-error')).toContainText('Nothing in that could be read');
-  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(brandField(page)).toHaveValue('#4338ca');
 });
 
 test('loading the sample puts the default theme back', async ({ page }) => {
@@ -714,7 +728,7 @@ test('loading the sample puts the default theme back', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Load the sample' }).click();
 
-  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(brandField(page)).toHaveValue('#4338ca');
   await expect(page.getByText('Loaded the sample theme.')).toBeVisible();
 });
 
@@ -774,7 +788,7 @@ test.describe('as WebMCP tools', () => {
     const theme = await callTool<Summary>(page, 'design_tokens_get_theme');
 
     expect(theme.ok).toBe(true);
-    expect(theme.brand.hex).toBe('#4f46e5');
+    expect(theme.brand.hex).toBe('#4338ca');
     expect(theme.scales).toContain('brand');
   });
 
@@ -838,7 +852,7 @@ test.describe('as WebMCP tools', () => {
     expect(answer.ok).toBe(false);
     expect(answer.error).toContain('color');
     expect(await appliedVariable(page, '--primary')).toBe(primaryBefore);
-    await expect(brandField(page)).toHaveValue('#4f46e5');
+    await expect(brandField(page)).toHaveValue('#4338ca');
   });
 
   test('an agent resets the theme', async ({ page }) => {
@@ -848,6 +862,6 @@ test.describe('as WebMCP tools', () => {
     await expect(brandField(page)).toHaveValue('#0d9488');
     await callTool(page, 'design_tokens_reset_theme');
 
-    await expect(brandField(page)).toHaveValue('#4f46e5');
+    await expect(brandField(page)).toHaveValue('#4338ca');
   });
 });

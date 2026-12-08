@@ -7,13 +7,15 @@ For a long time, the flow with a coding agent was always the same. You submit a 
 
 Recent versions of many harnesses (the programs wrapped around the model, like Claude Code and Codex) have added two things: agents can message each other, and outside events can reach an agent that's already running. The first helps most when an orchestrator needs to tell a running subagent something new after the task has started. The second is what Claude Code calls a channel, and the back half of this lesson builds one.
 
-## Three kinds of communication
+## Live messages and durable state
 
 - **Cross-agent**: A coordinator and workers exchange tasks and evidence.
 - **Channel**: An external system pushes an event into a live session.
 - **Tracker or queue**: Durable state that lasts across sessions.
 
-Only the first two are live: a message reaches an agent that's already running. Split cross-agent communication into delegation and coordination, add channels, and you get the three live **planes**, each with a different sender and receiver.
+Only the first two are live: a message reaches an agent that's already running. Split cross-agent communication into delegation and coordination, keep channels, and those two kinds become the three live **planes**, each with a different sender and receiver.
+
+![Three rows, one per live plane, each with a sender, an arrow and a receiver. Delegation: a lead agent sends a bounded task to a worker. Coordination: teammates exchange dependencies and handoffs with each other in both directions. Channel, highlighted in red as the new one: an external system, which is not an agent, pushes a new event or steering into a live session. Below, a dashed card marks a tracker or queue as durable state across sessions that nothing pushes, so it is not a plane.](assets/agent-communication-three-planes.svg)
 
 | Plane        | Sender          | Receiver     | Purpose                   |
 | ------------ | --------------- | ------------ | ------------------------- |

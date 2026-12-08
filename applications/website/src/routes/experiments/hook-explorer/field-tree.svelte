@@ -39,7 +39,7 @@
           >
         </div>
         {#if field.values}
-          <p class="mt-0.5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
+          <p class="mt-0.5 text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
             {field.values.length === 1 ? 'Always' : 'One of'}
             {#each field.values as value, index (index)}<code class="font-mono text-[0.9em]"
                 >{show(value)}</code
@@ -47,7 +47,7 @@
           </p>
         {/if}
         {#if notes[field.name]}
-          <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
+          <p class="mt-0.5 text-base text-slate-600 dark:text-slate-300">
             <CodeText text={notes[field.name] ?? ''} />
           </p>
         {/if}
@@ -60,7 +60,7 @@
           {/if}
         {/if}
         {#if field.variants}
-          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          <p class="mt-1 text-base text-slate-600 dark:text-slate-300">
             One of {field.variants.length} shapes:
           </p>
           <div class="mt-1 space-y-2 border-l border-slate-200 pl-3 dark:border-slate-700">

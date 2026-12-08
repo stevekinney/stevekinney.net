@@ -156,7 +156,7 @@
 
   const loadOne = async (source: SourceFile): Promise<void> => {
     if (source.file.size > maximumScriptBytes) {
-      loadError = `\`${source.path}\` is ${formatSize(source.file.size)}. Claude Code won’t load a workflow over 512 KB, so it wasn’t loaded.`;
+      loadError = `\`${source.path}\` is ${formatSize(source.file.size)}. Choose a workflow script of 512 KB or less.`;
       return;
     }
 
@@ -279,12 +279,11 @@
       Workflow Visualizer
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      See what a Claude Code workflow script runs before you run it: every agent, what fans out,
-      what waits, and where each phase starts. Edit the script and the diagram follows. Then export
-      it as a Codex workflow.
+      Inspect the agents, fan-outs, and phases visible in a Claude Code workflow. Edit the script to
+      update the diagram or export it for Codex.
     </p>
-    <p class="text-sm text-slate-600 dark:text-slate-300">
-      It starts with a sample workflow. Edit it, paste your own script into the editor, or
+    <p class="text-base text-slate-600 dark:text-slate-300">
+      Paste your script over the sample workflow or
       <a href="#load-heading" class="text-primary-700 dark:text-primary-300 underline"
         >load a file</a
       >.
@@ -305,13 +304,59 @@
     </StartingPoint>
   </header>
 
-  <section aria-label="Summary and checks" class="space-y-6">
-    <ChecksVerdict {checks} {checking} hasSteps={diagram.steps.length > 0} onReveal={reveal} />
-    <WorkflowSummary summary={diagram.summary} {stale} />
-  </section>
-
   <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
-    <section aria-labelledby="diagram-heading" class="min-w-0 space-y-3">
+    <div class="min-w-0 space-y-6">
+      <section aria-labelledby="script-heading" class="min-w-0 space-y-3">
+        <div class="space-y-1">
+          <h2
+            id="script-heading"
+            class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+          >
+            Script
+          </h2>
+          <p id="script-hint" class="text-base text-slate-600 dark:text-slate-300">
+            A workflow starts with <code>export const meta = {'{…}'}</code>, then calls
+            <code>agent()</code>, <code>parallel()</code>, <code>pipeline()</code>, and
+            <code>phase()</code> with top-level <code>await</code>.
+          </p>
+        </div>
+        <div class="script-editor">
+          <CodeEditor
+            bind:this={editor}
+            bind:value={script}
+            language="javascript"
+            labelledBy="script-heading"
+            describedBy="script-hint"
+            rows={18}
+          />
+        </div>
+        <!-- Typing through a half-written script is normal, so the error is announced politely. It
+             is plain text under the editor, like every other error on these pages. -->
+        <div role="status" class="space-y-2">
+          {#if parseError}
+            <p
+              data-testid="parse-error"
+              class="text-base [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
+            >
+              <span class="font-semibold">
+                {parseError.line === null
+                  ? 'The script doesn’t parse:'
+                  : `Line ${parseError.line}:`}
+              </span>
+              {closeSentence(parseError.message)}
+            </p>
+            {#if unfenced !== null}
+              <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
+                Remove the code fence
+              </Button>
+            {/if}
+          {/if}
+        </div>
+      </section>
+      <ChecksVerdict {checks} {checking} hasSteps={diagram.steps.length > 0} onReveal={reveal} />
+    </div>
+
+    <section aria-labelledby="diagram-heading" class="min-w-0 space-y-4">
       <div class="space-y-1">
         <h2
           id="diagram-heading"
@@ -319,23 +364,25 @@
         >
           Diagram
         </h2>
-        <p class="text-sm text-slate-600 dark:text-slate-300">
-          Top to bottom in the order it runs. Select an agent to find its line in the script.
+        {#if !stale && diagram.summary.agentCalls > 0}
+          <p class="text-base text-slate-600 dark:text-slate-300">
+            Follow the script from top to bottom. Select an agent to open its line.
+          </p>
+        {/if}
+        <p role="status" class={stale ? 'text-base text-slate-600 dark:text-slate-300' : 'sr-only'}>
+          {stale ? 'The diagram is out of date until the script parses again.' : ''}
         </p>
       </div>
 
+      <WorkflowSummary summary={diagram.summary} {stale} />
+
       {#if toolsFailed}
-        <p role="alert" class="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" class="text-base text-red-700 dark:text-red-400">
           The diagram can’t follow your edits because part of the page didn’t load. Reload the page
           to try again.
         </p>
       {/if}
 
-      <!-- The error itself sits under the script, where it is being typed. This says why the
-           diagram is dimmed, and stays in the accessibility tree while it has nothing to say. -->
-      <p role="status" class={stale ? 'text-sm text-slate-600 dark:text-slate-300' : 'sr-only'}>
-        {stale ? 'The diagram is out of date until the script parses again.' : ''}
-      </p>
       <div
         data-testid="diagram"
         data-stale={stale ? 'true' : 'false'}
@@ -344,53 +391,9 @@
         <WorkflowDiagram {diagram} {selectedLine} onReveal={reveal} />
       </div>
     </section>
-
-    <section aria-labelledby="script-heading" class="min-w-0 space-y-3">
-      <div class="space-y-1">
-        <h2
-          id="script-heading"
-          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-        >
-          Script
-        </h2>
-        <p id="script-hint" class="text-sm text-slate-600 dark:text-slate-300">
-          A workflow starts with <code>export const meta = {'{…}'}</code>, then calls
-          <code>agent()</code>, <code>parallel()</code>, <code>pipeline()</code>, and
-          <code>phase()</code> with top-level <code>await</code>.
-        </p>
-      </div>
-      <CodeEditor
-        bind:this={editor}
-        bind:value={script}
-        language="javascript"
-        labelledBy="script-heading"
-        describedBy="script-hint"
-        rows={28}
-      />
-      <!-- Typing through a half-written script is normal, so the error is announced politely. It
-           is plain text under the editor, like every other error on these pages. -->
-      <div role="status" class="space-y-2">
-        {#if parseError}
-          <p
-            data-testid="parse-error"
-            class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
-          >
-            <span class="font-semibold">
-              {parseError.line === null ? 'The script doesn’t parse:' : `Line ${parseError.line}:`}
-            </span>
-            {closeSentence(parseError.message)}
-          </p>
-          {#if unfenced !== null}
-            <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
-              Remove the code fence
-            </Button>
-          {/if}
-        {/if}
-      </div>
-    </section>
   </div>
 
-  <section aria-labelledby="codex-export-heading" class="min-w-0 space-y-6">
+  <section aria-labelledby="codex-export-heading" class="max-w-3xl min-w-0 space-y-6">
     <div class="space-y-1">
       <h2
         id="codex-export-heading"
@@ -398,10 +401,13 @@
       >
         Run it on Codex
       </h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300">
-        Turn the script into one JavaScript file that runs the same body with Codex agents, then run
-        it with <code>node</code>, passing <code>args</code> as JSON. The file’s header says what to install
-        first and what works differently.
+      <p class="text-base text-slate-600 dark:text-slate-300">
+        Export a JavaScript file that runs the workflow with the Codex SDK. Its header explains how
+        to install the dependencies and pass workflow arguments as JSON. The SDK uses your local
+        <a
+          href="https://learn.chatgpt.com/docs/auth"
+          class="text-primary-700 dark:text-primary-300 underline">Codex CLI sign-in</a
+        >.
       </p>
     </div>
     <!-- The panel is below the fold and keeps the page's own chunk under budget, so it loads after mount. -->
@@ -426,9 +432,15 @@
       <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Load a workflow
       </h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300">
-        A <code>.js</code> workflow script replaces the one above. Drop a whole workflows folder to pick
-        one from it.
+      <p class="text-base text-slate-600 dark:text-slate-300">
+        Load a script or choose one from a workflows folder. For an unsaved script, select
+        <strong>View raw script</strong> in the
+        <a
+          href="https://code.claude.com/docs/en/workflows#approve-the-plan-before-it-runs"
+          class="text-primary-700 dark:text-primary-300 underline">Claude Code approval prompt</a
+        >
+        or press <kbd>Ctrl+G</kbd> to open it in your editor. Copy the script and paste it into the editor
+        above.
       </p>
     </div>
 
@@ -469,20 +481,21 @@
 
     {#if choices.length > 0}
       <div class="space-y-2">
-        <p id="choices-heading" class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+        <p id="choices-heading" class="text-base font-semibold text-slate-800 dark:text-slate-100">
           Which workflow?
         </p>
         <ul aria-labelledby="choices-heading" class="space-y-1">
           {#each choices as choice (choice.path)}
             <li>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                full
                 disabled={loading}
                 onclick={() => pick(choice)}
-                class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 cursor-pointer text-left font-mono text-sm [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60"
+                class="min-h-11 justify-start text-left font-mono [overflow-wrap:anywhere]"
               >
                 {choice.path}
-              </button>
+              </Button>
             </li>
           {/each}
         </ul>
@@ -494,7 +507,7 @@
     <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
       Notes
     </h2>
-    <ul class="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
+    <ul class="list-disc space-y-2 pl-5 text-base text-slate-600 dark:text-slate-300">
       <li>
         The diagram reads the script without running it. How many items a fan-out gets, which way a
         branch goes, and any option computed at run time show as the code that decides them.
@@ -509,7 +522,7 @@
         isn’t counted as an unreadable option.
       </li>
       <li>
-        The checks cover what Claude Code refuses: a <code>meta</code> block that isn’t a plain
+        The checks flag common problems, including a <code>meta</code> block that isn’t a plain
         literal or isn’t first, <code>Date.now()</code>, <code>Math.random()</code>,
         <code>new Date()</code>, and <code>import()</code>, and <code>agent()</code> options it
         doesn’t accept. They also flag
@@ -519,3 +532,14 @@
     </ul>
   </section>
 </div>
+
+<style>
+  .script-editor :global(.cm-editor),
+  .script-editor :global(textarea) {
+    max-height: min(55svh, 36rem);
+  }
+
+  .script-editor :global(.cm-scroller) {
+    overflow-y: auto;
+  }
+</style>

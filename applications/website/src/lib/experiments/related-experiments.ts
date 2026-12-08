@@ -18,10 +18,6 @@ export const relatedExperiments: Record<string, readonly RelatedExperiment[]> = 
     { slug: 'workflow-visualizer', reason: 'Draw the workflow that runs your agents.' },
   ],
   'compact-or-clear': [
-    {
-      slug: 'usable-evidence-budget',
-      reason: 'See how much of the window is spoken for before you start.',
-    },
     { slug: 'model-calculator', reason: 'Price the same tokens on every model.' },
     {
       slug: 'delegation-economics',
@@ -78,15 +74,8 @@ export const relatedExperiments: Record<string, readonly RelatedExperiment[]> = 
     { slug: 'agent-editor', reason: 'Write the subagent that uses your skill.' },
     { slug: 'hook-explorer', reason: 'See what a hook receives when a skill runs a tool.' },
     {
-      slug: 'usable-evidence-budget',
-      reason: 'See what your skill descriptions cost in context every session.',
-    },
-  ],
-  'usable-evidence-budget': [
-    { slug: 'compact-or-clear', reason: 'Decide when to compact once the window fills.' },
-    {
-      slug: 'skill-editor',
-      reason: 'Shorten a skill description that takes context every session.',
+      slug: 'compact-or-clear',
+      reason: 'Paste a context readout to see what your skills cost in context.',
     },
   ],
   'workflow-visualizer': [

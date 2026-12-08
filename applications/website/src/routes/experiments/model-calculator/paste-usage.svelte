@@ -2,7 +2,7 @@
   import PasteBox from '$lib/experiments/paste-box.svelte';
 
   type Props = {
-    /** Reads the pasted text. Resolves to true when it found usage, and the box then empties. */
+    /** Reads the pasted text and reports the result. */
     onRead: (text: string) => Promise<boolean>;
     /** What the last paste found, announced politely. */
     message: string | null;

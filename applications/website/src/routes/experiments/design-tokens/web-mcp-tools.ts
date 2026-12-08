@@ -191,10 +191,10 @@ export const createWebMcpTools = (page: DesignTokensPage): ExperimentTool[] => [
     name: 'get_output_file',
     title: 'Read an output file',
     description:
-      'Returns the full text of one file the page offers: the app.css stylesheet, primitives, light, dark, the resolver, or the combined tokens file for an agent’s context. It reflects the current configuration and stylesheet options.',
+      'Returns the full text of one file the page offers: the app.css stylesheet, primitives, light, dark, the resolver, or the implementation brief for an agent. It reflects the current configuration and stylesheet options.',
     input: z.object({
       file: fileInput.describe(
-        'Which file: stylesheet, primitives, light, dark, resolver, or combined.',
+        'Which file: stylesheet, primitives, light, dark, resolver, or brief.',
       ),
     }),
     readOnly: true,
@@ -217,7 +217,7 @@ export const createWebMcpTools = (page: DesignTokensPage): ExperimentTool[] => [
     name: 'get_contrast_report',
     title: 'Read the contrast report',
     description:
-      'Returns every foreground and background pair the generator checks in light or dark mode, with its measured ratio, threshold, and whether it passes. Required pairs are enforced, and advisory pairs are only reported.',
+      'Returns each checked foreground and background in the selected mode, including Nova button states. The ratio is the lower of unrounded sRGB and 8-bit hex measurements. Required shortfalls change the verdict.',
     input: z.object({
       mode: modeInput.optional().describe('light or dark. Defaults to the preview’s current mode.'),
     }),

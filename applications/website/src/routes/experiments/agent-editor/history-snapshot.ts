@@ -1,11 +1,11 @@
 import type { AgentDocument, Target } from './document';
-import type { ClaudeSource } from './workbench';
+import type { AgentSource } from './workbench';
 
 /** Everything an undo has to put back: the document, which tool is chosen, and how it was loaded. */
 export type EditorSnapshot = {
   agent: AgentDocument;
   target: Target;
-  claudeSource: ClaudeSource | null;
+  agentSource: AgentSource | null;
   emptyAllowlist: boolean;
   pristine: boolean;
   /**
@@ -51,7 +51,7 @@ export const restoredDrafts = (
 /** Whether two snapshots are the same, so an edit that changes nothing adds no undo step. */
 export const sameSnapshot = (first: EditorSnapshot, second: EditorSnapshot): boolean =>
   first.target === second.target &&
-  first.claudeSource === second.claudeSource &&
+  first.agentSource === second.agentSource &&
   first.emptyAllowlist === second.emptyAllowlist &&
   first.pristine === second.pristine &&
   JSON.stringify(first.unfinished) === JSON.stringify(second.unfinished) &&

@@ -53,14 +53,14 @@ test('shows PreToolUse for Claude Code on load', async ({ page }) => {
   await expect(eventList(page).getByRole('button')).toHaveCount(33);
 });
 
-test('lists the 12 Codex events and keeps the selected one', async ({ page }) => {
+test('lists the 14 Codex events and keeps the selected one', async ({ page }) => {
   await openExperiment(page, explorerPath);
 
   await chooseTool(page, 'Codex');
-  await expect(eventList(page).getByRole('button')).toHaveCount(12);
+  await expect(eventList(page).getByRole('button')).toHaveCount(14);
   await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('PreToolUse');
   await expect(page.getByTestId('comparison')).toContainText('Only in Codex');
-  await expect(detail(page)).toContainText('An unknown key anywhere in this output');
+  await expect(detail(page)).toContainText('This checker rejects unknown keys');
 
   await detail(page).getByRole('button', { name: 'See the Claude Code version' }).click();
   await expect(page.getByRole('radio', { name: 'Claude Code' })).toBeChecked();
@@ -130,7 +130,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await openEveryDisclosure(page);
     expect(await horizontalOverflow(page)).toBe(0);
 
-    await eventButton(page, 'PermissionRequest').click();
+    await page.getByLabel('Event', { exact: true }).selectOption('PermissionRequest');
     await openEveryDisclosure(page);
     expect(await horizontalOverflow(page)).toBe(0);
 
@@ -169,9 +169,9 @@ test('answers in plain words and says what to do next', async ({ page }) => {
   await expect(page.getByTestId('check-verdict-tone')).toHaveText('Looks good');
 
   await page.locator('#payload').fill('{ "session_id": 42, "cwd": "/tmp" }');
-  // An edited payload has no result yet: one quiet line beside the button, not a panel.
+  // While the draft changes, the answer prompts for a new check.
   await expect(page.getByTestId('check-verdict')).toContainText('Not checked yet');
-  await expect(page.getByRole('region', { name: 'Payload check' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Payload check' })).toBeVisible();
   await page.getByRole('button', { name: 'Check it' }).click();
   await expect(page.getByTestId('check-verdict-tone')).toHaveText('Needs a fix');
   await expect(page.getByTestId('check-verdict-steps')).toContainText('Start with');
@@ -276,12 +276,10 @@ test('says so when Codex lacks the selected event', async ({ page }) => {
   );
 });
 
-test('lists the versions the facts were checked against and the onFailure exception', async ({
-  page,
-}) => {
+test('shows when the facts were checked and the onFailure exception', async ({ page }) => {
   await openExperiment(page, explorerPath);
 
-  await expect(page.getByTestId('verified-versions')).toContainText('Claude Code 2.1.288');
+  await expect(page.getByTestId('verified-versions')).toContainText('December 8, 2026');
   await expect(page.getByRole('main')).toContainText('"onFailure": "block"');
 });
 
@@ -291,7 +289,7 @@ test('moves focus to the event heading after choosing an event on a narrow scree
   await page.setViewportSize({ width: 360, height: 800 });
   await openExperiment(page, explorerPath);
 
-  await eventButton(page, 'Stop').click();
+  await page.getByLabel('Event', { exact: true }).selectOption('Stop');
   await expect(page.locator('#event-heading')).toBeFocused();
 });
 
@@ -309,7 +307,7 @@ test.describe('as WebMCP tools', () => {
 
     await callTool(page, 'hook_explorer_set_target', { tool: 'codex' });
     await expect(page.getByRole('radio', { name: 'Codex' })).toBeChecked();
-    await expect(eventList(page).getByRole('button')).toHaveCount(12);
+    await expect(eventList(page).getByRole('button')).toHaveCount(14);
 
     await callTool(page, 'hook_explorer_select_event', { event: 'Stop' });
     await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('Stop');

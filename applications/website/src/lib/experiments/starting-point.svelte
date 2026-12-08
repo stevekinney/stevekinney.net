@@ -63,7 +63,7 @@
     {/if}
     {@render children?.()}
   </div>
-  <p role="status" aria-live="polite" class="text-sm text-slate-600 dark:text-slate-300">
+  <p role="status" aria-live="polite" class="text-base text-slate-600 dark:text-slate-300">
     {message ?? ''}
   </p>
 </div>

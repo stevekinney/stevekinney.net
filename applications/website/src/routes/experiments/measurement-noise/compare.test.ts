@@ -23,7 +23,7 @@ describe('the same five tasks, two designs', () => {
       'The data is consistent with anything from B being 13.6 minutes slower to 27.6 minutes faster per task.',
     );
     expect(text.plan).toBe(
-      'You’d need about 65 tasks per condition to reliably see a difference this size (7.0 minutes).',
+      'With 5 timings for A and 5 for B, the interval still includes no difference. Time more tasks if the range covers changes that matter to you.',
     );
   });
 
@@ -55,8 +55,10 @@ describe('verdict language', () => {
     expect(compare([10], [12], true)).toBeNull();
   });
 
-  it('plans nothing when the two means are identical', () => {
-    expect(describeComparison(compare([10, 20], [20, 10], false)!).plan).toBeNull();
+  it('describes what the timings show when the two means are identical', () => {
+    expect(describeComparison(compare([10, 20], [20, 10], false)!).plan).toContain(
+      '2 timings for A and 2 for B',
+    );
   });
 });
 
@@ -78,15 +80,6 @@ describe('the typed grid', () => {
 
     expect(readGrid(rows, true)).toEqual({ a: [40, 70], b: [35, 60] });
     expect(readGrid(rows, false)).toEqual({ a: [40, 55, 70], b: [35, 26, 60] });
-  });
-});
-
-describe('a plan for a "can’t tell" verdict', () => {
-  it('asks for more tasks than were already collected', () => {
-    const comparison = compare([11, 12, 13], [10, 10, 10], true)!;
-
-    expect(comparison.kind).toBe('cant-tell');
-    expect(comparison.tasks).toBeGreaterThan(3);
   });
 });
 

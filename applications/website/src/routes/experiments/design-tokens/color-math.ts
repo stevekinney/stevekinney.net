@@ -240,7 +240,7 @@ export const formatOklch = (color: Color): string => {
     : `oklch(${body})`;
 };
 
-/** WCAG 2 relative luminance of an 8-bit sRGB color. */
+/** WCAG 2 relative luminance of sRGB channels on a 0–255 scale. */
 export const relativeLuminance = (rgb: Rgb255): number => {
   const linear = rgb255ToLinear(rgb);
   return 0.2126 * linear.red + 0.7152 * linear.green + 0.0722 * linear.blue;
@@ -274,3 +274,55 @@ export const compositeOver = (top: Color, backdrop: Color): Rgb255 => {
  */
 export const contrastRatio = (foreground: Color, background: Color): number =>
   contrastRatioOfRgb(compositeOver(foreground, background), colorToRgb255(background));
+
+const unroundedRgb = (color: Color): Rgb255 => {
+  const { red, green, blue } = oklchToLinearRgb(color);
+  const channel = (value: number): number => linearToSrgb(clamp(value, 0, 1)) * 255;
+  return { red: channel(red), green: channel(green), blue: channel(blue) };
+};
+
+const blendRgb = (top: Rgb255, backdrop: Rgb255, alpha: number): Rgb255 => ({
+  red: top.red * alpha + backdrop.red * (1 - alpha),
+  green: top.green * alpha + backdrop.green * (1 - alpha),
+  blue: top.blue * alpha + backdrop.blue * (1 - alpha),
+});
+
+const roundRgb = ({ red, green, blue }: Rgb255): Rgb255 => ({
+  red: Math.round(red),
+  green: Math.round(green),
+  blue: Math.round(blue),
+});
+
+/** Use the lower contrast across the exported 8-bit values and high-precision sRGB. */
+export const minimumContrastRatio = (
+  foreground: Color,
+  background: Color,
+  backdrop?: Color,
+): number => {
+  const measure = (rgb: (color: Color) => Rgb255, round: (value: Rgb255) => Rgb255): number => {
+    const base = rgb(background);
+    const surface = backdrop ? round(blendRgb(base, rgb(backdrop), background.alpha)) : base;
+    const text = round(blendRgb(rgb(foreground), surface, foreground.alpha));
+    return contrastRatioOfRgb(text, surface);
+  };
+
+  return Math.min(
+    measure(colorToRgb255, roundRgb),
+    measure(unroundedRgb, (value) => value),
+  );
+};
+
+/** CSS color-mix in OKLCH uses the shorter hue arc. */
+export const mixOklch = (base: Color, other: Color, weight: number): Color => {
+  const startHue = base.c === 0 ? other.h : base.h;
+  const endHue = other.c === 0 ? startHue : other.h;
+  const delta = normalizeHue(endHue - startHue + 180) - 180;
+  return {
+    ...gamutMapOklch({
+      l: base.l + (other.l - base.l) * weight,
+      c: base.c + (other.c - base.c) * weight,
+      h: normalizeHue(startHue + delta * weight),
+    }),
+    alpha: 1,
+  };
+};

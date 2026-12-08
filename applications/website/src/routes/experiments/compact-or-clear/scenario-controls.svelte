@@ -45,13 +45,13 @@
     parse={(text) => parseTokenField(text, ranges.contextNow)}
     onChange={(contextNow) => onChange({ contextNow })}
     example="400k, 1m, or 400,000"
-    hint="Tokens already in the conversation. Every turn re-reads all of them."
+    hint="Tokens already in the conversation. Every request re-reads all of them."
     fromSession={imported.contextNow === true}
   />
 
   <SliderField
     id="turns-ahead"
-    label="Turns ahead"
+    label="Requests ahead"
     value={scenario.turns}
     range={ranges.turns}
     format={String}
@@ -70,7 +70,7 @@
       { value: 'cold', label: 'Cold' },
     ]}
     onChange={(value) => onChange({ warm: value === 'warm' })}
-    hint="Warm means your last turn was within the cache lifetime, which is currently {scenario.ttl ===
+    hint="Warm means your last request was within the cache lifetime, which is currently {scenario.ttl ===
     '5m'
       ? '5 minutes'
       : '1 hour'} and can be changed under Assumptions. Cold means it was longer ago."
@@ -113,7 +113,7 @@
 
 <Disclosure
   summary="Assumptions"
-  detail="Cache lifetime, summary size, and per-turn growth"
+  detail="Cache lifetime, summary size, and growth per request"
   class="mt-2"
 >
   <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -145,28 +145,41 @@
 
     <SliderField
       id="input-per-turn"
-      label="Input per turn"
+      label="Input per request"
       value={scenario.inputPerTurn}
       range={ranges.inputPerTurn}
       format={formatTokens}
       parse={(text) => parseTokenField(text, ranges.inputPerTurn)}
       onChange={(inputPerTurn) => onChange({ inputPerTurn })}
       example="5k or 5,000"
-      hint="New tokens each turn adds, such as tool results and your messages."
+      hint="New tokens each request adds, such as tool results and your messages."
       fromSession={imported.inputPerTurn === true}
     />
 
     <SliderField
       id="output-per-turn"
-      label="Output per turn"
+      label="Output per request"
       value={scenario.outputPerTurn}
       range={ranges.outputPerTurn}
       format={formatTokens}
       parse={(text) => parseTokenField(text, ranges.outputPerTurn)}
       onChange={(outputPerTurn) => onChange({ outputPerTurn })}
       example="2k or 2,000"
-      hint="Tokens the model writes each turn."
+      hint="Tokens the model writes each request."
       fromSession={imported.outputPerTurn === true}
+    />
+
+    <SliderField
+      id="auto-compact-at"
+      label="Auto-compact at"
+      value={scenario.autoCompactAt ?? 0}
+      range={ranges.autoCompactAt}
+      format={formatTokens}
+      parse={(text) => parseTokenField(text, ranges.autoCompactAt)}
+      onChange={(autoCompactAt) => onChange({ autoCompactAt })}
+      example="400k"
+      hint="Enter the window shown by /autocompact in Claude Code. Set 0 if automatic compaction is off."
+      fromSession={imported.autoCompactAt === true}
     />
 
     <SliderField

@@ -108,7 +108,7 @@ describe('design tokens WebMCP tools', () => {
     const result = await call('get_theme');
 
     expect(result).toMatchObject({ ok: true, previewMode: 'light' });
-    expect(result.brand).toMatchObject({ hex: '#4f46e5' });
+    expect(result.brand).toMatchObject({ hex: '#4338ca' });
     expect(state.configuration).toEqual(defaultConfiguration);
   });
 
@@ -121,7 +121,8 @@ describe('design tokens WebMCP tools', () => {
       headline: 'Every required contrast check passes in light and dark mode.',
       tone: 'good',
       toneLabel: 'Looks good',
-      detail: 'Borders and inputs are advisory, and they stay quiet the way shadcn draws them.',
+      detail:
+        'Decorative borders are advisory. The report measures both unrounded sRGB and exported hex.',
       steps: ['Download app.css or the token files under Files.'],
     });
   });

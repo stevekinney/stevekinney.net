@@ -17,7 +17,7 @@ export const presets: readonly Preset[] = [
     id: 'four-reviewers',
     name: 'Four reviewers, one monorepo',
     setup:
-      'Four reviewers each read the same 200K of shared code, with only 40K of unique work between them. It looks perfect for parallelism.',
+      'Four reviewers each read the same 200K of shared code, with only 40K of unique work between them.',
     patch: {
       serialFraction: 0.1,
       workers: 4,
@@ -29,9 +29,14 @@ export const presets: readonly Preset[] = [
   {
     id: 'ten-files',
     name: 'Ten independent files',
-    setup:
-      'Five workers split 400K of independent work and share only 5K of context. A genuinely good fit.',
-    patch: { serialFraction: 0.1, sharedTokens: 5_000, uniqueTokens: 400_000, workers: 5 },
+    setup: 'Five workers split 400K of independent work and share only 5K of context.',
+    patch: {
+      serialFraction: 0.1,
+      sharedTokens: 5_000,
+      uniqueTokens: 400_000,
+      workers: 5,
+      outputTokens: 25_000,
+    },
   },
 ];
 
@@ -41,5 +46,6 @@ export const findPreset = (id: string): Preset | undefined =>
 /** The defaults with the preset's changes, keeping the selected model. */
 export const applyPreset = (preset: Preset, current: Scenario): Scenario => ({
   ...defaultScenario(current.modelId),
+  ...(current.soloModelId && { soloModelId: current.soloModelId }),
   ...preset.patch,
 });

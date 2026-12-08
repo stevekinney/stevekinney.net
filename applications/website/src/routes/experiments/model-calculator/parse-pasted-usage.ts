@@ -1,5 +1,7 @@
 import { parseTokenCount } from '$lib/experiments/format';
 
+import { isClaudeCodeLine } from './claude-code-session';
+import { isCodexLine } from './codex-session';
 import { isRecord, readCount } from './session-records';
 import type { JsonRecord } from './session-records';
 import { addTokenUsage, emptyTokenUsage } from './token-usage';
@@ -115,6 +117,15 @@ const jsonValues = (text: string): unknown[] => {
     .map(parseJson)
     .filter((value) => value !== undefined);
 };
+
+const isTranscriptRecord = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.some(isTranscriptRecord)
+    : isRecord(value) && (isClaudeCodeLine(value) || isCodexLine(value));
+
+/** Reject transcript envelopes even when a record contains an API usage object. */
+export const containsTranscriptRecords = (text: string): boolean =>
+  jsonValues(text).some(isTranscriptRecord);
 
 const LABEL_PATTERN = /["']?([a-z_]+)["']?\s*[:=]\s*(\d[\d,_]*(?:\.\d+)?\s*[kmb]?)(?![\w.])/gi;
 

@@ -1,6 +1,7 @@
 import { PAYBACK_HORIZON, project } from './projection';
 import type { SessionPricing } from './pricing';
 import { createScenario, toProjectionInputs } from './scenario';
+import type { Scenario } from './scenario';
 
 /** The context sizes the rule-of-thumb table shows. */
 const RULE_OF_THUMB_CONTEXTS = [50_000, 100_000, 200_000, 400_000, 800_000];
@@ -15,9 +16,11 @@ type RuleOfThumbRow = {
   switch: number | null;
 };
 
-/** The table under "The short version", computed with the calculator's default scenario. */
-export const ruleOfThumbRows = (pricing: SessionPricing): RuleOfThumbRow[] => {
-  const scenario = createScenario(pricing);
+/** The table under "The short version", computed from the active scenario. */
+export const ruleOfThumbRows = (
+  pricing: SessionPricing,
+  scenario: Scenario = createScenario(pricing),
+): RuleOfThumbRow[] => {
   const payback = (contextNow: number, warm: boolean) =>
     project(
       toProjectionInputs({ ...scenario, contextNow, warm, turns: PAYBACK_HORIZON }, pricing.models),
@@ -35,6 +38,10 @@ export const ruleOfThumbRows = (pricing: SessionPricing): RuleOfThumbRow[] => {
   });
 };
 
-/** How a cell reads: `Right away`, `11 turns`, or `Not within 200`. */
+/** How a cell reads: `Right away`, `11 requests`, or `Not within 200`. */
 export const turnsLabel = (turns: number | null): string =>
-  turns === null ? `Not within ${PAYBACK_HORIZON}` : turns <= 1 ? 'Right away' : `${turns} turns`;
+  turns === null
+    ? `Not within ${PAYBACK_HORIZON}`
+    : turns <= 1
+      ? 'Right away'
+      : `${turns} requests`;

@@ -1,72 +1,103 @@
 ---
-title: Narrowleaf's First Production Workflow
-description: 'Use a GTD application to turn a large product idea into one complete workflow, with clear product rules and a production release gate.'
+title: Narrowleaf's First Release
+description: 'Alex adds a task, reloads, and completes it. Three checkpoints carry that one journey from a local list to a private, live one.'
 ---
 
-Maya asks you to revise a proposal. You capture the message, review the scope, and check that action off. The proposal still hasn't gone anywhere. If the app marks the whole project done, it has a very satisfying checkmark and a fairly serious misunderstanding of what you promised Maya.
+A to-do list is the demo every tool gets right in ten minutes. Ask an agent for one and it looks finished before your coffee cools.
 
-Narrowleaf is a case study in building an application around [Getting Things Done](https://gettingthingsdone.com/what-is-gtd/). The larger product is a place to think through commitments, see who's waiting on whom, and review work at different levels. I’d start with a **steel thread**—one real user journey that runs through the interface, domain logic, storage, and production deployment. For Narrowleaf, take Maya's request from capture to an outcome the user can deliberately close.
+The trouble starts after that demo. The list lives in memory, so a reload empties it. There is one user, so nobody knows what a second one can see. It runs on your laptop, so nobody knows whether it runs anywhere else.
 
-## Choose the first deployment target
+Alex is the person using Narrowleaf in every walkthrough, and [Narrowleaf Product Requirements](narrowleaf-product-requirements.md) describes the whole product.
 
-Sketch the capture, clarify, and review screens before you build them. A static preview can show whether you understand the interface. A hosted Node.js service with a database is also a reasonable deployment option, particularly if you depend on Node-specific libraries. We're using [Cloudflare Workers](cloudflare-workers.md) so we can exercise the request runtime and its D1 bindings locally and keep the deployment small.
+We'll start with a **steel thread**: the smallest journey that reaches the running system, built visibly first and then carried through storage, sign-in, and deployment.
 
-Start with the [React Router 8 Cloudflare setup](https://developers.cloudflare.com/workers/framework-guides/web-apps/react-router/). Find the route map, Vite configuration, Worker entry point, and Wrangler configuration before changing them. Keep developer secrets in an ignored local file. Run the dev server, load an actual route in the browser, and get one [Vitest](https://vitest.dev/) test passing around the rule that finishing an action leaves the project outcome open. That's enough setup to start the first issue.
+Our thread is this. Alex adds "Organize a meetup" to the Inbox, reloads the page, and completes the task. We do it first locally, as a [seeded development user](seeded-development-user.md) with no sign-in screen, then with a real sign-in at the production URL.
 
-## Follow one commitment all the way through
+## One task, three checkpoints
 
-```mermaid
-flowchart TD
-  accTitle: Narrowleaf's proposal workflow
-  accDescr: Capture a request and clarify its outcome. Work on an action, wait for another person, or revisit a project in review. Close the project upon confirming the outcome.
-  Capture["Capture Maya's request"] --> Clarify["Define outcome and next action"]
-  Clarify --> Act["Review the scope"]
-  Act --> Decision{"What happens next?"}
-  Decision -->|Need pricing| Wait["Waiting for Alex"]
-  Wait -->|Pricing arrives| Decision
-  Decision -->|Ready to act| Send["Finalize and send"]
-  Decision -->|Undecided| Review["Surface the project in Review"]
-  Review --> Decision
-  Send --> Close["Confirm the outcome and close"]
-```
+We carry that task through three checkpoints, each a Git tag. A fourth, `first-upgrade`, is the planned continuation.
 
-| Workspace | What the first version needs to do                                                                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inbox     | Save raw text with an optional source link. Clarify it as an action, project, delegated commitment, reference, possibility, or something to discard.                             |
-| Actions   | Show available next actions and what you're waiting for. Record completions, reopen actions, and identify follow-ups.                                                            |
-| Projects  | Show the outcome, related actions, and outstanding promises. Leave space to incubate, cancel, or verify completion deliberately.                                                 |
-| Review    | Show unprocessed captures, active outcomes without a next step, and follow-ups that have come due. Setting a finding aside for this review leaves it available for the next one. |
+![Four rows from top to bottom, each pairing an issue with the Git tag where it ends. Open the local Inbox ends at local-list. A captured task survives reload ends at persistent-list. Deploy a private task list ends at private-list, marked Ship, the first release. Add Inbox state to existing tasks ends at first-upgrade, drawn dashed as planned.](assets/narrowleaf-steel-thread-checkpoints.svg)
 
-Give quick capture one required field. People can decide whether the thing needs a project after they've gotten it out of their heads. Reference and Someday/Maybe can be filtered views of retained records. The proposal thread can run on a responsive web app before there's a calendar, contact database, or native client.
+| Checkpoint        | What Alex does                                                       | What is real underneath                                            | What is still missing                                            |
+| ----------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `local-list`      | Opens a polished Inbox, adds a task, completes one with the keyboard | The screen and its behavior                                        | Storage, sign-in, a live URL                                     |
+| `persistent-list` | Starts with no tasks, adds "Organize a meetup" once, reloads         | The task store: one row survives the reload, on the reviewed build | Other users, sign-in, a live URL                                 |
+| `private-list`    | Signs in at the live URL, adds, reloads, completes                   | Owner isolation, real sign-in, a deployed revision                 | Clarify and Focus (the later screens), anything beyond the Inbox |
 
-## Make the rules testable
+The first release ships at `private-list`. When we write the work down in Linear, four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket) shows how to write that boundary down.
 
-Write the [task contract](planning-and-task-contracts.md) around transitions that a reader can see in the app or verify in a test. Here are four I would hand to an agent.
+## Why the thread is this small
 
-- Completing “Review the scope” leaves “Send the revised proposal to Maya” active. An action and the outcome it supports have independent states.
-- The project stays valid after its last action is completed. When it has neither an available next action nor an outstanding waiting commitment, it appears in Review.
-- Completing “Follow up with Alex” leaves “Receive pricing from Alex” open. A follow-up date tells you when to reconsider the wait. A deadline tells you when a commitment is due.
-- Receiving the pricing resolves the waiting record. The user can define the next action, record another wait, or leave the project in Review until they decide.
+The first release needs six things: a polished Inbox, quick capture, completion, persistence, private accounts, and a live URL. The first three are a screen; the other three are production concerns.
 
-Turn the first rule into an acceptance test. Create a project with one action and no waiting commitments, mark the action complete through the public application operation, then reload the project and its review findings. The project stays active and appears in Review. Keep the original inbox text available after clarification so you can recover the source of the commitment.
+Alex never chooses a project, sets a due date, or clarifies anything. Clarify is where you decide what a capture means; Focus is the list of what you can do now. In the first release an Inbox item is a plain task you can check off. The full product treats a capture and an action as different things. We skip that on purpose, and the first upgrade introduces that difference.
 
-An available next action keeps the project moving even if a separate promise from Alex needs attention. Put that promise in Waiting For. Its existence alone shouldn't take a useful action off the list.
+In the room, I ask people to sort five plausible requests into "first visible screen," "needed for production," or "later."
 
-## Prove it on production data shapes
+| Request                                                   | Where it lands        |
+| --------------------------------------------------------- | --------------------- |
+| Type "Organize a meetup" and see a new row                | First visible screen  |
+| Mark a task complete using the keyboard                   | First visible screen  |
+| Return to the task after a reload                         | Needed for production |
+| Sign in and see your own private tasks                    | Needed for production |
+| Turn the capture into a project and suggest a next action | Later                 |
 
-Build the interaction locally, then give it a private hosted account and durable storage. Start with one [React Router 8](https://reactrouter.com/) application on [Cloudflare Workers](cloudflare-workers.md) and one [D1 database](durable-objects-and-d1.md). Use route loaders for reads and actions for writes. Put operations such as capture, clarify, and complete in a small server-side domain layer. Later, [an MCP tool](deploying-an-mcp-server-with-oauth.md) can call the same operation under a separate authorization boundary.
+Reloading is the one people argue about: it looks like a screen concern, but it needs a place to keep data.
 
-| Risk                                | Proof for the first hosted pilot                                                                                                                           |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A slow or interrupted save          | The UI keeps the entered text and shows that the save is unconfirmed. A reload after an acknowledged save shows the saved record.                          |
-| A response gets lost                | Retrying the same operation returns the same result without creating another project. Two intentional saves with the same title both succeed.              |
-| Clarification fails halfway through | The source remains unprocessed and no partial action or project survives. The resulting records and processed marker commit together.                      |
-| Another tab edits first             | The stale change is rejected and the newer saved version survives.                                                                                         |
-| Another account asks for the record | A synthetic second tenant can neither read nor mutate it through the server.                                                                               |
-| An upgrade changes the schema       | Apply it to an older fixture and complete the same flow with the original source and project links intact. Exercise a restore before depending on backups. |
+Persistence forces a task store. Private tasks force sign-in and ownership. A live URL forces a deployment you can verify. Clarify and Focus force none of that, so they wait.
 
-When an inbox clarification makes several writes, use [D1's batch API](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch) to commit them together. An update that matches zero rows can succeed at the database level. Make a failed revision check prevent all dependent writes within the same operation. Verify this with two requests against the same capture revision. One should clarify it, and the other should leave no extra project or action behind. Authorize each loader or action on the server against the signed-in account, including requests made outside the interface.
+## What each checkpoint has to prove
 
-For a live smoke test, sign in with one authorized account, capture a new item, reload, clarify it, and confirm the record is still there after deployment. Use synthetic identities to prove isolation without involving anyone else's real data. The [Verification and Evidence lesson](verification-and-evidence.md#match-the-evidence-to-the-claim) covers how to keep the live check and the isolation proof attached to the candidate you shipped.
+Each checkpoint needs a check and the wrong result it has to catch. Later lessons carry the how.
 
-The proposal is a small feature with a demanding finish line. Once you can trust it with one real commitment, you have something worth expanding.
+### Local list
+
+Type, press Return, see the row, tab to the completion control, complete it. Then walk the three cases a demo skips:
+
+- The long title "Check whether the community center can host the meetup on a Thursday evening." at phone width (about 390 px): it wraps, the completion control stays reachable, and the page doesn't scroll sideways.
+- An empty list, where the first action is the capture field.
+- A populated list, where completing one task leaves the others alone.
+
+The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we walk them on the prototype, and [Build the Inbox](seeded-development-user.md#build-the-inbox) is where the screen gets built.
+
+Tasks live in the page at this checkpoint, so a reload empties the list. The Inbox already opens as Alex, the seeded user, with the owner resolved on the server and no sign-in screen. Tag the build that passes the walk and the owner test `local-list`.
+
+### Persistent list
+
+Start with "Organize a meetup" absent. Add it once. Reload. Count the rows: exactly one. Run it on the build that passed review.
+
+The wrong result is a row that shows up on capture and vanishes on reload because tasks live in memory. So the same check has to _fail_ against a variant that keeps tasks in memory. A check that passes both is measuring the screen, not the store. It's the same habit as [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim): the proof has to fit the claim. [A Persistence Check That Can Fail](persistence-check.md) builds this check and its failing variant.
+
+### Private list
+
+- Sam sees Sam's own tasks, is denied Alex's known task, and Alex's record is unchanged. Sam is a second, synthetic user. One wrong result is a handler that trusts the task ID the caller supplies. The other is a refusal that comes from an invalid session. Sam's own list has to succeed in the same run, so you know the denial is about ownership and not a broken sign-in. [Test with Alex and Sam](sign-in-and-authorization.md#test-with-alex-and-sam) runs it.
+- The deployed revision is the one that was reviewed. An address bar tells you the origin, not the version. The right URL can serve last week's build. [Match the deployed revision](cloudflare-wrangler.md#match-the-deployed-revision) shows how to tell.
+- A real sign-in at the live URL adds the task, reloads, and completes it. Isolation proves the boundary; this proves the pieces work together. That walk is the [live smoke check](cloudflare-wrangler.md#run-the-live-smoke-check).
+
+## The first upgrade
+
+The planned continuation, saved as `first-upgrade`, changes data that already exists. Existing tasks gain an Inbox state, and this is where a capture first becomes different from an action.
+
+![A before and after on existing data. On the left, a copy of the data holds an open task and Check the signup form, already completed. Two stacked arrows, run 1 and run 2, both lead to one panel on the right, the migrated data, where open tasks land in the Inbox still open while Check the signup form stays completed. A teal bar says task IDs and completion survive. A red strip warns that copying every old task into the Inbox is the failure.](assets/narrowleaf-steel-thread-migration-rows.svg)
+
+It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
+
+After the upgrade, Alex can tell a capture from an action: "Organize a meetup" sits in the Inbox, still open. Turning it into a next action and completing that from Focus is the next slice, and it waits in [the queue](delivery-loop.md#queue-the-next-slices).
+
+## Rejoin at any checkpoint
+
+If you fall behind, each checkpoint has a **rejoin card** so you can pick the workshop back up:
+
+| Field    | What it holds                                                                     |
+| -------- | --------------------------------------------------------------------------------- |
+| Source   | The repository or a downloadable snapshot                                         |
+| Revision | The exact tag or commit, such as `local-list`                                     |
+| Launch   | The command and URL we just used. The scaffold's launch command is `pnpm run dev` |
+| Data     | Whether the list starts empty, or how to load the starting tasks                  |
+
+Check out the tag, run the launch command, and confirm the starting data matches the card. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md).
+
+If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).
+
+Next, [Towards Systems Thinking](why-systems.md) explains why the course is about the system around the agent. Then we give the agent [a place to look](where-state-lives.md).

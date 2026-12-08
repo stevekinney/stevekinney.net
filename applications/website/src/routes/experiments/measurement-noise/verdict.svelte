@@ -17,7 +17,7 @@
 <div data-testid="{testId}-result" data-verdict={comparison.kind}>
   <VerdictPanel verdict={answer} {label} {testId}>
     <p
-      class="text-sm text-slate-700 tabular-nums dark:text-slate-300"
+      class="text-base text-slate-700 tabular-nums dark:text-slate-300"
       data-testid="{testId}-interval"
     >
       A − B: {formatNumber(comparison.test.difference, decimals)} minutes, 95% interval [{formatNumber(

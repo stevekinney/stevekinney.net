@@ -18,7 +18,6 @@ export const designTokenFileNames = {
   light: 'light.tokens.json',
   dark: 'dark.tokens.json',
   resolver: 'theme.resolver.json',
-  combined: 'theme.tokens.json',
 } as const;
 
 export type DesignTokenDocuments = {
@@ -26,7 +25,6 @@ export type DesignTokenDocuments = {
   light: DesignTokensDocument;
   dark: DesignTokensDocument;
   resolver: DesignTokensDocument;
-  combined: DesignTokensDocument;
 };
 
 export type DesignTokenFile = { fileName: string; content: string };
@@ -119,9 +117,6 @@ const modeDocument = (theme: Theme, mode: ThemeMode): DesignTokensDocument => ({
   role: roleGroup(theme, mode),
 });
 
-const modeDescription = (mode: ThemeMode): string =>
-  `${mode === 'light' ? 'Light' : 'Dark'} mode. This group is a mode, not a token namespace: in the four-file set it is its own file, and ${designTokenFileNames.resolver} is the spec’s way to choose between modes. They sit side by side here only so the whole theme fits in one file.`;
-
 const resolverDocument = (): DesignTokensDocument => ({
   $schema: resolverSchemaUrl,
   version: '2025.10',
@@ -147,33 +142,22 @@ const resolverDocument = (): DesignTokensDocument => ({
   resolutionOrder: [{ $ref: '#/sets/primitives' }, { $ref: '#/modifiers/theme' }],
 });
 
-export const generateDesignTokenDocuments = (theme: Theme): DesignTokenDocuments => {
-  const groups = primitiveGroups(theme);
-  return {
-    primitives: {
-      $schema: designTokensSchemaUrl,
-      $description:
-        'Primitive tokens: color scales (the brand scale holds the brand color exactly), radius, fonts, type scale, and spacing.',
-      ...groups,
-    },
-    light: modeDocument(theme, 'light'),
-    dark: modeDocument(theme, 'dark'),
-    resolver: resolverDocument(),
-    combined: {
-      $schema: designTokensSchemaUrl,
-      $description:
-        'One file with everything: the primitives, then the light and dark roles. Role tokens alias primitives by path, such as {color.neutral.100}.',
-      ...groups,
-      light: { $description: modeDescription('light'), role: roleGroup(theme, 'light') },
-      dark: { $description: modeDescription('dark'), role: roleGroup(theme, 'dark') },
-    },
-  };
-};
+export const generateDesignTokenDocuments = (theme: Theme): DesignTokenDocuments => ({
+  primitives: {
+    $schema: designTokensSchemaUrl,
+    $description:
+      'Primitive tokens: color scales (the brand scale holds the brand color exactly), radius, fonts, type scale, and spacing.',
+    ...primitiveGroups(theme),
+  },
+  light: modeDocument(theme, 'light'),
+  dark: modeDocument(theme, 'dark'),
+  resolver: resolverDocument(),
+});
 
 export const serializeDocument = (document: DesignTokensDocument): string =>
   `${JSON.stringify(document, null, 2)}\n`;
 
-/** The five files by name, serialized and ready to copy or download. */
+/** The four files by name, serialized and ready to copy or download. */
 export const generateDesignTokenFiles = (theme: Theme): DesignTokenFile[] => {
   const documents = generateDesignTokenDocuments(theme);
   return [
@@ -181,6 +165,5 @@ export const generateDesignTokenFiles = (theme: Theme): DesignTokenFile[] => {
     { fileName: designTokenFileNames.light, content: serializeDocument(documents.light) },
     { fileName: designTokenFileNames.dark, content: serializeDocument(documents.dark) },
     { fileName: designTokenFileNames.resolver, content: serializeDocument(documents.resolver) },
-    { fileName: designTokenFileNames.combined, content: serializeDocument(documents.combined) },
   ];
 };

@@ -1,3 +1,4 @@
+import { readSessionFiles } from './read-session';
 import { describe, expect, it } from 'vitest';
 
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
@@ -45,12 +46,29 @@ type State = {
 const setUp = (): {
   call: (name: string, input?: object) => Promise<unknown>;
   state: State;
+  importSession: () => Promise<void>;
 } => {
   const state: State = {
     scenario: createScenario(pricing),
     calibration: null,
     imported: {},
     backup: null,
+  };
+  const applyCalibration = (calibration: Calibration): void => {
+    Object.assign(state.scenario, discardPatch(state.backup, state.imported));
+    state.imported = {};
+
+    const next = assessCache(
+      calibration.lastTimestamp,
+      Date.now(),
+      calibration.ttl ?? state.scenario.ttl,
+    );
+    const { patch, imported } = calibrationPatch(calibration, next);
+
+    state.backup = mergeBackup(state.scenario, state.backup, state.imported, imported);
+    Object.assign(state.scenario, patch);
+    Object.assign(state.imported, imported);
+    state.calibration = calibration;
   };
   const page: CompactOrClearPage = {
     pricing,
@@ -70,22 +88,6 @@ const setUp = (): {
       if (readout.baseline !== null) patch.baseline = readout.baseline;
       page.change(patch);
     },
-    applyCalibration: (calibration) => {
-      Object.assign(state.scenario, discardPatch(state.backup, state.imported));
-      state.imported = {};
-
-      const next = assessCache(
-        calibration.lastTimestamp,
-        Date.now(),
-        calibration.ttl ?? state.scenario.ttl,
-      );
-      const { patch, imported } = calibrationPatch(calibration, next);
-
-      state.backup = mergeBackup(state.scenario, state.backup, state.imported, imported);
-      Object.assign(state.scenario, patch);
-      Object.assign(state.imported, imported);
-      state.calibration = calibration;
-    },
     discardImport: () => {
       Object.assign(state.scenario, discardPatch(state.backup, state.imported));
       state.imported = {};
@@ -99,6 +101,15 @@ const setUp = (): {
 
   return {
     state,
+    importSession: async () => {
+      const file = new File([transcript()], 'session.jsonl');
+      const result = await readSessionFiles(
+        [{ file, path: file.name }],
+        pricing.models,
+        Date.now(),
+      );
+      applyCalibration(result.calibration!);
+    },
     call: (name, input = {}) => {
       const tool = tools.find((candidate) => candidate.name === `compact_or_clear_${name}`);
       if (!tool) throw new Error(`No tool named ${name}.`);
@@ -155,12 +166,12 @@ describe('compact or clear WebMCP tools', () => {
     const answer = (await call('get_answer')) as Answer;
 
     expect(answer.verdict).toMatchObject({
-      headline: 'Compact now.',
+      headline: 'Switch to Claude Sonnet 5.5.',
       tone: null,
       toneLabel: null,
     });
-    expect(answer.verdict.detail).toMatch(/^Over the next 30 turns, /);
-    expect(answer.verdict.steps[0]).toContain('/compact');
+    expect(answer.verdict.detail).toMatch(/^Over the next 30 requests, /);
+    expect(answer.verdict.steps[0]).toContain('Sonnet');
     expect(answer.paybacks).toContain('Compacting costs');
     expect(answer.paybacks).toContain('Switching to Claude Sonnet 5.5 costs');
     expect(answer.scenario).toMatchObject({ contextNow: 400_000, turns: 30, cacheWarm: true });
@@ -184,7 +195,7 @@ describe('compact or clear WebMCP tools', () => {
       contextNow: 800_000,
       inputPerTurn: 5_000,
     });
-    expect(answer.verdict.detail).toContain('Over the next 60 turns');
+    expect(answer.verdict.detail).toContain('Over the next 60 requests');
     expect(answer.scenario).toMatchObject({ cacheWarm: false, cacheLifetime: '5m' });
   });
 
@@ -241,14 +252,11 @@ describe('compact or clear WebMCP tools', () => {
     expect(table.rows.map((row) => row.context)).toEqual(['50K', '100K', '200K', '400K', '800K']);
   });
 
-  it('calibrates from a transcript given as text and says which fields came from it', async () => {
-    const { call, state } = setUp();
+  it('summarizes a session imported on the page', async () => {
+    const { call, state, importSession } = setUp();
+    await importSession();
+    const answer = (await call('get_answer')) as Answer;
 
-    const answer = (await call('load_session', {
-      files: [{ name: 'session.jsonl', text: transcript() }],
-    })) as Answer & { status: string };
-
-    expect(answer.status).toBe('Read 1 file.');
     expect(answer.scenario).toMatchObject({ contextNow: 45_000, modelId: 'claude-haiku-4-5' });
     expect(answer.calibration).toMatchObject({
       turns: 2,
@@ -257,18 +265,6 @@ describe('compact or clear WebMCP tools', () => {
     });
     expect(Object.keys(state.imported)).toContain('contextNow');
     expect(JSON.stringify(answer)).not.toContain('"type":"assistant"');
-  });
-
-  it('says why a transcript can not calibrate anything, and changes nothing', async () => {
-    const { call, state } = setUp();
-
-    await expect(
-      call('load_session', { files: [{ name: 'notes.txt', text: 'hello' }] }),
-    ).resolves.toMatchObject({ ok: false, error: expect.stringContaining('.jsonl') });
-    await expect(
-      call('load_session', { files: [{ name: 'a.jsonl', text: 'not json\n' }] }),
-    ).resolves.toMatchObject({ ok: false, error: expect.stringContaining('Claude Code session') });
-    expect(state.calibration).toBeNull();
   });
 
   it('reads a pasted /context readout into context now and the baseline', async () => {
@@ -294,13 +290,12 @@ describe('compact or clear WebMCP tools', () => {
   });
 
   it('uses the first turn as the baseline, then discards the import', async () => {
-    const { call, state } = setUp();
-    const files = [{ name: 'session.jsonl', text: transcript() }];
+    const { call, state, importSession } = setUp();
 
     await expect(call('use_baseline_estimate')).resolves.toMatchObject({ ok: false });
     await expect(call('discard_import')).resolves.toMatchObject({ ok: false });
 
-    await call('load_session', { files });
+    await importSession();
     await call('set_scenario', { turns: 10 });
     await call('use_baseline_estimate');
     expect(state.scenario.baseline).toBe(40_000);

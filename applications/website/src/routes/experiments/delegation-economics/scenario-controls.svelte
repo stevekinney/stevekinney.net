@@ -82,14 +82,15 @@
     {
       field: 'outputTokens',
       id: 'output-tokens',
-      label: 'Output per worker',
+      label: 'Total task output',
       kind: 'tokens',
-      example: '5k',
+      example: '20k',
+      hint: 'The same total for one session or any number of workers.',
     },
     {
       field: 'reportTokens',
       id: 'report-tokens',
-      label: 'Report each worker returns',
+      label: 'Report length per worker',
       kind: 'tokens',
       example: '2k',
       hint: 'The coordinator reads every one.',
@@ -141,10 +142,25 @@
             <option value={model.id}>{modelLabel(model)}</option>
           {/each}
         </select>
-        <p id="model-hint" class={hintClasses}>
-          Dollars per million tokens, from the site’s shared price table. Caching is ignored.
-        </p>
       </div>
+      <div class="min-w-0 space-y-1.5">
+        <label for="solo-model" class={labelClasses}>Solo and coordinator model</label>
+        <select
+          id="solo-model"
+          value={scenario.soloModelId ?? ''}
+          onchange={(event) => onChange({ soloModelId: event.currentTarget.value || undefined })}
+          aria-describedby="model-hint"
+          class="{fieldClasses} w-full"
+        >
+          <option value="">Same as workers</option>
+          {#each models as model (model.id)}
+            <option value={model.id}>{modelLabel(model)}</option>
+          {/each}
+        </select>
+      </div>
+      <p id="model-hint" class="{hintClasses} md:col-span-2">
+        Uses uncached API rates. In the fan-out, the coordinator reads all worker reports.
+      </p>
     </div>
   </Disclosure>
 </div>

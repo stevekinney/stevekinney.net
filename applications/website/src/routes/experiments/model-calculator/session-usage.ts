@@ -37,6 +37,7 @@ export type ModelSessionUsage = {
   requests: number;
   /** The most input tokens that any single request sent. */
   largestPrompt: number;
+  usageByPromptSize?: ReadonlyMap<number, TokenUsage>;
 };
 
 export type SessionUsage = {
@@ -259,7 +260,10 @@ export const createSessionUsageCollector = (): SessionUsageCollector => {
   };
 
   const summarize = (): SessionUsage => {
-    const byModel = new Map<string, ModelSessionUsage>();
+    const byModel = new Map<
+      string,
+      ModelSessionUsage & { usageByPromptSize: Map<number, TokenUsage> }
+    >();
 
     const record = ({ model, usage, promptTokens }: SessionRequest): void => {
       const entry = byModel.get(model) ?? {
@@ -267,9 +271,13 @@ export const createSessionUsageCollector = (): SessionUsageCollector => {
         usage: emptyTokenUsage(),
         requests: 0,
         largestPrompt: 0,
+        usageByPromptSize: new Map<number, TokenUsage>(),
       };
 
       addTokenUsage(entry.usage, usage);
+      const atSize = entry.usageByPromptSize.get(promptTokens) ?? emptyTokenUsage();
+      addTokenUsage(atSize, usage);
+      entry.usageByPromptSize.set(promptTokens, atSize);
       entry.requests += 1;
       entry.largestPrompt = Math.max(entry.largestPrompt, promptTokens);
       byModel.set(model, entry);

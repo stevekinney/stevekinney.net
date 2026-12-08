@@ -6,7 +6,7 @@ import type { Projection, StrategyId } from './projection';
 
 const TIE_TOLERANCE = 1e-9;
 
-const turnWord = (count: number): string => (count === 1 ? 'turn' : 'turns');
+const turnWord = (count: number): string => (count === 1 ? 'request' : 'requests');
 
 /** The cheapest strategy after the last turn. A tie goes to doing less. */
 export const cheapest = (projection: Projection): StrategyId => {
@@ -52,7 +52,7 @@ export const verdictSentence = (
 
 /** `pays for itself after 6 turns`, with a note when that's past the turns ahead. */
 export const paybackPhrase = (payback: number | null, turns: number, horizon: number): string => {
-  if (payback === null) return `doesn’t pay for itself within ${horizon} turns`;
+  if (payback === null) return `doesn’t pay for itself within ${horizon} requests`;
   if (payback === 0) return 'is cheaper from the start';
 
   const after = `pays for itself after ${payback} ${turnWord(payback)}`;
@@ -132,6 +132,11 @@ export const buildVerdict = (
     compact: 'Compact now.',
     switch: `Switch to ${target}.`,
   };
+  const auto = projection.automaticCompactions?.keep ?? 0;
+  const automatic =
+    auto > 0
+      ? ` Keeping going includes ${auto} automatic ${auto === 1 ? 'compaction' : 'compactions'}.`
+      : '';
   const actions: Record<StrategyId, string[]> = {
     keep: ['No action needed. Keep working in this session.'],
     compact: [
@@ -140,7 +145,7 @@ export const buildVerdict = (
     ],
     switch: [
       `Run /model and choose ${target}.`,
-      'The first turn after the switch pays to write the cache again at the new price. That cost is already counted.',
+      'The first request after the switch pays to write the cache again at the new price. That cost is already counted.',
     ],
   };
 
@@ -148,7 +153,7 @@ export const buildVerdict = (
     headline: closeCall
       ? `${headlines[best].replace(/\.$/, '')}, but it is a close call.`
       : headlines[best],
-    detail: verdictSentence(projection, turns, switchName),
+    detail: verdictSentence(projection, turns, switchName) + automatic,
     steps: closeCall
       ? [
           'The options cost about the same, so choose on other grounds, such as how much of the old conversation you still need.',

@@ -47,6 +47,7 @@ export const claudeKeyOrder = [
   'model',
   'permissionMode',
   'maxTurns',
+  'autoCompactWindow',
   'skills',
   'mcpServers',
   'hooks',
@@ -70,6 +71,8 @@ export const codexKnownKeys = [
   'developer_instructions',
   'model',
   'model_reasoning_effort',
+  'model_reasoning_summary',
+  'features',
   'model_verbosity',
   'sandbox_mode',
   'nickname_candidates',
@@ -349,8 +352,8 @@ export const sampleDocument = (): AgentDocument => ({
   description:
     'Reviews a finished change for correctness bugs, missing tests, and unsafe input handling, and reports findings with file and line references. Use after a change is written and before it is committed. Not for style nits or for writing fixes.',
   body: sampleBody,
-  model: 'sonnet',
+  model: '',
   claude: { tools: [...readOnlyTools] },
-  codex: {},
+  codex: { features: { shell_tool: false } },
   derived: [],
 });

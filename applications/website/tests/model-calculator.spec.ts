@@ -42,7 +42,7 @@ test('prices one million tokens in and out on every model by default', async ({ 
 
   await expect(
     page.getByRole('region', { name: 'Model pricing comparison' }).locator('tbody tr'),
-  ).toHaveCount(24);
+  ).toHaveCount(28);
   await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$60.00');
   await expect(costFor(page, 'Qwen3.8-Flash')).toHaveText('$0.50');
   await expect(costFor(page, 'Inkling 2 Small')).toHaveText('$0.65');
@@ -131,7 +131,9 @@ test('reverses the sort from the Cost heading', async ({ page }) => {
 test('states the cheapest model in words before the inputs', async ({ page }) => {
   await openCalculator(page);
 
-  await expect(answer(page).getByTestId('verdict')).toContainText('is the cheapest model, at');
+  await expect(answer(page).getByTestId('verdict')).toContainText(
+    'is the cheapest at the rates shown, at',
+  );
   await expect(answer(page).getByTestId('verdict')).toContainText('for these token counts');
   await expect(answer(page)).toContainText('The most expensive');
   // The free model heads the table below, so the answer says why it names another one.
@@ -148,7 +150,7 @@ test('names the cheaper model and what to do for a loaded session', async ({ pag
 
   await expect(answer(page).getByTestId('verdict')).toContainText('for this session');
   await expect(answer(page)).toContainText('At API prices the session cost $0.44');
-  await expect(answer(page)).toHaveAttribute('data-verdict-tone', 'caution');
+  await expect(answer(page)).toHaveAttribute('data-verdict-tone', 'neutral');
   await expect(answer(page).getByTestId('verdict-steps')).toContainText('on a small task');
 });
 
@@ -196,7 +198,7 @@ test('prices usage pasted from an API response', async ({ page }) => {
   );
   await expect(page.getByRole('textbox', { name: 'Output', exact: true })).toHaveValue('500');
   await expect(sessionSummary(page)).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Or paste usage' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Or paste usage' })).toHaveValue(/2000/);
 });
 
 test('keeps what was typed while an earlier paste was still being read', async ({ page }) => {
@@ -402,7 +404,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openCalculator(page);
-    await expect.poll(async () => (await listTools(page)).length).toBe(7);
+    await expect.poll(async () => (await listTools(page)).length).toBe(6);
   };
 
   test('an agent sets token counts and the page prices them', async ({ page }) => {
@@ -417,17 +419,12 @@ test.describe('as WebMCP tools', () => {
     await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$35.00');
   });
 
-  test('an agent prices a transcript given as text, then clears it', async ({ page }) => {
+  test('an agent reads a locally loaded session, then clears it', async ({ page }) => {
     await openWithTools(page);
 
-    const priced = await callTool<Comparison>(page, 'model_calculator_price_session', {
-      files: [
-        {
-          name: 'claude-code-session.jsonl',
-          text: readFileSync(fixture('claude-code-session.jsonl'), 'utf8'),
-        },
-      ],
-    });
+    await page.locator('input[type="file"]').setInputFiles(fixture('claude-code-session.jsonl'));
+    await expect(sessionSummary(page)).toBeVisible();
+    const priced = await callTool<Comparison>(page, 'model_calculator_get_cost_comparison');
 
     expect(priced.session?.requests).toBe(3);
     expect(priced.models.find((model) => model.name === 'Claude Sonnet 5.5')).toMatchObject({
@@ -468,7 +465,7 @@ test.describe('as WebMCP tools', () => {
 
     const first = await callTool<Comparison>(page, 'model_calculator_get_cost_comparison');
 
-    expect(first.verdict.headline).toContain('is the cheapest model, at');
+    expect(first.verdict.headline).toContain('is the cheapest at the rates shown, at');
     await expect(answer(page).getByTestId('verdict')).toHaveText(first.verdict.headline);
 
     const sample = await callTool<Comparison>(page, 'model_calculator_load_sample_session');

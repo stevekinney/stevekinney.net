@@ -14,6 +14,7 @@
     undo,
   } from '$lib/experiments/edit-history';
   import type { EditHistory } from '$lib/experiments/edit-history';
+  import { readEditorFile } from '$lib/experiments/dropped-files';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
@@ -34,7 +35,7 @@
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import AgentField from './agent-field.svelte';
-  import { code, ownChecks } from './checks';
+  import { code, draftIssues, emptyToolsIssue, ownChecks } from './checks';
   import CodexSkillsEditor from './codex-skills-editor.svelte';
   import {
     blankDocument,
@@ -67,7 +68,7 @@
   import NoEffect from './no-effect.svelte';
   import { readPastedAgent } from './pasted-agent';
   import { agentVerdict, orderIssues } from './verdict-headline';
-  import type { AgentReport, ClaudeSource, LoadedAgent } from './workbench';
+  import type { AgentReport, AgentSource, LoadedAgent } from './workbench';
 
   type Workbench = typeof import('./workbench');
 
@@ -83,7 +84,7 @@
   let target = $state<Target>('claude');
   let agent = $state.raw<AgentDocument>(initialAgent);
   // The frontmatter of a loaded `.md` file, so its comments survive an export.
-  let claudeSource = $state.raw<ClaudeSource | null>(null);
+  let agentSource = $state.raw<AgentSource | null>(null);
   // While the document is the untouched sample, the prerendered reports are its answer.
   let pristine = $state(true);
   let report = $state.raw<AgentReport>(untrack(() => data.sample.claude));
@@ -115,7 +116,7 @@
   const snapshot = (): EditorSnapshot => ({
     agent,
     target,
-    claudeSource,
+    agentSource,
     emptyAllowlist,
     pristine,
     unfinished: unfinishedDrafts($state.snapshot(drafts), $state.snapshot(draftErrors)),
@@ -198,7 +199,7 @@
 
   // Rechecks after a short pause in typing, and right away for a new target.
   $effect(() => {
-    const current = { agent, target, claudeSource, workbench };
+    const current = { agent, target, agentSource, workbench };
 
     if (!current.workbench) {
       if (pristine) report = data.sample[current.target];
@@ -209,7 +210,7 @@
     const waiting = untrack(() => report.target === current.target);
     const timer = setTimeout(
       () => {
-        report = loaded.buildReport(current.agent, current.target, current.claudeSource);
+        report = loaded.buildReport(current.agent, current.target, current.agentSource);
         checkedAgent = current.agent;
       },
       waiting ? 150 : 0,
@@ -225,15 +226,7 @@
   const own = $derived(ownChecks(agent, target, { codexModels: data.suggestions.codexModels }));
 
   const issuesFor = (field: FieldPath): FieldIssue[] => {
-    const draftError = draftErrors[field];
-    const unparsed: FieldIssue[] = draftError
-      ? [
-          {
-            severity: 'error',
-            message: `${draftError} The export keeps the last version that parsed.`,
-          },
-        ]
-      : [];
+    const unparsed = unparsedIssues.filter((issue) => issue.field === field);
 
     // A blank form lists no missing fields, but text the reader typed that does not parse is theirs
     // to know about.
@@ -254,16 +247,9 @@
     return emptyAllowlist && access.mode === 'inherit' ? { ...access, mode: 'only' } : access;
   });
 
+  const emptyTools = $derived(target === 'claude' ? emptyToolsIssue(toolAccess) : null);
   const toolIssues = $derived<FieldIssue[]>([
-    ...(emptyAllowlist && toolAccess.allowed.length === 0
-      ? [
-          {
-            severity: 'warning' as const,
-            message:
-              'With nothing checked, `tools` is left out of the file, so the agent gets every tool the session has.',
-          },
-        ]
-      : []),
+    ...(emptyTools ? [emptyTools] : []),
     ...issuesFor('claude.tools'),
     ...issuesFor('claude.disallowedTools'),
   ]);
@@ -299,7 +285,6 @@
       .join(', ');
   });
 
-  const errorCount = $derived(report.issues.filter((issue) => issue.severity === 'error').length);
   const notWritten = $derived(notWrittenFor(agent, target));
   const kept = $derived(keptAsIs(agent, target));
   const otherTarget = $derived<Target>(target === 'claude' ? 'codex' : 'claude');
@@ -325,7 +310,7 @@
   const restore = (saved: EditorSnapshot): void => {
     agent = saved.agent;
     target = saved.target;
-    claudeSource = saved.claudeSource;
+    agentSource = saved.agentSource;
     emptyAllowlist = saved.emptyAllowlist;
     pristine = saved.pristine;
     ({ drafts, draftErrors } = restoredDrafts(
@@ -390,9 +375,9 @@
     }
   };
 
-  const replaceDocument = (next: AgentDocument, source: ClaudeSource | null): void => {
+  const replaceDocument = (next: AgentDocument, source: AgentSource | null): void => {
     agent = next;
-    claudeSource = source;
+    agentSource = source;
     drafts = workbench?.structuredDrafts(next) ?? {};
     draftErrors = {};
     choices = [];
@@ -426,7 +411,7 @@
     label: string,
   ): void => {
     agent = loaded.document;
-    claudeSource = loaded.source;
+    agentSource = loaded.source;
     drafts = module.structuredDrafts(loaded.document);
     draftErrors = {};
     choices = [];
@@ -442,7 +427,7 @@
     const module = workbench ?? (await workbenchLoading);
     if (!module) throw new Error('The file reader isn’t ready.');
 
-    const loaded = module.readAgentFile(source.path, await source.file.text());
+    const loaded = module.readAgentFile(source.path, await readEditorFile(source.file));
     if (!loaded.ok) {
       loadError = `${code(source.path)}: ${loaded.message} Nothing was changed.`;
       return;
@@ -537,7 +522,7 @@
 
   /** Builds the file at the moment it's saved, so an edit inside the recheck pause is included. */
   const currentReport = (): AgentReport =>
-    workbench ? workbench.buildReport(agent, target, claudeSource) : report;
+    workbench ? workbench.buildReport(agent, target, agentSource) : report;
 
   const download = (): void => {
     const latest = currentReport();
@@ -574,14 +559,22 @@
 
   // Nothing is listed, in the panel or under a field, until something has been written.
   const blank = $derived(isBlankAgent(agent));
-  const orderedIssues = $derived(blank ? [] : orderIssues(report.issues));
+  const unparsedIssues = $derived(draftIssues(draftErrors));
+  const verdictIssues = $derived([
+    ...unparsedIssues,
+    ...(blank ? [] : report.issues),
+    ...(emptyTools ? [emptyTools] : []),
+  ]);
+  const errorCount = $derived(verdictIssues.filter((issue) => issue.severity === 'error').length);
+
+  const orderedIssues = $derived(orderIssues(verdictIssues));
   const verdict = $derived(
-    agentVerdict(report.target, report.issues, {
+    agentVerdict(report.target, verdictIssues, {
       checking,
       notWritten: report.target === target ? notWritten : [],
       fileName: report.fileName,
       blank,
-      unparsed: Object.keys(draftErrors).length,
+      unparsed: unparsedIssues.length,
     }),
   );
 
@@ -626,15 +619,13 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="space-y-10">
+<div class="space-y-6 sm:space-y-10">
   <header class="max-w-3xl space-y-3">
     <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Agent Editor
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Build a subagent definition with every option in reach and best-practice checks as you type,
-      then export it for Claude Code or Codex. Start from the sample code reviewer, a blank agent,
-      or a file you drop or paste.
+      Edit a subagent definition and export it for Claude Code or Codex.
     </p>
   </header>
 
@@ -654,7 +645,7 @@
         disabled={!interactive}
       />
     </StartingPoint>
-    <p class="text-sm text-slate-600 dark:text-slate-300">
+    <p class="text-base text-slate-600 dark:text-slate-300">
       {#if pristine}
         <span data-testid="sample-note">You’re editing the sample code reviewer.</span>
       {/if}
@@ -674,44 +665,7 @@
       name="agent-target"
       disabled={!interactive}
     />
-    <p class="text-sm text-slate-600 dark:text-slate-300">
-      <CodeText
-        text={target === 'claude'
-          ? 'A Markdown file with YAML frontmatter. The body is the system prompt.'
-          : 'A TOML file. The body is written as `developer_instructions`.'}
-      />
-      Switching keeps everything you’ve set for either tool.
-    </p>
-    {#if notWritten.length > 0}
-      <p
-        data-testid="not-written"
-        class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      >
-        <span class="font-semibold text-slate-800 dark:text-slate-100"
-          >Not written for {targetLabels[target]}:</span
-        >
-        <CodeText text={notWritten.map((key) => code(key)).join(', ')} />. They stay here for
-        {targetLabels[otherTarget]}.
-      </p>
-    {/if}
   </section>
-
-  <VerdictPanel {verdict} label="Checks" testId="verdict" busy={checking}>
-    {#if orderedIssues.length > 0}
-      <ul data-testid="verdict-issues" class="space-y-1.5 text-sm">
-        {#each orderedIssues as issue, index (index)}
-          <li
-            class="[overflow-wrap:anywhere] {issue.severity === 'error'
-              ? 'text-red-800 dark:text-red-300'
-              : 'text-amber-900 dark:text-amber-200'}"
-          >
-            <span class="font-semibold">{issue.severity === 'error' ? 'Error' : 'Warning'}:</span>
-            <CodeText text={issue.message} />
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </VerdictPanel>
 
   <section aria-label="Agent settings" class="max-w-3xl space-y-6">
     <div class="grid gap-5 sm:grid-cols-2">
@@ -722,8 +676,8 @@
         value={agent.name}
         onChange={(name) => edit({ ...agent, name })}
         hint={target === 'claude'
-          ? 'Lowercase letters, digits, and hyphens. Without a name, Claude Code skips the file.'
-          : 'Required. Lowercase letters, digits, and hyphens keep it valid for Claude Code too.'}
+          ? 'Up to 256 characters. Avoid a leading hyphen and leave out colons.'
+          : 'Required. Use a name that tells Codex what the agent does.'}
         issues={issuesFor('name')}
         placeholder="code-reviewer"
         monospace
@@ -751,7 +705,7 @@
             ? 'Claude Code reads this to decide when to delegate, so treat it as a routing rule: what the agent does, when to use it, and what it isn’t for.'
             : 'Required. What the agent does and when to use it.'}
           issues={issuesFor('description')}
-          rows={3}
+          rows={5}
           disabled={!interactive}
         />
       </div>
@@ -776,6 +730,26 @@
       {/each}
     </div>
 
+    <VerdictPanel {verdict} label="Checks" testId="verdict" busy={checking}>
+      {#if orderedIssues.length > 0}
+        <ul data-testid="verdict-issues" class="space-y-1.5 text-sm">
+          {#each orderedIssues as issue, index (index)}
+            <li
+              class="[overflow-wrap:anywhere] {issue.severity === 'error'
+                ? 'text-red-800 dark:text-red-300'
+                : 'text-amber-900 dark:text-amber-200'}"
+            >
+              <span class="font-semibold">{issue.severity === 'error' ? 'Error' : 'Warning'}:</span>
+              {#if issue.field}<CodeText
+                  text={`${code(issue.field.split('.').slice(-1)[0] ?? issue.field)} `}
+                />·
+              {/if}<CodeText text={issue.message} />
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </VerdictPanel>
+
     <div class="space-y-3">
       {#each fieldGroups.filter((group) => group.target === target) as group (group.id)}
         {@const fields = fieldsFor(target, group.id)}
@@ -783,7 +757,7 @@
         <details
           open={group.open}
           data-testid="group-{group.id}"
-          class="group rounded-lg border border-slate-200 dark:border-slate-700"
+          class="group/agent-section rounded-lg border border-slate-200 dark:border-slate-700"
         >
           <summary
             class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 dark:text-slate-100 dark:hover:bg-slate-800/60"
@@ -791,7 +765,7 @@
             <span class="flex items-center gap-1.5">
               <ChevronRight
                 aria-hidden="true"
-                class="size-4 flex-none transition-transform group-open:rotate-90"
+                class="size-4 flex-none transition-transform group-open/agent-section:rotate-90"
               />
               {group.title}
             </span>
@@ -801,7 +775,7 @@
           </summary>
           <div class="space-y-4 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
             {#if group.note}
-              <p class="text-sm text-slate-600 dark:text-slate-300">
+              <p class="text-base text-slate-600 dark:text-slate-300">
                 <CodeText text={group.note} />
               </p>
             {/if}
@@ -842,7 +816,7 @@
     {#if kept.length > 0}
       <p
         data-testid="kept-as-is"
-        class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+        class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
       >
         <span class="font-semibold text-slate-800 dark:text-slate-100">Kept as-is:</span>
         <CodeText
@@ -859,7 +833,7 @@
   <details
     open
     data-testid="body-section"
-    class="group max-w-3xl rounded-lg border border-slate-200 dark:border-slate-700"
+    class="group/agent-section max-w-3xl rounded-lg border border-slate-200 dark:border-slate-700"
   >
     <summary
       class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 hover:bg-slate-50 focus-visible:outline-2 dark:hover:bg-slate-800/60"
@@ -867,9 +841,12 @@
       <span class="flex items-center gap-1.5">
         <ChevronRight
           aria-hidden="true"
-          class="size-4 flex-none text-slate-500 transition-transform group-open:rotate-90"
+          class="size-4 flex-none text-slate-500 transition-transform group-open/agent-section:rotate-90"
         />
-        <h2 id="body-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+        <h2
+          id="body-heading"
+          class="text-base font-semibold text-balance text-slate-900 dark:text-white"
+        >
           {target === 'claude' ? 'System prompt' : 'Developer instructions'}
         </h2>
       </span>
@@ -878,7 +855,7 @@
       >
     </summary>
     <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
-      <p id="body-hint" class="text-sm text-slate-600 dark:text-slate-300">
+      <p id="body-hint" class="text-base text-slate-600 dark:text-slate-300">
         The agent starts with this and the task it’s handed, never your conversation. Say what it
         does and doesn’t do, and the exact shape of its report. Leave out facts that change, such as
         commits, branches, and paths: they belong in the task you hand it each time.
@@ -907,6 +884,29 @@
     </div>
   </details>
 
+  <div class="max-w-3xl space-y-2">
+    <p class="text-base text-slate-600 dark:text-slate-300">
+      <CodeText
+        text={target === 'claude'
+          ? 'A Markdown file with YAML frontmatter. The body is the system prompt.'
+          : 'A TOML file. The body is written as `developer_instructions`.'}
+      />
+      Switching keeps everything you’ve set for either tool.
+    </p>
+    {#if notWritten.length > 0}
+      <p
+        data-testid="not-written"
+        class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+      >
+        <span class="font-semibold text-slate-800 dark:text-slate-100"
+          >Not written for {targetLabels[target]}:</span
+        >
+        <CodeText text={notWritten.map((key) => code(key)).join(', ')} />. They stay here for
+        {targetLabels[otherTarget]}.
+      </p>
+    {/if}
+  </div>
+
   <ExportPanel
     target={report.target}
     fileName={report.fileName}
@@ -922,7 +922,7 @@
       <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Load an agent
       </h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300">
+      <p class="text-base text-slate-600 dark:text-slate-300">
         A <code>.md</code> file loads as a Claude Code agent and a <code>.toml</code> file as a Codex
         agent. Drop a whole agents folder to pick one from it.
       </p>
@@ -958,14 +958,14 @@
     </FileDropZone>
 
     {#if workbenchFailed}
-      <p role="alert" class="text-sm text-red-700 dark:text-red-400">
+      <p role="alert" class="text-base text-red-700 dark:text-red-400">
         The checks couldn’t load. Reload the page to try again.
       </p>
     {/if}
 
     {#if choices.length > 0}
       <div class="space-y-2">
-        <p id="choices-heading" class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+        <p id="choices-heading" class="text-base font-semibold text-slate-800 dark:text-slate-100">
           Which agent?
         </p>
         <ul aria-labelledby="choices-heading" class="space-y-1">
@@ -975,7 +975,7 @@
                 type="button"
                 disabled={loading}
                 onclick={() => pick(choice)}
-                class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 cursor-pointer text-left font-mono text-sm [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60"
+                class="focus-visible:outline-primary-600 min-h-11 w-full cursor-pointer rounded-md border border-slate-500 px-3 py-2 text-left font-mono text-sm [overflow-wrap:anywhere] text-slate-900 hover:bg-slate-100 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100 dark:hover:bg-slate-800"
               >
                 {choice.path}
               </button>

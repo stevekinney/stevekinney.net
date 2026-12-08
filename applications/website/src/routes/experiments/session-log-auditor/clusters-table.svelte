@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ScrollTable from '$lib/experiments/scroll-table.svelte';
   import { ChevronRight } from '@lucide/svelte';
 
   import { formatTokenCount } from '$lib/experiments/format';
@@ -14,7 +15,6 @@
     headCellClasses,
     linkButtonClasses,
     tableClasses,
-    tableRegionClasses,
     wrapAnywhere,
   } from './field-styles';
   import { floorExplainers } from './floor-explainers';
@@ -28,10 +28,11 @@
 
   // Class names written out in full so Tailwind finds them.
   const badgeClasses: Record<Verdict, string> = {
-    floor: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+    floor: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
     'floor or task': 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
-    harness: 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200',
+    harness: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
     task: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+    unclassified: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
   };
 
   let expanded = $state<Record<string, true>>({});
@@ -55,8 +56,7 @@
       fix.
     </p>
 
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class={tableRegionClasses} role="region" aria-label="Top clusters table" tabindex="0">
+    <ScrollTable label="Top clusters table">
       <table class={tableClasses} data-testid="clusters-table">
         <thead>
           <tr>
@@ -164,18 +164,18 @@
                           couldn’t be found word for word in their line, so they aren’t quoted.
                         </p>
                       {/if}
-                      <p class="text-sm text-slate-700 dark:text-slate-200">
+                      <p class="text-base text-slate-700 dark:text-slate-200">
                         Tool: <span class={wrapAnywhere}>{cluster.tool}</span>
                       </p>
                       {#if cluster.command}
-                        <p class="text-sm text-slate-700 dark:text-slate-200">
+                        <p class="text-base text-slate-700 dark:text-slate-200">
                           First command: <code class="{codeClasses} {wrapAnywhere}"
                             >{cluster.command}</code
                           >
                         </p>
                       {/if}
                       {#if cluster.exitCodes.length > 0}
-                        <p class="text-sm text-slate-700 dark:text-slate-200">
+                        <p class="text-base text-slate-700 dark:text-slate-200">
                           Exit code{cluster.exitCodes.length === 1 ? '' : 's'}: {cluster.exitCodes.join(
                             ', ',
                           )}
@@ -185,7 +185,7 @@
 
                     {#if explainer}
                       <div
-                        class="rounded-md border border-amber-300 p-3 dark:border-amber-700"
+                        class="border-t border-slate-200 pt-3 dark:border-slate-700"
                         data-testid="floor-explainer"
                       >
                         <h3 class="text-sm font-semibold text-slate-900 dark:text-white">
@@ -206,7 +206,7 @@
           {/each}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
     {#if clusters.length > PAGE}
       <button type="button" class={linkButtonClasses} onclick={() => (showAll = !showAll)}>
         {showAll ? `Show the top ${PAGE}` : `Show all ${formatTokenCount(clusters.length)}`}

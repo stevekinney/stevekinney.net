@@ -176,13 +176,8 @@
   };
 
   const copySetupPrompt = async (target: SetupPromptTarget): Promise<void> => {
-    const file = files.find(
-      (entry) => entry.id === (target === 'tailwind' ? 'stylesheet' : 'combined'),
-    );
-    if (!file) return;
-
     const copied = await copyText(
-      buildSetupPrompt(file, target, googleFontsStylesheet(theme.configuration.fonts)),
+      buildSetupPrompt(files, target, googleFontsStylesheet(theme.configuration.fonts)),
     );
     const name = target === 'tailwind' ? 'Tailwind and shadcn/ui' : 'design tokens';
     copyStatus = copied
@@ -260,14 +255,14 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
+<div class="space-y-8 sm:space-y-12">
   <header class="max-w-3xl space-y-3">
     <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Design Token Generator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Pick a brand color and preview a starter set of design tokens for color, radius, type, and
-      spacing, with contrast checks for light and dark mode. The
+      Pick a brand color to generate light and dark themes. Preview shadcn/ui’s Nova components and
+      check their contrast. The
       <a
         href="#files"
         class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
@@ -286,13 +281,34 @@
     <p
       role="status"
       data-testid="link-notice"
-      class="max-w-3xl text-sm text-slate-700 dark:text-slate-200"
+      class="max-w-3xl text-base text-slate-700 dark:text-slate-200"
     >
       {linkNotice}
     </p>
   {/if}
 
   <ControlsPanel {configuration} {theme} {actions}>
+    {#snippet answer(brandInvalid)}
+      <VerdictPanel
+        verdict={brandInvalid
+          ? {
+              headline: `The preview still uses ${theme.brand.hex}.`,
+              detail: verdict.headline,
+              steps: ['Enter a valid brand color to update the theme.'],
+            }
+          : verdict}
+        label="Contrast verdict"
+        testId="verdict"
+      >
+        {#if verdict.tone === 'problem'}
+          <a
+            href="#contrast-heading"
+            class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
+            >Open the contrast report</a
+          >
+        {/if}
+      </VerdictPanel>
+    {/snippet}
     {#snippet preview()}
       <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
     {/snippet}
@@ -304,7 +320,7 @@
           label="A :root block or a list of hex colors"
           action="Apply to the theme"
           rows={4}
-          placeholder={':root {\n  --primary: oklch(0.205 0 0);\n  --radius: 0.5rem;\n}'}
+          placeholder={':root {\n  --primary: #4338ca;\n  --radius: 0.5rem;\n}'}
           disabled={!ready}
           onSubmit={usePaste}
           message={pasteMessage}
@@ -329,8 +345,6 @@
       />
     {/snippet}
   </ControlsPanel>
-
-  <VerdictPanel {verdict} label="Contrast verdict" testId="verdict" />
 
   <!-- Everything below the preview loads after the page is interactive, to keep the first chunk
        small. The files come first: they are what the page is for, and the scales and the contrast

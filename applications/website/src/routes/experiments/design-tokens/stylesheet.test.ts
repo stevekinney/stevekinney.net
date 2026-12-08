@@ -121,9 +121,10 @@ describe('generateStylesheet', () => {
     expect(themeBlock).toContain('--text-9xl:');
   });
 
-  it('keeps translucent dark borders as alpha colors', () => {
+  it('keeps decorative dark borders translucent and exports the stronger input edge', () => {
     expect(block(css, '.dark')).toContain('--border: oklch(1 0 0 / 10%);');
-    expect(block(css, '.dark')).toContain('--input: oklch(1 0 0 / 15%);');
+    expect(block(css, '.dark')).toContain(`--input: ${cssVariableMap(theme, 'dark')['--input']};`);
+    expect(theme.roles.dark.input.color.alpha).toBe(1);
   });
 });
 

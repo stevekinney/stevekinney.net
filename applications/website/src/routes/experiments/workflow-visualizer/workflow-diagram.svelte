@@ -35,17 +35,17 @@
           {diagram.header.title}
         </p>
       {/if}
-      <p class="mt-1 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
+      <p class="mt-1 text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
         {diagram.header.description}
       </p>
       {#if diagram.header.whenToUse}
-        <p class="mt-1 text-xs [overflow-wrap:anywhere] text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-400">
           <span class="font-semibold">When to use it:</span>
           {diagram.header.whenToUse}
         </p>
       {/if}
     {:else}
-      <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+      <p class="mt-1 text-base text-slate-600 dark:text-slate-300">
         Its <code class="font-mono text-[0.9em]">meta</code> block doesn’t read, so Claude Code won’t
         list it. The checks say why.
       </p>

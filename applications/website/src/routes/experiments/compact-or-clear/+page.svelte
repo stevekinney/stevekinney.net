@@ -166,7 +166,6 @@
         assessment: () => assessment,
         change,
         applyReadout,
-        applyCalibration,
         discardImport,
         settled: tick,
       });
@@ -182,14 +181,34 @@
       Keep going, compact, or switch models?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Every turn re-reads your whole conversation, so a big context gets expensive. Compacting
-      shrinks it and switching to a cheaper model lowers the price of every turn, but each costs
+      Every request re-reads your whole conversation, so a big context gets expensive. Compacting
+      shrinks it and switching to a cheaper model lowers the price of each request, but each costs
       something once. Here is when that pays off.
     </p>
   </header>
 
-  <!-- The answer comes first. Until the reader brings their own numbers it is for an example,
-       and the line above it says so. -->
+  <section aria-labelledby="scenario-heading" class={panelClasses}>
+    <div class="space-y-1">
+      <h2 id="scenario-heading" class={headingClasses}>Describe your session</h2>
+      <p class={bodyClasses}>
+        Enter your own estimates,
+        <a class="text-primary-700 dark:text-primary-300 underline" href="#calibrate-heading"
+          >load a session</a
+        >, or
+        <a class="text-primary-700 dark:text-primary-300 underline" href="#context-readout"
+          >paste /context</a
+        >.
+      </p>
+    </div>
+    <ScenarioControls
+      {scenario}
+      {models}
+      switchId={destination?.id ?? null}
+      imported={calculator.imported}
+      onChange={change}
+    />
+  </section>
+
   <section aria-labelledby="answer-heading" class="max-w-3xl space-y-3">
     <h2 id="answer-heading" class="sr-only">The answer</h2>
     {#if showingExample}
@@ -210,9 +229,8 @@
     <div class="max-w-3xl space-y-1">
       <h2 id="calibrate-heading" class={headingClasses}>Start from your own session</h2>
       <p class={bodyClasses}>
-        Drop a Claude Code transcript and the scenario fills in with your real context size, turn
-        sizes, model, cache state, and how much your compactions shrink the context. Or set the
-        numbers yourself below.
+        Drop a Claude Code transcript and the scenario fills in with your real context size, request
+        sizes, model, cache state, and how much your compactions shrink the context.
       </p>
     </div>
     <StartingPoint
@@ -235,29 +253,16 @@
         onUseBaseline: (baseline: number) => change({ baseline }),
       }}
     />
-    <ContextPaste disabled={!mounted} onReadout={applyReadout} />
   </section>
 
-  <section aria-labelledby="scenario-heading" class={panelClasses}>
-    <div class="space-y-1">
-      <h2 id="scenario-heading" class={headingClasses}>Describe your session</h2>
-      <p class={bodyClasses}>Set these to match what you're doing.</p>
-    </div>
-    <ScenarioControls
-      {scenario}
-      {models}
-      switchId={destination?.id ?? null}
-      imported={calculator.imported}
-      onChange={change}
-    />
-  </section>
+  <ContextPaste disabled={!mounted} onReadout={applyReadout} />
 
   <section aria-labelledby="chart-heading" class="space-y-4">
     <h2 id="chart-heading" class={headingClasses}>What each move costs from here</h2>
     <SpendChart {projection} turns={scenario.turns} />
   </section>
 
-  <RuleOfThumb pricing={data.pricing} />
+  <RuleOfThumb pricing={data.pricing} {scenario} />
 
   <section aria-labelledby="explanation-heading" class="space-y-6">
     <h2 id="explanation-heading" class={headingClasses}>How this is calculated</h2>

@@ -27,26 +27,26 @@ describe('cheapest', () => {
 describe('verdictSentence', () => {
   it('names the cheapest move and what the others cost', () => {
     expect(verdictSentence(projection(5.89, 4.46, 6.05), 30, 'Claude Sonnet 5.5')).toBe(
-      'Over the next 30 turns, compact now: it comes to $4.46, against $5.89 to keep going and $6.05 to switch to Claude Sonnet 5.5.',
+      'Over the next 30 requests, compact now: it comes to $4.46, against $5.89 to keep going and $6.05 to switch to Claude Sonnet 5.5.',
     );
   });
 
   it('leaves out switching when there is nothing to switch to', () => {
     expect(verdictSentence(projection(2, 3, null), 1, null)).toBe(
-      'Over the next 1 turn, keep going: it comes to $2.00, against $3.00 to compact now.',
+      'Over the next 1 request, keep going: it comes to $2.00, against $3.00 to compact now.',
     );
   });
 });
 
 describe('paybackPhrase', () => {
   it('says when a move pays for itself, and whether that is within the turns ahead', () => {
-    expect(paybackPhrase(11, 30, 200)).toBe('pays for itself after 11 turns');
+    expect(paybackPhrase(11, 30, 200)).toBe('pays for itself after 11 requests');
     expect(paybackPhrase(34, 30, 200)).toBe(
-      'pays for itself after 34 turns, more than the 30 you have left',
+      'pays for itself after 34 requests, more than the 30 you have left',
     );
-    expect(paybackPhrase(1, 30, 200)).toBe('pays for itself after 1 turn');
-    expect(paybackPhrase(null, 30, 200)).toBe('doesn’t pay for itself within 200 turns');
-    expect(paybackPhrase(null, 500, 500)).toBe('doesn’t pay for itself within 500 turns');
+    expect(paybackPhrase(1, 30, 200)).toBe('pays for itself after 1 request');
+    expect(paybackPhrase(null, 30, 200)).toBe('doesn’t pay for itself within 200 requests');
+    expect(paybackPhrase(null, 500, 500)).toBe('doesn’t pay for itself within 500 requests');
   });
 });
 

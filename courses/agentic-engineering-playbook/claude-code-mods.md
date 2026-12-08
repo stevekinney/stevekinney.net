@@ -9,6 +9,8 @@ A **mod** can. It's a [plugin](https://code.claude.com/docs/en/plugins) (a bundl
 
 The short version: a mod is unsandboxed code running as you.
 
+![A large blue box labeled Claude Code process holds a red-topped card for a mod, unsandboxed code running as you. Below it are five things only a mod can do: draw panes and the band, redraw the spinner, tool rows and messages, step into a model request, answer a tool call so the tool never runs, and add instant commands. At left, in a separate box outside it, sit settings hooks, skills and MCP servers, which can only react or hand it text.](assets/claude-code-mods-inside-and-outside.svg)
+
 ## What only a mod can do
 
 - Draw its own interface: panes, or the band above the prompt.
@@ -38,6 +40,8 @@ A hook does one of three things:
 - **Observe**: Do your work, then `return next(e)`.
 - **Rewrite**: `return next({ ...e, changed })`.
 - **Answer**: Return a result _without_ calling `next`. Nothing after your hook runs.
+
+![An event enters a hook that receives dollar, e and next. Three outcomes sit inside. Observe returns next of e, and Rewrite returns next with a changed copy; both call next and continue to the remaining mods and then Claude Code's own behavior. Answer, in red, returns a result without calling next and ends at a stop bar, so nothing after the hook runs. Below, the dollar API, passed in to the hook, is the only way to reach files, processes, the network, models and the interface.](assets/claude-code-mods-hook-anatomy.svg)
 
 Here's the observe case: a hook that watches every prompt you submit and leaves it alone.
 
@@ -72,17 +76,80 @@ Matchers narrow when a hook runs: `{ tool: 'Bash' }`, `{ component: 'Pane' }`, a
 
 A mod runs with your permissions inside Claude Code's process, so its mistakes cost more than a script's.
 
+## Build a supervisor Mod
+
+With several sessions running, you stop knowing which is doing what. Only a mod can draw a pane that answers that without a question. [Historian](https://github.com/stevekinney/historian) is a working example: its `plugin.json` declares an `open` command, `command.run` opens the pane, and `ui.render` draws it.
+
+The supervisor shows the active issue, worktree, revision, and latest verified result. Git supplies the worktree and revision. The issue and result come from a small status file, which nothing has created yet. Ask each worker to rewrite an ignored file in its checkout, such as `.scratch/worker-status.json`, on every claim and evidence row, with the issue key, criterion, exit code, and timestamp. Read it with `$.fs.read` (check its signature in `.claude-plugin/types/`) and treat it as data, not instructions. Open the pane in each session you watch.
+
+```ts
+export function register(on) {
+  on('command.run', { command: 'supervisor:open' }, async ($) => {
+    await $.ui.open({
+      id: 'supervisor',
+      title: 'Supervisor',
+      focus: true,
+      closeOnEscape: true,
+      rows: 12,
+      columns: 60,
+    });
+    return {};
+  });
+
+  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+    if (e.requestId !== 'supervisor') return next(e);
+    const { Box, Text } = $.ui.resolve(e);
+    const root = await $.session.root();
+    const git = (...args) => $.process.run(['git', '-C', root, ...args], { timeoutMs: 2000 });
+    const revision = await git('rev-parse', '--short', 'HEAD');
+    return Box({
+      flexDirection: 'column',
+      children: [
+        Text({ children: [`Worktree: ${root}`] }),
+        Text({ children: [`Revision: ${revision.stdout.trim()}`] }),
+      ],
+    });
+  });
+}
+```
+
+Name the plugin `supervisor` and declare `open` under `commands` in `plugin.json`, and the command is `supervisor:open`. Add the status-file lines, and a `$.clock.every` timer in `session.start` that calls `$.ui.invalidate('ui.render')`.
+
+| Check                            | What you should see                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `claude plugin validate`         | The `hooks:` line lists `command.run` and `ui.render`, and the `calls:` line shows no network |
+| Open it in a worktree session    | The worktree line matches `pwd`                                                               |
+| A worker records an evidence row | The result and its timestamp change within one refresh                                        |
+
+The trap is a stale green, so show when the result was written. It reads files, so read [Security and governance](#security-and-governance) first.
+
+## Interrupt the coordinator
+
+An unattended coordinator will eventually stop, and the run should not care. That holds only if the state lives in the tracker and the repository, not the session: claims, statuses, blocking relations, and evidence comments in the tracker, branches and worktrees in Git. A coordinator that keeps its place in `$.state` or its own context loses it on `/clear`.
+
+Let the loop claim the first issue, interrupt the coordinator, then start a fresh session (or `/resume`) and ask for `plan` mode.
+
+| Step                               | What you should see                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| Interrupt mid-run                  | The claim comment stays on the issue, and the worker's worktree still exists       |
+| Ask the new session for `plan`     | It reports the same issue as claimed, not as eligible                              |
+| Check the blocked issues           | They stay waiting on their native blocking relations, and nothing is offered early |
+| Count claim comments and worktrees | One of each                                                                        |
+
+The trap is a coordinator that "reconnects" by picking the first issue again. Count claims before you call it a success. [Pick one unblocked Ready issue](delivery-loop.md#pick-one-unblocked-ready-issue) defines eligibility, and [Hand it to a fresh worker](delivery-loop.md#hand-it-to-a-fresh-worker) defines the claim.
+
 ## Security and governance
 
 A mod can read your files and secrets, see every prompt and tool call, approve tool calls on your behalf, and spend your usage. Before installing one, run `claude plugin validate` and actually read the `calls:` and `hooks:` lines: what the mod can reach and what it listens to.
 
-When the built-in guard (`sec-default`) loads, a user's mod by default _can't_ approve a call past a deny rule, an `ask` rule, or a `PreToolUse` hook's block (whichever settings file it comes from), not even with `tool.check`, and it can't rewrite managed instructions. ("Managed" means set by an administrator, in settings the user can't override.) `sec-default` loads outermost on a machine with managed settings or a `managed-mcp.json` file, or when the session runs on a Team or Enterprise `/login`, unless managed `prependPlugins` says otherwise. On a personal machine with neither, the documentation is explicit: a mod you install can approve a call that a `PreToolUse` hook blocked, and some calls that a deny rule refuses. No mod can change what the permission prompt shows.
+When the built-in guard (`sec-default`) loads, a user's mod by default _can't_ approve a call past a deny rule, an `ask` rule, or a `PreToolUse` hook's block (whichever settings file it comes from), not even with `tool.check`, and it can't rewrite managed instructions. ("Managed" means set by an administrator, in settings the user can't override.) `sec-default` loads outermost on a machine with managed settings or a `managed-mcp.json` file, or when the session runs on a Team or Enterprise `/login`, unless managed `prependPlugins` says otherwise. On a personal machine with none of those, the documentation is explicit: a mod you install can approve a call that a `PreToolUse` hook blocked, and some calls that a deny rule refuses. No mod can change what the permission prompt shows.
 
-Here's what a mod _can_ get past. The first three apply when a mod approves one of Claude's tool calls, and only where the guard isn't loaded. The last one holds everywhere:
+Here's what a mod _can_ get past. The first four apply when a mod approves one of Claude's tool calls, and only where the guard isn't loaded. The last one holds everywhere:
 
 - `ask` rules, the permission rules that make Claude Code prompt you.
 - `PreToolUse` [hooks](hooks.md) that don't come from managed settings.
 - The auto-mode classifier.
+- Some calls that a deny rule refuses. The documentation doesn't say which.
 - **Your deny rules, for the mod's own `$.fs` and `$.process` calls.**
 
 That last one surprises people. Deny rules restrict Claude, not a mod that reads files on its own: deny `Read(.env)` and a mod can still read that file with `$.fs.read`.
@@ -135,3 +202,5 @@ Start with the built-in mods (`diff`, `agents-md`, `sec-default`, `telemetry`) i
 From the community, there's [OneWave's eleven example mods](https://github.com/OneWave-AI/claude-code-mods), and [paddo's ccseats write-up](https://paddo.dev/blog/claude-code-mods) on real-world gotchas.
 
 Treat every mod, including your own, as code with the keys to everything.
+
+Next, [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md) gives an assistant its own door into Narrowleaf, with scopes on it.

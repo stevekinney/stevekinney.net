@@ -62,7 +62,6 @@ const verdict = (comparison: Comparison | null): object | null => {
     answer: describeVerdict(answerFor(comparison)),
     minutesBSaves: round(test.difference),
     interval95: { lower: round(test.lower), upper: round(test.upper) },
-    tasksNeeded: comparison.tasks,
     tasksInData: paired ? comparison.a.length : { a: comparison.a.length, b: comparison.b.length },
     ...(paired
       ? { tasksQuickerUnderB: comparison.a.filter((value, i) => comparison.b[i] < value).length }
@@ -152,7 +151,7 @@ export const createWebMcpTools = (page: MeasurementNoisePage): ExperimentTool[] 
     name: 'set_grid_design',
     title: 'Switch the typed grid design',
     description:
-      'Sets whether each row of the typed grid is the same task done both ways (paired) or a separate task (unpaired), as the checkbox does. Returns both verdicts as the page now shows them.',
+      'Sets whether each row of the typed grid is the same task done both ways (paired) or a separate task (unpaired), using the pairing switch shared with the example. Returns both verdicts as the page now shows them.',
     input: z.object({
       paired: z
         .boolean()

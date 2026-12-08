@@ -42,7 +42,7 @@ export const answerFor = (comparison: Comparison): Verdict => {
       text.plan ?? 'Time more tasks.',
       ...(comparison.paired
         ? []
-        : ['If you can, time each task both ways: it cuts the noise from task size.']),
+        : ['If you can, time each task both ways and alternate which way goes first.']),
     ],
   };
 };

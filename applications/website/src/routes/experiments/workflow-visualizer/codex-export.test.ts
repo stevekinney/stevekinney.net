@@ -132,7 +132,8 @@ describe('compatibility notes for the sample', () => {
       {
         severity: 'info',
         feature: 'Models',
-        message: "1 `agent()` call with `model: 'haiku'` runs on Codex’s default model.",
+        message:
+          "1 `agent()` call with `model: 'haiku'` runs on the local Codex CLI’s default model.",
         line: sampleLines.listFiles,
       },
       {
@@ -144,14 +145,15 @@ describe('compatibility notes for the sample', () => {
       {
         severity: 'info',
         feature: 'Models',
-        message: "1 `agent()` call with `model: 'opus'` runs on Codex’s default model.",
+        message:
+          "1 `agent()` call with `model: 'opus'` runs on the local Codex CLI’s default model.",
         line: sampleLines.summary,
       },
       {
         severity: 'info',
         feature: 'Models',
         message:
-          '1 `agent()` call with no `model` runs on Codex’s default model, where Claude Code would use the session’s model.',
+          '1 `agent()` call with no `model` runs on the local Codex CLI’s default model, when the script leaves model selection to Claude Code.',
         line: sampleLines.review,
       },
     ]);
@@ -189,6 +191,17 @@ describe('compatibility notes for the sample', () => {
     expect(notesAbout(notes, 'Budget')).toEqual([]);
     // Only `label` is computed in the sample, which changes nothing in the export.
     expect(notesAbout(notes, 'Options computed at run time')).toEqual([]);
+  });
+
+  it('documents the exported script’s CLI sign-in and its own concurrency setting', () => {
+    const { text } = generate(sample);
+
+    expect(text).toContain('npx @openai/codex login');
+    expect(text).toContain('CODEX_API_KEY');
+    expect(text).toContain('process.env.WORKFLOW_MAX_CONCURRENT_AGENTS');
+    expect(notesAbout(notes, 'Concurrency')[0]?.message).toContain(
+      'Claude Code uses its own CPU-based default',
+    );
   });
 
   it('keeps literals inside backticks', () => {
@@ -272,7 +285,7 @@ describe('compatibility notes for unusual scripts', () => {
     const header = text.slice(0, text.indexOf('import '));
 
     expect(header).toContain('// - `agentType` is ignored');
-    expect(header).not.toContain('runs on Codex’s default model');
+    expect(header).not.toContain('runs on the local Codex CLI’s default model');
   });
 
   it('warns when the sandbox is read-only or off', () => {

@@ -11,6 +11,8 @@ The mistake is putting an important rule on a weak rung and assuming it's enforc
 
 The table runs from weakest at the top to strongest at the bottom. Each rung down refuses in more places and is harder for anyone—the model, you, or a teammate—to route around. So "move a rule down" means "make it stronger."
 
+![A ladder of eight rungs, weakest at the top. The top four only ask: something you said in the chat, auto memory, CLAUDE.md or AGENTS.md, and a skill. A red line crosses the ladder. The four rungs below it refuse: a permission rule at the tool boundary, a hook at one lifecycle event, a required CI check for everyone at the integration boundary, and the OS, the sandbox, or the network no matter what the model thinks.](assets/the-enforcement-ladder-rungs.svg)
+
 | Rung                                  | What it can do                                     |
 | ------------------------------------- | -------------------------------------------------- |
 | Something you said in the chat        | Ask, until the next compaction, when it may vanish |
@@ -50,6 +52,20 @@ Put each rule on the weakest rung that reliably holds it.
 
 If a mistake would be expensive and a sentence is your only defense, you have a rule on the wrong rung. Move it down the table, or take away the thing that makes the mistake possible.
 
+## Pick a rung for the first side quest
+
+The first time a worker goes off the ticket, walk the mistake down the table. Here is one from a little further into Narrowleaf, when a second checkout is running on the same machine. A worker is asked to make a captured task survive a reload. Its first check fails, so it starts a second dev server. The default port is taken, so the new server quietly lands on another one, and the browser check keeps opening the old URL. That page belongs to an older checkout, so the check passes, and the evidence row says so. The diff is fine. The evidence is about the wrong app.
+
+- **Chat**: "Don't start another server" holds until the next compaction. The worker never saw it, because it was said in the first session.
+- **`CLAUDE.md`**: A line saying to use the repository's dev command and stop if the port is busy. It's a request.
+- **A skill**: A launch skill that starts the app and reports the URL and the checkout it belongs to. Better, but only when it loads.
+- **A permission rule**: Deny starting a server directly, and allow it only through the launcher. This refuses, but a pattern can't tell whether a server is already running for this checkout, so it blocks too much or too little.
+- **A hook**: Before any shell command that starts a server, check whether this checkout already has one and exit `2` if it does. This knows the state, and it refuses at the one moment that matters.
+- **A required check**: Too late. CI never sees a stray local server.
+- **The OS or the network**: Give each checkout its own name and port so two servers cannot collide, which is what [Portless](portless.md) does. It's the strongest fix, and we add it later in the workshop.
+
+The cheapest rung that would have held is the hook. It needs state, so the permission rule cannot do the job, and it costs one short script. Say "use the launcher" in the ticket too, since that is free. Then look for the hook's refusal in a transcript. [A hook can fail open](#a-hook-can-fail-open), as the next section shows.
+
 ## A hook can fail open
 
 Hooks are strong, but they're software, and software has bugs. Here's one of mine.
@@ -77,6 +93,8 @@ Every rung from the permission rule down is a wall the agent can't talk, trick, 
 Simon Willison's [lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) says an agent is exploitable when it has all three of these at once: **untrusted content** (an issue, a web page, a dependency's README, a tool result), **private data** (your code, secrets, or customers' data), and **a way out** (network access, a `git push`, a public comment). The attack is **prompt injection**: someone hides instructions in content the agent reads, and the agent follows them.
 
 A coding agent has all three by default. Your only choice is which leg to cut, and you have to cut it structurally. Telling the agent to ignore untrusted instructions is a request made to the very faculty the payload is addressing. The same goes for auto mode. When Johann Rehberger [reported a prompt injection chain that got past it](https://embracethered.com/blog/posts/2026/breaking-claude-code-opus-5-and-automode/), Anthropic's position, as he relays it, was that auto mode is a convenience feature backed by a best-effort classifier, not a security guarantee.
+
+![Three overlapping circles labeled untrusted content, private data, and a way out. Where all three meet, a red label reads exploitable by default, because a coding agent has all three. On the right, three cards each name a structural cut that removes one leg: split readers from doers, isolate the whole process, and cut the way out. A dashed card below warns about deferred execution, such as core.fsmonitor in a git config, which is a way out you did not count.](assets/the-enforcement-ladder-lethal-trifecta.svg)
 
 - **Cut the way out**: Default-deny network egress. `Bash(curl *)` isn't a network boundary, and an allowlisted domain that accepts uploads, like `gist.github.com`, is an exfiltration channel.
 - **Isolate the whole process**: A container or virtual machine, with host credentials outside it and no sensitive data in the workspace. That cuts the private-data leg.
