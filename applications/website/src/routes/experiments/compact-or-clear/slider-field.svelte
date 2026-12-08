@@ -78,7 +78,7 @@
       max={range.max}
       step={range.step}
       value={sliderPosition(range, value)}
-      aria-label={label}
+      aria-label="{label} slider"
       aria-valuetext={format(value)}
       oninput={(event) => onChange(Number(event.currentTarget.value))}
       class="accent-primary-600 dark:accent-primary-400 h-2 min-w-0 flex-1 cursor-pointer"

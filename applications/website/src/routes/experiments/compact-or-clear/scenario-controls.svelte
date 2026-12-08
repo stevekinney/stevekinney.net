@@ -44,7 +44,7 @@
     parse={(text) => parseTokenField(text, ranges.contextNow)}
     onChange={(contextNow) => onChange({ contextNow })}
     example="400k, 1m, or 400,000"
-    hint="Tokens in the prefix every turn re-reads."
+    hint="Tokens already in the conversation. Every turn re-reads all of them."
     fromSession={imported.contextNow === true}
   />
 
@@ -69,7 +69,10 @@
       { value: 'cold', label: 'Cold' },
     ]}
     onChange={(value) => onChange({ warm: value === 'warm' })}
-    hint="Cold means more than the cache lifetime has passed since your last turn."
+    hint="Warm means your last turn was within the cache lifetime, which is currently {scenario.ttl ===
+    '5m'
+      ? '5 minutes'
+      : '1 hour'} and can be changed under Assumptions. Cold means it was longer ago."
     fromSession={imported.warm === true}
   />
 
@@ -127,6 +130,7 @@
       ]}
       onChange={(value) => onChange({ ttl: value === '5m' ? '5m' : '1h' })}
       hint="How long a cache write lasts. A longer one costs more to write."
+      fromSession={imported.ttl === true}
     />
 
     <SliderField

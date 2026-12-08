@@ -26,6 +26,18 @@ export const verdictOf = (category: string): Verdict => {
   return 'task';
 };
 
+/**
+ * The second line of a cluster's cause cell, in plain words: the part of the
+ * category the badge doesn't already say. Never repeats the verdict.
+ */
+export const causeLabel = (category: string): string => {
+  if (isFloorCategory(category)) return category.trim().replace(/^floor:\s*/i, '');
+  if (category === 'floor or task (ask)') return 'check the examples';
+  if (category === 'harness') return 'refused before it ran';
+
+  return 'no rule matched';
+};
+
 export type Analysis = {
   sessions: number;
   failures: number;

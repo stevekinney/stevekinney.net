@@ -10,7 +10,7 @@ export const floorExplainers: Record<string, Explainer> = {
     title: 'A command the agent expected isn’t there',
     examples: [
       'macOS doesn’t ship a timeout command.',
-      'A broken asdf Python shim broke 252 sessions until a version was pinned. Then it broke none.',
+      'In the author’s sessions: a broken asdf Python shim broke 252 sessions until a version was pinned. Then it broke none.',
       'Non-interactive zsh didn’t have the usual PATH.',
     ],
     fix: 'Pin the tool’s version, install what’s missing, or set PATH for non-interactive shells. A SessionStart bootstrapper can check for the tools before the agent starts.',
@@ -25,7 +25,7 @@ export const floorExplainers: Record<string, Explainer> = {
   'floor: environment': {
     title: 'A dependency or its types are missing',
     examples: [
-      'A missing Bun types definition hit 131 sessions and vanished the moment the configuration was fixed.',
+      'In the author’s sessions: a missing Bun types definition hit 131 sessions and vanished the moment the configuration was fixed.',
     ],
     fix: 'Fix the configuration once: install the dependency or add the types, and run a smoke test on entry so a red baseline is the first finding.',
   },

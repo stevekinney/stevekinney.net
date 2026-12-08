@@ -39,10 +39,24 @@ const calibration = (overrides: Partial<Calibration> = {}): Calibration => ({
   summaryPercent: 4.1,
   compactions: [],
   baselineEstimate: 18_000,
+  ttl: null,
   ...overrides,
 });
 
 describe('calibrationPatch', () => {
+  it('takes the cache lifetime the session wrote with', () => {
+    const { patch, imported } = calibrationPatch(calibration({ ttl: '5m' }), null);
+
+    expect(patch.ttl).toBe('5m');
+    expect(imported.ttl).toBe(true);
+  });
+
+  it('leaves the cache lifetime alone when the session does not record one', () => {
+    const { patch } = calibrationPatch(calibration({ ttl: null }), null);
+
+    expect('ttl' in patch).toBe(false);
+  });
+
   it('fills in what the session measured and marks each field', () => {
     const { patch, imported } = calibrationPatch(calibration(), { warm: false, sentence: '' });
 

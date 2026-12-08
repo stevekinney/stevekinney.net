@@ -101,6 +101,8 @@ test('follows edits to the script, and keeps the last diagram while it doesn’t
   // The small workflow ends with a newline, so the broken statement is line 5.
   await replaceScript(page, `${smallWorkflow}const broken = ;\n`);
   await expect(page.getByTestId('parse-error')).toContainText('Line 5:');
+  await expect(page.getByRole('status').filter({ hasText: 'Line 5:' })).toHaveCount(1);
+  await expect(page.getByRole('alert').filter({ hasText: 'Line 5:' })).toHaveCount(0);
   await expect(diagram(page)).toHaveAttribute('data-stale', 'true');
   await expect(agentNode(page, 'Count TODOs')).toBeVisible();
   await expect(verdict(page)).toHaveText('1 error to fix');
@@ -147,6 +149,11 @@ test('loads a workflow file and draws it', async ({ page }) => {
   await page.getByRole('button', { name: 'Load the sample' }).click();
   await expect(agentNode(page, 'List changed files')).toBeVisible();
   await expect(page.getByTestId('helper')).toHaveCount(0);
+
+  // Loading the sample replaced the triage script, and Undo brings it back.
+  await page.getByRole('button', { name: 'Undo the last load' }).click();
+  await expect(page.getByTestId('helper')).toHaveCount(2);
+  await expect(agentNode(page, 'List changed files')).toHaveCount(0);
 });
 
 test('asks which workflow to load when several arrive together', async ({ page }) => {

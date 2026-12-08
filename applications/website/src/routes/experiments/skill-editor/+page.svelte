@@ -21,6 +21,7 @@
   import {
     blankDocument,
     effectiveDirectory,
+    isBlankSkill,
     notWrittenFor,
     pickSkillFiles,
     targetNames,
@@ -116,6 +117,7 @@
   const directory = $derived(effectiveDirectory(skill));
   const skillFile = $derived(results.files[0]);
   const lineCount = $derived(skillFile ? skillFile.text.split('\n').length : 0);
+  const bodyLineCount = $derived(skill.body === '' ? 0 : skill.body.split('\n').length);
 
   const update = (next: SkillDocument): void => {
     skill = next;
@@ -365,7 +367,7 @@
         <h2 id="body-heading" class="text-xl font-bold text-slate-900 dark:text-white">Body</h2>
       </span>
       <span class="text-sm text-slate-500 tabular-nums dark:text-slate-400"
-        >{lineCount.toLocaleString('en-US')} {lineCount === 1 ? 'line' : 'lines'}</span
+        >{bodyLineCount.toLocaleString('en-US')} {bodyLineCount === 1 ? 'line' : 'lines'}</span
       >
     </summary>
     <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
@@ -410,7 +412,7 @@
     disabled={!mounted}
   />
 
-  <VerdictPanel {target} issues={results.issues} {notWritten} {kept} />
+  <VerdictPanel {target} issues={results.issues} {notWritten} {kept} blank={isBlankSkill(skill)} />
 
   <section aria-labelledby="export-heading" class="space-y-4">
     <div class="space-y-1">

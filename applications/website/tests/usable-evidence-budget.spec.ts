@@ -89,6 +89,9 @@ test('pasting the interactive readout adds a Yours bar', async ({ page }) => {
   // 1M minus 25.5K instructions, 12.5K tools, 40K history, 112K margin, and 32K assumed for the reply.
   await expect(free(page, 'Yours')).toContainText('778K free of 1M');
   await expect(yours).toContainText('The readout itself says 810K free.');
+  await expect(yours.getByTestId('bar-segment-text').first()).toContainText('Instructions 25.5K');
+  await expect(page.getByTestId('readout-summary')).toContainText('778K of 1M tokens free');
+  await expect(page.getByTestId('readout-margin-missing')).toHaveCount(0);
   await expect(yours.locator('[data-segment="instructions"]')).toHaveAttribute(
     'data-tokens',
     '25500',
@@ -119,6 +122,24 @@ test('text that isn’t a readout, or has no header, says so and adds no bar', a
   await pasteReadout(page, 'System prompt: 18k tokens\nMessages: 40k tokens');
   await expect(page.getByTestId('readout-result')).toContainText('no header line');
   await expect(bar(page, 'Yours')).toHaveCount(0);
+});
+
+test('the result region exists before a paste, and a missing compaction buffer row is called out', async ({
+  page,
+}) => {
+  await openExperiment(page, budgetPath);
+  await expect(page.getByTestId('readout-result')).toBeAttached();
+
+  await pasteReadout(page, 'claude-opus-5 · 60k/1000k tokens (6%)\n⛁ Messages: 40k tokens');
+  await expect(page.getByTestId('readout-margin-missing')).toContainText(
+    'No compaction buffer row found',
+  );
+});
+
+test('the legend defines each segment in visible text', async ({ page }) => {
+  await openExperiment(page, budgetPath);
+
+  await expect(page.getByText('Room held back for the reply itself.')).toBeVisible();
 });
 
 test('the notes lead with tool search', async ({ page }) => {

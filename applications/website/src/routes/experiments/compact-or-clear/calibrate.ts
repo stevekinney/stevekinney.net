@@ -1,4 +1,7 @@
-import type { ClaudeCodeTranscript } from '$lib/experiments/claude-code-transcript';
+import type {
+  ClaudeCodeTranscript,
+  TranscriptDetails,
+} from '$lib/experiments/claude-code-transcript';
 import { formatPercent, roundPercent } from './field-parsing';
 import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
 import { matchModel } from './pricing';
@@ -43,6 +46,11 @@ export type Calibration = {
   compactions: CompactionRow[];
   /** The context size of the first main-thread turn, offered as the baseline prefix. */
   baselineEstimate: number;
+  /**
+   * The cache lifetime most of the session's cache writes used, or null when the files
+   * don't record the split by lifetime (or weren't read with their usage details).
+   */
+  ttl: CacheTtl | null;
 };
 
 export type CalibrationResult =
@@ -74,6 +82,23 @@ const compactionRow = (event: ClaudeCodeTranscript['compactions'][number]): Comp
   };
 };
 
+/** The lifetime that most cache-write tokens on the main thread used, or null when none is recorded. */
+const dominantTtl = (details: TranscriptDetails | undefined): CacheTtl | null => {
+  let fiveMinute = 0;
+  let oneHour = 0;
+
+  for (const response of details?.responses ?? []) {
+    if (response.isSidechain || !response.usage.cacheWriteSplit) continue;
+
+    fiveMinute += response.usage.cacheWriteSplit.fiveMinute;
+    oneHour += response.usage.cacheWriteSplit.oneHour;
+  }
+
+  if (fiveMinute === 0 && oneHour === 0) return null;
+
+  return fiveMinute > oneHour ? '5m' : '1h';
+};
+
 /** Why a transcript can't calibrate anything, for the message under the drop zone. */
 const emptyMessage = (transcript: ClaudeCodeTranscript): string => {
   if (transcript.sidechainTurns > 0) {
@@ -94,7 +119,7 @@ const emptyMessage = (transcript: ClaudeCodeTranscript): string => {
  * `message` iteration.
  */
 export const calibrate = (
-  transcript: ClaudeCodeTranscript,
+  transcript: ClaudeCodeTranscript & { details?: TranscriptDetails },
   models: readonly ModelPrice[],
   importedAt: number,
 ): CalibrationResult => {
@@ -154,6 +179,7 @@ export const calibrate = (
         summaryMedian === null ? null : clampTo(ranges.summaryPercent, roundPercent(summaryMedian)),
       compactions,
       baselineEstimate: first.contextTokens,
+      ttl: dominantTtl(transcript.details),
     },
     message: null,
   };

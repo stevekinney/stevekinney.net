@@ -48,7 +48,7 @@
     { label: 'Input tokens', value: formatCompactTokenCount(totalInputTokens(session.total)) },
     { label: 'Output tokens', value: formatCompactTokenCount(session.total.output) },
     {
-      label: unpricedModels.length > 0 ? 'Cost of the listed models' : 'Cost as run',
+      label: unpricedModels.length > 0 ? 'Cost of the listed models' : 'API-equivalent cost',
       value: unpricedModels.length === usageRows.length ? '—' : formatCost(pricedCost),
     },
   ]);
@@ -162,8 +162,8 @@
         <li>
           The price list doesn't include <span class="font-mono text-xs [overflow-wrap:anywhere]"
             >{unpricedModels.join(', ')}</span
-          >, so {unpricedModels.length === 1 ? 'its' : 'their'} cost as run is left out. Every token still
-          counts in the comparison below.
+          >, so {unpricedModels.length === 1 ? 'its' : 'their'} cost at API prices is left out. Every
+          token still counts in the comparison below.
         </li>
       {/if}
     </ul>

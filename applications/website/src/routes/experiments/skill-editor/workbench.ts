@@ -26,6 +26,7 @@ import type {
   SkillResults,
   Target,
 } from './skill-document';
+import { hasXmlTag } from './skill-checks';
 import { fields, getIn, readList, skillKeyOrder } from './skill-fields';
 
 /**
@@ -396,6 +397,8 @@ const addIssue = (issues: Record<string, FieldIssue[]>, key: string, issue: Fiel
 
 const capitalize = (message: string): string => message.charAt(0).toUpperCase() + message.slice(1);
 
+const SKILLSET_XML_MESSAGE = 'description must not contain XML tags';
+
 /**
  * Exports and checks a skill for a target. skillset's validator judges the
  * file that would be written; the target's schema puts problems on the field
@@ -406,10 +409,15 @@ export const analyzeSkill = (skill: SkillDocument, target: Target): SkillResults
   const directoryName = effectiveDirectory(skill) || undefined;
   const validation = validateSkillMetadata(files[0]?.text ?? '', { target, directoryName });
 
-  const issues: SkillIssue[] = validation.issues.map((issue) => ({
-    severity: issue.severity,
-    message: capitalize(issue.message),
-  }));
+  const description = skill.frontmatter.description;
+  const comparisonOnly = typeof description !== 'string' || !hasXmlTag(description);
+  const issues: SkillIssue[] = validation.issues
+    // skillset treats any `<...>` as a tag, so “< 200ms and > 1%” reads as one.
+    .filter((issue) => !(comparisonOnly && issue.message === SKILLSET_XML_MESSAGE))
+    .map((issue) => ({
+      severity: issue.severity,
+      message: capitalize(issue.message),
+    }));
   const fieldIssues: Record<string, FieldIssue[]> = {};
 
   const schema = target === 'codex' ? codexSkillFrontmatterSchema : claudeSkillFrontmatterSchema;

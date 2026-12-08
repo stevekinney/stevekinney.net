@@ -3,7 +3,7 @@
 
   import { formatTokenCount } from '$lib/experiments/format';
 
-  import { verdictOf } from './analysis';
+  import { causeLabel, verdictOf } from './analysis';
   import type { Verdict } from './analysis';
   import { categoryStyle } from './category-styles';
   import type { Cluster } from './clusters';
@@ -51,8 +51,8 @@
   <div class="space-y-3">
     <p class={bodyClasses}>
       {formatTokenCount(clusters.length)} cluster{clusters.length === 1 ? '' : 's'}, ranked by
-      sessions affected, then occurrences. Open a row for its verbatim examples and, for the floor,
-      a fix.
+      sessions hit, then times it failed. Open a row for its verbatim examples and, for the floor, a
+      fix.
     </p>
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -60,10 +60,10 @@
       <table class={tableClasses} data-testid="clusters-table">
         <thead>
           <tr>
-            <th scope="col" class="{headCellClasses} min-w-64">Signature</th>
-            <th scope="col" class={headCellClasses}>Whose problem</th>
-            <th scope="col" class="{headCellClasses} text-right">Sessions affected</th>
-            <th scope="col" class="{headCellClasses} text-right">Occurrences</th>
+            <th scope="col" class="{headCellClasses} min-w-64">Error</th>
+            <th scope="col" class={headCellClasses}>Cause</th>
+            <th scope="col" class="{headCellClasses} text-right">Sessions hit</th>
+            <th scope="col" class="{headCellClasses} text-right">Times it failed</th>
             <th scope="col" class={headCellClasses}>Last seen</th>
           </tr>
         </thead>
@@ -112,7 +112,7 @@
                     aria-hidden="true"
                     class="inline-block size-2.5 flex-none rounded-sm {style.swatch}"
                   ></span>
-                  {cluster.category}
+                  {causeLabel(cluster.category)}
                 </span>
               </td>
               <td class="{cellClasses} text-right font-semibold"
@@ -132,9 +132,9 @@
                     data-testid="cluster-details"
                   >
                     <div class="space-y-2">
-                      <h4 class="font-semibold text-slate-900 dark:text-white">
+                      <h3 class="font-semibold text-slate-900 dark:text-white">
                         Verbatim examples
-                      </h4>
+                      </h3>
                       {#if cluster.examples.length === 0}
                         <p class={bodyClasses}>None of these failures could be quoted exactly.</p>
                       {:else}
@@ -188,9 +188,9 @@
                         class="rounded-md border border-amber-300 p-3 dark:border-amber-700"
                         data-testid="floor-explainer"
                       >
-                        <h4 class="text-sm font-semibold text-slate-900 dark:text-white">
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">
                           Why this might be the floor
-                        </h4>
+                        </h3>
                         <div class="mt-2 space-y-2 text-sm text-slate-700 dark:text-slate-200">
                           <ul class="list-disc space-y-1 pl-5">
                             {#each explainer.examples as line (line)}<li>{line}</li>{/each}

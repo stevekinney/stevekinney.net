@@ -1,5 +1,6 @@
 import { parseTokenCount } from '$lib/experiments/format';
 
+import { formatPercent, formatTokens, percentOf, usable } from './budget';
 import type { Scenario, TermKey } from './budget';
 
 /** One category from the readout. */
@@ -249,3 +250,24 @@ export const scenarioFromReadout = (applied: AppliedReadout): Scenario | null =>
         generation: assumedReservedOutput,
         margin: applied.values.margin ?? 0,
       };
+
+/**
+ * The result in plain words, for the live region, plus whether the paste had
+ * no compaction buffer row (so the margin was counted as 0).
+ */
+export const describeReadoutResult = (
+  applied: AppliedReadout,
+  scenario: Scenario,
+): { summary: string; marginMissing: boolean } => {
+  const left = usable(scenario);
+  const share = formatPercent(percentOf(left, scenario.capacity), 0);
+  const reserve = `after holding back ${formatTokens(scenario.generation)} for the reply`;
+
+  return {
+    summary:
+      left >= 0
+        ? `Your setup leaves ${formatTokens(left)} of ${formatTokens(scenario.capacity)} tokens free (${share}), ${reserve}.`
+        : `Your setup is over by ${formatTokens(-left)} against ${formatTokens(scenario.capacity)} tokens, ${reserve}.`,
+    marginMissing: applied.values.margin === undefined,
+  };
+};

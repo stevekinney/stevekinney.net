@@ -133,6 +133,13 @@ export const pruneEmpty = (value: unknown): unknown => {
   return isEmptyValue(value) ? undefined : value;
 };
 
+/** Nothing typed or loaded yet: no field has a value and the body is blank. */
+export const isBlankSkill = (skill: SkillDocument): boolean =>
+  skill.body.trim() === '' &&
+  Object.values(skill.frontmatter).every(
+    (value) => isEmptyValue(value) || (typeof value === 'string' && value.trim() === ''),
+  );
+
 /** The skill's folder: the one set, or else its name. */
 export const effectiveDirectory = (skill: SkillDocument): string => {
   if (skill.directoryName) return skill.directoryName;

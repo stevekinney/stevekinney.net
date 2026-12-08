@@ -49,6 +49,12 @@ test('shows five inputs, with the rest under Assumptions', async ({ page }) => {
 
   await field(page, 'workers').fill('1');
   await expect(answer(page)).toHaveText('1 worker is just the solo session.');
+  await expect(page.getByTestId('answer').getByRole('status')).toContainText(
+    '1 worker is just the solo session.',
+  );
+
+  await field(page, 'workers').fill('abc');
+  await expect(page.getByRole('alert')).toBeVisible();
 });
 
 test('Four reviewers, one monorepo costs three times as much for 1.5×', async ({ page }) => {
@@ -81,6 +87,7 @@ test('passing each item along finishes in 11 minutes instead of 20', async ({ pa
   await openExperiment(page, path);
 
   const result = page.getByTestId('handoff-result');
+  await expect(result).toHaveAttribute('role', 'status');
   await expect(result).toContainText('Finishes in 20 minutes.');
   await page.getByRole('button', { name: 'Pass each item along' }).click();
   await expect(result).toContainText('Finishes in 11 minutes.');
