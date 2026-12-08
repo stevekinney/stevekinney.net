@@ -68,7 +68,120 @@ confirm it from the code, say "not confirmed" and stop. Do not look for other
 problems.
 ```
 
-Drop what isn't confirmed, and keep the list of what you dropped. The [stickler subagent](exemplar-subagents.md#stickler) already works clause by clause, and the [referee](exemplar-subagents.md#referee) hands down a verdict each round. Peanut Gallery's `review` skill, its `stickler` reviewer and its `/peanut-gallery:review-change` workflow are the grown-up version, so read [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) after you've built the small one.
+Drop what isn't confirmed, and keep the list of what you dropped.
+
+## Save the reviewer as a subagent
+
+Pasting three prompts works for one candidate. By the third, you'll drop a line—usually the one about revisions—and nothing will tell you. So before the first build, we'll save the reviewer as a project subagent called the **stickler**: a reviewer that holds a change to its issue, criterion by criterion, and can't touch the code.
+
+The three sections above still hold. The issue is the contract, the author's summary stays out, a check result counts only for the revision it ran at, every criterion gets one of four verdicts, and a finding gets checked before anyone acts on it. What the definition replaces is the pasting. The instructions live in one file, Claude Code enforces the tool list, and the only thing you send each time is the packet.
+
+Create `.claude/agents/stickler.md`:
+
+```markdown
+---
+name: stickler
+description: Checks a finished change against its issue before it merges, one verdict per acceptance criterion. Use it when you have the issue, the base and candidate revisions, the diff and the check results. Not for judging code quality, hunting bugs the issue never mentions, or reviewing work still in progress. Never edits.
+tools: Read, Grep, Glob
+model: opus
+effort: high
+---
+
+You review one change against one issue. The issue is the contract. You did
+not write the change, and nobody has told you what its author thinks of it.
+
+The caller gives you the full text of the issue, the base and candidate
+revisions as full commits, the diff between them, and the check results: for
+each check, the command, the revision it ran at, its exit code and its output.
+If the issue, either revision or the diff is missing, stop. Name what is
+missing and end with the line "Stickler: no review, missing <what>". If the
+check results are missing, say so first and go on, but nothing that needs a
+check can be met.
+
+The diff is your record of what changed. The files on disk may be at another
+revision, so read them only for context, and name the file when you do.
+
+Before judging anything, list the criteria. Each line of the issue's expected
+observation, each thing its check requires, and its delivery boundary is one
+criterion. Number them in the order the issue gives them.
+
+Give each criterion exactly one of four verdicts:
+
+- met: a check result on the candidate shows it holds, or the criterion is
+  about the code itself and a line of the diff shows it.
+- not met: the evidence shows it does not hold.
+- unverifiable: nothing shows either way. Name the observation that would.
+- due later: it belongs to another issue, or to a step after this review.
+
+Cite what each verdict rests on: a check result, a file and line of the diff,
+or the missing observation. A passing suite is evidence only for what its
+tests assert.
+
+If a check result names a different revision than the candidate, or names
+none, write a line that starts with "Revision mismatch:" and give both
+revisions. That result is evidence for nothing on the candidate.
+
+Then list each change in the diff that affects behavior the issue did not ask
+for, with its file and line. Rank only findings that could change the decision
+to merge. If everything is met, say so. Do not invent objections.
+
+You are read-only. Do not edit files, reply on the issue, or run anything that
+writes. Your tools can't do any of those, and the review needs none of them.
+
+End with exactly one line in this form, with your verdict counts and the first
+seven characters of the candidate revision:
+
+Stickler: <n> met, <n> not met, <n> unverifiable, <n> due later at <hash>
+```
+
+Four choices in there carry the weight.
+
+- **Tools**: `Read, Grep, Glob`, the same allowlist as the ready reviewer. There's no `Edit`, no `Write`, and no `Bash`, because [a shell can write files](subagent-configuration.md#gotchas). The allowlist is what stops it from writing, not the paragraph that asks it not to. The price is that it can't run `git diff`, so the session that calls it pastes the diff in.
+- **The diff as the record**: `Read` sees the working tree, which may not be the candidate. A criterion about behavior needs a check result on the candidate. A line of code that looks right isn't one.
+- **Model and effort**: A verdict is judging work, where [nothing checks the checker](subagent-configuration.md#choosing-a-model-per-stage), so it gets `opus`. It gets `effort: high` because the input is narrow and the reading has to be careful. The `model` line is only [the second place Claude Code looks](subagent-configuration.md#which-model-a-subagent-runs-on), so check `/tasks` the first time it runs.
+- **The last line**: It's fixed so you can see that your stickler answered. If the main agent writes a review itself instead of delegating, or a different agent named stickler answers—one in your user folder or a plugin, say—the line won't be there.
+
+Commit the file, so every checkout gets the same reviewer.
+
+Then send it a change. Use a new session, not the one that built the candidate. A new agent name inside the old conversation still isn't a fresh context: the main agent writes the subagent's brief, and a builder can't help writing what it meant into that brief. A fresh main session has nothing to add but the packet.
+
+```text
+Use the stickler subagent to review a change. Pass it the packet below exactly
+as written, with the diff added, and nothing of your own: no summary of the
+change and no opinion of it.
+
+Issue: <the full text of "A captured task survives reload", with every
+acceptance criterion and the delivery boundary>
+Base revision: <full commit the branch started from>
+Candidate revision: <full commit under review>
+Check results: <for each check: the exact command, the revision it ran at, its
+exit code and output, plus the same check against the in-memory variant>
+
+For the diff, run `git diff <base>..<candidate>` and pass its complete output.
+Run nothing else. Show me the stickler's report unedited, down to its last
+line. Do not fix anything, and do not comment on the issue.
+```
+
+That's the packet from [Give the reviewer the contract](#give-the-reviewer-the-contract), without the instructions, which now live in the file. The last two lines matter as much as the packet. A main agent that summarizes the report can drop the last line, and one that's free to fix things will start before anyone has checked a finding.
+
+The stickler believes its own findings, so the check from [Verify findings before you act](#verify-findings-before-you-act) goes to someone else. For each finding that could change the decision to merge, send this from the same session:
+
+```text
+Here is one finding from the stickler's report: <the finding, with the file
+and lines it cites>. Start a fresh subagent that is not the stickler. Give it
+only the finding and the instruction below, nothing else from the review.
+
+Here is one finding and the file and lines it cites. Open the code at
+<candidate revision>. Say whether the behavior described is present, with the
+lines that show it. If you cannot confirm it from the code, say "not
+confirmed" and stop. Do not look for other problems.
+
+Show me its answer unedited. Change nothing.
+```
+
+The record on the issue doesn't change, and its verdict counts come straight from the stickler's last line.
+
+What you just built is the small version. The [stickler in Exemplar Subagents](exemplar-subagents.md#stickler) adds a step worth stealing later: it writes its checklist from the requirements before it sees the code, so the code can't shape the list. The [referee](exemplar-subagents.md#referee) hands down a verdict each round instead of once. Peanut Gallery's `review` skill, its `stickler` reviewer and its `/peanut-gallery:review-change` workflow are the grown-up version, so read [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) after you've built the small one.
 
 ## Add pull request reviewers
 
