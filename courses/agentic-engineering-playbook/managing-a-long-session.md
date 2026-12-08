@@ -33,7 +33,7 @@ When the question is whether compacting is worth what it costs, [this calculator
 
 That last row matters more than it looks. After a compaction, "the tests passed" is a sentence in a summary, not an observation. Check the result before you shrink the evidence away.
 
-One move comes before all four. `Esc` stops the agent mid-turn without damaging the session, so when you can see a turn going wrong, stop it and say what you wanted; you may never need the `/rewind`. And closing the terminal isn't `/clear`: `claude --continue` picks the most recent conversation in that directory back up, and `claude --resume` lets you choose an older one.
+One move comes before all four. `Esc` stops the agent mid-turn without damaging the session, so when you can see a turn going wrong, stop it and say what you wanted. You may never need `/rewind`. And closing the terminal isn't `/clear`: `claude --continue` picks the most recent conversation in that directory back up, and `claude --resume` lets you choose an older one.
 
 ## Tasting notes
 
