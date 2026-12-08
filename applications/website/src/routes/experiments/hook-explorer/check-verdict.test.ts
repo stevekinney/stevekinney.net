@@ -18,7 +18,7 @@ describe('buildCheckVerdict', () => {
   it('says a valid payload is valid and what to do next', () => {
     const verdict = buildCheckVerdict(subject, { ok: true });
 
-    expect(verdict.headline).toBe('Valid stdin for Stop in Claude Code.');
+    expect(verdict.headline).toBe('Valid stdin for Stop in Claude Code');
     expect(verdict.tone).toBe('good');
     expect(buildCheckVerdict({ ...subject, kind: 'output' }, { ok: true }).steps?.[0]).toContain(
       'exit with 0',
@@ -32,6 +32,7 @@ describe('buildCheckVerdict', () => {
       issues: [],
     });
 
+    expect(verdict.headline).toBe('That isn’t valid JSON');
     expect(verdict.tone).toBe('problem');
     expect(verdict.detail).toBe('Unexpected end');
   });
@@ -46,14 +47,25 @@ describe('buildCheckVerdict', () => {
       ],
     });
 
-    expect(verdict.headline).toBe('2 problems to fix.');
-    expect(verdict.steps?.[0]).toBe('Start with session_id: Expected string');
+    expect(verdict.headline).toBe('2 errors to fix');
+    expect(verdict.steps?.[0]).toBe('Start with session_id, the first one listed.');
     expect(
       buildCheckVerdict(subject, {
         ok: false,
         syntaxError: null,
         issues: [{ path: '', message: 'Bad' }],
       }).headline,
-    ).toBe('1 problem to fix.');
+    ).toBe('1 error to fix');
+  });
+
+  it('does not repeat a problem that is listed under the steps', () => {
+    const one = buildCheckVerdict(subject, {
+      ok: false,
+      syntaxError: null,
+      issues: [{ path: 'session_id', message: 'Expected string' }],
+    });
+
+    expect(one.steps).toEqual(['Fix session_id, then check it again.']);
+    expect(one.steps?.join(' ')).not.toContain('Expected string');
   });
 });

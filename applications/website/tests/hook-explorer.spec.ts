@@ -164,7 +164,7 @@ test('answers in plain words and says what to do next', async ({ page }) => {
   await expect(page.getByTestId('check-verdict')).toContainText('Not checked yet');
   await page.getByRole('button', { name: 'Check it' }).click();
   await expect(page.getByTestId('check-verdict')).toHaveText(
-    'Valid stdin for PreToolUse in Claude Code.',
+    'Valid stdin for PreToolUse in Claude Code',
   );
   await expect(page.getByTestId('check-verdict-tone')).toHaveText('Looks good');
 

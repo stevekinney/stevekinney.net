@@ -294,7 +294,7 @@ describe('hook explorer WebMCP tools', () => {
 
     const valid = (await call('check_payload')) as Answer;
     expect(valid.verdict).toMatchObject({
-      headline: 'Valid stdin for PreToolUse in Claude Code.',
+      headline: 'Valid stdin for PreToolUse in Claude Code',
       tone: 'good',
     });
 

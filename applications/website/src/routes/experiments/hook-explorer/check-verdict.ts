@@ -23,7 +23,7 @@ export const buildCheckVerdict = (subject: Subject, result: CheckResult | null):
 
   if (result.ok) {
     return {
-      headline: `Valid ${where}.`,
+      headline: `Valid ${where}`,
       tone: 'good',
       detail: 'Every field matches the schema. The schema can’t tell what your hook does with it.',
       steps:
@@ -35,7 +35,7 @@ export const buildCheckVerdict = (subject: Subject, result: CheckResult | null):
 
   if (result.syntaxError) {
     return {
-      headline: 'That isn’t valid JSON.',
+      headline: 'That isn’t valid JSON',
       tone: 'problem',
       detail: result.syntaxError,
       steps: ['Fix the JSON first, then check it again.'],
@@ -46,11 +46,16 @@ export const buildCheckVerdict = (subject: Subject, result: CheckResult | null):
   const count = result.issues.length;
 
   return {
-    headline: count === 1 ? '1 problem to fix.' : `${count} problems to fix.`,
+    // Worded as the editors and the workflow page word theirs, so one count reads one way.
+    headline: count === 1 ? '1 error to fix' : `${count} errors to fix`,
     tone: 'problem',
-    steps: [
-      ...(first ? [`Start with ${first.path || 'the whole payload'}: ${first.message}`] : []),
-      'Edit the payload, then check it again.',
-    ],
+    // The problems are listed under the steps, so a step names where to start and does not repeat one.
+    steps:
+      count === 1
+        ? [`Fix ${first?.path || 'the payload'}, then check it again.`]
+        : [
+            `Start with ${first?.path || 'the whole payload'}, the first one listed.`,
+            'Edit the payload, then check it again.',
+          ],
   };
 };

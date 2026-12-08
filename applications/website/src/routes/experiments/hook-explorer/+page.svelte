@@ -298,7 +298,9 @@
 
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Hook Explorer</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
+      Hook Explorer
+    </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       A hook is a command Claude Code or Codex runs at a set point in a session. It gets a JSON
       payload on stdin and can answer with JSON on stdout. Pick an event to see both shapes, then
@@ -317,7 +319,10 @@
   <div class="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
     <nav aria-labelledby="events-heading" class="min-w-0 space-y-4">
       <div class="space-y-2">
-        <h2 id="events-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="events-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           {shapes.events.length} events
         </h2>
         <label
@@ -442,7 +447,10 @@
 
         <section aria-labelledby="check-heading" class="space-y-4">
           <div class="space-y-1">
-            <h3 id="check-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+            <h3
+              id="check-heading"
+              class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+            >
               Check a payload
             </h3>
             <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -582,12 +590,20 @@
                 busy={checking}
               >
                 {#if result && !result.ok && !result.syntaxError}
-                  <ul class="space-y-1 text-sm text-slate-700 dark:text-slate-200">
+                  <ul class="space-y-1.5 text-sm text-red-800 dark:text-red-300">
                     {#each result.issues as issue, index (index)}
-                      <li class="[overflow-wrap:anywhere]">
-                        <code class="font-mono font-semibold" data-testid="issue-path"
-                          >{issue.path || '(the whole payload)'}</code
-                        >: {issue.message}
+                      <li class="[overflow-wrap:anywhere]" data-testid="issue">
+                        <span class="font-semibold">Error in</span>
+                        {#if issue.path}
+                          <code class="font-mono font-semibold" data-testid="issue-path"
+                            >{issue.path}</code
+                          >:
+                        {:else}
+                          <span class="font-semibold" data-testid="issue-path"
+                            >the whole payload</span
+                          >:
+                        {/if}
+                        {issue.message}
                       </li>
                     {/each}
                   </ul>
@@ -604,7 +620,10 @@
         </section>
 
         <section aria-labelledby="stdin-heading" class="space-y-4">
-          <h3 id="stdin-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+          <h3
+            id="stdin-heading"
+            class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+          >
             What it receives on stdin
           </h3>
           <FieldTree fields={event.input} {notes} testId="input-fields" />
@@ -636,7 +655,10 @@
         </section>
 
         <section aria-labelledby="stdout-heading" class="space-y-4">
-          <h3 id="stdout-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+          <h3
+            id="stdout-heading"
+            class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+          >
             What it can print on stdout
           </h3>
           {#if shapes.commonOutput.length > 0}
@@ -682,7 +704,10 @@
   </div>
 
   <section aria-labelledby="exit-codes-heading" class="space-y-4">
-    <h2 id="exit-codes-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+    <h2
+      id="exit-codes-heading"
+      class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+    >
       Exit codes
     </h2>
     <p class="text-sm text-slate-600 dark:text-slate-300" data-testid="verified-versions">
