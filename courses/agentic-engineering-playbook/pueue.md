@@ -1,25 +1,102 @@
 ---
-title: Pueue
-description: 'Queue focused checks from separate worktrees, then recover the result and output by task ID.'
+title: Pueue, lockf, and Resource Contention
+description: 'See contention before you fix it, serialize heavy checks with Pueue or lockf, move broad suites to a Sprite or CI, and tell a regression from load.'
 ---
 
-Two agents can finish editing at the same time. Their checks can still take turns. [Pueue](https://github.com/Nukesor/pueue) queues shell commands and runs them in the background. A daemon called `pueued` owns the queue. The `pueue` client submits jobs and reads their results.
+Three agents, three worktrees, one laptop. Each agent runs its own tests, and each run is green alone. Then a test that has never failed starts failing at random. Rerun it and it passes. Rerun the set and a different one fails.
 
-## Queue a check from your worktree
+The tempting fix is to raise a timeout. Don't. That failure is telling you about the machine, not the change. Your [worktrees are isolated](worktrees.md#prove-isolation-and-manage-capacity), so they don't share ports or data, but they still share one CPU, one pool of memory, and one disk.
 
-[Install Pueue](https://github.com/Nukesor/pueue#installation) for your platform. Start the daemon with `pueued -d` if your installation has no service running. Run `pueue status` to confirm the client can reach it.
+## See the contention first
 
-From the worktree you want to check, queue the project's [pnpm](https://pnpm.io/) lint script:
+Don't build anything until you can watch the problem happen. Contention has a recognizable shape:
+
+- A check passes when it runs alone and fails when it runs beside two others.
+- The failures are timeouts, hung waits, and "server did not start in time" messages. They are rarely assertion failures with a wrong value.
+- The failing test changes from run to run.
+
+The cheapest confirmation takes two minutes. Run the focused check once with nothing else going and note how long it takes. Then start the same check from two or three worktrees at the same moment, with your machine's CPU and memory monitor open. If the checks slow down or time out only when they overlap, you have found contention. If one fails alone, it's a real failure: skip to [Regression or load](#regression-or-load).
+
+## Queue focused jobs with Pueue
+
+[Pueue](https://github.com/Nukesor/pueue) queues shell commands and runs them in the background. A daemon called `pueued` owns the queue. The `pueue` client submits jobs and reads their results. By default it runs one task at a time, so the checks take turns.
+
+[Install it](https://github.com/Nukesor/pueue#installation) for your platform. Start the daemon with `pueued -d` if your installation has no service running. Run `pueue status` to confirm the client can reach it.
+
+From the worktree you want to check, queue the project's [pnpm](https://pnpm.io/) test script, then look at the queue:
 
 ```sh
-pueue add -- pnpm run lint
+pueue add -- pnpm test
 pueue status
 ```
 
-The daemon runs the command in the directory where you queued it. It also captures the submitting shell's environment, so queue ordinary checks from a shell without deployment credentials. The task ID printed by `add` lets you come back in a different terminal and inspect the same task.
+The daemon runs the command in the directory where you queued it. It also captures the submitting shell's environment, so queue ordinary checks from a shell without deployment credentials. Tasks run through `sh -c`, so a shell alias you rely on won't exist.
 
-## Read the result
+If the task ID is `0`, `pueue follow 0` watches it and `pueue log 0` reads the saved output. Check `pueue status` for the result before calling the check green. A successful `add` only tells you the daemon accepted the command.
 
-If the task ID is `0`, run `pueue follow 0` to watch it or `pueue log 0` to read the saved output. Check `pueue status` for the result before calling the check green. The successful `add` only tells you the daemon accepted the command.
+Queue a second check from a different [Worktrunk checkout](worktrunk.md). Each entry in `pueue status` should show the checkout where you submitted it, and the second should wait for the first. To let two checks run at once, run `pueue parallel 2`. Lowering the number later doesn't stop tasks already running. `pueue wait` blocks until the queued tasks finish.
 
-Queue a second check from a different [Worktrunk checkout](worktrunk.md) and compare the two entries in `pueue status`. Each should show the checkout where you submitted it. Keep both directories around until their jobs finish. For full browser or load suites, use a hosted runner or a disposable [Sprite](https://fly.io/sprites/).
+## Serialize with lockf
+
+If all you need is for one heavy command to never overlap with itself, there's something simpler. On macOS and BSD, `lockf` takes an exclusive lock on a file, runs your command while it holds the lock, and releases the lock when the command exits.
+
+```sh
+lockf -k -t 600 "${TMPDIR:-/tmp}/narrowleaf-test.lock" pnpm test
+```
+
+Put the lock file outside every checkout so every worktree sees the same path. `-k` keeps the file, which the man page recommends when many processes compete. `-t 600` waits up to 600 seconds for the lock. A second agent running the same line simply waits its turn.
+
+If the lock was taken, you get the command's own exit status. If it wasn't obtained in time, `lockf` exits with 75 and the tests never ran. That's a contention result, not a test failure.
+
+Linux has no `lockf`. It has `flock`, from util-linux, and this is the equivalent:
+
+```sh
+flock -w 600 -E 75 /tmp/narrowleaf-test.lock pnpm test
+```
+
+`-w 600` is the timeout and `-E 75` sets the exit code on a conflict, so the two forms behave the same.
+
+## Send heavy work to a Sprite or CI
+
+A queue or a lock makes heavy work take turns, but it still runs on your laptop. Broad browser suites, full builds, and anything that spawns many processes shouldn't run here at all.
+
+My own preference: move load off the machine before you manage it on the machine. One lock around one known-heavy command is fine. A system of locks, slot pools, and session registries is a second project, and it will fail in its own ways. I've watched agents build exactly that, and the runs got slower and more fragile.
+
+Send it to CI, covered in [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge), or to a [Sprite](https://fly.io/sprites/), a disposable Linux machine you create, run commands on, and destroy. The `sprite` command line covers the lifecycle:
+
+```sh
+sprite create --skip-console narrowleaf-check
+sprite exec -s narrowleaf-check -- <command>
+sprite destroy --force narrowleaf-check
+```
+
+`--skip-console` stops `create` from opening an interactive console. `destroy` is irreversible, so name only a Sprite you made.
+
+A Sprite tests what you pushed, not your working tree. Commit and push first, check out that exact commit inside the Sprite, run the check there, and record the commit's SHA with the result. A run there never covers uncommitted edits.
+
+## Regression or load
+
+A check is red. Is it your change, or the machine? Don't guess, and don't rerun it until it goes green. Run the failing check alone on the candidate, then alone on its exact base, close together in time so both see the same load. Pin the base to its commit SHA, not a branch name that may have moved. A red CI run gets the same treatment; see [Prove the revision you will merge](github-actions-for-agents.md#prove-the-revision-you-will-merge).
+
+Write down what you observed in a receipt:
+
+```text
+Candidate and base revisions:
+Command, selection, and fixture:
+Toolchain and execution environment:
+Exit status and retained observation:
+Evidence location and next decision:
+```
+
+Read the two results against this table.
+
+| What you observed                                 | What it means and what you do                                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate fails, base passes                      | The change is the likely cause. Hand the worker the failing input, expected and observed results, and a reproduction.                                 |
+| Candidate and base fail at the same assertion     | The failure is shared. Record it as a baseline problem and keep the release gate's actual state visible.                                              |
+| The environment or inputs differ between the runs | The comparison is broken. Correct it before you decide anything.                                                                                      |
+| Both pass                                         | Compare the fixture, the selected case, and the environment against the first receipt. Keep the issue open while the original failure is unexplained. |
+
+Never raise a timeout to turn red into green. A timeout that fires under load is a measurement, and a bigger number only hides it. Remove the load with a queue, a lock, a Sprite, or CI, or find out what the check is really waiting for.
+
+The machine isn't the only component that degrades under load; [so do you](verification-and-evidence.md#you-are-a-load-sensitive-component). Save the receipt with the checkpoint you're working toward.

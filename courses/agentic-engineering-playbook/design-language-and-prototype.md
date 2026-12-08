@@ -1,0 +1,121 @@
+---
+title: Design Language and the Inbox Prototype
+description: Decide the tokens and four small components before the screens, prototype the Inbox in its awkward states, and turn what you agree on into checkable rows.
+---
+
+Ask an agent for an Inbox screen with no design language and you get a screen. Ask for the next one and you get five slightly different buttons, two grays, and a focus ring on some controls and not others. Every later screen becomes a new negotiation, and the agent is negotiating from memory.
+
+The second problem is quieter. A prototype that shows only a populated list on a wide monitor hides the decisions that bite once the code exists: what an empty list says, what a blank submit does, where focus goes after you add something, how a long title wraps on a phone. Those decisions get made anyway, by whichever agent session happens to write the component.
+
+So before any app code, we decide the look once, build four small pieces once, and read the prototype out loud with the agent until its assumptions are on the table.
+
+## Set the tokens before the screens
+
+A **design token** is a named design decision: a color, a size, a font. Decide them once, write them down where the agent will read them, and every screen pulls from the same list. Rough branding is enough: one accent color, ink and paper colors, one typeface, a short spacing scale, and a focus ring that is impossible to miss.
+
+The [Design Tokens specification](https://www.designtokens.org/) defines a vendor-neutral JSON format for this. A token has a `$value` and a `$type`, groups nest tokens, and curly braces reference another token. In the current version a color and a dimension are objects, not strings, so `"16px"` is not valid. The specification recommends the `.tokens` or `.tokens.json` extension.
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "accent": {
+      "$value": { "colorSpace": "srgb", "components": [0.09, 0.46, 0.35], "hex": "#177559" }
+    },
+    "focus": { "$value": "{color.accent}" }
+  },
+  "size": {
+    "$type": "dimension",
+    "touch-target": { "$value": { "value": 2.75, "unit": "rem" } },
+    "focus-ring": { "$value": { "value": 3, "unit": "px" } }
+  }
+}
+```
+
+Those names are examples; pick your own. The scaffold already has [Tailwind CSS](https://tailwindcss.com/) 4 wired in through its Vite plugin, and its stylesheet at `app/app.css` already has an `@theme` block holding the typeface. Tailwind 4 declares theme variables with `@theme`, at the top level of the file, and a `--color-*` variable becomes utilities like `bg-accent` and `text-accent`. Add your values to that block and leave the `@import` line alone.
+
+```css
+@theme {
+  --color-accent: #177559;
+  --color-focus: #177559;
+  --spacing-touch: 2.75rem;
+}
+```
+
+Tailwind reads CSS, not the JSON file, so copying each token into `@theme` is a step you own. Keep the JSON as the readable source of truth, then put one line in the project instructions: use only these tokens, and ask before adding one.
+
+## Build four primitives
+
+A **primitive** is a small component every screen reuses. We need four, each built once and then used by the prototype and the real app. The interface kit that supplies the underlying buttons and inputs is set up in [Add the interface kit](narrowleaf-stack.md#add-the-interface-kit). It is [shadcn/ui](https://ui.shadcn.com/) components on top of [Base UI](https://base-ui.com/), and the primitives compose from it rather than replace it.
+
+| Primitive          | What it is                                   | States it must have                                                              |
+| ------------------ | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| Capture field      | One text field labeled Add to Inbox          | Default, focus, busy while a submit is in flight, blank submit                   |
+| Task row           | One title and the completion control         | Default, focus, completed, long title wrapped over several lines                 |
+| Completion control | The checkbox that completes a task           | Unchecked, checked, focus, disabled while saving, a target at least 44 px square |
+| Empty state        | The message when the Inbox has nothing in it | Shown with the capture field still present and first in tab order                |
+
+Build all four on a scratch page that shows every state side by side. One screenshot of it covers the whole design language. Resist variants: the first release needs one of each.
+
+## Prototype the Inbox
+
+The [Narrowleaf prototype](https://claude.ai/artifact/KY9SzZcW2AUH8U3h2cc3GC) covers the whole product, not just our slice. Start with the boards titled "2. Inbox", "32. Inbox: all clear", and "43. Phone width: Inbox". The Inbox board carries controls for later features, such as Clarify. Ignore them: the first release has a capture field, rows, and a completion control.
+
+Before we call the Inbox ready, it has to show:
+
+- An empty list, with the capture field the first thing you reach.
+- A populated list: "Organize a meetup" and "Confirm the meetup start time." open, "Check the signup form" completed.
+- The long title, "Check whether the community center can host the meetup on a Thursday evening.", at about 390 px wide.
+- Capture and completion by keyboard alone, with focus visible at every step.
+
+The product's rules apply too: every screen works at 390, 834, and 1280 px, in light and dark, with visible focus and 44 px touch targets.
+
+## Walk the states together
+
+Ask the agent to narrate the flow before it builds anything, so its assumptions arrive as sentences you can disagree with instead of code you have to reverse-engineer. If it cannot open the prototype link, paste screenshots of those boards.
+
+```text
+Read the Narrowleaf Inbox prototype and the design tokens. Narrate the flow as
+Alex, one state at a time: the empty list, adding "Organize a meetup", adding a
+second task, completing one by keyboard, and the long title at 390 px wide. For
+each step, tell me what the screen shows, where keyboard focus is, and what you
+are assuming that the prototype does not show. Ask me the one question whose
+answer would change the screen. Make no file changes.
+```
+
+Then walk the same states yourself and compare, looking for the agent's guess wherever the prototype is silent.
+
+| State                  | What to look for                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Empty list             | The capture field is first and the message does not push it away. What does the agent say a blank submit does? |
+| After adding           | Where does focus land? Is the field cleared and still focused?                                                 |
+| Second press of Return | Does it add a duplicate, add nothing, or add a blank task?                                                     |
+| Long title at 390 px   | Does it wrap? Does the completion control stay visible and aligned with the start of the title?                |
+| Keyboard completion    | Can you reach the control with Tab, activate it, and see where focus goes afterward?                           |
+
+Write down every answer the group agrees on. A silent assumption is a bug with a head start.
+
+## Make one visible correction
+
+Pick one thing from the walk and fix it together, so the group sees the loop: observe, say what is wrong in terms of the screen, confirm the fix. "Make this nicer" gives the agent nothing to aim at. "At 390 px with the long venue title, the completion control wraps onto its own line and I can't find it" does.
+
+```text
+Improve the task row on the primitives page at phone width. With the long meetup
+title in the data, the title should wrap, the completion control should stay
+visible and keyboard-reachable, and the page should fit its viewport. Keep the
+desktop capture and completion flow working. Show me the exact state before and
+after, using the same data, theme, and widths.
+```
+
+Compare the after against the before, then check desktop again, because a phone fix that quietly breaks desktop is the usual outcome. Identical data in both means the difference is the change, not the fixture.
+
+## Carry the states into tickets
+
+A **design row** is one numbered, checkable statement taken from an agreed design: a state, a width, a behavior. Rows become acceptance criteria, and later the rows a reviewer gives a verdict on. Write them from what the group agreed in the walk, not from whatever the prototype happens to show.
+
+- Row 1: On an empty Inbox, the capture field is the first control reached and the empty message is visible.
+- Row 2: Pressing Return with a non-blank title adds one row, clears the field, and leaves focus in the field.
+- Row 3: At 390 px, the long community-center title wraps, the completion control stays aligned with the start of the title, and the page does not scroll horizontally.
+- Row 4: A keyboard user can reach the completion control, activate it, and see a visible focus ring before and after.
+
+Paste them into the ticket, as in [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket). When the build is done, the same rows decide the review: [Name the flows and the states](visual-review.md#name-the-flows-and-the-states) turns each one into a capture, and [Turn a screenshot into a review](verification-and-evidence.md#turn-a-screenshot-into-a-review) covers marking one up and sending it back.

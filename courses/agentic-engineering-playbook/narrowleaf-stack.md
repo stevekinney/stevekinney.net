@@ -1,0 +1,164 @@
+---
+title: The Stack and the First Route
+description: "Choose the stack against Alex's journey, scaffold React Router 8 on Cloudflare Workers, read the five files that matter, and prove it with a route and a test."
+---
+
+Ask an agent to "build Narrowleaf" with no stack and you get one, chosen from whatever it saw most often, plus a guide that was right two major versions ago. The wrong choice shows up late: at the reload, the second user, the deploy.
+
+So we choose against the journey, not a feature list. Alex adds a task, reloads, completes it, privately, at a live URL. Each choice earns its place against that sentence and names the evidence that would change it.
+
+## What we chose and what would change our mind
+
+| Choice                                                                                                                                                                                                       | Why                                                     | We would switch if                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------- |
+| [TypeScript](https://www.typescriptlang.org/)                                                                                                                                                                | Catches a wrong binding name before a deploy does.      | The scaffold cannot typecheck on workshop machines.   |
+| [React Router](https://reactrouter.com/) 8, framework mode                                                                                                                                                   | Loaders read and actions write.                         | A needed route cannot be a loader and an action.      |
+| [Vite](https://vite.dev/)                                                                                                                                                                                    | The framework and the Cloudflare plugin run through it. | Never alone; it comes with the framework.             |
+| [Tailwind CSS](https://tailwindcss.com/) with [shadcn/ui](https://ui.shadcn.com/) on [Base UI](https://base-ui.com/)                                                                                         | Primitives an agent reuses instead of inventing markup. | Generated components fail keyboard and focus checks.  |
+| [Cloudflare Workers](https://developers.cloudflare.com/workers/), [Wrangler](https://developers.cloudflare.com/workers/wrangler/), [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) | One deploy target, simulated locally.                   | The private journey fails live in a reproducible way. |
+| [Vitest](https://vitest.dev/)                                                                                                                                                                                | Fast checks, including inside the Workers runtime.      | A check we need cannot run in it.                     |
+| [Playwright](https://playwright.dev/)                                                                                                                                                                        | The honest check for reload and keyboard completion.    | Browser checks stay flaky with isolated state.        |
+| [pnpm](https://pnpm.io/) and [Node.js](https://nodejs.org/) 24                                                                                                                                               | One package manager and runtime.                        | Install fails on a workshop machine.                  |
+
+## Scaffold the app
+
+One command creates the project:
+
+```sh
+pnpm create cloudflare@latest narrowleaf --framework=react-router
+```
+
+It creates the routes under `app/`, a Worker entry point in `workers/app.ts`, `wrangler.jsonc`, `vite.config.ts`, and Tailwind already wired in. Run `pnpm dev` and open the URL it prints.
+
+It also creates `.agents/skills/react-router/`, a React Router skill for coding agents. It tells an agent to identify the project's React Router mode before applying any pattern, then read the installed docs. A model remembers a blend of React Router versions, so instructions in the repository beat a prompt you have to remember.
+
+> [!NOTE] Cloudflare-specific: the scaffold command
+> On a hosted Node.js server you would start from React Router's own template and get a Node entry point where this one has a Worker.
+
+## Read the five files that matter
+
+Read only these five. Each is where an agent goes wrong.
+
+| File                         | What it decides                                                      | The mistake an agent makes                                                                      |
+| ---------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `app/routes.ts`              | Which URLs exist                                                     | Adds a file under `app/routes/` and expects a route. Nothing is routed until it is listed here. |
+| `workers/app.ts`             | What happens to a request before React Router sees it                | Follows an older guide and passes a plain object as context, which React Router 8 dropped.      |
+| `wrangler.jsonc`             | The Worker's name, entry, plain variables and bindings               | Puts a secret in `vars`, or adds a binding and forgets to regenerate the types.                 |
+| `.gitignore` and `.dev.vars` | Which local settings stay off the remote                             | Writes a real secret into a tracked file because it was the one the agent could see.            |
+| `vite.config.ts`             | What starts the local Worker, and where the local bindings come from | Re-adds React Router's old Cloudflare dev proxy, removed in version 8 in favor of the plugin.   |
+
+The route map is one line, and it is the whole routing table:
+
+```ts
+export default [index('routes/home.tsx')] satisfies RouteConfig;
+```
+
+The entry point's `fetch` handler returns `requestHandler(request)` and nothing else. `wrangler.jsonc` declares one plain variable, `VALUE_FROM_CLOUDFLARE`; variables are visible in the file, so they are for settings, not secrets. Local secrets go in `.dev.vars` beside it, which the scaffold's `.gitignore` already ignores along with `.wrangler`, and `wrangler secret put <KEY>` sets them for the deployed Worker. In `vite.config.ts` the Cloudflare plugin comes first, then Tailwind, then React Router.
+
+> [!NOTE] Cloudflare-specific: Wrangler configuration, `.dev.vars`, the Vite plugin
+> The general idea is a checked-in file that names the runtime and an ignored file for local secrets. On a hosted Node.js server that is a `.env` file, your platform's secret store, and a `node` process.
+
+## Bindings and the local simulator
+
+A **binding** is a named capability the platform hands your code: a variable, a secret, a database. In this scaffold, server code reads them by importing `env` from `cloudflare:workers`:
+
+```ts
+import { env } from 'cloudflare:workers';
+
+export function loader() {
+  return { message: env.VALUE_FROM_CLOUDFLARE };
+}
+```
+
+Nothing is passed through a context argument, and that is the trap. Cloudflare's own React Router guide, and most model training data, show `context.cloudflare.env`, with an entry point that builds `{ cloudflare: { env, ctx } }`. React Router 8 removed that plain-object form: its context is always a `RouterContextProvider`. If an agent produces it, point it at this loader. For a typed context later, such as the signed-in owner, React Router's middleware documentation shows `createContext`.
+
+Locally, Wrangler and the Cloudflare Vite plugin use Miniflare and a local `workerd` process, so bindings exist on your machine and start empty. Their state is written to `.wrangler/state`, which is ignored; delete it to reset. Each checkout has its own folder unless you point two at one path, which matters for [worktrees](worktrees.md) later.
+
+`wrangler types` reads `wrangler.jsonc` and writes `worker-configuration.d.ts`, the `Env` type. The scaffold runs it on `postinstall` and in `pnpm run typecheck`, so a binding name missing from the configuration is a compile error instead of a 500.
+
+> [!NOTE] Cloudflare-specific: bindings and Miniflare
+> The general idea is that code asks the platform for a capability by name and a local stand-in answers in development. On a hosted Node.js server the same value is an environment variable or connection string, and the stand-in is a local database.
+
+## Cloudflare or a hosted Node server
+
+|          | Cloudflare Workers                                                                | Hosted Node.js server                                 |
+| -------- | --------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Strength | No server to run, and Miniflare simulates the platform locally                    | Ordinary Node.js APIs and any database                |
+| Cost     | The Workers runtime is not Node.js, so some libraries need compatibility settings | You operate the process, its scaling and its database |
+
+If you pick a hosted Node server, three things change: bindings become environment variables and a database URL, the local simulator becomes a local database, and the deploy command changes. Nothing else does. Tickets, checks, review, worktrees and evidence are about the journey, not the host. [How Cloudflare Workers Run Your Code](cloudflare-workers.md) covers the runtime and [Cloudflare Wrangler](cloudflare-wrangler.md) covers deployment.
+
+## Where the task store lives
+
+The first release has to prove three things: a task survives a reload, each owner sees only their own rows, and a test can get a disposable copy of the store. Cloudflare gives you two serious ways to do that, and [D1 and Durable Objects](durable-objects-and-d1.md) goes deeper.
+
+**D1** is one managed SQLite database with SQL migrations, the closest thing here to the database you would use on any other host. Isolation is a rule in every query: filter by the owner from the verified session.
+
+A **SQLite-backed Durable Object** per owner gives each person a small database of their own and one single-threaded place to coordinate writes. Isolation becomes structural: a request for Sam reaches Sam's object, so no query can return Alex's rows. The price is that it is Cloudflare-specific and a question across all owners gets harder.
+
+| The first release must prove    | One database                                                    | One Durable Object per owner                              |
+| ------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| Survives reload                 | Rows persist in the database                                    | Rows persist in the owner's object                        |
+| Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
+| A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
+
+This is the first decision worth writing down as a [decision record](where-state-lives.md#write-a-decision-record). Record the choice, the commit, the evidence, and what would reopen it, such as a need to query across owners or a migration you cannot rehearse on a copy.
+
+> [!NOTE] Cloudflare-specific: D1 and Durable Objects
+> The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
+
+## Add the interface kit
+
+Tailwind CSS is already wired. [shadcn/ui](https://ui.shadcn.com/docs/cli) adds components you own, built on Base UI. Its initializer stopped on the scaffold with "Could not find valid path aliases." The scaffold keeps its `~/*` alias in `tsconfig.cloudflare.json`, and shadcn reads the root `tsconfig.json`. Add the alias there, under `compilerOptions`:
+
+```json
+"paths": { "~/*": ["./app/*"] }
+```
+
+Then run it with every choice given as a flag, so nothing waits on a prompt:
+
+```sh
+pnpm dlx shadcn@latest init -t react-router -b base -p nova -y --no-monorepo
+```
+
+It wrote `components.json`, `app/components/ui/button.tsx` and `app/lib/utils.ts`, and updated `app/app.css`. The trap is in `package.json`: it added `@base-ui/react`, `shadcn`, a Geist font package and several others with caret ranges, including [`cn`](https://github.com/shadcn-ui/cn), shadcn's own class-name helper, which the generated button imports. Read what it added before you trust it, then pin exact versions.
+
+## Prove the setup
+
+Two proofs, and neither is the application. First, start `pnpm dev`, open the URL it prints, and find "Hello from Cloudflare" on the page. A loader read that text from a binding.
+
+For the second, add Vitest and a script:
+
+```sh
+pnpm add -D vitest
+```
+
+Add `"test": "vitest run"` to `scripts` and write one small test of a pure function. When I ran `pnpm test`, it failed before reaching the test with `Startup Error ... module is not defined`, because Vitest had loaded the scaffold's `vite.config.ts`, which starts the Cloudflare Worker. Give Vitest its own `vitest.config.ts`.
+
+The trap is a green test that never touched the runtime you deploy to. Cloudflare's Vitest integration runs tests inside the Workers runtime:
+
+```sh
+pnpm add -D @cloudflare/vitest-plugin
+```
+
+```ts
+import { cloudflareTest } from '@cloudflare/vitest-plugin';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })],
+  test: { include: ['app/**/*.test.ts'] },
+});
+```
+
+Now add a second test that imports `env` from `cloudflare:workers` and reads `VALUE_FROM_CLOUDFLARE`.
+
+| Command              | You should see                                 |
+| -------------------- | ---------------------------------------------- |
+| `pnpm test`          | Two test files passed, one reading the binding |
+| `pnpm run typecheck` | Exit code 0                                    |
+
+> [!NOTE] Cloudflare-specific: the Vitest plugin
+> The general idea is to test in the runtime you deploy to. On a hosted Node.js server plain Vitest already does.
+
+These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed. Next come [a seeded development user](seeded-development-user.md) and [a persistence check that can fail](persistence-check.md).

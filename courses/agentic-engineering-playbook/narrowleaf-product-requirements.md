@@ -26,7 +26,7 @@ The whole loop. The first release keeps only the ends: add, complete, still ther
 
 ## What the first release does
 
-Alex is our example user. Alex adds "Organize a meetup" to the Inbox, reloads the page, and completes it—first as a seeded development user on your own machine, with no sign-in screen, and then signed in at the live URL.
+Alex is our example user. Alex adds "Organize a meetup" to the Inbox, reloads the page, and completes it—first as a [seeded development user](seeded-development-user.md) on your own machine, with no sign-in screen, and then signed in at the live URL.
 
 | Requirement      | What you can observe                                                        |
 | ---------------- | --------------------------------------------------------------------------- |
@@ -89,13 +89,13 @@ The weekly review asks for one decision per item.
 | Order | Slice                                                                  | What the person can do afterwards                                            | What it needs first                                                                                                                  |
 | ----- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | 1     | The first release: local list, persistent list, private list           | Capture and complete tasks in a private Inbox at a live URL                  | Nothing                                                                                                                              |
-| 2     | The first upgrade                                                      | Tell a capture from an action; tasks you already added keep their completion | The private list                                                                                                                     |
+| 2     | [The first upgrade](narrowleaf-steel-thread.md#the-first-upgrade)      | Tell a capture from an action; tasks you already added keep their completion | The private list                                                                                                                     |
 | 3     | Capture, Clarify, Focus as a real flow                                 | Turn a capture into a next action and do it from Focus                       | The Inbox state                                                                                                                      |
 | 4     | Projects, People and Waiting For                                       | Track outcomes and promises                                                  | Clarify and Focus                                                                                                                    |
 | 5     | Search, the weekly review (with the Calendar and Library) and planning | Find anything, review weekly, break big actions into steps                   | Stable actions, projects and commitments                                                                                             |
 | 6     | Mobile capture, scheduling and optional integrations                   | Capture from a phone, schedule things, connect outside services              | Mobile capture and scheduling: the private list and reliable capture receipts. Integrations: a working model and a scoped connection |
 
-The workshop can finish with this queue written down and the first upgrade shipped.
+The workshop can finish with this queue written down and the first upgrade shipped. [Queue the next slices](delivery-loop.md#queue-the-next-slices) turns the rows after the first into tracker issues.
 
 ## What we are leaving out
 

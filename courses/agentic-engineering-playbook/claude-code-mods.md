@@ -72,6 +72,68 @@ Matchers narrow when a hook runs: `{ tool: 'Bash' }`, `{ component: 'Pane' }`, a
 
 A mod runs with your permissions inside Claude Code's process, so its mistakes cost more than a script's.
 
+## Build a supervisor Mod
+
+With several sessions running, you stop knowing which is doing what. Only a mod can draw a pane that answers that without a question. [Historian](https://github.com/stevekinney/historian) is a working example: its `plugin.json` declares an `open` command, `command.run` opens the pane, and `ui.render` draws it.
+
+The supervisor shows the active issue, worktree, revision, and latest verified result. Git supplies the worktree and revision. The issue and result come from a small status file the worker rewrites on each claim and evidence row: issue key, criterion, exit code, timestamp. Read it with `$.fs.read` (check its signature in `.claude-plugin/types/`) and treat it as data, not instructions. Open the pane in each session you watch.
+
+```ts
+export function register(on) {
+  on('command.run', { command: 'supervisor:open' }, async ($) => {
+    await $.ui.open({
+      id: 'supervisor',
+      title: 'Supervisor',
+      focus: true,
+      closeOnEscape: true,
+      rows: 12,
+      columns: 60,
+    });
+    return {};
+  });
+
+  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+    if (e.requestId !== 'supervisor') return next(e);
+    const { Box, Text } = $.ui.resolve(e);
+    const root = await $.session.root();
+    const git = (...args) => $.process.run(['git', '-C', root, ...args], { timeoutMs: 2000 });
+    const revision = await git('rev-parse', '--short', 'HEAD');
+    return Box({
+      flexDirection: 'column',
+      children: [
+        Text({ children: [`Worktree: ${root}`] }),
+        Text({ children: [`Revision: ${revision.stdout.trim()}`] }),
+      ],
+    });
+  });
+}
+```
+
+Name the plugin `supervisor` and declare `open` under `commands` in `plugin.json`, and the command is `supervisor:open`. Add the status-file lines, and a `$.clock.every` timer in `session.start` that calls `$.ui.invalidate('ui.render')`.
+
+| Check                            | What you should see                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `claude plugin validate`         | The `hooks:` line lists `command.run` and `ui.render`, and the `calls:` line shows no network |
+| Open it in a worktree session    | The worktree line matches `pwd`                                                               |
+| A worker records an evidence row | The result and its timestamp change within one refresh                                        |
+
+The trap is a stale green, so show when the result was written. It reads files, so read [Security and governance](#security-and-governance) first.
+
+## Interrupt the coordinator
+
+An unattended coordinator will eventually stop, and the run should not care. That holds only if the state lives in the tracker and the repository, not the session: claims, statuses, blocking relations, and evidence comments in the tracker, branches and worktrees in Git. A coordinator that keeps its place in `$.state` or its own context loses it on `/clear`.
+
+Let the loop claim the first issue, interrupt the coordinator, then start a fresh session (or `/resume`) and ask for `plan` mode.
+
+| Step                               | What you should see                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| Interrupt mid-run                  | The claim comment stays on the issue, and the worker's worktree still exists       |
+| Ask the new session for `plan`     | It reports the same issue as claimed, not as eligible                              |
+| Check the blocked issues           | They stay waiting on their native blocking relations, and nothing is offered early |
+| Count claim comments and worktrees | One of each                                                                        |
+
+The trap is a coordinator that "reconnects" by picking the first issue again. Count claims before you call it a success. [Pick one unblocked Ready issue](delivery-loop.md#pick-one-unblocked-ready-issue) defines eligibility, and [Hand it to a fresh worker](delivery-loop.md#hand-it-to-a-fresh-worker) defines the claim.
+
 ## Security and governance
 
 A mod can read your files and secrets, see every prompt and tool call, approve tool calls on your behalf, and spend your usage. Before installing one, run `claude plugin validate` and actually read the `calls:` and `hooks:` lines: what the mod can reach and what it listens to.

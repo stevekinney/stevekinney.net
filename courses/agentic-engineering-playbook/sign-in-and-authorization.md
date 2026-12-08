@@ -1,0 +1,93 @@
+---
+title: Sign-in, Sessions, and Authorization
+description: Add passkey sign-in and revocable sessions, derive the owner from the verified session, and prove Sam can't read or change Alex's tasks.
+---
+
+An agent will happily write a list query that works perfectly for one user, and a "get task by ID" that returns whatever ID you hand it. In a single-user demo both are correct, and nothing in the demo can tell you whether Sam can read Alex's tasks.
+
+So we don't find out by looking. We add real sign-in, make the server the only thing that decides whose task is whose, and write one test with two users that fails if we got it wrong. The [seeded development user](seeded-development-user.md) already gave us the rule: every task operation takes an owner. This page changes where that owner comes from.
+
+## Enroll a passkey
+
+A **passkey** is a credential your device holds and the server verifies, so there's no password to leak or reuse. Enrollment is a short exchange: the server issues a one-time challenge, the browser asks the device to create a credential for this site, and the server checks the response.
+
+What the server must verify is the part an agent skips: the response answers the challenge it issued, the origin is the one it expects, and the credential is for the hostname it expects. Only then does it store the public key and a signature counter against the user.
+
+[SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) covers the server half. `generateRegistrationOptions()` builds the challenge and `verifyRegistrationResponse()` checks the answer against `expectedChallenge`, `expectedOrigin` and `expectedRPID`. Sign-in uses `generateAuthenticationOptions()` and `verifyAuthenticationResponse()` the same way. Save the challenge between the two calls, or there is nothing to verify against.
+
+Passkeys need a secure context (HTTPS, or `localhost`) and are bound to a hostname, called the relying party ID. For local development that means three things:
+
+- `localhost` works over plain HTTP, and the documentation lists it as okay for local development. An IP address such as `127.0.0.1` can't be a relying party ID, because it has to be a name.
+- The expected origin and relying party ID must match the address you actually open. A tool that gives each worktree its own name changes both.
+- A deployed app needs a real domain, so production and local values differ. The library accepts a list of each.
+
+> [!NOTE] Cloudflare-specific: run the verify path in the Worker runtime
+> The library's documentation lists Node and Deno as supported runtimes, not Workers. Run an enrollment and a sign-in through the Worker itself before you trust it. On a hosted Node.js server, the documented runtimes cover you.
+
+Who may enroll the first passkey is a decision, not a detail. Require something only you have for the first enrollment, such as a one-time secret set in the deployment, and an existing session for later ones. Otherwise whoever reaches the URL first owns the app.
+
+## Keep sessions revocable
+
+After sign-in, the server has to remember you, and only one way lets you say "that session is over." A **revocable session** is a record on the server. The cookie holds an opaque random identifier. The server stores a hash of it with the owner, an expiry and a revoked flag, and checks that record on every request. End the record and the next request fails. A signed token that carries its own claims stays valid until it expires, wherever it ends up.
+
+Where that record lives depends on the task store you picked in [The Stack and the First Route](narrowleaf-stack.md#where-the-task-store-lives). The trap is a stale store, such as a cache or an eventually consistent copy. A session that is revoked but honored for another minute isn't revoked.
+
+## Derive the owner from the session
+
+The owner comes from the verified session, on the server. Nothing in the request body, the URL or a header is trusted to say whose task it is. The browser may say which task it has selected; the server decides whether that task belongs to the person asking. If I know a task's ID, I can still ask the server for it, and knowing the ID doesn't give me ownership of it.
+
+This reuses the one resolver from the seeded user page. A hosted session now feeds it a verified owner instead of the configured Alex, and nothing downstream changes.
+
+## Test with Alex and Sam
+
+Hand the agent this:
+
+```text
+Add the smallest integration case that exercises owner isolation through the
+real task handlers and the real task store, using a disposable store. Create two
+users, Alex and Sam, each with a verified session, and seed one known task for
+each. Do not mock the handlers or the store, and do not replace the code that
+enforces ownership. As Sam, list tasks and expect only Sam's task. As Sam,
+request Alex's known task identifier for a read and for an update, and expect
+both to be refused. Reread Alex's task as Alex and compare its title and
+completion state to the starting values. Return the exact command, the revision,
+and the actual observations.
+```
+
+| Step                          | What you should see                                    |
+| ----------------------------- | ------------------------------------------------------ |
+| Sam lists tasks               | Sam's task and no task of Alex's                       |
+| Sam reads Alex's known task   | The handler refuses to return it                       |
+| Sam updates Alex's known task | The handler refuses the change                         |
+| Alex rereads the task         | The same title and the same completion state as before |
+
+This is what the [private list checkpoint](narrowleaf-steel-thread.md#what-each-checkpoint-has-to-prove) asks for. If the first auth test times out while the runtime starts, find out why before you touch the limit. A longer timeout hides a slow start; it doesn't explain one.
+
+## Prove the denial is about ownership
+
+A denial proves nothing if the request would have failed anyway: a wrong identifier, a signed-out client, a route that doesn't exist. An invalid session gets refused without ownership ever being tested; I've then tested the sign-in gate twice.
+
+So the test needs a positive control. Put two receipts side by side, and add the one request that tells them apart.
+
+|                         | Receipt A                                        | Receipt B                                  |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------ |
+| Sam's list              | Refused, because the context never authenticated | Sam's task only, with a successful request |
+| Sam reads Alex's task   | Refused                                          | Refused                                    |
+| Sam updates Alex's task | Refused                                          | Refused                                    |
+| Alex reads Alex's task  | Refused                                          | Returned                                   |
+| Alex's task afterwards  | Unchanged                                        | Unchanged                                  |
+
+Receipt A would pass every denial, and it tells you nothing, because a dead context refuses Alex too. Receipt B is the one to attach: the same request succeeds for Alex and is denied for Sam, and Sam's own list succeeded in between. That pair is the only evidence that the denial is about ownership. It's the [claim-to-evidence](verification-and-evidence.md#match-the-evidence-to-the-claim) rule applied to a security check. If the test runs without a session at all, repair it before you interpret a single denial.
+
+## Signed out and revoked
+
+| Case                                    | A page request                 | A data request                                   |
+| --------------------------------------- | ------------------------------ | ------------------------------------------------ |
+| Signed out (no session)                 | Redirect to the sign-in screen | Refused with a 401, and no task data in the body |
+| Revoked (a real session that was ended) | The same redirect              | The same refusal                                 |
+
+Test revocation with a session that worked first: sign in, make one successful request, end the session, repeat the request. The first success is your control; without it, you can't tell a revoked session from a broken one.
+
+Keep public paths narrow, but not too narrow. The sign-in page, its assets and any route the client fetches for navigation must load signed out, or sign-in breaks in the browser while a command-line check still passes. Load the sign-in page in a real browser and follow a link.
+
+Save the passing command and revision, then [deploy](cloudflare-wrangler.md#match-the-deployed-revision) and repeat the sign-in at the live URL.

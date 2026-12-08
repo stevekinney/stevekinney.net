@@ -45,27 +45,27 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Each step
 
 1. Introduce Narrowleaf and pick the first thing to ship. Read [Narrowleaf Product Requirements](narrowleaf-product-requirements.md), then [Narrowleaf's First Release](narrowleaf-steel-thread.md). [Towards Systems Thinking](why-systems.md) explains why the course is about systems and not prompts.
 2. Start the second brain and give the agent a place to look. [Where State Lives](where-state-lives.md) covers the vault and decision records, and [User and Project Instructions](user-and-project-instructions.md) covers what goes in the repository.
-3. Define the design language before asking for screens, in Design Language and the Inbox Prototype.
-4. Prototype the Inbox and walk through its states with the agent.
-5. Settle the stack and get one route running with The Stack and the First Route. [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.
+3. Define the design language before asking for screens, in [Design Language and the Inbox Prototype](design-language-and-prototype.md).
+4. Prototype the Inbox and [walk through its states](design-language-and-prototype.md#walk-the-states-together) with the agent.
+5. Settle the stack and get one route running with [The Stack and the First Route](narrowleaf-stack.md). [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.
 6. Turn the first milestones into a Linear project with [Planning and Task Contracts](planning-and-task-contracts.md). [Jev](jev.md) is the optional triage helper.
-7. Hand one Ready issue to a fresh session, following Handing a Ready Issue to a Fresh Session. When the agent wanders, [The Enforcement Ladder](the-enforcement-ladder.md) helps you pick what would have stopped it.
-8. Build the local Inbox with A Seeded Development User.
-9. Make persistence earn its green check with A Persistence Check That Can Fail. [Verification and Evidence](verification-and-evidence.md) and [Linting for Agents](linting-for-agents.md) carry the ideas further.
-10. Set up Independent Code Review. [Committee Review](committee-review.md) is the wider version.
+7. Hand one Ready issue to a fresh session, following [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md). When the agent wanders, [The Enforcement Ladder](the-enforcement-ladder.md) helps you pick what would have stopped it.
+8. Build the local Inbox with [A Seeded Development User](seeded-development-user.md).
+9. Make persistence earn its green check with [A Persistence Check That Can Fail](persistence-check.md). [Verification and Evidence](verification-and-evidence.md) and [Linting for Agents](linting-for-agents.md) carry the ideas further.
+10. Set up [Independent Code Review](independent-code-review.md). [Committee Review](committee-review.md) is the wider version.
 11. Prove two workstreams can coexist with [Worktrees](worktrees.md), [Worktrunk](worktrunk.md), and [Portless](portless.md).
-12. Deal with resource contention when it shows up, using [Pueue](pueue.md).
-13. Build a visual review skill, in Visual Review with Galleries and Recordings.
-14. Record the behavior a screenshot can't show.
+12. Deal with resource contention when it shows up, using [Pueue, lockf, and Resource Contention](pueue.md).
+13. Build a visual review skill, in [Visual Review with Galleries and Recordings](visual-review.md).
+14. [Record the behavior a screenshot can't show](visual-review.md#record-what-a-screenshot-cannot-show).
 15. Set up [GitHub Actions for Agents](github-actions-for-agents.md) around checks you can explain.
-16. Add real users with Sign-in, Sessions, and Authorization.
+16. Add real users with [Sign-in, Sessions, and Authorization](sign-in-and-authorization.md).
 17. Deploy the private list and prove it on the live URL with [Cloudflare Wrangler](cloudflare-wrangler.md).
-18. Plan the next product slices from the running app, at the start of The Delivery Loop.
-19. Turn the delivery loop into a project skill and ship the first upgrade through it. [Skills](skills.md), [Goals and Loops](goals-and-loops.md), and [The Ralph Loop](the-ralph-loop.md) are the background.
+18. Plan the next product slices from the running app, at the start of [The Delivery Loop](delivery-loop.md).
+19. [Turn the delivery loop into a project skill](delivery-loop.md#turn-the-loop-into-a-skill) and ship the first upgrade through it. [Skills](skills.md), [Goals and Loops](goals-and-loops.md), and [The Ralph Loop](the-ralph-loop.md) are the background.
 20. Hand work between [Claude Code and Codex](claude-code-and-codex-together.md), then build a [Claude Code Mod](claude-code-mods.md) to supervise it.
 21. Add one scoped MCP operation with [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md).
-22. Run a retrospective and [schedule the next review](routines-and-schedules.md).
-23. Package and publish the workshop tools with Packaging and Publishing Plugins.
+22. Run a [retrospective](retrospectives.md) and [schedule the next review](routines-and-schedules.md).
+23. Package and publish the workshop tools with [Packaging and Publishing Plugins](packaging-plugins.md).
 24. Take a bonus lap and do something a little silly with [Higgsfield](https://higgsfield.ai/).
 
 The sections after those in the sidebar are reference: exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.

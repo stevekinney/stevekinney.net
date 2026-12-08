@@ -43,6 +43,18 @@ Use [React's Hooks rules](https://react.dev/reference/eslint-plugin-react-hooks)
 
 Type-check test code. In [Vitest](https://vitest.dev/), make assertions about behavior and await asynchronous work. With [Playwright](https://playwright.dev/docs/best-practices), use role or label locators and assertions that wait for a meaningful condition. Keep fixtures deterministic and isolated. Treat a new `.only`, an unexplained `.skip`, a larger timeout, or a rewritten baseline as a change to the evidence. Require a reason and review for intentional suppressions, and use [`ban-ts-comment`](https://typescript-eslint.io/rules/ban-ts-comment/) to make TypeScript exceptions explicit. An intentional negative type test is a good use for a described `@ts-expect-error`.
 
+## Rules worth adding for Narrowleaf
+
+Four mistakes are easy for an agent to make while building Narrowleaf. Each one gets a rule that fails with a message the agent can act on. You'll have met the symptoms of the first three in the [persistence check](persistence-check.md#catch-the-mistake-earlier).
+
+- **Only one module talks to the task store**: The mistake: a route file reads and writes the store directly, so ownership rules get copied, then drift. The rule: a `no-restricted-imports` override on route files with a `patterns` entry whose `group` names the store module and whose `message` names the task-operations module to import instead. The agent sees the import line and that message.
+- **A write that is never awaited**: The mistake: the save starts, the screen updates, and the reload beats the write. The rule: [`@typescript-eslint/no-floating-promises`](https://typescript-eslint.io/rules/no-floating-promises/), part of the type-checked recommended preset. The agent sees the offending statement. It also passes a `void`, because `ignoreVoid` defaults to on, so review any new `void` in front of a write.
+- **An owner built from a raw request string**: The mistake: a handler takes the owner from a form field or a header and passes the string along. The type: a branded owner type that only the session-reading function can produce, with every task operation taking that type instead of `string`. The agent sees a compile error at the call: an argument of type `string` is not assignable to the owner type. The compiler refuses it everywhere, so no lint rule is needed. [The Enforcement Ladder](the-enforcement-ladder.md) covers when a rule needs to sit lower.
+- **The old load-context pattern**: The mistake: older React Router guides, and Cloudflare's own framework guide, read bindings from `context.cloudflare.env`. React Router 8 removed that plain-object context. The rule: [`no-restricted-syntax`](https://eslint.org/docs/latest/rules/no-restricted-syntax) with an object entry whose `selector` is `MemberExpression[object.name='context'][property.name='cloudflare']` and whose `message` says to import `env` from `cloudflare:workers`.
+
+> [!NOTE] Cloudflare-specific: reading bindings
+> The last rule exists because Workers hand your code its bindings through `env`. On a hosted Node.js server the same rule would point at wherever your configuration module lives, and the old pattern is whatever your framework used to pass request context.
+
 ## Adopt one rule at a time
 
 Start with the correctness rules and one agreed import boundary. Run size and complexity rules as a report or warnings. Try [Knip](https://knip.dev/guides/handling-issues) on a small package and confirm it understands entry points, framework routes, scripts, and dynamic loading before deleting anything it calls unused. Treat duplication reports as a prompt to read the code. Two similar functions can change for different reasons.

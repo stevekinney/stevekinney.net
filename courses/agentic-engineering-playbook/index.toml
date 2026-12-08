@@ -24,8 +24,16 @@ href = "where-state-lives.md"
 title = "User and Project Instructions"
 href = "user-and-project-instructions.md"
 
+[[section.item]]
+title = "Design Language and the Inbox Prototype"
+href = "design-language-and-prototype.md"
+
 [[section]]
 title = "Settle the Stack"
+
+[[section.item]]
+title = "The Stack and the First Route"
+href = "narrowleaf-stack.md"
 
 [[section.item]]
 title = "How Cloudflare Workers Run Your Code"
@@ -47,11 +55,23 @@ title = "Jev"
 href = "jev.md"
 
 [[section.item]]
+title = "Handing a Ready Issue to a Fresh Session"
+href = "handing-off-a-ready-issue.md"
+
+[[section.item]]
 title = "The Enforcement Ladder"
 href = "the-enforcement-ladder.md"
 
+[[section.item]]
+title = "A Seeded Development User"
+href = "seeded-development-user.md"
+
 [[section]]
 title = "Prove and Review the Change"
+
+[[section.item]]
+title = "A Persistence Check That Can Fail"
+href = "persistence-check.md"
 
 [[section.item]]
 title = "Verification and Evidence"
@@ -64,6 +84,10 @@ href = "patterns-for-proving-it-works.md"
 [[section.item]]
 title = "Linting for Agents"
 href = "linting-for-agents.md"
+
+[[section.item]]
+title = "Independent Code Review"
+href = "independent-code-review.md"
 
 [[section.item]]
 title = "Committee Review"
@@ -85,11 +109,15 @@ title = "Portless"
 href = "portless.md"
 
 [[section.item]]
-title = "Pueue"
+title = "Pueue, lockf, and Resource Contention"
 href = "pueue.md"
 
 [[section]]
 title = "Show the Work and Automate the Checks"
+
+[[section.item]]
+title = "Visual Review with Galleries and Recordings"
+href = "visual-review.md"
 
 [[section.item]]
 title = "GitHub Actions for Agents"
@@ -99,11 +127,19 @@ href = "github-actions-for-agents.md"
 title = "Ship a Private Inbox"
 
 [[section.item]]
+title = "Sign-in, Sessions, and Authorization"
+href = "sign-in-and-authorization.md"
+
+[[section.item]]
 title = "Cloudflare Wrangler"
 href = "cloudflare-wrangler.md"
 
 [[section]]
 title = "Deliver the Next Slices"
+
+[[section.item]]
+title = "The Delivery Loop"
+href = "delivery-loop.md"
 
 [[section.item]]
 title = "Skills"
@@ -144,12 +180,20 @@ href = "deploying-an-mcp-server-with-oauth.md"
 title = "Improve and Package the System"
 
 [[section.item]]
+title = "Retrospectives"
+href = "retrospectives.md"
+
+[[section.item]]
 title = "Routines and Schedules"
 href = "routines-and-schedules.md"
 
 [[section.item]]
 title = "Recovering a Failing Session"
 href = "recovering-a-failing-session.md"
+
+[[section.item]]
+title = "Packaging and Publishing Plugins"
+href = "packaging-plugins.md"
 
 [[section]]
 title = "Reference: Skills, Subagents, and Workflows"

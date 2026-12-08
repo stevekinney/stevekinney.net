@@ -1,0 +1,90 @@
+---
+title: A Seeded Development User
+description: Open Narrowleaf as Alex with no sign-in screen, resolve that identity on the server, and prove the deployed app refuses the shortcut.
+---
+
+Put sign-in first and every local run, every test and every agent session starts at a login screen. Nobody builds the Inbox, because everybody is busy getting past the door.
+
+Skip identity entirely and you get the opposite problem. Every query gets written for a world with one user, and adding a second user later means touching every one of them.
+
+The cheap way out is a seeded development user. Local development opens straight into Alex's Inbox, but the code underneath already works the way it will with real accounts.
+
+## Open the app as Alex
+
+Start the app locally and open it. You land in Alex's Inbox with no sign-in screen, because the server already knows who Alex is.
+
+| Step                                          | What you should see                                                |
+| --------------------------------------------- | ------------------------------------------------------------------ |
+| Open the local URL in a fresh browser profile | Alex's Inbox, with no sign-in screen                               |
+| Add "Organize a meetup"                       | One row, owned by Alex                                             |
+| Open the same URL in a second fresh profile   | The same Inbox and the same row, because it's the same seeded user |
+
+The seeded user belongs to the server, not to your browser.
+
+## Resolve the identity on the server
+
+The development identity is decided on the server, from configuration that exists only on a developer machine. It is never taken from the browser, a request header or a query parameter. If a request can say "I am Alex," it can say "I am anyone."
+
+> [!NOTE] Cloudflare-specific: local-only configuration
+> Local secrets and settings live in an ignored file beside the Wrangler configuration, such as `.dev.vars`, and stay out of Git (see [Type the environment](cloudflare-wrangler.md#type-the-environment)). On a hosted Node.js server the same idea is an environment file that is never deployed. The point is the same on both: the shortcut's switch lives where production can't inherit it by accident.
+
+Hand the agent this:
+
+```text
+Add a development identity to Narrowleaf. Resolve the current owner on the
+server, in one function, from a local-only setting that names the seeded user
+Alex. Do not read the owner from the request body, the URL, a header, a cookie
+the client can edit, or a query parameter. If the setting is absent, the
+function must report "no owner" instead of falling back to Alex. Seed Alex's
+record the first time the app starts locally. Add a test that sends a request
+carrying a header and a query parameter that claim another owner, and expect the
+owner to stay Alex. Return the exact command and its output.
+```
+
+The check is the test in that prompt. With the setting present, a request that claims to be someone else is still Alex. With the setting removed, the same request gets no owner at all. You want to see both.
+
+## One ownership rule for both paths
+
+The seeded user and a hosted session must produce the same kind of owner value, and every task operation takes that owner. There is one rule, in one place, and no code path reads tasks without an owner.
+
+The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Everything downstream (list, add, complete, read one, update one) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
+
+Ask the agent to prove it:
+
+```text
+List every function that reads or writes tasks and show where its owner argument
+comes from. Report any function that accepts a task identifier without an owner,
+and any place that builds an owner other than through the single resolver.
+Change nothing.
+```
+
+Every owner should trace back to the one resolver. Anything else is the work for this step.
+
+## Exercise real sign-in locally
+
+A shortcut you can never turn off is a shortcut you'll ship. So add a separate, deliberate way to run the real sign-in flow on your own machine: a second run mode where the development identity is off and the app behaves like production.
+
+Use `localhost` for this, not an IP address. A passkey is bound to a domain name, which an IP address is not, and browsers treat `localhost` as a secure context even over plain HTTP; [Enroll a passkey](sign-in-and-authorization.md#enroll-a-passkey) covers what that means. If a tool such as [Portless](https://portless.sh/) gives each worktree its own name, the expected origin has to be that name instead.
+
+| Step                                   | What you should see                                 |
+| -------------------------------------- | --------------------------------------------------- |
+| Start the app in the real sign-in mode | A sign-in screen, not Alex's Inbox                  |
+| Request a task route with no session   | A redirect to sign-in, or a refusal for an API call |
+| Go back to the default mode            | Alex's Inbox again                                  |
+
+Now the hosted path is exercised on your laptop, not first in production.
+
+## Refuse the shortcut in production
+
+The deployed app has to refuse the development identity. You prove it from outside: ask the deployed URL without a session and expect the sign-in screen, not Alex's Inbox.
+
+Two properties make that true. The shortcut is off unless someone turns it on, and the deployed configuration never does. And if a deployed build ever finds the shortcut on, it refuses to serve anything, loudly, instead of quietly serving Alex's Inbox to the internet.
+
+The trap is a switch that defaults to on, or a check that only reads a value an attacker or a misconfiguration can set. "Is this production?" answered from a request header or a hostname the client chooses is the second kind. Decide from the deployment's own configuration, and fail closed. Then test the refusal itself: run the app in its deployed mode with the shortcut deliberately enabled and watch every request fail.
+
+> [!NOTE] Cloudflare-specific: a Worker has no startup hook
+> A Worker can't refuse to boot, so the refusal is a check at the top of every request. On a Node.js server you can exit at startup instead. Either way the effect is the same: a build that is misconfigured can't serve.
+
+Do the live version against the real URL as part of the [live smoke check](cloudflare-wrangler.md#run-the-live-smoke-check). Real credentials belong to the deployment, not to the agent's session; [Secrets](the-enforcement-ladder.md#secrets) explains why.
+
+Save the commit that passes both checks, then add [real sign-in](sign-in-and-authorization.md).

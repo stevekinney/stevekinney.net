@@ -11,7 +11,7 @@ Narrowleaf is a personal task app built on Getting Things Done. You capture a th
 
 We'll start with a **steel thread**: the smallest journey that reaches the running system, built visibly first and then carried through storage, sign-in, and deployment.
 
-Our thread is this. Alex adds "Organize a meetup" to the Inbox, reloads the page, and completes the task. We do it first locally, as a seeded development user with no sign-in screen, then with a real sign-in at the production URL.
+Our thread is this. Alex adds "Organize a meetup" to the Inbox, reloads the page, and completes the task. We do it first locally, as a [seeded development user](seeded-development-user.md) with no sign-in screen, then with a real sign-in at the production URL.
 
 ## One task, three checkpoints
 
@@ -59,25 +59,25 @@ Type, press Return, see the row, tab to the completion control, complete it. The
 - An empty list, where the first action is the capture field.
 - A populated list, where completing one task leaves the others alone.
 
-The wrong result looks fine in a desktop screenshot and breaks on a phone.
+The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we take these walks on the prototype.
 
 ### Persistent list
 
 Start with "Organize a meetup" absent. Add it once. Reload. Count the rows: exactly one. Run it on the build that passed review.
 
-The wrong result is a row that shows up on capture and vanishes on reload because tasks live in memory. So the same check has to _fail_ against a variant that keeps tasks in memory. A check that passes both is measuring the screen, not the store. It's the same habit as [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim): the proof has to fit the claim.
+The wrong result is a row that shows up on capture and vanishes on reload because tasks live in memory. So the same check has to _fail_ against a variant that keeps tasks in memory. A check that passes both is measuring the screen, not the store. It's the same habit as [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim): the proof has to fit the claim. [A Persistence Check That Can Fail](persistence-check.md) builds this check and its failing variant.
 
 ### Private list
 
-- Sam sees Sam's own tasks, is denied Alex's known task, and Alex's record is unchanged. Sam is a second, synthetic user. One wrong result is a handler that trusts the task ID the caller supplies. The other is a refusal that comes from an invalid session. Sam's own list has to succeed in the same run, so you know the denial is about ownership and not a broken sign-in.
-- The deployed revision is the one that was reviewed. An address bar tells you the origin, not the version. The right URL can serve last week's build.
-- A real sign-in at the live URL adds the task, reloads, and completes it. Isolation proves the boundary; this proves the pieces work together.
+- Sam sees Sam's own tasks, is denied Alex's known task, and Alex's record is unchanged. Sam is a second, synthetic user. One wrong result is a handler that trusts the task ID the caller supplies. The other is a refusal that comes from an invalid session. Sam's own list has to succeed in the same run, so you know the denial is about ownership and not a broken sign-in. [Test with Alex and Sam](sign-in-and-authorization.md#test-with-alex-and-sam) runs it.
+- The deployed revision is the one that was reviewed. An address bar tells you the origin, not the version. The right URL can serve last week's build. [Match the deployed revision](cloudflare-wrangler.md#match-the-deployed-revision) shows how to tell.
+- A real sign-in at the live URL adds the task, reloads, and completes it. Isolation proves the boundary; this proves the pieces work together. That walk is the [live smoke check](cloudflare-wrangler.md#run-the-live-smoke-check).
 
 ## The first upgrade
 
 The planned continuation, saved as `first-upgrade`, changes data that already exists. Existing tasks gain an Inbox state, and this is where a capture first becomes different from an action.
 
-It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it.
+It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
 
 After the upgrade, Alex opens the original "Organize a meetup" capture, confirms "Draft the venue shortlist" as its next action, and completes that action from Focus.
 
@@ -92,6 +92,6 @@ If you fall behind, each checkpoint has a **rejoin card** so you can pick the wo
 | Launch   | The command and URL we just used. The scaffold's launch command is `pnpm run dev` |
 | Data     | Whether the list starts empty, or how to load the starting tasks                  |
 
-Check out the tag, run the launch command, and confirm the starting data matches the card. To keep your own work, use a separate [worktree](worktrees.md).
+Check out the tag, run the launch command, and confirm the starting data matches the card. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md).
 
 If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).

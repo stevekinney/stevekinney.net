@@ -1,6 +1,6 @@
 ---
 title: Planning and Task Contracts
-description: 'Match the amount of planning to the task, split big work into research, plan, and implement, and don''t answer "you decide" to every question the agent asks.'
+description: 'Match planning to the task, question a brief in rounds, and groom Linear tickets with a skill, a reviewer, and an anchor commit until they are Ready.'
 ---
 
 Agents are _terrible_ at noticing that a task is underspecified. They'll happily pick an interpretation and sprint. The cheapest time to resolve ambiguity is before anyone, human or model, has written a line of code.
@@ -15,7 +15,7 @@ Work down this list and stop at the first match. The expensive cases are at the 
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Requirements are known and getting it wrong is expensive                     | Spec, then tests derived from the spec, then code. The implementing session can't edit either. If the code is unfamiliar, add a research phase first. |
 | You have no idea how to build it                                             | Prototype first. No spec.                                                                                                                             |
-| You're not sure what you want yet                                            | Have the agent interview you, then write a spec                                                                                                       |
+| You're not sure what you want yet                                            | Have the agent question you in rounds, then write a spec                                                                                              |
 | Cross-cutting change in code you _don't_ know                                | Research, then plan, then implement, each phase in a fresh context                                                                                    |
 | Small or medium change in code you understand, more than a one-sentence diff | Plan. Iterate on the plan, then implement.                                                                                                            |
 | You could describe the diff in one sentence                                  | Nothing. Just ask.                                                                                                                                    |
@@ -30,72 +30,188 @@ Three terms need pinning down, because people use them interchangeably:
 - A **plan** is a task contract plus the exact files, the order of the changes, and a check for each step.
 - A **spec** is a bigger, more self-contained plan for work that's ambiguous or expensive to get wrong. It adds the interfaces involved and an explicit out-of-scope list.
 
-Each one contains the one before it, and you write the smallest one the task deserves. Even "Nothing. Just ask." works better when your sentence names the outcome and how you'll check it.
-
-The rule of thumb: if the spec is longer than the diff it describes, you used the wrong tool. You won't have the diff yet, so compare against the change you expect. In [a careful hands-on comparison of spec-driven tools](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html), Birgitta Böckeler watched Kiro turn a small bug fix into 16 acceptance criteria across four user stories. She called it "a sledgehammer to crack a nut."
-
-## Decide when an issue is Ready
-
-Create a team and project in [Linear](https://linear.app/docs/teams). Put incoming ideas through [Triage](https://linear.app/docs/triage) if it's available on your plan, or use a dedicated intake status. Use labels for the kind of work, and use Linear's blocked-by relationship when a ticket depends on another one. That gives the person or agent taking work a way to find the next issue it can actually start.
-
-An issue is Ready when it names one outcome, tells the agent where to stop, includes acceptance criteria you can check, and gives the verification command or manual check. Resolve open product decisions and blockers in intake. Try handing the issue to a fresh reviewer. If they still have to guess what should happen when an inbox item already has a project, keep it in intake and answer the question.
-
-Record the date and commit you used to check the issue's assumptions. In a decision record, keep the choice, rationale, and what would cause you to revisit it. Link the issue and the decision so the next session can find both. When the relevant code or an upstream decision changes, reopen the assumptions and record the new date and commit. Age tells you where to look first.
-
-Once the review works by hand, put the intake questions and Ready criteria into a [skill](skills.md). A small [Jev](jev.md) check can suggest where to route new items. Keep decisions about the product with the owner. Use [project updates](https://linear.app/docs/initiative-and-project-updates) to say what shipped, what changed in the plan, and which risk needs attention.
+Each contains the one before it, and you write the smallest one the task deserves. If the spec is longer than the diff it describes, you used the wrong tool.
 
 ## Research, plan, implement
 
 For anything cross-cutting, split the work into three phases. Each one ends in an artifact you actually read. The first two are files: `research.md` and `plan.md`. [HumanLayer's write-up](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md) makes the case for this: a small misunderstanding in research turns into a large error in the code.
 
 - **Research**: Read-only. What exists, where it lives, how it connects, which tests already cover it, and what assumptions the agent made along the way. No opinions. No proposals.
-- **Plan**: Split into phases, each naming the exact files it touches, in order, and the command that proves the phase worked.
-- **Implement**: One phase at a time. If a phase's checks fail, implement that phase again. Fold the verified status back into `plan.md` only once they pass.
+- **Plan**: Phases, each naming the exact files it touches and the command that proves it worked.
+- **Implement**: One phase at a time. If its checks fail, implement that phase again, and fold the verified status back into `plan.md` only once they pass.
 
-```mermaid
-flowchart LR
-  R[Research] --> P[Plan]
-  P --> I[Implement a phase]
-  I --> C{Checks pass?}
-  C -- No --> I
-  C -- Yes --> U[Update plan.md]
-  U -- Next phase --> I
-```
+The payoff is where your review goes: you read the short research and plan instead of the long diff, and the plan doubles as the resume point when a session runs out of room.
 
-The payoff is where your review goes. You read the research and the plan, which are short, instead of the diff, which is long. And because the plan records what's done, it doubles as the resume point when a session runs out of room.
+Start each phase with a fresh context and the previous phase's artifact. The artifact is the handoff, not the conversation. [Managing a Long Session](managing-a-long-session.md) covers what to do when one session gets long.
 
-Start each phase with a fresh context and the previous phase's artifact. The artifact is the handoff, not the conversation. Within the implement phase, you can keep one session going across phases, and clear it when it gets long. [Managing a Long Session](managing-a-long-session.md) covers that.
-
-Be suspicious of the research phase in particular. A fluent summary of a codebase is not evidence. This is where I argue with the agent's findings, and where my experience as an engineer matters most. It's where taste comes in: I'll read the research and notice that something feels off, or that I don't agree with the trade-offs.
-
-So make the claims checkable. Ask for them as a numbered list with a file and line number for each one. Open the citations. Delete the ones that don't hold up. ([Verification and Evidence](verification-and-evidence.md) applies the same instinct to finished work.)
-
-### A word on prompt engineering
-
-At the end of a research session, once I have a good sense of what's going on and what I want to do, I'll have the model restate the plan. Then I ask, "Turn this into a prompt that I can use," and use that prompt to start the next phase in a fresh session.
-
-It's shockingly effective. The model writes the prompt from everything we just worked out, so I rarely hand-tune the wording. That's why I'm not spending any of our time on the finer points of prompt engineering.
+Be suspicious of the research phase in particular, because a fluent summary of a codebase is not evidence. Ask for the claims as a numbered list with a file and line number for each, open the citations, and delete the ones that don't hold up. ([Verification and Evidence](verification-and-evidence.md) applies the same instinct to finished work.)
 
 ## Let the agent interview you
 
-In the research phase, the agent writes and I read. Just as often, I work the other way: I write out my plan or a feature specification first, then use the model as a [rubber duck](https://en.wikipedia.org/wiki/Rubber_duck_debugging). I ask questions like:
+In the research phase, the agent writes and I read. Just as often, I work the other way: I write out my plan first, then use the model as a [rubber duck](https://en.wikipedia.org/wiki/Rubber_duck_debugging) and ask what I haven't considered, which assumptions aren't true, and where a cold reader would get lost.
 
-- What haven't I considered in this plan?
-- What assumptions have I made that aren't true?
-- In what ways is my thinking _not_ clear to someone reading this for the first time?
+The [junior engineer](exemplar-subagents.md#junior-engineer) in [Exemplar Subagents](exemplar-subagents.md) makes this repeatable by reading a plan cold.
 
-Later in the course, [Exemplar Subagents](exemplar-subagents.md) shows how I make this repeatable with subagents (helper agents with their own context). The [junior engineer](exemplar-subagents.md#junior-engineer) reads a plan cold and lists everything it would still have to guess.
-
-When you haven't written anything yet because you don't know what you want, flip it around once more. Have the agent ask _you_ questions. The prompt I use is an older, longer version of the one in [Anthropic's best practices guide](https://code.claude.com/docs/en/best-practices): describe the feature briefly, then ask the agent to interview you in detail. The guide has since trimmed it down to one line ("Interview me until you could write the spec, then write it to SPEC.md"), but I still add the two instructions that used to do the heavy lifting. "Don't ask obvious questions" keeps it from turning into a form. "Keep interviewing until we've covered everything" stops it from asking three questions and wandering off to write code.
-
-Ask for the output as a single, self-contained `SPEC.md` with the files and interfaces involved, an explicit out-of-scope list, and an end-to-end verification step. Then implement it in a fresh session. The interview transcript is long and full of ideas you rejected. The spec is the thing worth keeping.
-
-There are two ways I like to do this:
-
-- It's one of the few times I'll use voice mode, where I talk to the agent instead of typing. I'll pace around my kitchen with the list of questions and dictate my answers. (In Claude Code, `/voice` turns on dictation.)
-- I'll push the agent to use the `AskUserQuestion` tool, which presents each question as a set of options you pick from. (Codex calls this the `request_user_input` tool, and it's only available in Plan mode.)
+When you haven't written anything yet, have the agent ask _you_ questions, through the `AskUserQuestion` tool, which presents each question as options you pick from. (Codex calls it `request_user_input`, available only in Plan mode.)
 
 > [!WARNING] Don't answer "you decide" to every question
 > It launders the agent's guesses into a document that looks like your decisions. If you have no opinion on a particular question, say so and move on.
 
-Plan as much as the task deserves. Past that point, you're just writing a longer version of the diff.
+Left alone, the agent asks about things it could have read, or about a question that depends on one you haven't settled. The next section fixes both.
+
+## Question the brief in rounds
+
+The idea comes from Matt Pocock's [grill-me skill](https://github.com/mattpocock/skills): the agent grills you until every branch of the design is resolved. Ours has four rules.
+
+- **Look facts up instead of asking**: If the repository, the prototype, or the documentation answers it, read it and say what you found.
+- **Ask in rounds**: Each round asks every question that can be answered now, and holds back any question that depends on one still open.
+- **Recommend an answer**: Every question carries a recommended answer and the reason. You can agree ten times quickly and spend your attention on the two that deserve it.
+- **Know when to stop**: Stop when no remaining question could change what gets built and you've confirmed the list of decisions.
+
+```text
+The brief: Alex captures "Organize a meetup" in the Inbox, reloads, and completes it.
+
+Question this brief in rounds. Read the prototype and the repository first and
+answer whatever they settle. Ask every remaining question that can be answered
+now, each with your recommended answer and why. Hold back any that depends on an
+open one. Stop when no remaining question could change what gets built, then
+list the decisions for me to confirm.
+```
+
+The confirmed list feeds the tickets below. For bigger work, ask for it as one self-contained `SPEC.md` with the files and interfaces involved, an out-of-scope list, and an end-to-end verification step, then implement in a fresh session.
+
+## Decide when an issue is Ready
+
+An issue is Ready when it names one outcome and tells the agent where to stop. Our **Definition of Ready** has five parts: a real caller, a starting state, an observable result, a check that distinguishes success from a plausible bug, and a clear place to stop.
+
+The test is a fresh reviewer. An issue is Ready when a reviewer who hasn't seen the conversation has no open question whose answer would change what gets built. If they still have to guess whether a completed task stays on the list, keep the issue in intake and answer the question.
+
+Product decisions stay with the owner. A [Jev](jev.md#triage-a-linear-intake-queue) check can suggest where to route an item, never decide.
+
+## Set up the Linear project
+
+Create a [team](https://linear.app/docs/teams) and a project in [Linear](https://linear.app/), then set up what an agent can query later.
+
+- **Intake**: A queue for unsorted requests. Linear's [Triage](https://linear.app/docs/triage) is a special inbox where issues from integrations and from people outside the team land, and you accept, decline, mark as duplicate, or snooze them. If it isn't available to you, use a dedicated intake status.
+- **Labels**: A small set for the kind of work. [Labels](https://linear.app/docs/issue-properties-home) can live on a team or the whole workspace.
+- **Dependencies**: Use native [blocked by and blocking relations](https://linear.app/docs/issue-properties-home), not a sentence an agent can misread.
+- **Updates**: Comment on an issue when its status changes. A [project update](https://linear.app/docs/initiative-and-project-updates) reports progress with a health of On track, At risk, or Off track.
+
+The project starts with three issues, in this order:
+
+| Issue                             | Blocked by                      | Closes with                                                              |
+| --------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| A captured task survives reload   | Nothing                         | A focused check on local persistence and an independent review           |
+| Deploy a private task list        | A captured task survives reload | Owner isolation on the candidate and a live smoke check on that revision |
+| Add Inbox state to existing tasks | Deploy a private task list      | An upgrade fixture that preserves existing task IDs and completion       |
+
+Have the agent show its changes before applying them, then read every issue and relation back. The trap is an arrow pointing the wrong way: a tidy board that says to start with the deployment. Check that exactly one issue has no unresolved blocker.
+
+## Write the first ticket
+
+Here is the first ticket, exactly as we'll file it. Each field answers a question a cold reader would otherwise guess.
+
+```text
+Title: A captured task survives reload
+Caller: Alex, using the local Inbox in a fresh browser profile.
+Starting state: The task store contains no task named "Organize a meetup."
+User action: Capture "Organize a meetup" and reload the page.
+Expected observation: The new row appears on capture and exactly one matching
+  row remains after reload.
+Check: Launch the local app against an empty disposable store. Follow the
+  browser steps above and count the matching rows before capture, after capture,
+  and after reload. Record the exact dev command and URL with the result. The
+  implementation adds an automated case for those same observations.
+Failure witness: The in-memory variant shows the row on capture and loses it on reload.
+Delivery boundary: Local behavior demonstrated on the candidate and
+  independently reviewed. Hosted accounts and deployment are separate work.
+```
+
+- **Caller and starting state**: Who does this, and from what. The row must be _absent_.
+- **Action, observation and check**: One action, something you can count, and the steps that produce it.
+- **Failure witness**: A plausible wrong implementation, and what the check shows against it. People skip this field, and it's the one that makes the check worth running. If you can't name a wrong implementation your check would catch, you haven't written a check yet. [A Persistence Check That Can Fail](persistence-check.md) runs it for real.
+- **Delivery boundary**: Where the work stops. Sign-in isn't in this ticket.
+
+Every ticket gets a narrow scope, observable acceptance criteria, a verification command, and a delivery boundary.
+
+## Build a grooming skill and a reviewer
+
+The tenth ticket is where hand-grooming slips. Two gates stand between a draft and Ready, and they check different things.
+
+- **A script for structure**: A mechanical fact gets a script with an exit code. Is every field of the form present and non-empty? The script exits non-zero and says what's missing.
+- **A reviewer for meaning**: Would a wrong implementation pass this check? That takes judgment, so it goes to a read-only reviewer that hasn't seen the conversation.
+
+First the skill. A [skill](skills.md#what-a-skill-is) is a folder with a `SKILL.md`, and a project skill lives in `.claude/skills/`. Create `.claude/skills/groom-workshop-issue/SKILL.md`:
+
+```markdown
+---
+name: groom-workshop-issue
+description: Prepare a workshop issue for implementation and report acceptance gaps.
+---
+
+Read the draft and relevant source. Return the caller, starting state, user
+action, observable result, verification, and delivery boundary. Identify the
+smallest plausible faulty implementation. Explain whether the proposed check
+would fail against it. Return Ready only when the contract and required
+verification are usable. Return a draft and one decision question otherwise.
+Report the revision you inspected. Leave tracker updates with the coordinating
+session.
+```
+
+Ask the agent to add the structure script to the skill's `scripts` folder, and run it before the reviewer.
+
+The reviewer is a [subagent definition](subagent-configuration.md#where-definitions-live) in `.claude/agents/`. Give it a `tools` allowlist of read-only tools. An allowlist is firmer than asking nicely, and [a `plan` permission mode isn't read-only under `auto`](subagent-configuration.md#fields).
+
+```markdown
+---
+name: ready-reviewer
+description: Reads a draft ticket cold and reports every choice that would change what gets built. Never edits.
+tools: Read, Grep, Glob
+---
+
+You have not seen the conversation behind this draft. For each place you would
+have to guess, name the wrong implementation that could pass the proposed
+verification. Return only the choices that would change what gets built, ranked
+by risk, each with your recommended answer. End with the line "Open questions:
+N". Ready means N is 0.
+```
+
+Run a weak draft through both gates first (one that seeds the task before the browser opens, so it passes even when saving does nothing). Then try the borderline case, where a reviewer should object.
+
+```text
+Caller: Alex, using a fresh profile and an empty disposable store.
+Action: Add "Organize a meetup." Reload. Open the first row.
+Expected: The row opens and the title matches the submitted title.
+Verification: Follow the browser steps above.
+```
+
+It starts empty and survives a reload, so it feels right. Trace a faulty implementation:
+
+```text
+Submit -> server creates row 1 and row 2 with identical titles.
+Reload -> the list shows both rows.
+Open the first row -> its title still matches.
+```
+
+The reviewer should say something close to this: _Hold. The proposed steps check one selected row and never assert the count. A double insert can pass. Require exactly one new matching row after submission and exactly one after reload, with none in the starting state._ If it approves the draft, ask it to trace the two-row example.
+
+Afterward, compare yours with [Peanut Gallery](https://github.com/stevekinney/peanut-gallery)'s `planning` skill and `junior-engineer` reviewer, the grown-up reference, not the first install. (Use version 0.14.0 or later; `claude plugin list` shows yours.)
+
+## Record the anchor commit
+
+When you groom a ticket, write down what you checked it against: the **anchor commit**, the commit its research was done against, and the date.
+
+```sh
+git rev-parse HEAD
+```
+
+Write `Anchor: <that commit>` and the date on the ticket. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
+
+Here's the demonstration. After you groom the first ticket, one of two changes lands:
+
+| Change                                                                                                  | What it does to the ticket                                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A: The save function and its test are unchanged. A comment explains which path saves it.                | Still Ready. At most, the ticket's pointer to that code needs an update.                                                      |
+| B: The save action now calls a different storage implementation, and the test still mocks the old call. | The verification premise reopens: the check no longer exercises the real save. Alex's expectation hasn't changed, so keep it. |
+
+Ask a reviewer to cite each change since the anchor and say whether the work is still Ready, the verification needs refreshing, or the owner needs to decide again. Change B is the dangerous one: the ticket still reads fine and the test still passes, and neither tells you the check stopped checking.

@@ -131,6 +131,16 @@ A few implications fall out of that:
 
 Install the tool for the capability. Write the skill for the judgment.
 
+## From a project skill to a plugin
+
+A project skill in `.claude/skills/` works for the repository it lives in, and that is all it promises. The Narrowleaf workshop builds three of them:
+
+- **Grooming**: [`groom-workshop-issue` and its reviewer](planning-and-task-contracts.md#build-a-grooming-skill-and-a-reviewer) check a ticket before it's Ready.
+- **Visual review**: [`capture-flows`](visual-review.md#build-the-capture-skill) captures named flows in known states and records what it saw.
+- **Delivery**: [the delivery skill](delivery-loop.md#turn-the-loop-into-a-skill) takes an unblocked Ready issue through review and closeout.
+
+Leave them as project skills until one has earned more by running on more than one issue without its instructions being edited each time. Then it's worth making it run on someone else's machine, in Claude Code and in Codex. [Packaging and Publishing Plugins](packaging-plugins.md) walks through that, including the hunt for everything your skill quietly assumes.
+
 ## Where to go next
 
 The settings that control how a skill activates are in [Configuring Skills](skill-configuration.md). If you're wondering whether a recurring job should be a skill or a helper agent, [Skill or subagent?](subagents.md#skill-or-subagent) draws that line. And before you write one from scratch, [Exemplar Skills](exemplar-skills.md) is worth ten minutes.
