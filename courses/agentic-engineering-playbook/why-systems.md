@@ -112,7 +112,7 @@ A small system you understand and know how to tweak will almost always beat seve
 Before this course, I had agents audit nearly 13,000 of my own sessions. A surprising amount of the failure had _nothing_ to do with the model. It was the environment the agent was standing on:
 
 - A broken `asdf` Python shim (a small launcher script that picks which Python version runs) broke 252 sessions until I pinned a version. Then it broke zero.
-- Bun's TypeScript type definitions (`@types/bun`) weren't being found, which broke type checking in 131 sessions. It vanished the moment I fixed the TypeScript configuration.
+- One runtime's TypeScript type definitions weren't being found, which broke type checking in 131 sessions. It vanished the moment I fixed the TypeScript configuration.
 - Agents kept guessing at `gh --json` fields that the installed GitHub command-line tool rejects.
 - macOS doesn't ship a `timeout` command, non-interactive zsh didn't have my `PATH`, and zsh's `nomatch` option aborted commands containing an unquoted route filename like `[slug]`.
 

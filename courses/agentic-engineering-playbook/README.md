@@ -6,24 +6,29 @@ date: '2026-10-04'
 
 You ask an agent to build one screen. It comes back with three new abstractions, a button you wouldn't click, and a green check you can't explain. Start a second agent and now both dev servers want the same port. How do you get from there to an app you'd trust with your own work?
 
-We're going to build Narrowleaf from an empty checkout to a production release. Along the way, we'll get specific about what the agent should build, make the interface worth using, and keep one task from turning into five. We'll find out which checks earn their time, how to run several changes without tripping over each other, and what it takes to say a feature works after it ships.
+We're going to build Narrowleaf from an empty checkout to a private Inbox people can use. Alex adds "Organize a meetup," reloads, and completes it. We'll do that first with a seeded local user, then with real sign-in at the production URL. Once that works, we'll take one upgrade through the same delivery system and queue the rest of the product in Linear.
 
-In 2019, David Allen shared 19 pages of hand-drawn screens for his [“ultimate” GTD app](https://gettingthingsdone.com/2023/01/david-allen-and-eric-mack-on-the-ultimate-gtd-app/). [Getting Things Done](https://gettingthingsdone.com/what-is-gtd/) is his method for getting commitments out of your head, deciding what they mean, and reviewing what needs your attention. Those sketches are the starting point for Narrowleaf. We’ll break ground with one workflow, from capturing a commitment to seeing it through.
+A to-do list is the demo every tool gets right. The trouble starts after it: state that has to survive a reload, a second user, two agents on one laptop, a real deployment, and a change to data that already exists. Each step of the workshop meets one of those early, while it's still cheap.
+
+In 1994, David Allen drew 19 pages of screens for his "ultimate GTD app," and in 2019 he [shared them](https://gettingthingsdone.com/2019/07/david-allen-on-the-best-software-for-gtd/) in case someone could build it. [Getting Things Done](https://gettingthingsdone.com/what-is-gtd/) is his method for getting commitments out of your head, deciding what they mean, and reviewing what needs your attention. Those sketches are the starting point for Narrowleaf. You don't have to squint at them: [Narrowleaf Product Requirements](narrowleaf-product-requirements.md) is the short version, with wireframes.
 
 We'll use [Claude Code](https://code.claude.com/docs/en/overview) as the default **harness**—the program wrapped around the model that gives it tools, permissions, and context. **Context** is everything the model can see when it decides its next step: your messages, its instructions, and every file or command output so far. I'll call out where OpenAI's [Codex](https://learn.chatgpt.com/docs/codex/cli), another harness, does things differently. The tools are converging fast—Codex has its own instruction files, hooks, and subagents—so most of what you learn here carries over to whatever you use.
 
 ## The project stack
 
-We'll build Narrowleaf with [React Router 8 in Framework Mode](https://reactrouter.com/start/modes), use [pnpm](https://pnpm.io/) for the workspace, and run the app on [Cloudflare Workers](https://developers.cloudflare.com/workers/).
+We'll build Narrowleaf in TypeScript with [React Router 8 in Framework Mode](https://reactrouter.com/start/modes), style it with [Tailwind CSS](https://tailwindcss.com/) and [shadcn/ui](https://ui.shadcn.com/) components built on [Base UI](https://base-ui.com/), use [pnpm](https://pnpm.io/) for packages, and run the app on [Cloudflare Workers](https://developers.cloudflare.com/workers/).
+
+Cloudflare is where we deploy, not what the course is about. Wherever a step depends on it, the lesson says so in a callout and names the general idea, so you can follow along on another host.
 
 - Use [Worktrunk](https://worktrunk.dev/) to give each agent a checkout, [Vite](https://vite.dev/) to run the app, and [Portless](https://portless.sh/) to give each checkout a browser URL.
-- Use [Pueue](https://github.com/Nukesor/pueue) to queue local checks, [Turborepo](https://turborepo.dev/) to coordinate workspace tasks, and [Fly.io Sprites](https://fly.io/sprites/) to run heavier checks in disposable environments.
+- Use [Pueue](https://github.com/Nukesor/pueue) to queue local checks, `lockf` to make one heavy command wait its turn, and [Fly.io Sprites](https://fly.io/sprites/) to run heavier checks in disposable environments. Add [Turborepo](https://turborepo.dev/) when the workspace has enough repeated work to justify it.
 - Use [Wrangler](https://developers.cloudflare.com/workers/wrangler/) to generate binding types and deploy, and [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) to exercise local Worker bindings.
 - Use [Vitest](https://vitest.dev/) to verify application behavior and [Playwright](https://playwright.dev/) to exercise full browser journeys.
 - Use the [Design Tokens Community Group specification](https://www.designtokens.org/) as a reference for shared design values such as color and spacing.
-- Use [Linear](https://linear.app/) to scope work, track dependencies, and record what shipped.
+- Use [Linear](https://linear.app/) to scope work, track dependencies, and record what shipped, and [GitHub Actions](https://docs.github.com/en/actions) to run the checks on every pull request.
+- Use [Obsidian](https://obsidian.md/) for decision records, in a fresh vault we start during the course.
 - Use [TypeSafe](https://typesafe.ai/) and its [Jev model](https://typesafe.ai/blog/introducing-system-one-models-and-jev) for decisions with a defined set of answers.
-- Use [ffmpeg](https://ffmpeg.org/) to process recordings and [ElevenLabs](https://elevenlabs.io/) to generate narration.
+- Use [CleanShot X](https://cleanshot.com/) to mark up screenshots, [ffmpeg](https://ffmpeg.org/) to trim recordings, and [ElevenLabs](https://elevenlabs.io/) to generate narration.
 
 ## Repositories
 
@@ -36,33 +41,34 @@ We'll build Narrowleaf with [React Router 8 in Framework Mode](https://reactrout
 
 ## Follow the workshop
 
-### Choose the first workflow and stack
+The workshop runs in 24 steps, and the sidebar follows the same order. Each step names the lesson to keep open while we do it.
 
-Start with [Towards Systems Thinking](why-systems.md), then pick [one commitment to take all the way through Narrowleaf](narrowleaf-steel-thread.md). Compare deployment options, locate the local configuration, and get the first route and Vitest check running. Use [Wrangler's local setup](cloudflare-wrangler.md#use-the-frameworks-entry-point) when you start the app.
+1. Introduce Narrowleaf and pick the first thing to ship. Read [Narrowleaf Product Requirements](narrowleaf-product-requirements.md), then [Narrowleaf's First Release](narrowleaf-steel-thread.md). [Towards Systems Thinking](why-systems.md) explains why the course is about systems and not prompts.
+2. Start the second brain and give the agent a place to look. [Where State Lives](where-state-lives.md) covers the vault and decision records, and [User and Project Instructions](user-and-project-instructions.md) covers what goes in the repository.
+3. Define the design language before asking for screens, in Design Language and the Inbox Prototype.
+4. Prototype the Inbox and walk through its states with the agent.
+5. Settle the stack and get one route running with The Stack and the First Route. [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.
+6. Turn the first milestones into a Linear project with [Planning and Task Contracts](planning-and-task-contracts.md). [Jev](jev.md) is the optional triage helper.
+7. Hand one Ready issue to a fresh session, following Handing a Ready Issue to a Fresh Session. When the agent wanders, [The Enforcement Ladder](the-enforcement-ladder.md) helps you pick what would have stopped it.
+8. Build the local Inbox with A Seeded Development User.
+9. Make persistence earn its green check with A Persistence Check That Can Fail. [Verification and Evidence](verification-and-evidence.md) and [Linting for Agents](linting-for-agents.md) carry the ideas further.
+10. Set up Independent Code Review. [Committee Review](committee-review.md) is the wider version.
+11. Prove two workstreams can coexist with [Worktrees](worktrees.md), [Worktrunk](worktrunk.md), and [Portless](portless.md).
+12. Deal with resource contention when it shows up, using [Pueue](pueue.md).
+13. Build a visual review skill, in Visual Review with Galleries and Recordings.
+14. Record the behavior a screenshot can't show.
+15. Set up [GitHub Actions for Agents](github-actions-for-agents.md) around checks you can explain.
+16. Add real users with Sign-in, Sessions, and Authorization.
+17. Deploy the private list and prove it on the live URL with [Cloudflare Wrangler](cloudflare-wrangler.md).
+18. Plan the next product slices from the running app, at the start of The Delivery Loop.
+19. Turn the delivery loop into a project skill and ship the first upgrade through it. [Skills](skills.md), [Goals and Loops](goals-and-loops.md), and [The Ralph Loop](the-ralph-loop.md) are the background.
+20. Hand work between [Claude Code and Codex](claude-code-and-codex-together.md), then build a [Claude Code Mod](claude-code-mods.md) to supervise it.
+21. Add one scoped MCP operation with [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md).
+22. Run a retrospective and [schedule the next review](routines-and-schedules.md).
+23. Package and publish the workshop tools with Packaging and Publishing Plugins.
+24. Take a bonus lap and do something a little silly with [Higgsfield](https://higgsfield.ai/).
 
-### Prototype and scope the work
-
-Sketch the inbox states, choose a few [design tokens](https://www.designtokens.org/), and iterate on the prototype before writing tickets. Set up Linear intake and project updates, and record decisions in a shared notebook with dates and commits. Use the [definition of Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready) to review the first issues and their dependencies. Try [Jev](jev.md) for triage once you know what decisions it should help with.
-
-### Build, review, and ship
-
-Build the first end-to-end workflow from the issues in Linear. Add [lint rules](lint-rules-for-agent-edited-code.md) for mistakes the agent keeps making, then run the checks and try the workflow by hand. [Mark up a screenshot](verification-and-evidence.md#turn-a-screenshot-into-a-review) to show where the interface misses the design. Use [code review](verification-and-evidence.md#reviewing-agent-work) to find defects you can demonstrate, then [deploy the app and check the live workflow](cloudflare-wrangler.md#deploy-and-check-the-result).
-
-### Run work in parallel
-
-Once the first workflow is live, try two independent changes. Use [Worktrunk](worktrunk.md) to give each task a checkout, [Portless](portless.md) to give each server an address, and [Pueue](pueue.md) to let local checks take turns. [Prove isolation](worktrees.md#prove-isolation-and-manage-capacity) before assigning more work.
-
-### Automate work and capture evidence
-
-Turn the Linear issue loop into a [skill](skills.md) and make it a [repeatable workflow](running-workflows.md). Set up [GitHub Actions](github-actions-for-agents.md) with dependency caching and artifacts. Keep a screenshot gallery and short recordings so reviewers can see what changed and which revision produced the evidence.
-
-### Extend the app and connect the agents
-
-Add live state with [D1 and Durable Objects](durable-objects-and-d1.md) and expose an application operation through [MCP](deploying-an-mcp-server-with-oauth.md). Hand a task between [Claude Code and Codex](claude-code-and-codex-together.md), then build a [Claude Code mod](claude-code-mods.md) around a problem you saw in the workshop.
-
-### Improve and schedule the workflow
-
-Look back at a run and pick one recurring failure to fix. Package and publish the tools that proved useful as a plugin. Set up [scheduled reviews](routines-and-schedules.md) to see whether the fix holds. For a bonus lap, we'll try something a little silly with [Higgsfield](https://higgsfield.ai/).
+The sections after those in the sidebar are reference: exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.

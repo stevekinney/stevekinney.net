@@ -1,6 +1,53 @@
 {
   "version": 2,
   "images": {
+    "courses/agentic-engineering-playbook/assets/narrowleaf-checkpoints.svg": {
+      "hash": "1dec3ac3f31cccde",
+      "width": 760,
+      "height": 592,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-clarify.png": {
+      "hash": "e0088f286a553bd4",
+      "width": 1230,
+      "height": 739,
+      "avif": [480, 960],
+      "lqip": "data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAADwAgCdASoYAA4APxFwsFAsJiSisAgBgCIJaQDG9DDWAAD+7xk5Q7bbg4AAAA=="
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-first-release-inbox.svg": {
+      "hash": "1bb3186c6a293eb4",
+      "width": 760,
+      "height": 432,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-home.png": {
+      "hash": "a3154d2f1c9451e0",
+      "width": 1230,
+      "height": 763,
+      "avif": [480, 960],
+      "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA8APxFysFAsJqSisAgBgCIJaQDKADKUAAD+72Q7nGPwAAA="
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-loop.png": {
+      "hash": "ca9b74cedb5683c6",
+      "width": 1060,
+      "height": 678,
+      "avif": [480, 960],
+      "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAA8APxFysFCsJqSisAgBgCIJZwC90DKUAAD+72PkRPWoAAA="
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-shell.png": {
+      "hash": "4ed32ade226e3d6f",
+      "width": 1230,
+      "height": 493,
+      "avif": [480, 960],
+      "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAAoAPxFysFAsJqSisAgBgCIJZwC90DKUAAD+74hV75MWAAA="
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-weekly-review.png": {
+      "hash": "bede7c7d75055f31",
+      "width": 1230,
+      "height": 527,
+      "avif": [480, 960],
+      "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAAoAPxFwsFAsJiSisAgBgCIJaQDG9DBsAAD+7zoJpEvGEAA="
+    },
     "courses/ai-development/assets/notebooklm.png": {
       "hash": "e41ba3783767aa24",
       "width": 1600,

@@ -1,47 +1,57 @@
 [[section]]
-title = "Choose the First Workflow and Stack"
+title = "Meet Narrowleaf"
+
+[[section.item]]
+title = "Narrowleaf Product Requirements"
+href = "narrowleaf-product-requirements.md"
+
+[[section.item]]
+title = "Narrowleaf's First Release"
+href = "narrowleaf-steel-thread.md"
 
 [[section.item]]
 title = "Towards Systems Thinking"
 href = "why-systems.md"
 
-[[section.item]]
-title = "Narrowleaf's First Production Workflow"
-href = "narrowleaf-steel-thread.md"
-
-[[section.item]]
-title = "How Cloudflare Workers Run Your Code"
-href = "cloudflare-workers.md"
-
 [[section]]
-title = "Prototype and Scope the Work"
+title = "Give the Agent a Place to Look"
 
 [[section.item]]
-title = "Planning and Task Contracts"
-href = "planning-and-task-contracts.md"
-
-[[section.item]]
-title = "Deciding What to Build"
-href = "patterns-for-deciding-what-to-build.md"
-
-[[section.item]]
-title = "Jev"
-href = "jev.md"
+title = "Where State Lives"
+href = "where-state-lives.md"
 
 [[section.item]]
 title = "User and Project Instructions"
 href = "user-and-project-instructions.md"
 
 [[section]]
-title = "Build, Review, and Ship"
+title = "Settle the Stack"
 
 [[section.item]]
-title = "Linting for Agents"
-href = "linting-for-agents.md"
+title = "How Cloudflare Workers Run Your Code"
+href = "cloudflare-workers.md"
 
 [[section.item]]
-title = "Lint Rules for Agent-Edited Code"
-href = "lint-rules-for-agent-edited-code.md"
+title = "D1, Durable Objects, and Realtime State"
+href = "durable-objects-and-d1.md"
+
+[[section]]
+title = "Scope the Work and Hand It Off"
+
+[[section.item]]
+title = "Planning and Task Contracts"
+href = "planning-and-task-contracts.md"
+
+[[section.item]]
+title = "Jev"
+href = "jev.md"
+
+[[section.item]]
+title = "The Enforcement Ladder"
+href = "the-enforcement-ladder.md"
+
+[[section]]
+title = "Prove and Review the Change"
 
 [[section.item]]
 title = "Verification and Evidence"
@@ -52,12 +62,12 @@ title = "Proving It Works"
 href = "patterns-for-proving-it-works.md"
 
 [[section.item]]
-title = "Committee Review"
-href = "committee-review.md"
+title = "Linting for Agents"
+href = "linting-for-agents.md"
 
 [[section.item]]
-title = "Cloudflare Wrangler"
-href = "cloudflare-wrangler.md"
+title = "Committee Review"
+href = "committee-review.md"
 
 [[section]]
 title = "Run Work in Parallel"
@@ -79,7 +89,21 @@ title = "Pueue"
 href = "pueue.md"
 
 [[section]]
-title = "Automate Work and Capture Evidence"
+title = "Show the Work and Automate the Checks"
+
+[[section.item]]
+title = "GitHub Actions for Agents"
+href = "github-actions-for-agents.md"
+
+[[section]]
+title = "Ship a Private Inbox"
+
+[[section.item]]
+title = "Cloudflare Wrangler"
+href = "cloudflare-wrangler.md"
+
+[[section]]
+title = "Deliver the Next Slices"
 
 [[section.item]]
 title = "Skills"
@@ -90,65 +114,49 @@ title = "Configuring Skills"
 href = "skill-configuration.md"
 
 [[section.item]]
-title = "Exemplar Skills"
-href = "exemplar-skills.md"
+title = "Goals and Loops"
+href = "goals-and-loops.md"
 
 [[section.item]]
-title = "Running Workflows"
-href = "running-workflows.md"
-
-[[section.item]]
-title = "Dynamic Workflows"
-href = "dynamic-workflows.md"
-
-[[section.item]]
-title = "GitHub Actions for Agents"
-href = "github-actions-for-agents.md"
+title = "The Ralph Loop"
+href = "the-ralph-loop.md"
 
 [[section]]
-title = "Extend the App and Connect the Agents"
-
-[[section.item]]
-title = "D1, Durable Objects, and Realtime State"
-href = "durable-objects-and-d1.md"
-
-[[section.item]]
-title = "Deploying an MCP Server with OAuth"
-href = "deploying-an-mcp-server-with-oauth.md"
+title = "Connect Agents and Tools"
 
 [[section.item]]
 title = "Claude Code and Codex, Together"
 href = "claude-code-and-codex-together.md"
 
 [[section.item]]
-title = "Agent Communication"
-href = "agent-communication.md"
-
-[[section.item]]
 title = "Claude Code Mods"
 href = "claude-code-mods.md"
 
+[[section.item]]
+title = "Running Workflows"
+href = "running-workflows.md"
+
+[[section.item]]
+title = "Deploying an MCP Server with OAuth"
+href = "deploying-an-mcp-server-with-oauth.md"
+
 [[section]]
-title = "Improve and Schedule the Workflow"
-
-[[section.item]]
-title = "Agentic Coding Patterns"
-href = "agentic-coding-patterns.md"
-
-[[section.item]]
-title = "Where State Lives"
-href = "where-state-lives.md"
+title = "Improve and Package the System"
 
 [[section.item]]
 title = "Routines and Schedules"
 href = "routines-and-schedules.md"
 
 [[section.item]]
-title = "Running Unattended Work"
-href = "patterns-for-running-unattended-work.md"
+title = "Recovering a Failing Session"
+href = "recovering-a-failing-session.md"
 
 [[section]]
-title = "Reference for Agent Sessions"
+title = "Reference: Skills, Subagents, and Workflows"
+
+[[section.item]]
+title = "Exemplar Skills"
+href = "exemplar-skills.md"
 
 [[section.item]]
 title = "Subagents"
@@ -167,27 +175,15 @@ title = "Agent Teams"
 href = "agent-teams.md"
 
 [[section.item]]
-title = "Managing a Long Session"
-href = "managing-a-long-session.md"
+title = "Dynamic Workflows"
+href = "dynamic-workflows.md"
 
 [[section.item]]
-title = "Keeping Context Useful"
-href = "patterns-for-keeping-context-useful.md"
-
-[[section.item]]
-title = "Recovering a Failing Session"
-href = "recovering-a-failing-session.md"
-
-[[section.item]]
-title = "Prompt Caching and Cost"
-href = "caching-and-cost.md"
+title = "Agent Communication"
+href = "agent-communication.md"
 
 [[section]]
-title = "Reference for Hooks and Loops"
-
-[[section.item]]
-title = "The Enforcement Ladder"
-href = "the-enforcement-ladder.md"
+title = "Reference: Hooks, Loops, and Unattended Work"
 
 [[section.item]]
 title = "Hooks"
@@ -202,17 +198,40 @@ title = "Hooks in Practice"
 href = "hooks-in-practice.md"
 
 [[section.item]]
-title = "Goals and Loops"
-href = "goals-and-loops.md"
-
-[[section.item]]
 title = "Goals and Loops in Practice"
 href = "goals-and-loops-in-practice.md"
 
 [[section.item]]
-title = "The Ralph Loop"
-href = "the-ralph-loop.md"
-
-[[section.item]]
 title = "Sentinels"
 href = "sentinels.md"
+
+[[section.item]]
+title = "Running Unattended Work"
+href = "patterns-for-running-unattended-work.md"
+
+[[section]]
+title = "Reference: Context, Cost, and Patterns"
+
+[[section.item]]
+title = "Managing a Long Session"
+href = "managing-a-long-session.md"
+
+[[section.item]]
+title = "Keeping Context Useful"
+href = "patterns-for-keeping-context-useful.md"
+
+[[section.item]]
+title = "Prompt Caching and Cost"
+href = "caching-and-cost.md"
+
+[[section.item]]
+title = "Agentic Coding Patterns"
+href = "agentic-coding-patterns.md"
+
+[[section.item]]
+title = "Deciding What to Build"
+href = "patterns-for-deciding-what-to-build.md"
+
+[[section.item]]
+title = "Lint Rules for Agent-Edited Code"
+href = "lint-rules-for-agent-edited-code.md"
