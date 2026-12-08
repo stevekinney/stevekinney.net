@@ -70,7 +70,7 @@
     autocomplete="off"
     aria-describedby="{id}-help"
     aria-invalid={error ? 'true' : undefined}
-    class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 block w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus-visible:ring-2 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+    class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 block w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus-visible:ring-2 sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
   ></textarea>
   <p id="{id}-help" class="text-sm text-slate-600 dark:text-slate-300">
     {@render help()}

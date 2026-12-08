@@ -103,7 +103,7 @@
       </div>
     </div>
 
-    <figcaption class="text-sm text-slate-600 dark:text-slate-300">
+    <figcaption class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
       Four items, two stages, {work} minutes of agent work. Item 1 takes 1 minute to find and 10 to fix;
       item 4 takes 10 to find and 1 to fix; the others take 1 minute each. Minutes along the bottom.
     </figcaption>
