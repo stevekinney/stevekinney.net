@@ -49,6 +49,23 @@ The reviewer is the one piece that doesn't travel. Claude Code plugins can ship 
 
 Anything that pushes, merges, or changes settings, `setup` included, should carry `disable-model-invocation: true` so it only runs when someone types its name. [Configuring Skills](skill-configuration.md#configuring-invocation) covers why. [Brain Jar](https://github.com/stevekinney/brain-jar) is the smallest real example, and [Loupe](https://github.com/stevekinney/loupe) adds a reviewer agent.
 
+Build the folder beside the Narrowleaf repository, not inside it. Hand the agent this:
+
+```text
+Create ../workshop-tools with the layout above. Copy
+.claude/skills/groom-workshop-issue into skills/ and
+.claude/agents/ready-reviewer.md into agents/. Write both manifests and both
+catalogs: the marketplace is workshop-tools, the plugin is workshop-grooming at
+version 0.1.0, and its source is the folder itself. Model them on Brain Jar's,
+and add no field the hosts' documentation doesn't list. Write the script that
+generates the Codex reviewer file from agents/ready-reviewer.md, a check that
+fails when the two differ, and the setup skill that copies it into
+.codex/agents/. Change nothing in this repository. Then run claude plugin
+validate ../workshop-tools --strict and show me its output.
+```
+
+A zero exit from `validate` covers the manifests. It says nothing about whether the skill works, which is what the rest of this page checks.
+
 ## Remove what only works on your machine
 
 Run this list against your own skill. Every item came out of an audit of one of my own plugins, which had worked perfectly on my machine.
@@ -71,7 +88,7 @@ The general rule: anything the tool can't work out for itself goes in one option
 
 ## Install it in a clean project
 
-Test in a project that has never seen the skill. Your Narrowleaf checkout still has `.claude/skills/groom-workshop-issue`, and a project skill will happily answer while the package underneath is broken. Make a new empty directory, run `git init`, and install from the folder you just laid out.
+Test in a project that has never seen the skill. Your Narrowleaf checkout still has `.claude/skills/groom-workshop-issue`, and a project skill will happily answer while the package underneath is broken. Make a new empty directory beside `workshop-tools`, run `git init`, and install from the folder you just laid out.
 
 For Claude Code, run these from the clean project:
 

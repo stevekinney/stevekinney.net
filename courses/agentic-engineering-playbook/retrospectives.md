@@ -76,8 +76,8 @@ You are looking for specifics: the decision, the replay output, the commit, the 
 
 Put a date on checking whether the change helped, and say what would count. "The duplicate-insert failure has not recurred in three weeks" is a result. "It feels better" is the mistake [Measuring whether it works](why-systems.md#measuring-whether-it-works) warns about. Write the baseline down now: how often the failure happened before the change.
 
-Then hand the date to a scheduled task. [Schedule a review of one change](routines-and-schedules.md#schedule-a-review-of-one-change) shows how.
-
-Afterwards, compare your result with the two plugins that do this at scale. [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) (version 0.14.0 or later; `claude plugin list` shows what you have) has a `retrospective` skill that names the earliest catching check and replays a proposed prevention against the real cases. [Historian](https://github.com/stevekinney/historian) has `process-retrospective`, which reads its saved evidence for what caused rework and tracks each change with a success measure and a dated outcome.
+Compare your result with the two plugins that do this at scale. [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) (version 0.14.0 or later; `claude plugin list` shows what you have) has a `retrospective` skill that names the earliest catching check and replays a proposed prevention against the real cases. [Historian](https://github.com/stevekinney/historian) has `process-retrospective`, which reads its saved evidence for what caused rework and tracks each change with a success measure and a dated outcome.
 
 Build the small version first. Then you will know what the plugins are doing for you.
+
+Next, hand the date to a scheduled task. [Schedule a review of one change](routines-and-schedules.md#schedule-a-review-of-one-change) shows how.

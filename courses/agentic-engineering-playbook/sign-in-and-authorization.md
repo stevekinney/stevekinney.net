@@ -37,7 +37,7 @@ Delivery boundary: The reviewed commit is the live version, the live smoke
 
 Run it through both gates, add its anchor, and move it to Ready, the way you did for [the first ticket](planning-and-task-contracts.md#record-the-anchor-commit).
 
-Two lines in that ticket need answers before anyone writes sign-in code: the production URL, because a passkey is bound to the hostname it was created on, and the production task store, because its ID goes into the configuration the reviewer reads. [Before the first deploy](cloudflare-wrangler.md#before-the-first-deploy) is the short list. Do it now, and put the hostname in the packet.
+Two lines in that ticket need answers before anyone writes sign-in code: the production URL, because a passkey is bound to the hostname it was created on, and the production task store, because its entry in the configuration is part of what the reviewer reads. [Before the first deploy](cloudflare-wrangler.md#before-the-first-deploy) is the short list. Do it now, and put the hostname in the packet.
 
 ## Enroll a passkey
 
@@ -58,7 +58,7 @@ Passkeys need a secure context (HTTPS, or `localhost`) and are bound to a hostna
 > [!NOTE] Cloudflare-specific: run the verify path in the Worker runtime
 > The library's documentation lists Node and Deno as supported runtimes, not Workers. Run an enrollment and a sign-in through the Worker itself before you trust it. On a hosted Node.js server, the documented runtimes cover you.
 
-Who may enroll the first passkey is a decision, not a detail. Require something only you have for the first enrollment, such as a one-time secret set in the deployment, and an existing session for later ones. Otherwise whoever reaches the URL first owns the app. [Type the environment](cloudflare-wrangler.md#type-the-environment) shows where a deployment secret goes.
+Who may create an account is a decision, not a detail. Require something only you have for an account's first passkey, such as a secret set in the deployment, and that account's own session for any passkey after it. Otherwise anyone who finds the URL can make an account. [Type the environment](cloudflare-wrangler.md#type-the-environment) shows where a deployment secret goes.
 
 ## Keep sessions revocable
 
@@ -83,8 +83,8 @@ Build sign-in for the issue in the packet. Add passkey enrollment and sign-in
 with SimpleWebAuthn, and verify the challenge, the expected origin, and the
 relying party ID on the server. Read the allowed origins and relying party IDs
 from configuration: localhost for local runs, and the production hostname in the
-packet. The first enrollment must present a secret read from the binding
-FIRST_ENROLLMENT_SECRET, and later enrollments need an existing session. List
+packet. An account's first passkey must present a secret read from the binding
+FIRST_ENROLLMENT_SECRET. A later passkey needs that account's session. List
 that name in .dev.vars.example with a placeholder value. Keep each session as a
 server record: an opaque cookie, and a stored hash with the owner, an expiry,
 and a revoked flag, checked on every request. Sign-out ends the record. Tell me
@@ -98,7 +98,7 @@ it is ever switched on. Run one enrollment and one sign-in against the local
 Worker, and report the commands and what you saw.
 ```
 
-When it comes back, run the second local mode yourself: enroll a passkey, sign out, and sign back in. The first real passkey ceremony shouldn't be the one in production.
+When it comes back, add `FIRST_ENROLLMENT_SECRET` to your `.dev.vars` with a local value of your own, because the example file only carries a placeholder. Then run the second local mode yourself: enroll a passkey with that value, sign out, and sign back in. The first real passkey ceremony shouldn't be the one in production.
 
 ## Test with Alex and Sam
 

@@ -56,9 +56,10 @@ Alex. Do not read the owner from the request body, the URL, a header, a cookie
 the client can edit, or a query parameter. If the setting is absent, the
 function must report "no owner" instead of falling back to Alex. Have the Inbox
 route's loader call that function, show the owner's name on the page, and refuse
-the request when there is no owner. Add a test that sends a request carrying a
-header and a query parameter that claim another owner, and expect the owner to
-stay Alex. Return the exact command and its output.
+the request when there is no owner. Add a test with two cases. A request
+carrying a header and a query parameter that claim another owner still resolves
+to Alex. With the setting removed, the same request gets no owner. Return the
+exact command and its output.
 ```
 
 The check is the test in that prompt. With the setting present, a request that claims to be someone else is still Alex. With the setting removed, the same request gets no owner at all. You want to see both.

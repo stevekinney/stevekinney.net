@@ -34,7 +34,7 @@ You should see exactly one issue with no unresolved blocker: the first upgrade. 
 
 ## Turn the loop into a skill
 
-A [project skill](skills.md) is the right home for a procedure every session follows the same way. Give it three modes:
+A [project skill](skills.md) is the right home for a procedure every session follows the same way. Call it `delivery-loop`, in `.claude/skills/delivery-loop/SKILL.md` beside the grooming skill, and give it three modes:
 
 - `plan`: report what could run, in waves, and change nothing.
 - `next`: take one eligible issue through the whole loop.
@@ -42,7 +42,7 @@ A [project skill](skills.md) is the right home for a procedure every session fol
 
 Anything that pushes, merges, or changes a setting must not start on the agent's say-so, so mark the skill invoke-only with `disable-model-invocation: true` ([Configuring Skills](skill-configuration.md#configuring-invocation) explains it).
 
-The next three sections are the skill's content. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)). Try `plan` first: against the queue it reports one eligible issue and changes nothing.
+The next three sections are the skill's content. Read them, then have the agent write the skill from them. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)). Try `plan` first: against the queue it reports one eligible issue and changes nothing.
 
 ![A flow in two rows. The top row has four steps: an eligible issue, a claim that is read back, a recheck of the plan, and a fresh worker. A dashed arrow drops from the recheck to a card for going back to grooming. Below the fresh worker, the coordinator reruns every acceptance check. Then a frame holds four numbered gates in order: review, CI, deployment, and closeout. A worker's report is a claim, so the reruns come first, and the delivery boundary decides which gates apply.](assets/delivery-loop-one-pass.svg)
 

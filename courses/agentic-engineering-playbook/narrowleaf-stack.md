@@ -42,7 +42,7 @@ gh repo create narrowleaf --private --source=. --remote=origin --push
 
 Without it, create an empty private repository on GitHub, then run `git remote add origin <its URL>` and `git push -u origin main`.
 
-Now do what the last step was waiting for. Write [the starter `CLAUDE.md`](user-and-project-instructions.md#a-starter-file-for-narrowleaf), add [`CLAUDE.local.md` to `.gitignore`](user-and-project-instructions.md#keep-personal-instructions-out-of-the-shared-file), and commit both.
+Now do what the last step was waiting for. Write [the starter `CLAUDE.md`](user-and-project-instructions.md#a-starter-file-for-narrowleaf), add [`CLAUDE.local.md` to `.gitignore`](user-and-project-instructions.md#keep-personal-instructions-out-of-the-shared-file), and commit both. The repository exists now, so run Historian's install line from [Where State Lives](where-state-lives.md#let-a-fresh-session-recover-a-decision) here too.
 
 > [!NOTE] Cloudflare-specific: the scaffold command
 > On a hosted Node.js server you would start from React Router's own template and get a Node entry point where this one has a Worker.

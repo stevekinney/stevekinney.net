@@ -114,12 +114,14 @@ My own preference: move load off the machine before you manage it on the machine
 Send it to CI, covered in [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge), or to a [Sprite](https://fly.io/sprites/), a disposable Linux machine you create, run commands on, and destroy. The `sprite` command line covers the lifecycle:
 
 ```sh
-name="narrowleaf-check-$(git rev-parse --short HEAD)-$$"
-sprite create --skip-console "$name" && sprite exec -s "$name" -- <command>
-sprite destroy --force "$name"
+name="narrowleaf-check-$(git rev-parse --short HEAD)-$(openssl rand -hex 4)"
+if sprite create --skip-console "$name"; then
+  sprite exec -s "$name" -- <command>
+  sprite destroy --force "$name"
+fi
 ```
 
-`--skip-console` stops `create` from opening an interactive console. The name is unique to this run, so `exec` and `destroy` can only reach the Sprite this run made. `destroy` is irreversible, so never point it at a fixed name another run might share.
+`--skip-console` stops `create` from opening an interactive console. The eight random characters make the name this run's alone, and `destroy` only runs after this run's `create` succeeded, so it can only reach the Sprite this run made. `destroy` is irreversible, so never point it at a fixed name another run might share.
 
 A Sprite tests what you pushed, not your working tree. Commit and push first, check out that exact commit inside the Sprite, run the check there, and record the commit's SHA with the result. A run there never covers uncommitted edits.
 

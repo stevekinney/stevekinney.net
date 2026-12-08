@@ -120,6 +120,24 @@ concurrency:
 
 Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). From here, releases come from this workflow, not from a laptop. Create a Cloudflare API token for it the way [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes, limited to the one account. Store it and the account ID as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on a GitHub [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers. Only a job that names that environment can read them, and only after a reviewer approves.
 
+Hand the agent the requirements, and read what it writes before you merge it:
+
+```text
+Write a release workflow for Narrowleaf, separate from the validation workflow.
+It runs when a commit lands on main. One job builds once and uploads the build
+output and the generated deployment configuration as an artifact, with a
+checksum. A second job names the production environment, so it waits for a
+reviewer before it can read CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. That
+job downloads the artifact, verifies the checksum, applies any pending data
+migration with the repository's own command, and then deploys those files with
+wrangler deploy --message set to the commit SHA. It ends by printing wrangler
+deployments status. Give the workflow its own concurrency group, and never
+cancel a run in progress. Leave the passkey smoke check to a person. Show me the
+file before you commit it.
+```
+
+Validation gets in front of a release through branch protection, not the trigger: nothing lands on `main` without the required check. The [live smoke check](cloudflare-wrangler.md#run-the-live-smoke-check) stays a walk you do by hand, because it needs the passkey. The token template Cloudflare's guide uses lists no D1 permission, so a workflow that applies D1 migrations needs D1 edit access added to its token. Until this workflow has released once, ship the way the first release went out: by hand, from a clean checkout of the reviewed commit.
+
 ## Read merge policy from the base branch
 
 There's a quieter way for a pull request to pass. If the list of required checks lives in a file in the repository and the guard reads it from the pull request's own tree, the pull request can delete a check and be judged by the shorter list. The change loosens its own gate.
