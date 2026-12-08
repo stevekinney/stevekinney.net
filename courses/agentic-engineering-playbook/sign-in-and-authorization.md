@@ -70,7 +70,7 @@ Where that record lives depends on the task store you picked in [The Stack and t
 
 The owner comes from the verified session, on the server. Nothing in the request body, the URL or a header is trusted to say whose task it is. The browser may say which task it has selected; the server decides whether that task belongs to the person asking. If I know a task's ID, I can still send it to the server, and knowing the ID doesn't give me ownership of it.
 
-![Two columns. On the left, the browser holds a cookie with an opaque random identifier, may say which task it has selected, and is never trusted through the body, URL or a header to say whose task it is. On the right, the server looks up the session record, derives the verified owner from it, passes that owner and the selected task to the task handler, and returns or refuses the task. Knowing an ID is not ownership.](assets/sign-in-and-authorization-session-to-owner-path.svg)
+![Two columns. On the left, the browser holds a cookie with an opaque random identifier, may say which task it has selected, and is never trusted through the body, URL or a header to say whose task it is. On the right, the server looks up the session record, derives the verified owner from it, passes that owner and the selected task to the task handler, and accepts or refuses the request. Knowing an ID is not ownership.](assets/sign-in-and-authorization-session-to-owner-path.svg)
 
 This reuses the one resolver from the seeded user page. A hosted session now feeds it a verified owner instead of the configured Alex, and nothing downstream changes. To run this on your own machine, turn the development identity off, as [Exercise real sign-in locally](seeded-development-user.md#exercise-real-sign-in-locally) describes.
 
