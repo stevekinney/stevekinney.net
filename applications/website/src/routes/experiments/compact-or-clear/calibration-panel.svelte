@@ -103,6 +103,7 @@
         ? 'Collecting files…'
         : null}
     {status}
+    error={problem}
     onFiles={load}
   >
     <p>
@@ -112,14 +113,10 @@
     </p>
   </FileDropZone>
 
-  {#if problem}
-    <p role="alert" class="text-sm text-red-700 dark:text-red-400">{problem}</p>
-  {/if}
-
   {#if calibration}
     <section
       aria-labelledby="calibration-heading"
-      class="border-primary-300 dark:border-primary-700 space-y-4 rounded-lg border bg-white p-4 sm:p-5 dark:bg-slate-900"
+      class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700"
       data-testid="calibration-summary"
     >
       <div class="flex flex-wrap items-start justify-between gap-3">

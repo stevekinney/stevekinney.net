@@ -48,6 +48,8 @@
   let sessionBusy = $state(false);
   let sessionProgress = $state<{ current: number; total: number } | null>(null);
   let sessionMessage = $state<string | null>(null);
+  // A drop that changed nothing is a failure, so it is said in red under the zone.
+  let sessionError = $state<string | null>(null);
 
   const inputs = $derived(toInputs(scenario, findModel(pricing.models, scenario.modelId)));
   const evaluation = $derived(evaluate(inputs));
@@ -58,7 +60,10 @@
     Object.assign(scenario, patch);
     presetId = null;
     startMessage = null;
-    if (!fromSession) sessionMessage = null;
+    if (!fromSession) {
+      sessionMessage = null;
+      sessionError = null;
+    }
   };
 
   const loadSample = (): void => {
@@ -66,18 +71,20 @@
     presetId = null;
     handoff = 'barrier';
     sessionMessage = null;
+    sessionError = null;
     startMessage = startingPointMessage('sample', 'scenario');
   };
 
   const loadSessionFiles = async (pending: Promise<SourceFile[]>): Promise<void> => {
     sessionBusy = true;
     sessionMessage = null;
+    sessionError = null;
 
     try {
       const files = await pending;
 
       if (files.length === 0) {
-        sessionMessage = 'No session files were found, so nothing changed.';
+        sessionError = 'No session files were found, so nothing changed.';
         return;
       }
 
@@ -87,10 +94,14 @@
       });
       const fill = estimateFill(estimate, scenario.workers);
 
-      if (Object.keys(fill.patch).length > 0) change(fill.patch, true);
-      sessionMessage = fill.message;
+      if (Object.keys(fill.patch).length > 0) {
+        change(fill.patch, true);
+        sessionMessage = fill.message;
+      } else {
+        sessionError = fill.message;
+      }
     } catch {
-      sessionMessage = 'Couldn’t read those files, so nothing changed.';
+      sessionError = 'Couldn’t read those files, so nothing changed.';
     } finally {
       sessionBusy = false;
       sessionProgress = null;
@@ -105,6 +116,7 @@
     presetId = id;
     startMessage = null;
     sessionMessage = null;
+    sessionError = null;
   };
 
   onMount(() => {
@@ -138,7 +150,7 @@
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       How much faster is fanning out?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -184,6 +196,7 @@
           ? 'Collecting files…'
           : null}
       status={sessionMessage}
+      error={sessionError}
       onFiles={loadSessionFiles}
     >
       <p>

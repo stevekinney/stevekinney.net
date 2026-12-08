@@ -178,7 +178,7 @@
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Keep going, compact, or switch models?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">

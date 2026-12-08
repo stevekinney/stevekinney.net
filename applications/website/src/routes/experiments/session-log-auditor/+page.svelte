@@ -97,7 +97,9 @@
         .concat('.');
 
       if (result.sessions.length === 0) {
-        error = 'Nothing in those files looked like a Claude Code session.';
+        // One line for one failure, and it says the table below is still the earlier read.
+        status = null;
+        error = `Nothing in ${result.files.length === 1 ? 'that file' : 'those files'} looked like a Claude Code session, so the results below are unchanged.`;
       } else {
         records = result;
       }
@@ -174,7 +176,7 @@
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Is it the model, or your machine?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -185,7 +187,9 @@
     </p>
   </header>
 
-  <section aria-label="Your audit" class="max-w-3xl space-y-5">
+  <!-- The answer comes first, in a section of its own, so the controls that load other sessions
+       sit a full section below it and not 20 pixels under the panel. -->
+  <section aria-label="Your audit" class="max-w-3xl">
     <div class="space-y-3" data-testid="answer">
       {#if isSample}
         <!-- One line, above the answer it qualifies, so nobody reads the example as their own. -->
@@ -197,6 +201,10 @@
       {/if}
       <VerdictPanel verdict={answer} label="Answer" {busy} />
     </div>
+  </section>
+
+  <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
+    <h2 id="load-heading" class={headingClasses}>Audit your own sessions</h2>
 
     <StartingPoint
       noun="audit"
@@ -217,6 +225,7 @@
       {busy}
       progress={progressText}
       {status}
+      {error}
       onFiles={handleFiles}
     >
       Claude Code keeps one <code class={codeClasses}>.jsonl</code> file per session in
@@ -235,10 +244,6 @@
         ></progress>
         <button type="button" class={buttonClasses} onclick={cancelRead}> Cancel </button>
       </div>
-    {/if}
-
-    {#if error}
-      <p role="alert" class="text-sm text-red-700 dark:text-red-400">{error}</p>
     {/if}
   </section>
 

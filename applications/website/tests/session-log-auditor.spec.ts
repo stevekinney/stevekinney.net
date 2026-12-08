@@ -406,7 +406,10 @@ test.describe('as WebMCP tools', () => {
     );
 
     expect(answer.ok).toBe(false);
-    expect(answer.error).toContain('Nothing in those files');
+    // One file was sent, so the sentence says "that file", and says what happened to the results.
+    expect(answer.error).toBe(
+      'Nothing in that file looked like a Claude Code session, so the results below are unchanged.',
+    );
     await expect(page.getByTestId('sample-label')).toBeVisible();
   });
 });
