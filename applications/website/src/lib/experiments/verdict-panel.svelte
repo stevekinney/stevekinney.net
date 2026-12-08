@@ -5,7 +5,7 @@
   import { merge } from '$merge';
 
   import { VERDICT_STEPS_LABEL, verdictToneLabels } from './verdict';
-  import type { Verdict, VerdictTone } from './verdict';
+  import type { Verdict } from './verdict';
 
   type Props = {
     verdict: Verdict;
@@ -32,78 +32,141 @@
     class: className = '',
   }: Props = $props();
 
-  const toneClasses: Record<VerdictTone | 'neutral', string> = {
-    good: 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40',
-    caution: 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40',
-    problem: 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/40',
-    neutral: 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60',
-  };
-
-  const iconClasses = 'mt-0.5 size-6 flex-none';
-
   const tone = $derived(verdict.tone ?? 'neutral');
   const steps = $derived((verdict.steps ?? []).filter((step) => step.trim() !== ''));
   const id = $props.id();
 </script>
 
-<section
-  aria-label={label}
-  data-verdict-tone={tone}
-  class={merge('max-w-4xl space-y-3 rounded-lg border p-4 sm:p-5', toneClasses[tone], className)}
->
-  <div class="flex items-start gap-3">
+<!--
+  The panel follows the site's callout recipe in `app.css`: a soft surface in the tone's color, a
+  saturated 4px stripe on the leading edge with square corners on that side, and the icon in a
+  column of its own so every line of text shares one left edge.
+-->
+<section aria-label={label} data-verdict-tone={tone} class={merge('verdict max-w-3xl', className)}>
+  <span class="verdict-icon" class:with-label={verdict.tone !== undefined}>
     {#if tone === 'good'}
-      <CircleCheck
-        aria-hidden="true"
-        class="{iconClasses} text-emerald-700 dark:text-emerald-400"
-      />
+      <CircleCheck aria-hidden="true" />
     {:else if tone === 'caution'}
-      <TriangleAlert aria-hidden="true" class="{iconClasses} text-amber-700 dark:text-amber-300" />
+      <TriangleAlert aria-hidden="true" />
     {:else if tone === 'problem'}
-      <CircleAlert aria-hidden="true" class="{iconClasses} text-red-700 dark:text-red-400" />
+      <CircleAlert aria-hidden="true" />
     {:else}
-      <Info aria-hidden="true" class="{iconClasses} text-slate-600 dark:text-slate-300" />
+      <Info aria-hidden="true" />
     {/if}
-    <div class="min-w-0 space-y-1">
+  </span>
+  <div class="min-w-0 space-y-4">
+    <div class="space-y-1.5">
       <!-- Only the tone and headline are announced, so a changing detail or step list stays quiet. -->
-      <div role="status" aria-live="polite" aria-atomic="true" aria-busy={busy} class="space-y-0.5">
+      <div role="status" aria-live="polite" aria-atomic="true" aria-busy={busy} class="space-y-1">
         {#if verdict.tone}
-          <p
-            data-testid="{testId}-tone"
-            class="text-xs font-semibold tracking-wide text-slate-700 uppercase dark:text-slate-300"
-          >
+          <p data-testid="{testId}-tone" class="verdict-tone text-sm leading-5 font-semibold">
             {verdictToneLabels[verdict.tone]}
           </p>
         {/if}
         <p
           data-testid={testId}
-          class="text-xl font-bold [overflow-wrap:anywhere] text-slate-900 dark:text-white"
+          class="text-xl leading-7 font-bold text-pretty [overflow-wrap:anywhere] text-slate-900 dark:text-white"
         >
           {verdict.headline}
         </p>
       </div>
       {#if verdict.detail}
-        <p class="text-sm text-slate-700 dark:text-slate-300">{verdict.detail}</p>
+        <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{verdict.detail}</p>
       {/if}
     </div>
+
+    {#if steps.length > 0}
+      <div class="space-y-1.5">
+        <p id="{id}-steps" class="text-sm font-semibold text-slate-900 dark:text-white">
+          {VERDICT_STEPS_LABEL}
+        </p>
+        <!-- One step reads as a sentence. Several are a list whose markers hang in the icon's
+             column, so their text keeps the panel's one left edge. -->
+        <ul
+          aria-labelledby="{id}-steps"
+          data-testid="{testId}-steps"
+          class={merge(
+            'space-y-1 text-sm leading-relaxed text-slate-800 dark:text-slate-200',
+            steps.length > 1 ? 'list-outside list-disc' : 'list-none',
+          )}
+        >
+          {#each steps as step, index (index)}
+            <li class="[overflow-wrap:anywhere]">{step}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
+    {@render children?.()}
   </div>
-
-  {#if steps.length > 0}
-    <div class="space-y-1.5">
-      <p id="{id}-steps" class="text-sm font-semibold text-slate-900 dark:text-white">
-        {VERDICT_STEPS_LABEL}
-      </p>
-      <ul
-        aria-labelledby="{id}-steps"
-        data-testid="{testId}-steps"
-        class="list-disc space-y-1 pl-5 text-sm text-slate-800 dark:text-slate-200"
-      >
-        {#each steps as step, index (index)}
-          <li class="[overflow-wrap:anywhere]">{step}</li>
-        {/each}
-      </ul>
-    </div>
-  {/if}
-
-  {@render children?.()}
 </section>
+
+<style>
+  .verdict {
+    /* The colors the site's callouts use for a note, a success, a warning and a failure. */
+    --verdict-base: rgb(8, 109, 221);
+
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid oklch(from var(--verdict-base) 85% 0.05 h);
+    border-inline-start: 4px solid oklch(from var(--verdict-base) 55% 0.14 h);
+    border-radius: 0 0.5rem 0.5rem 0;
+    background-color: oklch(from var(--verdict-base) 94.5% 0.026 h);
+  }
+  .verdict[data-verdict-tone='good'] {
+    --verdict-base: rgb(8, 185, 78);
+  }
+  .verdict[data-verdict-tone='caution'] {
+    --verdict-base: rgb(236, 117, 0);
+  }
+  .verdict[data-verdict-tone='problem'] {
+    --verdict-base: rgb(233, 49, 71);
+  }
+  .verdict-icon,
+  .verdict-tone {
+    color: oklch(from var(--verdict-base) 35% 0.14 h);
+  }
+  /* The icon lines up with the first line beside it: the 20px tone label, or the 28px headline. */
+  .verdict-icon {
+    display: flex;
+    margin-top: 0.25rem;
+  }
+  .verdict-icon.with-label {
+    margin-top: 0;
+  }
+  .verdict-icon :global(svg) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .verdict {
+      --verdict-base: rgb(2, 122, 255);
+
+      border-color: oklch(from var(--verdict-base) 35% 0.08 h);
+      border-inline-start-color: oklch(from var(--verdict-base) 70% 0.14 h);
+      background-color: oklch(from var(--verdict-base) 20% 0.03 h);
+    }
+    .verdict[data-verdict-tone='good'] {
+      --verdict-base: rgb(68, 207, 110);
+    }
+    .verdict[data-verdict-tone='caution'] {
+      --verdict-base: rgb(233, 151, 63);
+    }
+    .verdict[data-verdict-tone='problem'] {
+      --verdict-base: rgb(251, 70, 76);
+    }
+    .verdict-icon,
+    .verdict-tone {
+      color: oklch(from var(--verdict-base) 88% 0.12 h);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .verdict {
+      border-color: CanvasText;
+    }
+  }
+</style>
