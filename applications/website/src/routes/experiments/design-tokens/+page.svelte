@@ -6,6 +6,7 @@
   import SEO from '$lib/components/seo.svelte';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
+  import LazySection from '$lib/experiments/lazy-section.svelte';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
@@ -14,7 +15,6 @@
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
-  import ContrastReport from './contrast-report.svelte';
   import { bodyClasses, errorClasses, fieldClasses } from './field-styles';
   import ControlsPanel from './controls-panel.svelte';
   import { defaultConfiguration } from './configuration';
@@ -24,12 +24,10 @@
   import { experiment } from './experiment';
   import { generateTheme, safeGenerateTheme } from './generate-theme';
   import type { Theme } from './generate-theme';
-  import OutputPanel from './output-panel.svelte';
   import { buildOutputFiles } from './output-files';
   import type { OutputFileId } from './output-files';
   import Preview from './preview.svelte';
   import type { ThemeMode } from './roles';
-  import ScalesSection from './scales-section.svelte';
   import type { StylesheetOptions } from './stylesheet';
   import { applyThemeInput, describeThemeInput, parseThemeInput } from './theme-input';
   import { themeVerdict } from './theme-verdict';
@@ -330,19 +328,28 @@
     </div>
   </div>
 
-  <ScalesSection {theme} />
+  <!-- Everything below the preview loads after the page is interactive, to keep the first chunk small. -->
+  <LazySection load={() => import('./scales-section.svelte')} props={{ theme }} name="the scales" />
 
-  <ContrastReport {theme} mode={previewMode} />
+  <LazySection
+    load={() => import('./contrast-report.svelte')}
+    props={{ theme, mode: previewMode }}
+    name="the contrast report"
+  />
 
-  <OutputPanel
-    {files}
-    selectedId={selectedFileId}
-    {stylesheetOptions}
-    {copyStatus}
-    onselect={selectFile}
-    onoptions={setStylesheetOptions}
-    oncopy={copyFile}
-    ondownload={downloadFile}
+  <LazySection
+    load={() => import('./output-panel.svelte')}
+    props={{
+      files,
+      selectedId: selectedFileId,
+      stylesheetOptions,
+      copyStatus,
+      onselect: selectFile,
+      onoptions: setStylesheetOptions,
+      oncopy: copyFile,
+      ondownload: downloadFile,
+    }}
+    name="the files"
   />
 
   <p role="status" class="sr-only" data-testid="theme-announcement">{announcement}</p>
