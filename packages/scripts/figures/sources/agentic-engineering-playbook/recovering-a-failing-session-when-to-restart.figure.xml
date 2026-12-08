@@ -1,0 +1,33 @@
+<figure id="recovering-a-failing-session-when-to-restart" width="800" height="630" bg="dots"
+        title="When to throw the session away"
+        subtitle="Three attempts, then salvage a handoff and clear.">
+  <alt>Two stacked groups. The first, up to three attempts, asks before each patch whether you can say how it breaks the chain from cause to symptom, and shows the original fix and two corrections. After the third failure, a red arrow leads to the second group, salvage and clear: preserve the work, remove failed commits, write a handoff, which is highlighted in teal, then run clear, which starts a new session with an empty context plus the handoff. A dashed line from the handoff ends in a cross at the failed diff, which is left out.</alt>
+
+  <group x="40" y="120" w="720" h="128" label="Up to three attempts" color="blue" fill="white">
+    <t x="56" y="164" class="body" w="688">Before each patch, can you say how it breaks the causal chain? If not, it is another bet.</t>
+    <node x="56" y="184" w="200" h="48" accent="navy" n="1" title="The original"/>
+    <node x="300" y="184" w="200" h="48" accent="navy" n="2" title="First correction"/>
+    <node x="544" y="184" w="200" h="48" accent="navy" n="3" title="Second correction"/>
+    <arrow x1="259" y1="208" x2="297" y2="208"/>
+    <arrow x1="503" y1="208" x2="541" y2="208"/>
+  </group>
+
+  <arrow x1="400" y1="251" x2="400" y2="293" color="red" label="Third attempt fails" lx="480" ly="278"/>
+
+  <group x="40" y="296" w="720" h="184" label="Salvage, then clear" color="blue" fill="white">
+    <node x="56" y="336" w="148" h="128" accent="navy" title="Preserve the work" detail="Copy it outside the checkout."/>
+    <node x="236" y="336" w="148" h="128" accent="navy" title="Remove failed commits" detail="Reset when clean, or revert if pushed."/>
+    <node x="416" y="336" w="148" h="128" accent="teal" title="Write a handoff" detail="Goal, what is ruled out, the one observation that disproved it."/>
+    <node x="596" y="336" w="148" h="128" accent="navy" title="/clear" detail="New session, empty context, plus the handoff."/>
+    <arrow x1="207" y1="400" x2="233" y2="400"/>
+    <arrow x1="387" y1="400" x2="413" y2="400"/>
+    <arrow x1="567" y1="400" x2="593" y2="400"/>
+  </group>
+
+  <line x1="490" y1="467" x2="490" y2="512" stroke="$red" stroke-width="2" stroke-dasharray="5 4"/>
+  <mark kind="cross" cx="490" cy="494"/>
+  <card x="416" y="516" w="148" h="44" accent="none" fill="tint-red" stroke="red" dashed="true" shadow="false">
+    <t cx="490" cy="543" class="label" tone="red">The failed diff</t>
+  </card>
+  <t cx="490" cy="584" w="220" anchor="middle" class="small">Left out of the handoff.</t>
+</figure>

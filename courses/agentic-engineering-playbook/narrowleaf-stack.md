@@ -22,7 +22,7 @@ So we choose against the journey, not a feature list. Alex adds a task, reloads,
 
 ## Scaffold the app
 
-One command creates the project:
+If the repository already exists, skip down to [the version that scaffolds into it](#if-the-repository-already-exists). Otherwise, one command creates the project and its folder:
 
 ```sh
 pnpm create cloudflare@latest narrowleaf --framework=react-router --git --no-deploy
@@ -42,10 +42,26 @@ gh repo create narrowleaf --private --source=. --remote=origin --push
 
 Without it, create an empty private repository on GitHub, then run `git remote add origin <its URL>` and `git push -u origin main`.
 
-Now do what the last step was waiting for. Write [the starter `CLAUDE.md`](user-and-project-instructions.md#a-starter-file-for-narrowleaf), add [`CLAUDE.local.md` to `.gitignore`](user-and-project-instructions.md#keep-personal-instructions-out-of-the-shared-file), and commit both. The repository exists now, so run Historian's install line from [Where State Lives](where-state-lives.md#let-a-fresh-session-recover-a-decision) here too.
+Now do what the last lesson was waiting for. Write [the starter `CLAUDE.md`](user-and-project-instructions.md#a-starter-file-for-narrowleaf), add [`CLAUDE.local.md` to `.gitignore`](user-and-project-instructions.md#keep-personal-instructions-out-of-the-shared-file), and commit both.
 
 > [!NOTE] Cloudflare-specific: the scaffold command
 > On a hosted Node.js server you would start from React Router's own template and get a Node entry point where this one has a Worker.
+
+### If the repository already exists
+
+Run the same command from inside the repository, with `.` where the name was:
+
+```sh
+pnpm create cloudflare@latest . --framework=react-router --git --no-deploy
+```
+
+The files land in the folder you're in, and `--git` adds the scaffold as a commit on the branch you have checked out. There's no folder to change into. Three things work differently:
+
+- **The name**: The Worker and the package take the folder's name. The rest of the course says `narrowleaf`, so name the folder that, or expect your own name wherever a later step prints it.
+- **What can already be there**: The `.git` folder, a README, a license, and a `.gitignore`. In a dry run, a `CLAUDE.md` in the folder was enough for the installer to refuse and ask for a different name. If yours is already written, move it out, scaffold, and move it back.
+- **What gets replaced**: With a README or a `.gitignore` in the way, React Router's installer won't overwrite them on its own. Commit what you have, then add `-- --overwrite` to the end of the command. The template's README and `.gitignore` replace yours, and `git show HEAD -- README.md .gitignore` shows what changed.
+
+Everything else above still applies: say yes to the React Router skill, run `pnpm dev`, check the branch name, and write the starter `CLAUDE.md`. If you cloned the repository from GitHub, it already has a remote, so `git push` takes the place of `gh repo create`.
 
 ## Read the five files that matter
 
@@ -104,27 +120,6 @@ Locally, Wrangler and the Cloudflare Vite plugin use Miniflare and a local `work
 
 If you pick a hosted Node server, three things change: bindings become environment variables and a database URL, the local simulator becomes a local database, and the deploy command changes. Nothing else does. Tickets, checks, review, worktrees and evidence are about the journey, not the host. [How Cloudflare Workers Run Your Code](cloudflare-workers.md) covers the runtime and [Cloudflare Wrangler](cloudflare-wrangler.md) covers deployment.
 
-## Where the task store lives
-
-The first release has to prove three things: a task survives a reload, each owner sees only their own rows, and a test can get a disposable copy of the store. Cloudflare gives you two serious ways to do that, and [D1 and Durable Objects](durable-objects-and-d1.md) goes deeper.
-
-**D1** is one managed SQLite database with SQL migrations, the closest thing here to the database you would use on any other host. Isolation is a rule in every query: filter by the owner from the verified session.
-
-A **SQLite-backed Durable Object** per owner gives each person a small database of their own and one single-threaded place to coordinate writes. Isolation becomes structural: a request for Sam reaches Sam's object, so no query can return Alex's rows. The price is that it is Cloudflare-specific and a question across all owners gets harder.
-
-![Two options for storing tasks side by side. Option A is one D1 database: Alex and Sam both pass through a filter by owner into a single database that holds both people's rows. Option B is a SQLite Durable Object per owner: Alex reaches Alex's object and Sam reaches Sam's object, each holding only its owner's rows. Below each is its isolation rule and a note on how it compares.](assets/narrowleaf-stack-task-store-options.svg)
-
-| The first release must prove    | One database                                                    | One Durable Object per owner                              |
-| ------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
-| Survives reload                 | Rows persist in the database                                    | Rows persist in the owner's object                        |
-| Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
-| A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
-
-Choose one before you leave this step. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. This is the first decision worth writing down as a [decision record](where-state-lives.md#write-a-decision-record), and now there's a commit to cite. Record the choice, the commit, the evidence, and what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy. Then run [the recovery test](where-state-lives.md#let-a-fresh-session-recover-a-decision) from a fresh session.
-
-> [!NOTE] Cloudflare-specific: D1 and Durable Objects
-> The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
-
 ## Add the interface kit
 
 Tailwind CSS is already wired. [shadcn/ui](https://ui.shadcn.com/docs/cli) adds components you own, built on Base UI. Its initializer stopped on the scaffold with "Could not find valid path aliases." The scaffold keeps its `~/*` alias in `tsconfig.cloudflare.json`, and shadcn reads the root `tsconfig.json`. Add the alias there, under `compilerOptions`:
@@ -182,5 +177,26 @@ Now add a second test that imports `env` from `cloudflare:workers` and reads `VA
 These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed.
 
 `pnpm test` exists now, so take "once the stack step has added it" off its line in `CLAUDE.md`. Then commit what this step added and push it with `git push origin main`. Do the same after every step that adds files. Later steps start fresh sessions and new worktrees from `origin/main`, and work that was never pushed isn't there for them. Pushing a tag doesn't move `main`. Once [branch protection](github-actions-for-agents.md#prove-the-revision-you-will-merge) is on, the same work lands through a pull request instead.
+
+## Where the task store lives
+
+The first release has to prove three things: a task survives a reload, each owner sees only their own rows, and a test can get a disposable copy of the store. Cloudflare gives you two serious ways to do that, and [D1 and Durable Objects](durable-objects-and-d1.md) goes deeper.
+
+**D1** is one managed SQLite database with SQL migrations, the closest thing here to the database you would use on any other host. Isolation is a rule in every query: filter by the owner from the verified session.
+
+A **SQLite-backed Durable Object** per owner gives each person a small database of their own and one single-threaded place to coordinate writes. Isolation becomes structural: a request for Sam reaches Sam's object, so no query can return Alex's rows. The price is that it is Cloudflare-specific and a question across all owners gets harder.
+
+![Two options for storing tasks side by side. Option A is one D1 database: Alex and Sam both pass through a filter by owner into a single database that holds both people's rows. Option B is a SQLite Durable Object per owner: Alex reaches Alex's object and Sam reaches Sam's object, each holding only its owner's rows. Below each is its isolation rule and a note on how it compares.](assets/narrowleaf-stack-task-store-options.svg)
+
+| The first release must prove    | One database                                                    | One Durable Object per owner                              |
+| ------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| Survives reload                 | Rows persist in the database                                    | Rows persist in the owner's object                        |
+| Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
+| A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
+
+Choose one before you leave this lesson. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. This is the first decision worth writing down. Note the choice, the evidence, and what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy. Keep the note: it becomes the first [decision record](where-state-lives.md#write-a-decision-record) when we start the vault.
+
+> [!NOTE] Cloudflare-specific: D1 and Durable Objects
+> The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
 
 Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.

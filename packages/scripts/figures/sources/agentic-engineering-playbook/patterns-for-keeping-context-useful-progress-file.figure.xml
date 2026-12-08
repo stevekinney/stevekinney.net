@@ -1,0 +1,23 @@
+<figure id="patterns-for-keeping-context-useful-progress-file" width="800" height="420" bg="dots"
+        title="One file carries work across sessions"
+        subtitle="Read it first, append to it last, and never rewrite it.">
+  <alt>A group labeled every session holds four steps in a row: read the progress file and git log, run a smoke test to see whether it still works, do one piece of work, and append what was done, what was tried and failed, and what comes next. The append step is highlighted in red. Below the group sits the progress file, an append-only record. An arrow reads from it into step one, and an arrow writes from step four back into it, so the next session starts there.</alt>
+
+  <group x="40" y="112" w="720" h="156" label="Every session" color="blue" fill="white">
+    <node x="56" y="148" w="148" h="104" accent="navy" pad="12" n="1" title="Read" detail="Progress file and git log"/>
+    <node x="236" y="148" w="148" h="104" accent="navy" pad="12" n="2" title="Smoke test" detail="Is it still working?"/>
+    <node x="416" y="148" w="148" h="104" accent="navy" pad="12" n="3" title="Work" ><detail>Do one piece<br/>of work</detail></node>
+    <node x="596" y="148" w="148" h="104" accent="red" fill="tint-red" stroke="red" n="4" badge-color="red" title="Append" pad="12"><detail>Done, tried and failed, next</detail></node>
+    <arrow x1="204" y1="200" x2="232" y2="200"/>
+    <arrow x1="384" y1="200" x2="412" y2="200"/>
+    <arrow x1="564" y1="200" x2="592" y2="200"/>
+  </group>
+
+  <arrow d="M228 340H130V256" label="reads first" lx="181" ly="330"/>
+  <arrow d="M670 256V340H572" color="red" label="writes last" lx="620" ly="330"/>
+
+  <card x="236" y="304" w="332" h="72" accent="navy">
+    <t cx="402" cy="334" class="label">Progress file</t>
+    <t cx="402" cy="358" class="small">Append-only. The next session starts here.</t>
+  </card>
+</figure>

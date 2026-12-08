@@ -1,0 +1,20 @@
+<figure id="patterns-for-proving-it-works-mutation-gate" width="800" height="410" bg="dots"
+        title="A surviving mutant fails the gate"
+        subtitle="Break the changed lines on purpose. If the tests still pass, they are weak.">
+  <alt>A mutation gate. The agent's diff and tests go to a step that mutates the changed lines, for example turning a greater-than sign into greater-than-or-equal. The tests then run once for each mutant. If everything passes, that mutant survived, the gate fails, the survivors are shown, and the loop returns to the agent. If a test fails, the mutant is killed, and when every mutant is killed the gate passes.</alt>
+
+  <node x="40" y="112" w="208" h="104" accent="orange" title="Agent's diff and tests" detail="Scope it to the diff."/>
+  <arrow x1="248" y1="164" x2="293" y2="164"/>
+  <node x="296" y="112" w="208" h="104" accent="navy" title="Mutate the changed lines">
+    <chip x="320" y="178">&gt; becomes &gt;=</chip>
+  </node>
+  <arrow x1="504" y1="164" x2="549" y2="164"/>
+  <node x="552" y="112" w="208" h="104" accent="navy" title="Run the tests" detail="Once for each mutant."/>
+
+  <arrow d="M712 216V285" color="teal" label="A test fails" lx="664" ly="256"/>
+  <arrow d="M600 216V256H400V285" color="red" label="Everything passes" lx="532" ly="242"/>
+
+  <node x="296" y="288" w="208" h="80" accent="red" fill="tint-red" badge-color="red" title="Mutant survived" detail="Gate fails. Show survivors."/>
+  <node x="552" y="288" w="208" h="80" accent="teal" fill="tint-teal" title="Mutant killed" detail="All killed: gate passes."/>
+  <arrow d="M296 328H144V220" color="red"/>
+</figure>

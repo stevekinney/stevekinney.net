@@ -1,0 +1,57 @@
+<figure id="subagents-context-boundary" width="800" height="580" bg="dots"
+        title="What crosses the subagent boundary"
+        subtitle="It starts with what it's handed. It reports back with a final report.">
+  <alt>Three columns. On the left, the main agent writes the task message, and below it a dashed red group lists what the subagent never gets: your conversation, skills already invoked, and files already read. In the middle, four things go in: the task message, CLAUDE.md or AGENTS.md, a git status snapshot, and preloaded skills. On the right, the subagent has its own context, and a teal arrow carries its final report back to the main agent.</alt>
+
+  <group x="40" y="116" w="224" h="392" label="Main agent" color="blue" fill="white">
+    <card x="56" y="148" w="192" h="84" accent="navy" shadow="false">
+      <t x="72" y="180" class="label">Main agent</t>
+      <t x="72" y="200" class="small" w="160">Writes the task message</t>
+    </card>
+    <group x="52" y="248" w="200" h="248" label="Subagent never gets" color="red" fill="tint-red" dashed="true">
+      <card x="64" y="280" w="176" h="64" accent="none" fill="white" stroke="red" dashed="true" shadow="false">
+        <t x="76" y="316" class="label" w="152">Your conversation</t>
+      </card>
+      <card x="64" y="352" w="176" h="64" accent="none" fill="white" stroke="red" dashed="true" shadow="false">
+        <t x="76" y="382" class="label" w="152">Skills already invoked</t>
+      </card>
+      <card x="64" y="424" w="176" h="64" accent="none" fill="white" stroke="red" dashed="true" shadow="false">
+        <t x="76" y="460" class="label" w="152">Files already read</t>
+      </card>
+    </group>
+  </group>
+
+  <group x="292" y="116" w="240" h="392" label="Goes in" color="blue" fill="white">
+    <card x="308" y="148" w="208" h="80" accent="navy" shadow="false">
+      <t x="324" y="180" class="label">Task message</t>
+      <t x="324" y="200" class="small" w="176">The brief the main agent writes</t>
+    </card>
+    <card x="308" y="236" w="208" h="80" accent="navy" shadow="false">
+      <t x="324" y="268" class="label"><code>CLAUDE.md</code> or <code>AGENTS.md</code></t>
+      <t x="324" y="288" class="small" w="176">Unless <code>Explore</code>, <code>Plan</code> or <code>omitClaudeMd: true</code></t>
+    </card>
+    <card x="308" y="324" w="208" h="80" accent="navy" shadow="false">
+      <t x="324" y="356" class="label">Git status snapshot</t>
+      <t x="324" y="376" class="small" w="176">Unless <code>Explore</code> or <code>Plan</code></t>
+    </card>
+    <card x="308" y="412" w="208" h="80" accent="navy" shadow="false">
+      <t x="324" y="444" class="label">Preloaded skills</t>
+      <t x="324" y="464" class="small" w="176">Those in its <code>skills:</code> field</t>
+    </card>
+  </group>
+
+  <group x="560" y="116" w="200" h="296" label="Subagent" color="blue" fill="white">
+    <card x="576" y="148" w="168" h="120" accent="navy" shadow="false">
+      <t x="592" y="180" class="label">Own context</t>
+      <t x="592" y="200" class="small" w="136">Its own system prompt and environment details</t>
+    </card>
+    <card x="576" y="284" w="168" h="112" accent="teal" fill="tint-teal" stroke="teal" shadow="false">
+      <t x="592" y="316" class="label">Final report</t>
+      <t x="592" y="336" class="small" w="136">Might be marked partial if it hits <code>maxTurns</code></t>
+    </card>
+  </group>
+
+  <arrow x1="268" y1="190" x2="288" y2="190"/>
+  <arrow x1="536" y1="190" x2="556" y2="190"/>
+  <arrow d="M660 400V536H152V512" color="teal" label="Reports back" lx="406" ly="528"/>
+</figure>

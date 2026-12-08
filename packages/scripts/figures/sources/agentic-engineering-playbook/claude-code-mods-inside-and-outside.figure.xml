@@ -1,0 +1,31 @@
+<figure id="claude-code-mods-inside-and-outside" width="800" height="520" bg="dots"
+        title="Mods run inside Claude Code"
+        subtitle="Outside tools can react or hand it text. Only a mod gets inside.">
+  <alt>A large blue box labeled Claude Code process holds a red-topped card for a mod, unsandboxed code running as you. Below it are five things only a mod can do: draw panes and the band, redraw the spinner, tool rows and messages, step into a model request, answer a tool call so the tool never runs, and add instant commands. At left, in a separate box outside it, sit settings hooks, skills and MCP servers, which can only react or hand it text.</alt>
+
+  <group x="40" y="118" w="240" h="358" label="Outside Claude Code" color="blue">
+    <node x="56" y="150" w="208" h="90" accent="navy" title="Settings hooks" detail="React; can block a call or adjust input."/>
+    <node x="56" y="256" w="208" h="90" accent="navy" title="Skills" detail="Hand Claude instructions."/>
+    <node x="56" y="362" w="208" h="90" accent="navy" title="MCP servers" detail="Add tools."/>
+  </group>
+
+  <group x="304" y="118" w="456" h="358" label="Claude Code process" color="blue">
+    <node x="320" y="150" w="424" h="64" accent="red" title="Mod" detail="Unsandboxed code running as you."/>
+    <t x="320" y="246" class="over" tone="muted">Only a mod can</t>
+    <card x="320" y="260" w="424" h="32" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="336" y="281" class="body">Draw panes and the band</t>
+    </card>
+    <card x="320" y="300" w="424" h="32" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="336" y="321" class="body">Redraw the spinner, tool rows and messages</t>
+    </card>
+    <card x="320" y="340" w="424" h="32" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="336" y="361" class="body">Step into a model request</t>
+    </card>
+    <card x="320" y="380" w="424" h="32" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="336" y="401" class="body">Answer a tool call, so the tool never runs</t>
+    </card>
+    <card x="320" y="420" w="424" h="32" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="336" y="441" class="body">Add instant <code>/commands</code></t>
+    </card>
+  </group>
+</figure>

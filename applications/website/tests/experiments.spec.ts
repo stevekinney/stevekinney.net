@@ -73,6 +73,34 @@ test('the experiments index lists every experiment', async ({ page }) => {
   expect(listed.sort()).toEqual(slugs.map((slug) => `/experiments/${slug}`));
 });
 
+test('experiment cards render package names and code references in monospace', async ({ page }) => {
+  await page.goto('/experiments');
+
+  for (const reference of ['shadcn/ui', 'stdin', 'stdout', 'SKILL.md']) {
+    const code = page
+      .getByRole('main')
+      .locator('article code')
+      .getByText(reference, { exact: true });
+    await expect(code).toBeVisible();
+    await expect(code).toHaveCSS('font-family', /monospace/);
+  }
+
+  await page.goto('/experiments/design-tokens');
+  const packageReferences = page
+    .getByRole('main')
+    .locator('header code')
+    .getByText('shadcn/ui', { exact: true });
+  await expect(packageReferences).toHaveCount(2);
+  for (const reference of await packageReferences.all()) {
+    await expect(reference).toBeVisible();
+    await expect(reference).toHaveCSS('font-family', /monospace/);
+  }
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /and shadcn\/ui app/,
+  );
+});
+
 for (const slug of slugs) {
   const path = `/experiments/${slug}`;
 

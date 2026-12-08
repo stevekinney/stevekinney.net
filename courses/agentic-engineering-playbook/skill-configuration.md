@@ -3,7 +3,7 @@ title: Configuring Skills
 description: 'Frontmatter fields, invocation controls, and how context: fork really works, plus the skill anti-patterns that silently waste tokens or break /rewind.'
 ---
 
-Most skill problems aren't about what the skill says. They're about when it loads, who can trigger it, and what it's allowed to do once it runs. All of that lives in a few lines of metadata. This lesson assumes you've read [Skills](skills.md).
+Most skill problems aren't about what the skill says. They're about when it loads, who can trigger it, and what it's allowed to do once it runs. All of that lives in a few lines of metadata. I'm assuming you've read [Skills](skills.md).
 
 ## Frontmatter
 

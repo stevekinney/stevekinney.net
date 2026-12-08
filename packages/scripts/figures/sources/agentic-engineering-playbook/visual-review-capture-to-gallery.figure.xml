@@ -1,0 +1,27 @@
+<figure id="visual-review-capture-to-gallery" width="800" height="540" bg="dots"
+        title="Capture, review, recapture"
+        subtitle="If the skill can't set the state, it records unverified and stops.">
+  <alt>A loop in two rows. The top row runs left to right: a named flow and state, the capture skill that starts its own server, one record per screenshot stamped with the revision, and a gallery per issue and revision. A red branch above shows that when the skill cannot reach the state, it stops and writes the record as unverified. The bottom row runs right to left: judge cold, mark it up, recapture the same state, which loops back to the skill.</alt>
+
+  <node x="40" y="236" w="156" h="128" accent="navy" title="Named flow and state" detail="Add, Reload, Complete, Long title"/>
+  <node x="228" y="236" w="156" h="128" accent="navy" title="Capture skill" detail="Starts its own server, resets the task store, runs the flow at 1280 and 390"/>
+  <node x="416" y="236" w="156" h="128" accent="navy" title="One record each"><detail>Stamped with <code>git rev-parse HEAD</code></detail></node>
+  <node x="604" y="236" w="156" h="128" accent="navy" title="Gallery" detail="One per issue and revision"/>
+
+  <arrow x1="196" y1="300" x2="224" y2="300"/>
+  <arrow x1="384" y1="300" x2="412" y2="300"/>
+  <arrow x1="572" y1="300" x2="600" y2="300"/>
+
+  <node x="374" y="112" w="236" h="92" accent="red" stroke="red" fill="tint-red" title="Cannot reach the state" detail="Stop. Never capture from a state you did not set."/>
+  <arrow d="M306 232V158H370" color="red"/>
+  <arrow x1="492" y1="204" x2="492" y2="232" color="red" label="unverified" lx="544" ly="224"/>
+
+  <node x="604" y="404" w="156" h="96" accent="navy" title="Judge cold" detail="Then compare matched pairs"/>
+  <node x="416" y="404" w="156" h="96" accent="navy" title="Mark it up" detail="One screenshot, one sentence"/>
+  <node x="228" y="404" w="156" h="96" accent="navy" title="Recapture" detail="Same state, newer revision"/>
+
+  <arrow x1="682" y1="368" x2="682" y2="400"/>
+  <arrow x1="600" y1="452" x2="576" y2="452"/>
+  <arrow x1="412" y1="452" x2="388" y2="452"/>
+  <arrow x1="306" y1="400" x2="306" y2="368" dashed="true"/>
+</figure>

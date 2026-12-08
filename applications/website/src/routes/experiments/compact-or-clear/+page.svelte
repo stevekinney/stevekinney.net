@@ -196,7 +196,7 @@
           >load a session</a
         >, or
         <a class="text-primary-700 dark:text-primary-300 underline" href="#context-readout"
-          >paste /context</a
+          >paste <code>/context</code></a
         >.
       </p>
     </div>
@@ -213,8 +213,8 @@
     <h2 id="answer-heading" class="sr-only">The answer</h2>
     {#if showingExample}
       <p class={bodyClasses} data-testid="example-note">
-        This answer is for an example session. Drop a transcript, paste /context, or change the
-        scenario to get yours.
+        This answer is for an example session. Drop a transcript, paste <code>/context</code>, or
+        change the scenario to get yours.
       </p>
     {/if}
     <VerdictPanel {verdict} label="Answer" testId="verdict">

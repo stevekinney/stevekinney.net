@@ -35,7 +35,7 @@ const tokensMimeType = 'application/design-tokens+json';
 
 const destinations: Record<OutputFileId, string> = {
   stylesheet:
-    'In your global stylesheet, the file that imports Tailwind (often `src/app.css`, `src/index.css`, or `app/globals.css`), replace the theme’s `@custom-variant dark`, `@theme inline`, `:root`, and `.dark` rules. Keep the existing imports and `@layer base` rules. Put any Google Fonts import from this file before the Tailwind import. For a custom font stack, load any fonts your app needs.',
+    'In your global stylesheet, the file that imports `Tailwind` (often `src/app.css`, `src/index.css`, or `app/globals.css`), replace the theme’s `@custom-variant dark`, `@theme inline`, `:root`, and `.dark` rules. Keep the existing imports and `@layer base` rules. Put any Google Fonts import from this file before the `Tailwind` import. For a custom font stack, load any fonts your app needs.',
   primitives:
     'Save it where your tools read tokens, such as a `design-tokens/` folder at the project root. It holds the scales, radius, type, and spacing. The two mode files alias into it, so keep the four files together.',
   light:
@@ -44,7 +44,7 @@ const destinations: Record<OutputFileId, string> = {
   resolver:
     'Save it next to the three token files. It picks between light and dark with a `theme` modifier and names the files by relative path. Tools that read the Design Tokens resolver module use it.',
   brief:
-    'Give this brief to the agent implementing the theme. Keep app.css available for the full scales.',
+    'Give this brief to the agent implementing the theme. Keep `app.css` available for the full scales.',
 };
 
 const agentBrief = (theme: Theme): string => {

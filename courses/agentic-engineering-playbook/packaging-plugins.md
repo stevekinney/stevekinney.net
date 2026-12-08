@@ -158,4 +158,4 @@ codex plugin marketplace add your-account/workshop-tools --ref main
 codex plugin add workshop-grooming@workshop-tools
 ```
 
-The grown-up versions are [Peanut Gallery](https://github.com/stevekinney/peanut-gallery), [Loupe](https://github.com/stevekinney/loupe), [Brain Jar](https://github.com/stevekinney/brain-jar) and [Historian](https://github.com/stevekinney/historian), all in the [plugin marketplace](https://github.com/stevekinney/agent-plugins). Peanut Gallery needs version 0.14.0 or later, and `claude plugin list` shows which you have. Read how they differ from what you built, and let that gap be your next retrospective.
+The grown-up versions are [Peanut Gallery](https://github.com/stevekinney/peanut-gallery), [Loupe](https://github.com/stevekinney/loupe), [Brain Jar](https://github.com/stevekinney/brain-jar) and [Historian](https://github.com/stevekinney/historian), all in the [plugin marketplace](https://github.com/stevekinney/agent-plugins). Read how they differ from what you built, and let that gap be your next retrospective.

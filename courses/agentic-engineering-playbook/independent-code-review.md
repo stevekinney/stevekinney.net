@@ -7,7 +7,7 @@ The session that wrote the code is the worst reviewer of it. It remembers what i
 
 The opposite failure arrives with a review bot. You push, and twelve comments come back. Two matter. Nothing tells you which, because the bot never saw the issue: a rename suggestion and a lost-data bug get the same tone.
 
-The fix for both is to review against the contract, meaning the issue's acceptance criteria. A fresh reviewer returns a verdict per criterion, and every bot comment gets held against the same list. We'll use the persistence ticket and the candidate it produced, both from [A Persistence Check That Can Fail](persistence-check.md#start-from-zero).
+The fix for both is to review against the contract, meaning the issue's acceptance criteria. A fresh reviewer returns a verdict per criterion, and every bot comment gets held against the same list. Set this up before the first build, so every candidate a worker hands back goes through it on the way to `main`. The examples use the second issue in the queue, "A captured task survives reload," and [the persistence build](persistence-check.md#review-it-then-save-the-checkpoint) is where we walk one candidate all the way through.
 
 ![A review pipeline in two bands. In the first, a packet for a fresh session holds the issue, base and candidate revision, diff and check results, and leaves out the author's summary. It feeds a verdict per criterion, which is one of met, not met, unverifiable or due later. The arrow from the verdicts leads to a second band that runs left to right: verify each finding, add reviewers when there is a pull request, triage bot comments, and record the outcome on the issue.](assets/independent-code-review-pipeline.svg)
 
@@ -68,7 +68,7 @@ confirm it from the code, say "not confirmed" and stop. Do not look for other
 problems.
 ```
 
-Drop what isn't confirmed, and keep the list of what you dropped. The [stickler subagent](exemplar-subagents.md#stickler) already works clause by clause, and the [referee](exemplar-subagents.md#referee) hands down a verdict each round. Peanut Gallery's `review` skill, its `stickler` reviewer and its `/peanut-gallery:review-change` workflow are the grown-up version, so read [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) after you've built the small one. It needs version 0.14.0 or later; `claude plugin list` shows yours.
+Drop what isn't confirmed, and keep the list of what you dropped. The [stickler subagent](exemplar-subagents.md#stickler) already works clause by clause, and the [referee](exemplar-subagents.md#referee) hands down a verdict each round. Peanut Gallery's `review` skill, its `stickler` reviewer and its `/peanut-gallery:review-change` workflow are the grown-up version, so read [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) after you've built the small one.
 
 ## Add pull request reviewers
 
@@ -105,14 +105,4 @@ Final revision: <full commit>
 
 If review never changes anything, either the work was perfect or the review was decoration. This record is how you tell. [Agent reviewers](verification-and-evidence.md#agent-reviewers) makes the longer case for a fresh context, and [the delivery loop](delivery-loop.md#close-out-with-evidence) reads this record at closeout.
 
-Then save the checkpoint [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
-
-```sh
-git push origin main
-git tag persistent-list
-git push origin persistent-list
-```
-
-`git rev-parse main origin/main persistent-list` should print the same commit three times. Then mark "A captured task survives reload" Done in Linear. The record above is already on it.
-
-Next come [real users](sign-in-and-authorization.md), and that change comes back through this same review before it deploys.
+Next, [hand the first Ready issue to a fresh session](handing-off-a-ready-issue.md).

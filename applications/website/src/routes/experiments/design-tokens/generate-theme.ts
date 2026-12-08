@@ -93,7 +93,7 @@ export const generateTheme = (input: Configuration): Theme => {
   const brandHex = colorToHex(brandColor);
   const notes: string[] = [
     `Your brand color ${brandHex} is brand-${scales.brand.seedStep}, exactly as typed. The rest of the brand scale is generated around it, so the other steps are derived and this one is not.`,
-    `shadcn's secondary, accent and muted stay quiet neutral surfaces tinted toward the brand. The brand scales and the success, warning and info colors are the only places brand hues appear.`,
+    '`shadcn`’s `secondary`, `accent` and `muted` stay quiet neutral surfaces tinted toward the brand. The brand scales and the `success`, `warning` and `info` colors are the only places brand hues appear.',
     `The named colors are bundled with the token files but are left out of the stylesheet by default, because \`--color-red-500\` and its siblings are Tailwind's own names and overriding them would change every \`bg-red-500\` in the app. The tinted neutral scale does override \`--color-neutral-*\`, so neutral utilities follow the brand; delete that block to keep Tailwind's gray.`,
     `The stylesheet's type scale replaces the size and line height of every Tailwind \`text-*\` utility, so \`text-xs\` and \`text-sm\` come out smaller than Tailwind's own at the defaults. Delete the type scale block to keep Tailwind's sizes.`,
     `Nova uses the destructive color as text on a tinted background. The token files also include destructive-foreground for custom components with a solid destructive fill.`,

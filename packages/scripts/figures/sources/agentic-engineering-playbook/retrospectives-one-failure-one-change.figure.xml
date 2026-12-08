@@ -1,0 +1,19 @@
+<figure id="retrospectives-one-failure-one-change" width="800" height="420" bg="dots"
+        title="One failure, one change, one proof"
+        subtitle="Then one date to find out whether it helped.">
+  <alt>Six numbered cards in a snake. The top row runs left to right: pick one real failure, find the earliest check, route the lesson. The bottom row runs right to left: replay the prevention, highlighted in red because an untested prevention is a guess, then have a fresh session recover it, then schedule the review with a date, a baseline, and what would count.</alt>
+
+  <node x="40" y="116" w="208" h="104" accent="navy" n="1" title="Pick one real failure" detail="Write three observations before explaining."/>
+  <node x="296" y="116" w="208" h="104" accent="navy" n="2" title="Earliest check" detail="Usually the cheapest, before anything is built on it."/>
+  <node x="552" y="116" w="208" h="104" accent="navy" n="3" title="Route the lesson" detail="Put the fix where it is read when it matters."/>
+
+  <node x="552" y="268" w="208" h="104" accent="red" n="4" title="Replay prevention" detail="An untested prevention is a guess."/>
+  <node x="296" y="268" w="208" h="104" accent="navy" n="5" title="Fresh session" detail="Recovers it with only the repository and the vault."/>
+  <node x="40" y="268" w="208" h="104" accent="navy" n="6" title="Schedule the review" detail="A date, a baseline, and what would count."/>
+
+  <arrow x1="251" y1="168" x2="293" y2="168"/>
+  <arrow x1="507" y1="168" x2="549" y2="168"/>
+  <arrow x1="656" y1="223" x2="656" y2="265"/>
+  <arrow x1="549" y1="320" x2="507" y2="320"/>
+  <arrow x1="293" y1="320" x2="251" y2="320"/>
+</figure>

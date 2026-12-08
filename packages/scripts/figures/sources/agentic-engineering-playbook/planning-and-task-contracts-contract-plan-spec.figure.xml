@@ -1,0 +1,24 @@
+<figure id="planning-and-task-contracts-contract-plan-spec" width="800" height="440" bg="dots"
+        title="Write the smallest one that fits"
+        subtitle="Each one contains the one before it, from spec to plan to task contract.">
+  <alt>Three nested boxes show how much a task needs written down. The outer box is a spec, which adds the interfaces involved and an explicit out-of-scope list. Inside it, a plan adds the exact files, the order of the changes, and a check for each step. At the center sits the task contract: the outcome you want, how far the agent may go, and what would prove it worked. The three items are numbered.</alt>
+
+  <group x="40" y="112" w="720" h="284" label="Spec" color="blue" fill="tint-blue">
+    <t x="56" y="160" w="680" class="small">Adds the interfaces involved and an explicit out-of-scope list.</t>
+    <group x="64" y="184" w="672" h="188" label="Plan" color="blue" fill="white">
+      <t x="80" y="232" w="632" class="small">Adds the exact files, the order of the changes, and a check for each step.</t>
+      <card x="88" y="252" w="624" h="96" accent="navy">
+        <t x="108" y="286" class="h">Task contract</t>
+        <badge cx="116" cy="318" n="1" color="navy"/>
+        <t x="136" y="313" class="small"><b>The outcome</b><br/>you want</t>
+        <line x1="304" y1="300" x2="304" y2="336" stroke="$rule" stroke-width="1.5"/>
+        <badge cx="324" cy="318" n="2" color="navy"/>
+        <t x="344" y="313" class="small"><b>How far</b><br/>the agent may go</t>
+        <line x1="496" y1="300" x2="496" y2="336" stroke="$rule" stroke-width="1.5"/>
+        <badge cx="516" cy="318" n="3" color="navy"/>
+        <t x="536" y="313" class="small"><b>What would prove</b><br/>it worked</t>
+      </card>
+    </group>
+  </group>
+
+</figure>

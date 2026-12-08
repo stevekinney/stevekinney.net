@@ -1,0 +1,29 @@
+<figure id="claude-code-and-codex-together-routes" width="800" height="620" bg="dots"
+        title="Two agents, five routes"
+        subtitle="Almost every route shells out to the other agent's headless mode.">
+  <alt>Claude Code at the left and Codex at the right, with five routes between them in two boxes. The top box holds two routes from Claude Code to Codex: the official plugin, which talks to the Codex app server, and codex exec with a read-only sandbox. The bottom box holds three routes from Codex to Claude Code. Two cards carry a not headless tag: the official plugin and the Claude Code MCP server. The rest are headless calls.</alt>
+
+  <card x="40" y="130" w="132" h="440" accent="navy">
+    <t cx="106" cy="350" w="108" class="h" anchor="middle">Claude Code</t>
+  </card>
+  <card x="628" y="130" w="132" h="440" accent="navy">
+    <t cx="694" cy="350" w="108" class="h" anchor="middle">Codex</t>
+  </card>
+
+  <group x="208" y="118" w="384" h="182" label="Claude Code calls Codex" color="blue">
+    <node x="224" y="148" w="352" h="64" accent="orange" fill="tint-peach" title="Official Codex plugin" detail="Talks to the Codex app server."/>
+    <pill cx="508" y="160" color="peach">not headless</pill>
+    <node x="224" y="220" w="352" h="64" accent="navy" title="Do it yourself"><detail><code>codex exec --sandbox read-only</code></detail></node>
+  </group>
+  <arrow x1="172" y1="209" x2="204" y2="209"/>
+  <arrow x1="592" y1="209" x2="624" y2="209"/>
+
+  <group x="208" y="324" w="384" h="254" label="Codex calls Claude Code" color="blue">
+    <node x="224" y="354" w="352" h="64" accent="navy" title="Second opinion"><detail><code>claude -p --permission-mode plan</code></detail></node>
+    <node x="224" y="426" w="352" h="64" accent="orange" fill="tint-peach" title="Claude Code as MCP server"><detail><code>claude mcp serve</code></detail></node>
+    <pill cx="508" y="438" color="peach">not headless</pill>
+    <node x="224" y="498" w="352" h="64" accent="navy" title="Community plugin"><detail>Spawns a fresh <code>claude -p</code> per call.</detail></node>
+  </group>
+  <arrow x1="628" y1="451" x2="596" y2="451"/>
+  <arrow x1="204" y1="451" x2="176" y2="451"/>
+</figure>

@@ -1,0 +1,48 @@
+<figure id="hooks-lifecycle-events" width="800" height="600" bg="dots"
+        title="Where seven hook events fire"
+        subtitle="Only some of them can block what comes next.">
+  <alt>Six hook events listed top to bottom from earlier to later, then a dashed seventh set apart below. SessionStart and UserPromptSubmit come first, then a bracket labeled around a tool call spans PreToolUse, PermissionRequest and PostToolUse, then Stop. PreToolUse and Stop are dark rows marked can block. SessionStart and PostToolUse cannot block. SubagentStop, also can block, sits apart because it fires when a subagent finishes, not on the main timeline.</alt>
+
+  <t x="760" y="128" class="over" anchor="end" tone="muted">Earlier</t>
+  <arrow x1="748" y1="142" x2="748" y2="450" color="muted"/>
+  <t x="760" y="478" class="over" anchor="end" tone="navy">Later</t>
+
+  <path d="M200 252H190V396H200" fill="none" stroke="$blue" stroke-width="2"/>
+  <pill cx="112" y="312" color="blue">AROUND A TOOL CALL</pill>
+
+  <card x="208" y="140" w="520" h="44" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="226" y="167" class="label">SessionStart</t>
+    <t x="378" y="167" class="small" w="192">A session begins</t>
+    <pill x="584" y="150" color="navy" outline="true">cannot block</pill>
+  </card>
+  <card x="208" y="192" w="520" h="44" accent="none" fill="white" stroke="rule" shadow="false">
+    <t x="226" y="219" class="label">UserPromptSubmit</t>
+    <t x="378" y="219" class="small" w="192">You submit a prompt</t>
+    <pill x="584" y="202" color="navy" outline="true">can add context</pill>
+  </card>
+  <card x="208" y="252" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="226" y="279" class="label" tone="white">PreToolUse</t>
+    <t x="378" y="279" class="small" tone="peach" w="192">About to run a tool call</t>
+    <pill x="584" y="262" color="peach">can block</pill>
+  </card>
+  <card x="208" y="304" w="520" h="44" accent="none" fill="white" stroke="rule" shadow="false">
+    <t x="226" y="331" class="label">PermissionRequest</t>
+    <t x="378" y="331" class="small" w="192">Waits for approval, if needed</t>
+    <pill x="584" y="314" color="navy" outline="true">sets a decision</pill>
+  </card>
+  <card x="208" y="356" w="520" h="44" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="226" y="383" class="label">PostToolUse</t>
+    <t x="378" y="383" class="small" w="192">A tool just ran</t>
+    <pill x="584" y="366" color="navy" outline="true">cannot block</pill>
+  </card>
+  <card x="208" y="416" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="226" y="443" class="label" tone="white">Stop</t>
+    <t x="378" y="443" class="small" tone="peach" w="192">About to finish a turn</t>
+    <pill x="584" y="426" color="peach">can block</pill>
+  </card>
+  <card x="208" y="512" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy" dashed="true">
+    <t x="226" y="539" class="label" tone="white">SubagentStop</t>
+    <t x="378" y="539" class="small" tone="peach" w="192">A subagent is about to finish</t>
+    <pill x="584" y="522" color="peach">can block</pill>
+  </card>
+</figure>

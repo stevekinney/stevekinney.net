@@ -1,0 +1,28 @@
+<figure id="the-ralph-loop-oracle-ranking" width="800" height="520" bg="dots"
+        title="Rank your oracles"
+        subtitle="An oracle is the check that says whether an iteration worked.">
+  <alt>A ladder of six oracles, strongest at the top, with an arrow running from stronger to weaker. In order: an exit code from rg -l, an error count, a parity harness, a green test suite, a coverage percentage, and an LLM referee at the bottom. All six rows share one style, so the order alone carries the ranking, from the most trustworthy check to the weakest.</alt>
+
+  <t x="700" y="128" class="over" anchor="end" tone="navy">Stronger</t>
+  <arrow x1="688" y1="142" x2="688" y2="444" color="muted"/>
+  <t x="700" y="470" class="over" anchor="end" tone="muted">Weaker</t>
+
+  <card x="120" y="140" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="138" y="167" class="label" tone="white">Exit code from <code>rg -l</code></t>
+  </card>
+  <card x="120" y="192" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="138" y="219" class="label" tone="white">Error count</t>
+  </card>
+  <card x="120" y="244" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="138" y="271" class="label" tone="white">Parity harness</t>
+  </card>
+  <card x="120" y="296" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="138" y="323" class="label" tone="white">Green test suite</t>
+  </card>
+  <card x="120" y="348" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="138" y="375" class="label" tone="white">Coverage percentage</t>
+  </card>
+  <card x="120" y="400" w="520" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="138" y="427" class="label" tone="white">LLM referee</t>
+  </card>
+</figure>

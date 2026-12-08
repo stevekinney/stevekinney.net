@@ -77,7 +77,7 @@
 
     try {
       if (files.length === 0) {
-        error = 'No .jsonl files there. Claude Code’s transcripts end in .jsonl.';
+        error = 'No `.jsonl` files there. Claude Code’s transcripts end in `.jsonl`.';
 
         return;
       }

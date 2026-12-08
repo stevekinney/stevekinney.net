@@ -1,0 +1,20 @@
+<figure id="skills-tool-call" width="800" height="380" bg="dots"
+        title="The model asks, the harness acts"
+        subtitle="The model emits the request. The harness runs it.">
+  <alt>Four numbered steps in a row, left to right. One, the definition: name, description and JSON schema, sent up front with the system prompt, in the cached prefix, except deferred MCP tools. Two, the call, marked as the model's step and highlighted in red: a structured request that runs nothing. Three, execution by the harness: hooks, permission checks, then the tool. Four, the result: appended as text, untrusted, which the model reads to decide its next step.</alt>
+
+  <pill cx="306" y="124" color="red">the model's step</pill>
+  <pill cx="494" y="124" color="navy" outline="true">the harness runs it</pill>
+
+  <node x="40" y="164" w="156" h="124" accent="navy" title="1 Definition" detail="Name, description and JSON schema. Up front, except deferred MCP tools."/>
+  <node x="228" y="164" w="156" h="124" accent="red" title="2 Call" detail="A structured request. It runs nothing."/>
+  <node x="416" y="164" w="156" h="124" accent="navy" title="3 Execution" detail="Hooks, permission checks, then the tool."/>
+  <node x="604" y="164" w="156" h="124" accent="navy" title="4 Result" detail="Appended as text. The model reads it for its next step."/>
+
+  <pill cx="118" y="304" color="navy" outline="true">cached prefix</pill>
+  <pill cx="682" y="304" color="orange">untrusted</pill>
+
+  <arrow x1="196" y1="226" x2="224" y2="226"/>
+  <arrow x1="384" y1="226" x2="412" y2="226"/>
+  <arrow x1="572" y1="226" x2="600" y2="226"/>
+</figure>

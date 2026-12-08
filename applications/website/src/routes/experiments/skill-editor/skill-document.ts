@@ -139,15 +139,15 @@ export const skillVerdict = (
     return {
       headline,
       detail,
-      steps: ['Load the sample, paste a SKILL.md, or fill in a name and a description.'],
+      steps: ['Load the sample, paste a `SKILL.md`, or fill in a name and a description.'],
     };
   }
 
   const folder = `${skillsFolder[target]}/${directory || 'your-skill'}`;
   const save =
     fileCount > 1
-      ? `Copy or download both files below, and save SKILL.md and agents/openai.yaml together in ${folder}/.`
-      : `Copy or download SKILL.md below and save it as ${folder}/SKILL.md.`;
+      ? `Copy or download both files below, and save \`SKILL.md\` and \`agents/openai.yaml\` together in \`${folder}/\`.`
+      : `Copy or download \`SKILL.md\` below and save it as \`${folder}/SKILL.md\`.`;
 
   return warnings > 0
     ? {
@@ -160,7 +160,7 @@ export const skillVerdict = (
 };
 
 /** What the page says when the paste box is empty. */
-export const EMPTY_PASTE_MESSAGE = 'Paste a SKILL.md first.';
+export const EMPTY_PASTE_MESSAGE = 'Paste a `SKILL.md` first.';
 
 export type PastedSkill = {
   /** The text to read as `SKILL.md`, cleaned up. Empty when there is nothing to read. */

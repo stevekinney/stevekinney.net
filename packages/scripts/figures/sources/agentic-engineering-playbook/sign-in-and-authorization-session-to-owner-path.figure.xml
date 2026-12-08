@@ -1,0 +1,26 @@
+<figure id="sign-in-and-authorization-session-to-owner-path" width="800" height="600" bg="dots"
+        title="Where the owner comes from"
+        subtitle="The browser names a task; the server decides whose it is.">
+  <alt>Two columns. On the left, the browser holds a cookie with an opaque random identifier, may say which task it has selected, and is never trusted through the body, URL or a header to say whose task it is. On the right, the server looks up the session record, derives the verified owner from it, passes that owner and the selected task to the task handler, and accepts or refuses the request. Knowing an ID is not ownership.</alt>
+
+  <group x="40" y="116" w="300" h="356" label="The browser says" color="blue" fill="white"/>
+  <group x="412" y="116" w="348" h="440" label="The server decides" color="blue" fill="white"/>
+
+  <node x="56" y="152" w="268" h="88" accent="navy" title="Cookie" detail="An opaque random identifier"/>
+  <node x="56" y="264" w="268" h="88" accent="navy" title="Selected task ID" detail="The browser may say which task"/>
+  <card x="56" y="376" w="268" h="80" accent="red" fill="tint-red" dashed="true">
+    <t x="72" y="412" class="label">Body, URL, header</t>
+    <t x="72" y="436" class="small">Never trusted to say whose task</t>
+  </card>
+
+  <node x="428" y="152" w="316" h="88" accent="navy" title="Session record"><detail>Hash of the identifier, owner,<br/>an expiry and a revoked flag</detail></node>
+  <node x="428" y="268" w="316" h="72" accent="teal" fill="tint-teal" title="Verified owner" detail="Only if not expired or revoked"/>
+  <node x="428" y="368" w="316" h="72" accent="navy" title="Task handler" detail="Does this task belong to the owner?"/>
+  <node x="428" y="468" w="316" h="72" accent="navy" title="Request accepted or refused" detail="Knowing the ID is not ownership"/>
+
+  <arrow x1="328" y1="196" x2="424" y2="196"/>
+  <arrow x1="586" y1="244" x2="586" y2="264"/>
+  <arrow x1="586" y1="344" x2="586" y2="364"/>
+  <arrow x1="586" y1="444" x2="586" y2="464"/>
+  <arrow d="M328 308H374V404H424"/>
+</figure>

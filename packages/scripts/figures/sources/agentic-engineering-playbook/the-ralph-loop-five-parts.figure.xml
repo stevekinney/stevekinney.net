@@ -1,0 +1,25 @@
+<figure id="the-ralph-loop-five-parts" width="800" height="630" bg="dots"
+        title="The five parts of a Ralph loop"
+        subtitle="The agent only does the work. The script does everything else.">
+  <alt>A group labelled your script holds four numbered steps: measure, pick, run, and accept. Run is the only step the agent controls and is highlighted in orange. A dashed arrow loops from accept back to measure. A governor card lists limits, stall detection, a repeated-failure stop, and a stop file. Two arrows leave accept: pass leads to kept work, which goes to a human integration gate, and veto or fail leads to rejected work, which is discarded.</alt>
+
+  <group x="40" y="120" w="720" h="316" label="Your script" color="blue" fill="white">
+    <node x="56" y="204" w="148" h="132" accent="deep-teal" n="1" title="measure()" detail="Runs checks, returns facts and a score"/>
+    <node x="236" y="204" w="148" h="132" accent="deep-teal" n="2" title="pick()" detail="Chooses one task from the facts"/>
+    <node x="416" y="204" w="148" h="132" accent="orange" fill="tint-orange" n="3" badge-color="orange" title="run()" detail="Calls the agent, the only part the agent controls"/>
+    <node x="596" y="204" w="148" h="132" accent="deep-teal" n="4" title="accept()" detail="Keeps work if checks pass and score holds"/>
+    <arrow x1="204" y1="270" x2="232" y2="270"/>
+    <arrow x1="384" y1="270" x2="412" y2="270"/>
+    <arrow x1="564" y1="270" x2="592" y2="270"/>
+    <node x="56" y="356" w="520" h="64" accent="deep-teal" title="Governor" detail="Limits, stall detection, repeated-failure stop, stop file"/>
+  </group>
+  <arrow d="M670 200V176H130V200" dashed="true"/>
+  <t cx="400" cy="164" class="small" anchor="middle" tone="muted">next iteration</t>
+
+  <node x="40" y="496" w="280" h="84" accent="plum" title="Human integration gate" detail="A person decides what merges into main"/>
+  <node x="360" y="496" w="180" h="84" accent="teal" title="Kept" detail="Work stays on its own branch"/>
+  <node x="580" y="496" w="180" h="84" accent="peach" title="Rejected" detail="Save logs and diff, discard the checkout"/>
+  <arrow x1="356" y1="538" x2="324" y2="538"/>
+  <arrow d="M620 340V462H450V492" color="teal" label="pass" lx="656" ly="456"/>
+  <arrow d="M680 340V492" label="veto or fail" lx="728" ly="456"/>
+</figure>

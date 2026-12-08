@@ -37,7 +37,7 @@
 
 <PasteBox
   id="context-readout"
-  label="Or paste what /context prints"
+  label="Or paste what `/context` prints"
   action="Use these numbers"
   onSubmit={apply}
   message={readout?.summary}

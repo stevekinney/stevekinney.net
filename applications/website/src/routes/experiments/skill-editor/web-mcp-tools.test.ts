@@ -439,7 +439,7 @@ describe('skill editor WebMCP tools', () => {
 
     await expect(call('paste_skill', { text: '  \n' })).resolves.toMatchObject({
       ok: false,
-      error: 'Paste a SKILL.md first.',
+      error: 'Paste a `SKILL.md` first.',
     });
     await expect(call('paste_skill', { text: '---\nname: x\n' })).resolves.toMatchObject({
       ok: false,

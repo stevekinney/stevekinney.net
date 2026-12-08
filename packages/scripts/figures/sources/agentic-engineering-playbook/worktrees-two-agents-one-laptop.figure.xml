@@ -1,0 +1,54 @@
+<figure id="worktrees-two-agents-one-laptop" width="800" height="510" bg="dots"
+        title="Two agents, one laptop"
+        subtitle="Each worktree gets its own layers. The machine underneath is still shared.">
+  <alt>A grid with two columns, Agent A and Agent B, and four rows of things each agent owns. Files and branch come from Worktrunk, a browser address from Portless, local state in a dot wrangler state folder inside each project directory, and a test run with its own server, port and folder from the test configuration. Below the grid, one red bar spans both agents: same CPU, memory and disk. Pueue queues focused checks, and heavy suites go to CI or a Sprite.</alt>
+
+  <card x="206" y="112" w="269" h="40" accent="orange" fill="tint-orange" stroke="orange" shadow="false">
+    <t cx="340" cy="136" class="label" anchor="middle">Agent A</t>
+  </card>
+  <card x="491" y="112" w="269" h="40" accent="orange" fill="tint-orange" stroke="orange" shadow="false">
+    <t cx="625" cy="136" class="label" anchor="middle">Agent B</t>
+  </card>
+
+  <t x="40" y="178" class="label">Files and branch</t>
+  <t x="40" y="196" class="small">Worktrunk</t>
+  <t x="40" y="234" class="label">Browser address</t>
+  <t x="40" y="252" class="small">Portless</t>
+  <t x="40" y="290" class="label">Local state</t>
+  <t x="40" y="308" class="small">Cloudflare tooling</t>
+  <t x="40" y="346" class="label">Test run</t>
+  <t x="40" y="364" class="small">Test configuration</t>
+
+  <card x="206" y="160" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="222" y="189" class="mono" size="12">workshop-a</t>
+  </card>
+  <card x="491" y="160" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="507" y="189" class="mono" size="12">workshop-b</t>
+  </card>
+
+  <card x="206" y="216" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="222" y="245" class="mono" size="12">workshop-a.narrowleaf.localhost</t>
+  </card>
+  <card x="491" y="216" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="507" y="245" class="mono" size="12">workshop-b.narrowleaf.localhost</t>
+  </card>
+
+  <card x="206" y="272" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="222" y="301" class="mono" size="12">.wrangler/state in A</t>
+  </card>
+  <card x="491" y="272" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="507" y="301" class="mono" size="12">.wrangler/state in B</t>
+  </card>
+
+  <card x="206" y="328" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="222" y="357" class="small">Own server, port and folder</t>
+  </card>
+  <card x="491" y="328" w="269" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="507" y="357" class="small">Own server, port and folder</t>
+  </card>
+
+  <card x="40" y="400" w="720" h="68" accent="red" fill="tint-red" stroke="red">
+    <t x="56" y="432" class="label">Same CPU, memory and disk</t>
+    <t x="56" y="454" class="small">Pueue queues focused checks. Heavy suites go to CI or a Sprite.</t>
+  </card>
+</figure>

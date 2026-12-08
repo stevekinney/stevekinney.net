@@ -1,0 +1,80 @@
+<figure id="subagents-workflow-shapes" width="800" height="580" bg="dots"
+        title="Six shapes for subagent work"
+        subtitle="Where work fans out and where it converges.">
+  <alt>Six cards in two rows of three, one per workflow shape. Parallel investigation shows many readers converging on one writer and is marked as the best first pattern. Planner, implementer, verifier is a plain three-step line. Independent review lenses fans one diff out to many lenses. Parallel implementation after contract freeze goes freeze, fan out, merge. Batch migration fans one proven unit out to many units. Competing hypotheses converge on one evaluator.</alt>
+
+  <card x="40" y="136" w="224" h="188" accent="red">
+    <circle cx="88" cy="168" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="101" y1="168" x2="212" y2="168"/>
+    <circle cx="88" cy="196" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="101" y1="196" x2="212" y2="196"/>
+    <circle cx="88" cy="224" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="101" y1="224" x2="212" y2="224"/>
+    <rect x="216" y="158" width="16" height="76" rx="5" fill="$deep-navy"/>
+    <t x="56" y="262" class="label" w="192">Parallel investigation</t>
+    <t x="56" y="310" class="mono" size="12" tone="navy">N readers → 1 writer</t>
+  </card>
+
+  <card x="288" y="136" w="224" h="188" accent="navy">
+    <circle cx="336" cy="196" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <circle cx="400" cy="196" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <circle cx="464" cy="196" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="349" y1="196" x2="387" y2="196"/>
+    <arrow x1="413" y1="196" x2="451" y2="196"/>
+    <t x="304" y="262" class="label" w="192">Planner, implementer, verifier</t>
+  </card>
+
+  <card x="536" y="136" w="224" h="188" accent="navy">
+    <rect x="568" y="158" width="16" height="76" rx="5" fill="$deep-navy"/>
+    <arrow x1="588" y1="168" x2="698" y2="168"/>
+    <circle cx="712" cy="168" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="588" y1="196" x2="698" y2="196"/>
+    <circle cx="712" cy="196" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="588" y1="224" x2="698" y2="224"/>
+    <circle cx="712" cy="224" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <t x="552" y="262" class="label" w="192">Independent review lenses</t>
+    <t x="552" y="310" class="mono" size="12" tone="navy">1 diff × N lenses</t>
+  </card>
+
+  <card x="40" y="340" w="224" h="188" accent="navy">
+    <rect x="64" y="362" width="16" height="76" rx="5" fill="$deep-navy"/>
+    <arrow x1="84" y1="372" x2="139" y2="372"/>
+    <circle cx="152" cy="372" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="165" y1="372" x2="220" y2="372"/>
+    <arrow x1="84" y1="400" x2="139" y2="400"/>
+    <circle cx="152" cy="400" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="165" y1="400" x2="220" y2="400"/>
+    <arrow x1="84" y1="428" x2="139" y2="428"/>
+    <circle cx="152" cy="428" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="165" y1="428" x2="220" y2="428"/>
+    <rect x="224" y="362" width="16" height="76" rx="5" fill="$deep-navy"/>
+    <t x="56" y="466" class="label" w="192">Parallel implementation after contract freeze</t>
+    <t x="56" y="514" class="mono" size="12" tone="navy">freeze → fan out → merge</t>
+  </card>
+
+  <card x="288" y="340" w="224" h="188" accent="navy">
+    <rect x="320" y="362" width="16" height="76" rx="5" fill="$deep-navy"/>
+    <arrow x1="340" y1="372" x2="450" y2="372"/>
+    <circle cx="464" cy="372" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="340" y1="400" x2="450" y2="400"/>
+    <circle cx="464" cy="400" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="340" y1="428" x2="450" y2="428"/>
+    <circle cx="464" cy="428" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <t x="304" y="466" class="label" w="192">Batch migration</t>
+    <t x="304" y="514" class="mono" size="12" tone="navy">1 proven → N units</t>
+  </card>
+
+  <card x="536" y="340" w="224" h="188" accent="navy">
+    <circle cx="584" cy="372" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="597" y1="372" x2="708" y2="372"/>
+    <circle cx="584" cy="400" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="597" y1="400" x2="708" y2="400"/>
+    <circle cx="584" cy="428" r="9" fill="$tint-peach" stroke="$orange" stroke-width="2"/>
+    <arrow x1="597" y1="428" x2="708" y2="428"/>
+    <rect x="712" y="362" width="16" height="76" rx="5" fill="$deep-navy"/>
+    <t x="552" y="466" class="label" w="192">Competing hypotheses</t>
+    <t x="552" y="514" class="mono" size="12" tone="navy">N hypotheses → 1 evaluator</t>
+  </card>
+
+  <pill x="40" y="102" color="red">best first pattern</pill>
+</figure>

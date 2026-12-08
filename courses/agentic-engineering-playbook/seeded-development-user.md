@@ -76,7 +76,7 @@ git push origin local-list
 
 `git rev-parse main origin/main local-list` should print the same commit three times. Then mark "Open the local Inbox" Done in Linear, with the evidence rows on it. That unblocks the next issue.
 
-Nobody has reviewed this checkpoint independently. Review starts with the next ticket, in [Independent Code Review](independent-code-review.md). Next, [make the list survive a reload](persistence-check.md).
+Nobody has reviewed this checkpoint independently. Review starts with the next ticket, with the review we set up in [Independent Code Review](independent-code-review.md). Next, [make the list survive a reload](persistence-check.md).
 
 ## Keep the shortcut honest
 

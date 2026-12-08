@@ -7,6 +7,8 @@
 export type ExperimentMetadata = {
   title: string;
   description: string;
+  /** An optional display description with inline code marked by backticks. */
+  formattedDescription?: string;
   /** The day the experiment went up, as `YYYY-MM-DD`. The index lists the newest first. */
   added: string;
 };

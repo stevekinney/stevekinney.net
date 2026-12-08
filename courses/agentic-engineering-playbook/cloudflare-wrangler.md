@@ -51,7 +51,7 @@ Run `pnpm run dev` for development. Run `pnpm run preview`, which builds and the
 
 ## Before the first deploy
 
-A first deploy needs four things the course can't hand you. Two of them shape the sign-in change, so settle all four before that change is reviewed.
+A first deploy needs four things I can't hand you. Two of them shape the sign-in change, so all four get settled before that change is reviewed, which is why [the sign-in ticket](sign-in-and-authorization.md#write-the-third-ticket) sends you here first. Before you deploy, confirm each one.
 
 - **An account**: `pnpm exec wrangler login` signs Wrangler in through your browser, and `pnpm exec wrangler whoami` shows who it will act as.
 - **The production URL**: Without a domain of your own, a Worker is served at `<worker name>.<your subdomain>.workers.dev`. The name is the `name` in `wrangler.jsonc`. The subdomain belongs to your account, and the dashboard shows it under Workers & Pages as "Your subdomain," with a link to change it. That hostname is the passkey's relying party ID, and its `https://` form is the expected origin.
@@ -60,7 +60,7 @@ A first deploy needs four things the course can't hand you. Two of them shape th
 
 ## Deploy and check the result
 
-The workshop deploys the private list to the production URL and proves it there. A staging environment is an option, not a prerequisite. If you want one, the [Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/) selects it at build time with `CLOUDFLARE_ENV=staging pnpm run build`. The build generates the deployment configuration, so read its Worker name and resource IDs, and run `pnpm exec wrangler deploy` only after a build that succeeded.
+We deploy the private list to the production URL and prove it there. A staging environment is an option, not a prerequisite. If you want one, the [Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/) selects it at build time with `CLOUDFLARE_ENV=staging pnpm run build`. The build generates the deployment configuration, so read its Worker name and resource IDs, and run `pnpm exec wrangler deploy` only after a build that succeeded.
 
 Uploading a version and routing traffic to it are separate operations in [Cloudflare's versions and deployments model](https://developers.cloudflare.com/workers/versions-and-deployments/). `pnpm exec wrangler deployments status` shows the current state of production, `pnpm exec wrangler versions list` shows recent versions, and `pnpm exec wrangler tail` streams live logs. The [Wrangler command reference](https://developers.cloudflare.com/workers/wrangler/commands/workers/) covers the flags for your installed version.
 

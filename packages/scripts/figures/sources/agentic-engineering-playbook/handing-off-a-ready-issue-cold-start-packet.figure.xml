@@ -1,0 +1,38 @@
+<figure id="handing-off-a-ready-issue-cold-start-packet" width="800" height="594" bg="dots"
+        title="The cold-start packet"
+        subtitle="What a fresh worker receives, and what it hands back.">
+  <alt>A group labeled Handed to a fresh session holds two cards. On the left, the cold-start packet lists six fields in order: Issue, Prototype, Revision, Anchor, First check and Finish condition. On the right, the worker charter has three lines: what you may edit, what you must not do, and, in red, what you hand back, which is a diff committed on the branch the packet names plus one evidence row per acceptance criterion.</alt>
+  <group x="40" y="112" w="720" h="432" label="Handed to a fresh session" color="blue" fill="white">
+  <card x="56" y="152" w="416" h="376" accent="navy">
+    <t x="76" y="182" class="over">Cold-start packet</t>
+  </card>
+  <card x="488" y="152" w="256" h="376" accent="orange">
+    <t x="508" y="182" class="over">Worker charter</t>
+  </card>
+  <rect x="496" y="408" width="240" height="112" rx="8" fill="$tint-red" data-box="card" data-surface="$tint-red"/>
+  <line x1="76" y1="240" x2="452" y2="240" stroke="$rule" stroke-width="1.5"/>
+  <line x1="76" y1="288" x2="452" y2="288" stroke="$rule" stroke-width="1.5"/>
+  <line x1="76" y1="336" x2="452" y2="336" stroke="$rule" stroke-width="1.5"/>
+  <line x1="76" y1="384" x2="452" y2="384" stroke="$rule" stroke-width="1.5"/>
+  <line x1="76" y1="448" x2="452" y2="448" stroke="$rule" stroke-width="1.5"/>
+  <t x="76" cy="216" class="label" w="124">Issue</t>
+  <t x="210" cy="216" class="small" w="244">The full ticket text.</t>
+  <t x="76" cy="264" class="label" w="124">Prototype</t>
+  <t x="210" cy="264" class="small" w="244">The link, and the states it settled, written out.</t>
+  <t x="76" cy="312" class="label" w="124">Revision</t>
+  <t x="210" cy="312" class="small" w="244">Full commit hash, branch, and the checkout path assigned to this worker.</t>
+  <t x="76" cy="360" class="label" w="124">Anchor</t>
+  <t x="210" cy="360" class="small" w="244">The commit the ticket was groomed against, and the paths it leans on.</t>
+  <t x="76" cy="416" class="label" w="124">First check</t>
+  <t x="210" cy="416" class="small" w="244">The command that starts the app, the URL it prints, and what to look at before editing.</t>
+  <t x="76" cy="472" class="label" w="124">Finish condition</t>
+  <t x="210" cy="472" class="small" w="244">The numbered acceptance criteria, and where the worker stops.</t>
+  <line x1="508" y1="308" x2="728" y2="308" stroke="$rule" stroke-width="1.5"/>
+  <t x="508" y="222" class="label" w="220">You may edit</t>
+  <t x="508" y="244" class="small" w="216">The route map, Inbox route and components, development identity and its local-only setting, and their tests, all in this checkout.</t>
+  <t x="508" y="336" class="label" w="220">You must not</t>
+  <t x="508" y="358" class="small" w="216">Push, tag, write to the tracker, change an acceptance criterion, or widen the scope.</t>
+  <t x="508" y="438" class="label" tone="red" w="220">You hand back</t>
+  <t x="508" y="460" class="small" w="216">A diff committed on the packet's branch, plus one evidence row per criterion.</t>
+  </group>
+</figure>

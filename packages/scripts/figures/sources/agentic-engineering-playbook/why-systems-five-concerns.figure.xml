@@ -1,0 +1,28 @@
+<figure id="why-systems-five-concerns" width="800" height="690" bg="dots"
+        title="Five concerns, seven places"
+        subtitle="Seven places serve five concerns, and they do not pair off one to one.">
+  <alt>Two columns joined by lines. On the left are five concerns: context, capability, control, state and evidence. On the right are seven places in the system. The instruction file, the skill and the subagent all connect to context. The hook and the schedule or event both connect to control. The goal, queue or tracker connects to state, and the reviewable output connects to evidence. Capability is dashed with no solid line, because it has no place of its own. A dotted line from skill to capability marks a loose tie: a skill mostly supplies context, including how to use a capability.</alt>
+  <t x="40" y="130" class="over">Concerns</t>
+  <t x="480" y="130" class="over">Places in the system</t>
+  <path d="M294 200C390 200 384 166 476 166" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 200C390 200 384 234 476 234" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 200C390 200 384 302 476 302" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 404C390 404 384 370 476 370" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 404C390 404 384 438 476 438" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 506C390 506 384 506 476 506" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 574C390 574 384 574 476 574" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <path d="M294 306C390 306 384 248 476 248" fill="none" stroke="$deep-navy" stroke-width="1.5" stroke-dasharray="3 5"/>
+  <node x="40" y="174" w="250" h="52" accent="none" pad="10" fill="deep-navy" stroke="deep-navy" tone="white" detail-tone="peach" title="Context" detail="What goes in front of the model"/>
+  <node x="40" y="280" w="250" h="52" accent="none" pad="10" fill="cream" stroke="navy" dashed="true" title="Capability" detail="What it can do"/>
+  <node x="40" y="378" w="250" h="52" accent="none" pad="10" fill="deep-navy" stroke="deep-navy" tone="white" detail-tone="peach" title="Control" detail="What is allowed, and when"/>
+  <node x="40" y="480" w="250" h="52" accent="none" pad="10" fill="deep-navy" stroke="deep-navy" tone="white" detail-tone="peach" title="State" detail="What survives this session"/>
+  <node x="40" y="548" w="250" h="52" accent="none" pad="10" fill="deep-navy" stroke="deep-navy" tone="white" detail-tone="peach" title="Evidence" detail="What proves we did the thing"/>
+  <node x="480" y="140" w="280" h="52" accent="none" pad="10" title="Instruction file"><detail><code>CLAUDE.md</code> or <code>AGENTS.md</code></detail></node>
+  <node x="480" y="208" w="280" h="52" accent="none" pad="10" title="Skill"><detail>Reusable procedure, mostly context</detail></node>
+  <node x="480" y="276" w="280" h="52" accent="none" pad="10" title="Subagent"><detail>Independent, bounded task</detail></node>
+  <node x="480" y="344" w="280" h="52" accent="none" pad="10" title="Hook"><detail>Deterministic gate</detail></node>
+  <node x="480" y="412" w="280" h="52" accent="none" pad="10" title="Schedule or event"><detail>Repeatable trigger</detail></node>
+  <node x="480" y="480" w="280" h="52" accent="none" pad="10" title="Goal, queue or tracker"><detail>Durable objective</detail></node>
+  <node x="480" y="548" w="280" h="52" accent="none" pad="10" title="Reviewable output"><detail>File, diff, report, artifact</detail></node>
+  <t x="40" y="640" w="720" class="small" tone="muted">The dotted line is a loose tie: a skill mostly supplies context, including how to use a capability.</t>
+</figure>

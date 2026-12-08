@@ -1,0 +1,22 @@
+<figure id="durable-objects-and-d1-request-routing" width="800" height="430" bg="dots"
+        title="One entry point, two kinds of request"
+        subtitle="Pages and data reach the task store. Live updates would reach a room.">
+  <alt>A request path that forks. A browser sends requests to the Worker entry point. Pages and data go along a solid path to React Router loaders and actions, then to the task store. A dashed path, present only if live updates are added, carries WebSocket upgrades to a project access check and then to a Durable Object room.</alt>
+
+  <node x="40" y="230" w="112" h="80" accent="navy" align="center" title="Browser"/>
+  <arrow x1="152" y1="270" x2="180" y2="270"/>
+  <node x="184" y="230" w="128" h="80" accent="navy" align="center" title="Worker entry point"/>
+
+  <t x="352" y="148" class="over">Pages and data</t>
+  <node x="352" y="160" w="192" h="80" accent="navy" align="center" title="React Router loaders and actions"/>
+  <arrow x1="544" y1="200" x2="580" y2="200"/>
+  <node x="584" y="160" w="176" h="80" accent="teal" align="center" title="The task store"/>
+
+  <t x="352" y="288" class="over">WebSocket upgrades if live updates are added</t>
+  <node x="352" y="300" w="192" h="80" accent="orange" dashed="true" align="center" title="Check project access"/>
+  <arrow x1="544" y1="340" x2="580" y2="340" dashed="true"/>
+  <node x="584" y="300" w="176" h="80" accent="orange" dashed="true" align="center" title="Durable Object room"/>
+
+  <arrow d="M312 252H332V200H348"/>
+  <arrow d="M312 288H332V340H348" dashed="true"/>
+</figure>

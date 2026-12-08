@@ -402,8 +402,9 @@
         Run it on Codex
       </h2>
       <p class="text-base text-slate-600 dark:text-slate-300">
-        Export a JavaScript file that runs the workflow with the Codex SDK. Its header explains how
-        to install the dependencies and pass workflow arguments as JSON. The SDK uses your local
+        Export a JavaScript file that runs the workflow with <code>@openai/codex-sdk</code>. Its
+        header explains how to install the dependencies and pass workflow arguments as JSON. The SDK
+        uses your local
         <a
           href="https://learn.chatgpt.com/docs/auth"
           class="text-primary-700 dark:text-primary-300 underline">Codex CLI sign-in</a

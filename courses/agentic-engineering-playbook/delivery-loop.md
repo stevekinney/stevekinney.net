@@ -40,7 +40,7 @@ one before it. After I approve the write, read everything back and name the
 issues with no unresolved blocker.
 ```
 
-You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The four new issues are drafts, and they stay drafts until each one's turn comes. The workshop's main line ends with this queue and one shipped upgrade. What comes after extends the system.
+You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The four new issues are drafts, and they stay drafts until each one's turn comes. That's where our main line ends: this queue and one shipped upgrade. What comes after extends the system.
 
 ## Turn the loop into a skill
 
@@ -197,11 +197,6 @@ Then the continuation. The next issue in line is the one for the "Capture, Clari
 
 Its policy (base branch, merge method, required checks) lives in one optional file, and it is tracker-neutral, with Linear as one adapter. We leave out its `migrations` skill, which covers far more than a two-row fixture, along with the second-opinion skill and typed judgments.
 
-Install it after you have built your own. It needs version 0.14.0 or later; `claude plugin list` shows the installed version.
+We don't install it in this course. Read it after you have built your own, and you'll know what each part is doing for you.
 
-```sh
-claude plugin marketplace add 'stevekinney/agent-plugins#main'
-claude plugin install peanut-gallery@stevekinney --scope project
-```
-
-Next, [hand the same issue across harnesses](claude-code-and-codex-together.md#hand-an-issue-across-harnesses). Once the skill is worth sharing, [package it as a plugin](skills.md#from-a-project-skill-to-a-plugin).
+Next, [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md) gives an assistant its own door into Narrowleaf. [Handing the same issue across harnesses](claude-code-and-codex-together.md#hand-an-issue-across-harnesses) and [packaging the skill as a plugin](skills.md#from-a-project-skill-to-a-plugin) wait until after the retrospective.

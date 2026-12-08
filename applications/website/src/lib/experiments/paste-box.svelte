@@ -14,7 +14,7 @@
   import { PASTE_PRIVACY_NOTE } from './privacy-note';
 
   type Props = {
-    /** The visible label, such as "Or paste usage". */
+    /** The visible label. Code is marked with backticks. */
     label: string;
     /** What the button does with the text, such as "Read pasted text". */
     action: string;
@@ -58,7 +58,7 @@
 
 <div class={merge('space-y-2', className)}>
   <label for={id} class="block text-sm font-semibold text-slate-900 dark:text-white">
-    {label}
+    <CodeText text={label} />
   </label>
   <textarea
     {id}

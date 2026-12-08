@@ -1,0 +1,21 @@
+<figure id="patterns-for-running-unattended-work-three-gates" width="800" height="480" bg="dots"
+        title="Three gates for people"
+        subtitle="People decide what is hard to undo; machinery holds the boundary in between.">
+  <alt>Three gate cards in a row, each for a person: two plum cards, the intent gate, which asks what we are doing and what is out of scope; and the plan gate, which asks whether this is the right approach and can be skipped for one-line changes; and a red irreversible-action gate for merge, deploy, delete, send and pay, marked mandatory. An orange band beneath says the agent works between the gates. A blue group below lists the machinery that enforces the boundary: permission rules, the sandbox, and hooks.</alt>
+
+  <node x="40" y="124" w="224" h="128" accent="plum" title="Intent gate" detail="What are we doing, and what is out of scope?"/>
+  <node x="288" y="124" w="224" h="128" accent="plum" title="Plan gate" detail="Is this the right approach?"/>
+  <node x="536" y="124" w="224" h="128" accent="red" title="Irreversible-action gate"><detail>Merge, deploy, delete,<br/>send, pay.</detail></node>
+  <pill x="304" y="216" color="muted" outline="true">skip for one-line changes</pill>
+  <pill x="552" y="216" color="red">mandatory</pill>
+
+  <card x="40" y="276" w="720" h="56" accent="none" fill="tint-orange" stroke="orange" shadow="false">
+    <t x="58" y="310" class="label">Agent works between the gates</t>
+  </card>
+
+  <group x="40" y="356" w="720" h="80" label="Machinery enforces the boundary" color="blue" fill="white">
+    <pill x="56" y="392" color="blue" outline="true">Permission rules</pill>
+    <pill x="212" y="392" color="blue" outline="true">Sandbox</pill>
+    <pill x="318" y="392" color="blue" outline="true">Hooks</pill>
+  </group>
+</figure>

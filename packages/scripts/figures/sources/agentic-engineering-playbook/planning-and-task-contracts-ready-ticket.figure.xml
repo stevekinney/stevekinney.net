@@ -1,0 +1,40 @@
+<figure id="planning-and-task-contracts-ready-ticket" width="800" height="620" bg="dots"
+        title="Anatomy of a Ready ticket"
+        subtitle="Each field answers a question a cold reader would otherwise guess.">
+  <alt>A ticket drawn as a card with eight rows, using the first Narrowleaf ticket as the example: title, caller, starting state, user action, expected observation, check, failure witness and delivery boundary. Brackets on the right group the rows. Caller and starting state say who and from what. Action, observation and check say what Alex does and what you see. Failure witness, in red, is the field people skip. Delivery boundary says where the work stops.</alt>
+  <card x="40" y="120" w="500" h="452" accent="navy"></card>
+  <rect x="48" y="464" width="484" height="44" rx="8" fill="$tint-red" data-box="card" data-surface="$tint-red"/>
+  <line x1="48" y1="172" x2="532" y2="172" stroke="$rule" stroke-width="1.5"/>
+  <line x1="48" y1="224" x2="532" y2="224" stroke="$rule" stroke-width="1.5"/>
+  <line x1="48" y1="276" x2="532" y2="276" stroke="$rule" stroke-width="1.5"/>
+  <line x1="48" y1="344" x2="532" y2="344" stroke="$rule" stroke-width="1.5"/>
+  <line x1="48" y1="396" x2="532" y2="396" stroke="$rule" stroke-width="1.5"/>
+  <line x1="48" y1="460" x2="532" y2="460" stroke="$rule" stroke-width="1.5"/>
+  <line x1="48" y1="512" x2="532" y2="512" stroke="$rule" stroke-width="1.5"/>
+  <t x="60" cy="150" class="label" w="140">Title</t>
+  <t x="212" cy="150" class="label" w="310">Open the local Inbox</t>
+  <t x="60" cy="198" class="label" w="140">Caller</t>
+  <t x="212" cy="198" class="small" w="316">Alex, the seeded development user, in a fresh browser profile.</t>
+  <t x="60" cy="250" class="label" w="140">Starting state</t>
+  <t x="212" cy="250" class="small" w="316">The Inbox is empty.</t>
+  <t x="60" cy="310" class="label" w="140">User action</t>
+  <t x="212" cy="310" class="small" w="316">Add "Organize a meetup." Tab to its completion control and complete it. At 390 px, add the long community-center title.</t>
+  <t x="60" cy="370" class="label" w="140">Expected observation</t>
+  <t x="212" cy="370" class="small" w="316">No sign-in screen, and the four design rows hold.</t>
+  <t x="60" cy="428" class="label" w="140">Check</t>
+  <t x="212" cy="428" class="small" w="316">Start the app with the development identity set. Walk the user action at 390 px and desktop width.</t>
+  <t x="60" cy="486" class="label" w="140" tone="red">Failure witness</t>
+  <t x="212" cy="486" class="small" w="316">A completion control that works with a click and is skipped by Tab.</t>
+  <t x="60" cy="538" class="label" w="140">Delivery boundary</t>
+  <t x="212" cy="538" class="small" w="316">Local behavior, tagged <code>local-list</code>.</t>
+  <path d="M556 184H566V268H556" fill="none" stroke="$navy" stroke-width="2"/>
+  <path d="M556 284H566V452H556" fill="none" stroke="$navy" stroke-width="2"/>
+  <path d="M556 468H566V504H556" fill="none" stroke="$red" stroke-width="2"/>
+  <path d="M556 520H566V556H556" fill="none" stroke="$navy" stroke-width="2"/>
+  <t x="580" y="222" class="label" w="180">Who, and from what</t>
+  <t x="580" y="242" class="small" w="180">The Inbox must be empty.</t>
+  <t x="580" y="354" class="label" w="180">What Alex does, what you see</t>
+  <t x="580" y="400" class="small" w="180">The observations are the design rows, pasted in.</t>
+  <t x="580" y="491" class="label" w="180" tone="red">People skip this one</t>
+  <t x="580" y="543" class="label" w="180">Where the work stops</t>
+</figure>

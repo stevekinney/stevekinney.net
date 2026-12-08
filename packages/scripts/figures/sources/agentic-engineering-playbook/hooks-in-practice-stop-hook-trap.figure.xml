@@ -1,0 +1,24 @@
+<figure id="hooks-in-practice-stop-hook-trap" width="800" height="600" bg="dots"
+        title="A stop hook needs its own exits"
+        subtitle="A hook that only blocks traps the agent when checks keep failing.">
+  <alt>A loop and its safeguards. The agent tries to stop and the Stop hook runs the checks. If they pass, the agent stops. If they fail, the hook blocks, the agent cannot stop and keeps working, then tries to stop again, which is the trap. Claude Code's cap, drawn dashed, overrides the hook after 8 blocks in a row, but a tool call resets the count. Below, labeled so add, three cards: stop_hook_active, a repair counter, and a terminal failure that lets the stop through.</alt>
+
+  <node x="40" y="126" w="180" h="80" accent="navy" title="Agent tries to stop" detail="About to finish a turn."/>
+  <arrow x1="224" y1="166" x2="306" y2="166"/>
+  <node x="310" y="126" w="180" h="80" accent="deep-teal" title="Stop hook runs" detail="It checks the work."/>
+  <arrow x1="494" y1="166" x2="576" y2="166" color="teal" label="checks pass" lx="535" ly="150"/>
+  <node x="580" y="126" w="180" h="80" accent="teal" fill="tint-teal" title="Agent stops" detail="The stop goes through."/>
+
+  <arrow x1="400" y1="210" x2="400" y2="246" color="red" label="checks fail" lx="452" ly="233"/>
+  <node x="310" y="250" w="180" h="112" accent="red" fill="tint-red" title="Hook blocks" detail="The agent can't stop, so it keeps working."/>
+  <arrow d="M306 306H130V210" color="red" dashed="true" label="tries again" lx="218" ly="298"/>
+
+  <arrow x1="400" y1="366" x2="400" y2="392" color="navy" dashed="true" label="so add" lx="440" ly="384"/>
+  <group x="40" y="396" w="720" h="156" label="What you add to the hook" color="blue">
+    <node x="60" y="430" w="200" h="106" accent="navy" title="stop_hook_active"><detail>Are you already in a continuation?</detail></node>
+    <node x="300" y="430" w="200" h="106" accent="navy" title="Repair counter" detail="Blocked attempts, kept in a file you manage."/>
+    <node x="540" y="430" w="200" h="106" accent="navy" title="Terminal failure" detail="Let the stop through and report the failure."/>
+  </group>
+
+  <node x="580" y="250" w="180" h="112" accent="navy" dashed="true" fill="cream" title="Claude Code's cap" detail="Overrides after 8 blocks in a row. A tool call resets the count."/>
+</figure>

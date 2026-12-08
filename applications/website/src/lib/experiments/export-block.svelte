@@ -4,6 +4,8 @@
 
   import Button from '$lib/components/button';
 
+  import CodeText from './editor-fields/code-text.svelte';
+
   type Props = {
     fileName: string;
     path?: string;
@@ -30,20 +32,12 @@
     onCopy,
   }: Props = $props();
 
-  let feedback = $state<{ fileName: string; message: string } | null>(null);
-  const status = $derived(
-    copyStatus === undefined && feedback?.fileName === fileName ? feedback.message : copyStatus,
-  );
+  let feedback = $state<{ fileName: string; copied: boolean } | null>(null);
 
   const copy = async (): Promise<void> => {
     const copiedFile = fileName;
     const copied = await onCopy();
-    feedback = {
-      fileName: copiedFile,
-      message: copied
-        ? `Copied ${copiedFile}.`
-        : 'Couldn’t reach the clipboard. Select the text below and copy it instead.',
-    };
+    feedback = { fileName: copiedFile, copied };
   };
 </script>
 
@@ -55,7 +49,7 @@
       {disabled}
       onclick={onDownload}
     >
-      Download {fileName}
+      <span>Download <code>{fileName}</code></span>
     </Button>
     <Button variant="secondary" icon={Copy} {disabled} onclick={copy}>Copy</Button>
     <p
@@ -63,7 +57,15 @@
       data-testid="copy-status"
       class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
     >
-      {status ?? ''}
+      {#if copyStatus !== undefined}
+        <CodeText text={copyStatus ?? ''} />
+      {:else if feedback?.fileName === fileName}
+        {#if feedback.copied}
+          Copied <code>{feedback.fileName}</code>.
+        {:else}
+          Couldn’t reach the clipboard. Select the text below and copy it instead.
+        {/if}
+      {/if}
     </p>
   </div>
 

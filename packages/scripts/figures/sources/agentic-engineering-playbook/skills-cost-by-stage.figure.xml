@@ -1,0 +1,31 @@
+<figure id="skills-cost-by-stage" width="800" height="510" bg="dots"
+        title="What a skill costs, stage by stage"
+        subtitle="Only the description is paid for before the skill is ever used.">
+  <alt>Four rows, from always to only when run. The name and description sit in the discovery listing whether or not the skill is used, about 100 tokens for a typical one; manual-only skills stay out. The body loads when invoked and stays across later turns; with context fork a worker runs it and the caller gets a summary. Reference files are free until read. Scripts cost their output, not their source.</alt>
+
+  <pill x="40" y="167" color="red">Always</pill>
+  <pill x="40" y="281" color="navy">On invocation</pill>
+  <pill x="40" y="367" color="teal">When read</pill>
+  <pill x="40" y="431" color="teal">When run</pill>
+
+  <card x="176" y="128" w="584" h="104" accent="red" fill="white">
+    <t x="196" y="164" class="label">Name and description</t>
+    <t x="196" y="190" class="body" w="544">Listed whether or not the skill is used. About 100 tokens, typical.</t>
+    <t x="196" y="216" class="small" w="544">Manual-only skills with <code>disable-model-invocation: true</code> stay out.</t>
+  </card>
+
+  <card x="176" y="248" w="584" h="92" accent="navy" fill="white">
+    <t x="196" y="282" class="label">Body</t>
+    <t x="196" y="308" class="body" w="544">Loads when invoked and stays across later turns.</t>
+    <t x="196" y="328" class="small" w="544">With <code>context: fork</code>, a worker runs it and the caller gets a summary.</t>
+  </card>
+
+  <card x="176" y="356" w="584" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="196" y="385" class="label">Reference files</t>
+    <t x="400" y="385" class="body">Free until something reads them.</t>
+  </card>
+  <card x="176" y="420" w="584" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="196" y="449" class="label">Scripts</t>
+    <t x="400" y="449" class="body">You pay for their output, not their source.</t>
+  </card>
+</figure>

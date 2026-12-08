@@ -73,7 +73,7 @@ helped, say that this task can be deleted.
 
 Pick the kind that can see the evidence. A cloud scheduled task starts from a fresh clone of your GitHub repository, so it cannot read a vault on your laptop. A [desktop scheduled task](https://code.claude.com/docs/en/desktop-scheduled-tasks) can, though it only fires while the app is open and the computer is awake. To make one, open the Code tab in the Claude desktop app, click Scheduled in the sidebar, then New task. Give the task a name and paste the prompt above as the instructions. Make it a local task: turn on Only on this computer, which may sit under Advanced settings, or choose Local if the app offers Local and Cloud. Then pick the Narrowleaf folder, choose the Weekly trigger, and click Create. If Create stays unavailable, the form still needs something, such as a description. Make the alert window wider than the scheduler's jitter, and put the review date on the calendar too. A fleet of tasks nobody removes is the paused-fleet problem again.
 
-A "too early" verdict is a real answer. Renew the task for one more window, or decide to measure something else. Once the review is scheduled, what's left is sharing the tool that earned it, in [Packaging and Publishing Plugins](packaging-plugins.md).
+A "too early" verdict is a real answer. Renew the task for one more window, or decide to measure something else. Once the review is scheduled, what's left is optional: [handing an issue to another harness](claude-code-and-codex-together.md#hand-an-issue-across-harnesses), a [mod](claude-code-mods.md) that supervises the sessions doing the work, and sharing the tool that earned it, in [Packaging and Publishing Plugins](packaging-plugins.md).
 
 ## Agents in CI
 

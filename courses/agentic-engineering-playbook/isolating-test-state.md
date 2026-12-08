@@ -8,7 +8,7 @@ Two agents run the browser suite at once. One attaches to a development server t
 > [!NOTE] Cloudflare-specific: local storage and the Workers test pool
 > The general idea is a disposable store and server per test run. On a hosted Node.js server that is a scratch database plus a dev server on its own port. The Cloudflare parts below are `persistState`, [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/), and the Workers Vitest integration.
 
-[Portless](portless.md#give-browser-tests-their-own-state) covers the first move: a run gets its own server and state folder. This lesson adds migrations, the browser, artifacts, and what a test does when the machine is busy. At the deployment step, [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) drew the same split with production beside it.
+[Portless](portless.md#give-browser-tests-their-own-state) covers the first move: a run gets its own server and state folder. Here we add migrations, the browser, artifacts, and what a test does when the machine is busy. At the deployment step, [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) drew the same split with production beside it.
 
 ## Three kinds of state
 
@@ -34,7 +34,7 @@ Pick the cheapest level that stops the collision you actually have.
 | Test run  | A test run attaching to, or polluting, your development server; two runs in one checkout | A server, a port, and a state folder per run, plus cleanup                                                                    |
 | Test case | One test's rows leaking into the next test in the same file                              | Unique data per test, or a slower reset between tests                                                                         |
 
-The worktree boundary is free, and this lesson builds the run boundary. The test-case boundary is a habit about data, and I'd rather have the habit than a reset between every test.
+The worktree boundary is free, and we build the run boundary here. The test-case boundary is a habit about data, and I'd rather have the habit than a reset between every test.
 
 ## Give a test run its own server
 

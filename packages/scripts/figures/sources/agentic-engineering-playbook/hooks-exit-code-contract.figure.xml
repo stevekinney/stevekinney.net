@@ -1,0 +1,35 @@
+<figure id="hooks-exit-code-contract" width="800" height="600" bg="dots"
+        title="By default, only exit 2 blocks"
+        subtitle="Event JSON goes in on stdin; the exit code decides what happens next.">
+  <alt>Event JSON arrives on stdin at your hook script, which fans out by exit code. Exit 0 means no objection, not approval, and permission rules still decide. Exit 2, in red, blocks when the event allows it. Anything else is a non-blocking error by default. Below, the onFailure setting set to block turns a crash, a timeout or any other exit code into a block, except on Stop, SubagentStop, TaskCompleted and TeammateIdle hooks. A JSON decision on stdout also blocks.</alt>
+
+  <node x="40" y="228" w="152" h="80" align="center" accent="blue" title="Event JSON" detail="On stdin"/>
+  <node x="232" y="228" w="152" h="80" align="center" accent="deep-teal" title="Your hook script" detail="The exit code talks."/>
+  <arrow x1="192" y1="268" x2="228" y2="268"/>
+
+  <arrow d="M384 268H404V162H420"/>
+  <arrow d="M384 268H420"/>
+  <arrow d="M384 268H404V374H420"/>
+
+  <node x="424" y="120" w="336" h="84" accent="navy" title="Exit 0">
+    <detail>No objection, not approval.<br/>Permission rules still decide.</detail>
+  </node>
+  <node x="424" y="226" w="336" h="84" accent="red" fill="tint-red" stroke="red" title="Exit 2">
+    <detail>Block, if the event allows it.<br/>Stderr goes to Claude.</detail>
+  </node>
+  <node x="424" y="332" w="336" h="84" accent="orange" fill="tint-peach" stroke="peach" title="Anything else">
+    <detail>Non-blocking error.<br/>The action proceeds.</detail>
+  </node>
+
+  <arrow x1="592" y1="420" x2="592" y2="452" color="navy" dashed="true"/>
+  <card x="424" y="456" w="336" h="102" accent="none" dashed="true" fill="cream">
+    <t x="440" y="486" class="mono">"onFailure": "block"</t>
+    <t x="440" y="512" class="small" w="304">Can't start, times out, or exits other than 0 or 2: blocks. Not for Stop, SubagentStop, TaskCompleted or TeammateIdle.</t>
+  </card>
+
+  <arrow x1="308" y1="312" x2="308" y2="452" color="navy" dashed="true"/>
+  <card x="40" y="456" w="344" h="102" accent="none" dashed="true" fill="cream">
+    <t x="56" y="486" class="label">JSON decision on stdout</t>
+    <t x="56" y="512" class="small" w="312">Another way to block, with exit <code>0</code>.</t>
+  </card>
+</figure>

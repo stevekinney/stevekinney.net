@@ -3,6 +3,7 @@
 
   import Button from '$lib/components/button';
   import { copyText } from '$lib/experiments/copy-text';
+  import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
 
   type Props = {
     /** Names the sample for the copy button and its status. */
@@ -25,7 +26,9 @@
 
 <div class="space-y-2">
   <div class="flex flex-wrap items-center gap-3">
-    <p class="text-base font-semibold text-slate-800 dark:text-slate-100">{label}</p>
+    <p class="text-base font-semibold text-slate-800 dark:text-slate-100">
+      <CodeText text={label} />
+    </p>
     <Button variant="secondary" size="small" icon={Copy} {disabled} onclick={copy}>Copy</Button>
     <p class="text-base text-slate-600 dark:text-slate-300" aria-live="polite">{status ?? ''}</p>
   </div>

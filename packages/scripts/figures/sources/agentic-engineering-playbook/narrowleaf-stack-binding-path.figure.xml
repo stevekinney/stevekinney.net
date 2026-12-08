@@ -1,0 +1,24 @@
+<figure id="narrowleaf-stack-binding-path" width="800" height="470" bg="dots"
+        title="How a binding reaches a loader"
+        subtitle="Declared in configuration, simulated locally, read through an import.">
+  <alt>A flow from configuration to code, left to right. wrangler.jsonc declares the bindings and feeds Miniflare, which Wrangler and the Vite plugin use and which starts empty. Miniflare feeds the React Router loader, which imports env from cloudflare:workers. Beneath, wrangler types writes the Env type, Miniflare state lives in .wrangler/state, and the Worker entry point returns requestHandler(request). A crossed-out band marks context.cloudflare.env, removed in React Router 8.</alt>
+
+  <node x="40" y="128" w="200" h="88" accent="navy" title="wrangler.jsonc" detail="Declares the bindings"/>
+  <node x="300" y="128" w="200" h="88" accent="blue" title="Miniflare and workerd" detail="Wrangler and the Vite plugin use it; starts empty"/>
+  <node x="560" y="128" w="200" h="88" accent="teal" title="React Router loader" detail="Imports env from cloudflare:workers"/>
+  <arrow x1="244" y1="172" x2="296" y2="172"/>
+  <arrow x1="504" y1="172" x2="556" y2="172"/>
+
+  <node x="40" y="256" w="200" h="88" accent="navy" title="wrangler types" detail="Writes the Env type"/>
+  <node x="300" y="256" w="200" h="88" accent="blue" title=".wrangler/state" detail="Ignored; delete it to reset"/>
+  <node x="560" y="256" w="200" h="88" accent="navy" title="workers/app.ts" detail="fetch returns requestHandler(request)"/>
+  <arrow x1="140" y1="220" x2="140" y2="252"/>
+  <arrow x1="400" y1="220" x2="400" y2="252"/>
+  <arrow x1="660" y1="252" x2="660" y2="220"/>
+
+  <card x="40" y="376" w="720" h="48" accent="none" fill="tint-red" stroke="red" dashed="true" shadow="false">
+    <mark kind="cross" cx="68" cy="400"/>
+    <t x="92" y="405" class="label" size="14"><code>context.cloudflare.env</code></t>
+    <t x="360" y="405" class="small">Removed in React Router 8</t>
+  </card>
+</figure>
