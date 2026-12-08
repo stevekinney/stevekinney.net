@@ -84,14 +84,11 @@ Read bindings with `import { env } from "cloudflare:workers"`. React Router 8 re
 ## Never commit
 
 `.dev.vars` and `.env` (local secrets), `.wrangler` and `.mf` (local state). Keep `.dev.vars.example`.
-
-## Where things are tracked
-
-- Work from a Linear issue takes its scope and criteria from the issue. Do not widen it.
-- Decision records live in the Narrowleaf vault. Read the record before changing what it covers, and say if the code has moved since its commit.
 ```
 
 The file holds no style rules or anything the type checker enforces. When a rule keeps getting broken, move it up [the enforcement ladder](the-enforcement-ladder.md). Codex users put the same content in `AGENTS.md`.
+
+It says nothing yet about where work or decisions are tracked, because there's nowhere to point. The file grows with the project: it gets a line about Linear when [the project exists there](planning-and-task-contracts.md#set-up-the-linear-project), and a line about decision records when [the vault does](where-state-lives.md#start-a-fresh-vault).
 
 > [!NOTE] Cloudflare-specific: the Worker entry point, bindings, and local state
 > A binding is a connection to something the platform provides, such as a secret or a store. The entry point and `.wrangler` folder exist because Narrowleaf runs on Workers. On a hosted Node.js server, the file would name the server's start file and read configuration through `process.env` or one configuration module. Name the one way to read configuration.
@@ -108,7 +105,7 @@ git check-ignore CLAUDE.local.md
 
 The last command should print `CLAUDE.local.md`. No output means Git would commit it.
 
-The file exists only in the worktree where you created it. To carry personal instructions into every worktree, keep them in a file in your home directory and put one `@~/` import line in a small `CLAUDE.local.md` in each worktree. Claude Code asks you to approve the import the first time.
+The file exists only in the checkout where you created it. Once you work in more than one [worktree](worktrees.md), keep personal instructions in a file in your home directory and put one `@~/` import line in a small `CLAUDE.local.md` in each worktree. Claude Code asks you to approve the import the first time.
 
 ## Instructions are not security boundaries
 

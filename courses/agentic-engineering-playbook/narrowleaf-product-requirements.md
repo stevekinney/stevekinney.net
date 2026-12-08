@@ -3,9 +3,9 @@ title: Narrowleaf Product Requirements
 description: 'What Narrowleaf is, how a thought moves through it, what the first release does, and the order the rest of the product ships in. A three-minute read.'
 ---
 
-Narrowleaf is a personal Getting Things Done application. You get whatever has your attention out of your head and into one place, decide what each thing means, and then see what you can do now.
+Narrowleaf is a personal [_Getting Things Done_](https://link.amazon/B07D3f7IV) application. You get whatever has your attention out of your head and into one place, decide what each thing means, and then see what you can do now.
 
-The idea comes from David Allen, who created Getting Things Done. In 1994 he drew 19 pages of screens for his "ultimate GTD app," and in 2019 he [shared them publicly](https://gettingthingsdone.com/2019/07/david-allen-on-the-best-software-for-gtd/) in case someone could build it. We're building our own interpretation.
+The idea comes from David Allen, who wrote the book. In 1994 he drew 19 pages of screens for his "ultimate GTD app," and in 2019 he [shared them publicly](https://gettingthingsdone.com/2019/07/david-allen-on-the-best-software-for-gtd/) in case someone could build it. We're building our own interpretation.
 
 The planning notes behind this product run to tens of thousands of words, so this page is the short version. Come back to it when you need to remember what a later slice is for.
 
@@ -13,10 +13,12 @@ The planning notes behind this product run to tens of thousands of words, so thi
 
 | Verb    | What the person does                                                                                                        | Where it happens                                                                  |
 | ------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Capture | Types a thought and presses Return. No project, date or context needed.                                                     | The Capture field, on every screen (in the first release, the Add to Inbox field) |
+| Capture | Types a thought and presses `Return`. No project, date or context needed.                                                   | The Capture field, on every screen (in the first release, the Add to Inbox field) |
 | Clarify | Decides what it means: a next action, a project, something to wait for, reference, or nothing.                              | The Inbox, then the clarify screen                                                |
 | Focus   | Picks something to do, filtered by place, time and energy.                                                                  | Home                                                                              |
 | Review  | Walks through projects, actions and Waiting For (things other people owe you) once a week and decides what to do with each. | Review                                                                            |
+
+Clarify is the one that needs explaining. Capture is quick on purpose, so what lands in the Inbox is raw. Clarifying is going back to one capture and asking two questions: what outcome do I want, and what's the next move? "Call the dentist" is already a move, so it becomes a next action as written. "Organize a meetup" isn't. The outcome is a project, "Meetup booked," and the next move is "Email Maya about the venue." Something you're waiting on from someone else goes to Waiting For, something worth keeping goes to the Library, and anything else gets thrown out.
 
 Allen's five steps are capture, clarify, organize, reflect and engage. Folding them into three verbs and a review is this course's simplification, not his: Clarify covers clarify and organize, Focus is engage, and Review is reflect.
 
@@ -31,7 +33,7 @@ Alex is our example user. Alex adds "Organize a meetup" to the Inbox, reloads th
 | Requirement      | What you can observe                                                        |
 | ---------------- | --------------------------------------------------------------------------- |
 | A polished Inbox | Empty and populated states look finished; a long title wraps on a phone.    |
-| Quick capture    | Type a title, press Return, and the row appears.                            |
+| Quick capture    | Type a title, press `Return`, and the row appears.                          |
 | Completion       | Tick a task, with the keyboard or the mouse, and it shows as completed.     |
 | Persistence      | Reload, and exactly one "Organize a meetup" row remains.                    |
 | Private accounts | A real sign-in. Sam, a second test user, cannot see or change Alex's tasks. |
@@ -45,7 +47,7 @@ One simplification: in the first release an Inbox item is a plain task you can c
 
 ## The rules the product keeps
 
-- **Capture needs one thing**: typed text, then Return, so a thought is never lost to friction.
+- **Capture needs one thing**: typed text, then `Return`, so a thought is never lost to friction.
 - **Nothing leaves the Inbox by accident**: a capture goes only when you clarify or discard it, and the original wording is kept.
 - **You confirm every commitment**: a suggestion or a half-formed capture never becomes a promise you didn't make.
 - **One record, many places**: an action is the same record everywhere it appears, so completing it anywhere completes it everywhere.
@@ -105,7 +107,7 @@ The weekly review asks for one decision per item.
 
 Through `private-list`, you can check off "Organize a meetup" directly. With [`first-upgrade`](narrowleaf-steel-thread.md#the-first-upgrade), it can sit in the Inbox as a thought you still need to decide about. Turning it into "Email Maya about the venue" comes with Clarify.
 
-The workshop can finish with this queue written down and the first upgrade shipped. [Queue the next slices](delivery-loop.md#queue-the-next-slices) turns the rows after the first into tracker issues.
+We won't build all six in the workshop. We'll ship the first upgrade and write the rest down as a queue. [Queue the next slices](delivery-loop.md#queue-the-next-slices) turns the rows after the first into tracker issues.
 
 ## What we are leaving out
 

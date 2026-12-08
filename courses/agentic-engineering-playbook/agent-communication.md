@@ -5,7 +5,7 @@ description: 'Agents can now hear from each other and from outside events mid-se
 
 For a long time, the flow with a coding agent was always the same. You submit a prompt, the agent calls tools until it reaches some end state, and then you send another prompt. Subagents (helper agents the main agent starts with their own fresh context) worked the same way: the lead hands a helper a written brief, and the helper sends back only a final report when it's done.
 
-Recent versions of many harnesses (the programs wrapped around the model, like Claude Code and Codex) have added two things: agents can message each other, and outside events can reach an agent that's already running. The first helps most when an orchestrator needs to tell a running subagent something new after the task has started. The second is what Claude Code calls a channel, and the back half of this lesson builds one.
+Recent versions of many harnesses (the programs wrapped around the model, like Claude Code and Codex) have added two things: agents can message each other, and outside events can reach an agent that's already running. The first helps most when an orchestrator needs to tell a running subagent something new after the task has started. The second is what Claude Code calls a channel, and we'll build one in the back half of this lesson.
 
 ## Live messages and durable state
 

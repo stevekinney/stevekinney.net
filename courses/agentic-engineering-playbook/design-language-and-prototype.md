@@ -119,13 +119,13 @@ answer would change the screen. Make no file changes.
 
 Then walk the same states yourself and compare, looking for the agent's guess wherever the prototype is silent.
 
-| State                  | What to look for                                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Empty list             | The capture field is first and the message does not push it away. What does the agent say a blank submit does? |
-| After adding           | Where does focus land? Is the field cleared and still focused?                                                 |
-| Second press of Return | Does it add a duplicate, add nothing, or add a blank task?                                                     |
-| Long title at 390 px   | Does it wrap? Does the completion control stay visible and aligned with the start of the title?                |
-| Keyboard completion    | Can you reach the control with Tab, activate it, and see where focus goes afterward?                           |
+| State                    | What to look for                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Empty list               | The capture field is first and the message does not push it away. What does the agent say a blank submit does? |
+| After adding             | Where does focus land? Is the field cleared and still focused?                                                 |
+| Second press of `Return` | Does it add a duplicate, add nothing, or add a blank task?                                                     |
+| Long title at 390 px     | Does it wrap? Does the completion control stay visible and aligned with the start of the title?                |
+| Keyboard completion      | Can you reach the control with `Tab`, activate it, and see where focus goes afterward?                         |
 
 Write down every answer the group agrees on. A silent assumption is a bug with a head start.
 
@@ -150,7 +150,7 @@ Compare the after against the before, then check desktop again, because a phone 
 A **design row** is one numbered, checkable statement taken from an agreed design: a state, a width, a behavior. Rows become acceptance criteria, and later the rows a reviewer gives a verdict on. Write them from what the group agreed in the walk, not from whatever the prototype happens to show.
 
 - Row 1: On an empty Inbox, the capture field is the first control reached and the empty message is visible.
-- Row 2: Pressing Return with a non-blank title adds one row, clears the field, and leaves focus in the field.
+- Row 2: Pressing `Return` with a non-blank title adds one row, clears the field, and leaves focus in the field.
 - Row 3: At 390 px, the long community-center title wraps, the completion control stays aligned with the start of the title, and the page does not scroll horizontally.
 - Row 4: A keyboard user can reach the completion control, activate it, and see a visible focus ring before and after.
 

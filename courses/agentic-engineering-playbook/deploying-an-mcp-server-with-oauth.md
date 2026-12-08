@@ -49,7 +49,7 @@ has not expired. Return the commands, the revision, and what you observed.
 
 The change has to be live before any of the steps below work. File it as its own issue in the Narrowleaf project first. Everything it depends on has shipped, so it has no blocker. Then review it and release it through [the delivery loop](delivery-loop.md#close-out-with-evidence), and confirm the live version is the commit that added `/mcp`.
 
-Claude Code adds a remote server by name and URL. Replace the placeholder with your production origin, the one from the `private-list` release.
+Claude Code adds a remote server by name and URL. Replace the placeholder with your production origin, the one from the release you tagged `private-list`.
 
 ```sh
 claude mcp add --transport http narrowleaf https://<your-narrowleaf-origin>/mcp

@@ -54,7 +54,7 @@ If a mistake would be expensive and a sentence is your only defense, you have a 
 
 ## Pick a rung for the first side quest
 
-The first time a worker goes off the ticket, walk the mistake down the table. Here is one from a little further into Narrowleaf, when a second checkout is running on the same machine. A worker is asked to make a captured task survive a reload. Its first check fails, so it starts a second dev server. The default port is taken, so the new server quietly lands on another one, and the browser check keeps opening the old URL. That page belongs to an older checkout, so the check passes, and the evidence row says so. The diff is fine. The evidence is about the wrong app.
+The first time a worker goes off the ticket, walk the mistake down the table. Here is one that can happen in Narrowleaf once a second checkout is running on the same machine. A worker is asked to make a captured task survive a reload. Its first check fails, so it starts a second dev server. The default port is taken, so the new server quietly lands on another one, and the browser check keeps opening the old URL. That page belongs to an older checkout, so the check passes, and the evidence row says so. The diff is fine. The evidence is about the wrong app.
 
 - **Chat**: "Don't start another server" holds until the next compaction. The worker never saw it, because it was said in the first session.
 - **`CLAUDE.md`**: A line saying to use the repository's dev command and stop if the port is busy. It's a request.
@@ -62,7 +62,7 @@ The first time a worker goes off the ticket, walk the mistake down the table. He
 - **A permission rule**: Deny starting a server directly, and allow it only through the launcher. This refuses, but a pattern can't tell whether a server is already running for this checkout, so it blocks too much or too little.
 - **A hook**: Before any shell command that starts a server, check whether this checkout already has one and exit `2` if it does. This knows the state, and it refuses at the one moment that matters.
 - **A required check**: Too late. CI never sees a stray local server.
-- **The OS or the network**: Give each checkout its own name and port so two servers cannot collide, which is what [Portless](portless.md) does. It's the strongest fix, and we add it later in the workshop.
+- **The OS or the network**: Give each checkout its own name and port so two servers cannot collide, which is what [Portless](portless.md) does. It's the strongest fix, and we set it up when we run work in parallel.
 
 The cheapest rung that would have held is the hook. It needs state, so the permission rule cannot do the job, and it costs one short script. Say "use the launcher" in the ticket too, since that is free. Then look for the hook's refusal in a transcript. [A hook can fail open](#a-hook-can-fail-open), as the next section shows.
 

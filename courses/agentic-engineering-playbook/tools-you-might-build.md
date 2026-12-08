@@ -7,7 +7,7 @@ Once you run several agents in parallel, you start to notice what the existing t
 
 So the temptation is to build something. Some of those gaps are an afternoon of work, and I'd close them today. Others are whole projects that fail in their own ways, and the cheapest way to fill them is to stop needing them.
 
-This page sorts the seven. Every command lives in the lesson it links to.
+Let's sort the seven. Every command lives in the lesson it links to.
 
 ## The gaps
 

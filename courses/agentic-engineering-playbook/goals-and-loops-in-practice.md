@@ -3,7 +3,7 @@ title: Goals and Loops in Practice
 description: 'Configuration, prompt-writing habits, and escalation tactics for /goal and /loop, plus a table for choosing a mechanism and a checklist for walking away.'
 ---
 
-[Goals and Loops](goals-and-loops.md) explained how the two commands work. This lesson is about using them without waking up to a surprise. Most of the damage comes from a handful of settings and prompt habits, so let's start there.
+[Goals and Loops](goals-and-loops.md) explained how the two commands work. Here's how to use them without waking up to a surprise. Most of the damage comes from a handful of settings and prompt habits, so let's start there.
 
 ## Configuration
 

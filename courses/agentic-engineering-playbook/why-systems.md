@@ -36,7 +36,7 @@ That diamond at the end is the whole game. If you can turn "did we do the thing?
 
 A **task contract** pins all three down. Compare:
 
-> Reduce duplicate-submit failures without changing payment semantics. Reproduce the bug with the `duplicate-submit` test.
+> Reduce duplicate-submit failures without changing payment semantics. Reproduce the bug first with a test that submits the checkout form twice and expects one payment.
 
 Now there's a behavior to change, a boundary not to cross, and a check: that test fails before the fix and should pass after it. Not every task needs this much ceremony; [Planning and Task Contracts](planning-and-task-contracts.md) covers how much a given task deserves.
 
@@ -56,7 +56,7 @@ Building the loop doesn't take you out of it. It moves you to the parts that nee
 
 ## Five concerns
 
-Out of the box, the model and harness are very capable, with generic defaults that know nothing about your project. A working system has to answer five questions, and most of this course is about answering them:
+Out of the box, the model and harness are very capable, with generic defaults that know nothing about your project. A working system has to answer five questions, and we'll spend most of the course answering them:
 
 - **Context**: What goes in front of the model? What does it know about the codebase, the deployment pipeline, and your team's conventions?
 - **Capability**: What can it do? Which tools and command-line programs can it run, and how does it use them?

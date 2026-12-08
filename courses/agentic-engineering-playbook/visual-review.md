@@ -3,7 +3,7 @@ title: Visual Review with Galleries and Recordings
 description: "Review interface work without many dev servers: capture named flows in known states, publish a gallery per revision, and record what a still can't show."
 ---
 
-You have six branches that each touch the Inbox. To review them, you open six dev servers, or you read six descriptions. Both are bad. The servers fight over ports and start in whatever state the last click left behind. The descriptions were written by the session that built the screen, and that is the least reliable evidence there is. It remembers what it meant to build.
+Say you have six branches that each touch the Inbox. To review them, you open six dev servers, or you read six descriptions. Both are bad. The servers fight over ports and start in whatever state the last click left behind. The descriptions were written by the session that built the screen, and that is the least reliable evidence there is. It remembers what it meant to build.
 
 The fix is cheap: a small skill that captures the same flows in the same starting states, and writes down what it captured. Then a reviewer opens a link to a page of images instead of a server. This is the interface half of [verification and evidence](verification-and-evidence.md#turn-a-screenshot-into-a-review), and it's the step where "looks right" has to turn into something you can check.
 
@@ -90,12 +90,12 @@ and theme and add the new record.
 
 A still can't show focus moving, a transition, or what happens between add and reload. For those, record a short clip of the whole path: add a task, reload, complete it by keyboard. Playwright records video when you create a context with the `recordVideo` option and a `dir`, and the file is saved after you close the context. Store the clip beside the screenshots, and name the revision and the starting state in the record, the same as you do for a still.
 
-| Step                              | What you should see in the clip                   |
-| --------------------------------- | ------------------------------------------------- |
-| Add a task                        | The field clears and focus is where you expect it |
-| Reload                            | The same single row comes back                    |
-| Press Tab until the row's control | A visible focus ring                              |
-| Complete with the keyboard        | The row changes state without a jump              |
+| Step                                | What you should see in the clip                   |
+| ----------------------------------- | ------------------------------------------------- |
+| Add a task                          | The field clears and focus is where you expect it |
+| Reload                              | The same single row comes back                    |
+| Press `Tab` until the row's control | A visible focus ring                              |
+| Complete with the keyboard          | The row changes state without a jump              |
 
 To trim dead time, [ffmpeg](https://ffmpeg.org/) can cut a segment by start and duration.
 
@@ -118,4 +118,4 @@ Loupe's report ends with what was not verified, and yours should too. When there
 
 When a ticket goes to [a reviewer](independent-code-review.md#give-the-reviewer-the-contract), hand it the gallery link along with the diff.
 
-Next, [GitHub Actions for Agents](github-actions-for-agents.md) puts the checks you can explain on every pull request.
+Next, the Inbox goes live. [Cloudflare Wrangler](cloudflare-wrangler.md#before-the-first-deploy) starts with what has to be settled before the first deploy.

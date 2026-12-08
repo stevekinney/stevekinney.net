@@ -51,7 +51,7 @@ Tasks move to the server in this ticket, so the ownership rule starts here: ever
 
 ## Watch it fail against memory
 
-Now run the _same_ check against a variant that keeps tasks in memory. Cheap way to build it: on a throwaway branch, ask the agent to replace the task store with one that holds tasks in page state only, and to print a loud line in the terminal saying so. Same fixture, same case, no other change. `local-list` kept its tasks in the page too, but it predates the check, so build the variant from the candidate.
+Now run the _same_ check against a variant that keeps tasks in memory. Cheap way to build it: on a throwaway branch, ask the agent to replace the task store with one that holds tasks in page state only, and to print a loud line in the terminal saying so. Same fixture, same case, no other change. The `local-list` checkpoint kept its tasks in the page too, but it predates the check, so build the variant from the candidate.
 
 Add the meetup task, then reload. The variant should show one row after capture and zero after reload. That red is the evidence. Delete the branch afterwards; it exists to be thrown away.
 
@@ -79,14 +79,14 @@ The ticket's last observation isn't a count. After the three counts, the case co
 
 The automated case can't replace a person using the app, and [matching the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim) means "it works" needs more than a green run. Do this once on the candidate, in a fresh browser profile, against an empty store. Empty means no rows, not no schema: the note above has the command that puts the schema back.
 
-| Step                                                                                 | Expected observation                                                     |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Open the URL the dev command prints                                                  | Empty Inbox with its empty state                                         |
-| Type "Organize a meetup" and submit once                                             | One row appears                                                          |
-| Reload                                                                               | Still exactly one row                                                    |
-| Reach the completion control with Tab alone, and complete the task with the keyboard | The row shows completed, and you could see where focus was the whole way |
-| Reload                                                                               | One row, still completed                                                 |
-| Add "Confirm the meetup start time." and reload                                      | Both rows are present, and nothing is duplicated                         |
+| Step                                                                                   | Expected observation                                                     |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Open the URL the dev command prints                                                    | Empty Inbox with its empty state                                         |
+| Type "Organize a meetup" and submit once                                               | One row appears                                                          |
+| Reload                                                                                 | Still exactly one row                                                    |
+| Reach the completion control with `Tab` alone, and complete the task with the keyboard | The row shows completed, and you could see where focus was the whole way |
+| Reload                                                                                 | One row, still completed                                                 |
+| Add "Confirm the meetup start time." and reload                                        | Both rows are present, and nothing is duplicated                         |
 
 Write down the dev command and URL you used, and the revision you walked.
 
@@ -103,4 +103,20 @@ Some of what you just saw didn't need a test at all. A rule or a type can reject
 
 [Rules worth adding for Narrowleaf](linting-for-agents.md#rules-worth-adding-for-narrowleaf) has each rule and what the agent sees when it trips. The general rule set lives in [Lint Rules for Agent-Edited Code](lint-rules-for-agent-edited-code.md). A double submit, a stale fixture and a missing reload are still the count's job.
 
-Save the result: the revision, the command, the three counts, the completed state after the second reload, and the failing run against the variant. Once the build has been reviewed, tag it `persistent-list`. A second reviewer reads it against the ticket next, in [Independent Code Review](independent-code-review.md#give-the-reviewer-the-contract).
+Save the result: the revision, the command, the three counts, the completed state after the second reload, and the failing run against the variant.
+
+## Review it, then save the checkpoint
+
+Send the candidate through [the independent review](independent-code-review.md#give-the-reviewer-the-contract) you set up before the first build, with this ticket as the issue and the saved result in the check results. Fix what it confirms, and [write the record on the issue](independent-code-review.md#record-what-changed-after-review).
+
+Then save the checkpoint [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
+
+```sh
+git push origin main
+git tag persistent-list
+git push origin persistent-list
+```
+
+`git rev-parse main origin/main persistent-list` should print the same commit three times. Then mark "A captured task survives reload" Done in Linear. The review's record is already on it.
+
+Next come [real users](sign-in-and-authorization.md), and that change goes through this same review before it deploys.
