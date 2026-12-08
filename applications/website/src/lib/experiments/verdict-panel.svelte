@@ -43,7 +43,7 @@
   column of its own so every line of text shares one left edge.
 -->
 <section aria-label={label} data-verdict-tone={tone} class={merge('verdict max-w-3xl', className)}>
-  <span class="verdict-icon" class:with-label={verdict.tone !== undefined}>
+  <span class="verdict-icon">
     {#if tone === 'good'}
       <CircleCheck aria-hidden="true" />
     {:else if tone === 'caution'}
@@ -56,12 +56,14 @@
   </span>
   <div class="min-w-0 space-y-4">
     <div class="space-y-1.5">
-      <!-- Only the tone and headline are announced, so a changing detail or step list stays quiet. -->
-      <div role="status" aria-live="polite" aria-atomic="true" aria-busy={busy} class="space-y-1">
+      <!--
+        Only the tone and headline are announced, so a changing detail or step list stays quiet.
+        The icon and the color show the tone, and the headline says it, so the tone's own words
+        are for a screen reader, which gets neither the icon nor the color.
+      -->
+      <div role="status" aria-live="polite" aria-atomic="true" aria-busy={busy} class="relative">
         {#if verdict.tone}
-          <p data-testid="{testId}-tone" class="verdict-tone text-sm leading-5 font-semibold">
-            {verdictToneLabels[verdict.tone]}
-          </p>
+          <p data-testid="{testId}-tone" class="sr-only">{verdictToneLabels[verdict.tone]}</p>
         {/if}
         <p
           data-testid={testId}
@@ -124,17 +126,11 @@
   .verdict[data-verdict-tone='problem'] {
     --verdict-base: rgb(233, 49, 71);
   }
-  .verdict-icon,
-  .verdict-tone {
-    color: oklch(from var(--verdict-base) 35% 0.14 h);
-  }
-  /* The icon lines up with the first line beside it: the 20px tone label, or the 28px headline. */
+  /* The 20px icon sits in the middle of the headline's 28px first line. */
   .verdict-icon {
     display: flex;
     margin-top: 0.25rem;
-  }
-  .verdict-icon.with-label {
-    margin-top: 0;
+    color: oklch(from var(--verdict-base) 35% 0.14 h);
   }
   .verdict-icon :global(svg) {
     width: 1.25rem;
@@ -158,8 +154,7 @@
     .verdict[data-verdict-tone='problem'] {
       --verdict-base: rgb(251, 70, 76);
     }
-    .verdict-icon,
-    .verdict-tone {
+    .verdict-icon {
       color: oklch(from var(--verdict-base) 88% 0.12 h);
     }
   }

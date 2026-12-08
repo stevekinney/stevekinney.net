@@ -107,10 +107,11 @@ describe('session log auditor WebMCP tools', () => {
     const { call } = setUp();
 
     const sampleAudit = (await call('get_audit')) as Audit;
+    // The sample's sessions are made up, so its answer carries no tone on the page or here.
     expect(sampleAudit.answer).toMatchObject({
       headline: sampleAudit.headline,
-      tone: 'problem',
-      toneLabel: 'Needs a fix',
+      tone: null,
+      toneLabel: null,
     });
     expect(sampleAudit.answer.steps.length).toBeGreaterThan(0);
     expect(sampleAudit.answer.steps).toEqual(buildAnswer(analyze(sample)).steps);

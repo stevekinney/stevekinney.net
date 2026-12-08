@@ -19,13 +19,20 @@
 </script>
 
 {#if links.length > 0}
-  <nav aria-labelledby="related-experiments-heading" class="mt-12 max-w-4xl space-y-3">
+  <nav aria-labelledby="related-experiments-heading" class="mt-12 space-y-4">
     <h2 id="related-experiments-heading" class="text-xl font-bold text-slate-900 dark:text-white">
       Related experiments
     </h2>
-    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <!--
+      One column per link, so a row is never left with an empty slot. Each link's title and reason
+      sit on rows the whole list shares, so a title that wraps doesn't push only its own reason
+      down. The rule is above each link: the page's footer draws its own below.
+    -->
+    <ul class={['grid gap-x-5 gap-y-4', links.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3']}>
       {#each links as link (link.slug)}
-        <li class="space-y-1 border-b border-slate-200 pb-3 dark:border-slate-800">
+        <li
+          class="row-span-2 grid grid-rows-subgrid gap-y-1 border-t border-slate-200 pt-3 dark:border-slate-800"
+        >
           <a
             href={link.path}
             class="decoration-primary-600 hover:text-primary-800 dark:hover:text-primary-200 focus:ring-primary-600 font-semibold decoration-2 underline-offset-4 focus:ring-2 focus:ring-offset-2 focus:outline-none dark:decoration-slate-400"

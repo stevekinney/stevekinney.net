@@ -19,6 +19,7 @@
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
   import { url } from '$lib/metadata';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
@@ -27,7 +28,6 @@
 
   import ExportFileCard from './export-file.svelte';
   import { experiment } from './experiment';
-  import PasteSkill from './paste-skill.svelte';
   import SkillField from './skill-field.svelte';
   import { checkFields } from './skill-checks';
   import {
@@ -75,6 +75,8 @@
   let draftErrors = $state<Partial<Record<DraftKey, string>>>({});
 
   let loading = $state(false);
+
+  const pastePlaceholder = '---\nname: release-notes\ndescription: …\n---';
   let loadStatus = $state<string | null>(null);
   /** What the last sample, blank, undo, or redo did. File loads report through `loadStatus`. */
   let startMessage = $state<string | null>(null);
@@ -463,59 +465,30 @@
     </p>
   </header>
 
-  <StartingPoint
-    noun="skill"
-    onSample={loadSample}
-    onBlank={startBlank}
-    disabled={!mounted || loading}
-    message={startMessage}
-  >
-    <HistoryButtons
-      canUndo={canUndo(history)}
-      canRedo={canRedo(history)}
-      onUndo={undoEdit}
-      onRedo={redoEdit}
+  <section aria-label="Starting point" class="space-y-3">
+    <StartingPoint
+      noun="skill"
+      onSample={loadSample}
+      onBlank={startBlank}
       disabled={!mounted || loading}
-    />
-  </StartingPoint>
-
-  <section aria-labelledby="load-heading" class="space-y-4">
-    <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">Load a skill</h2>
-    <FileDropZone
-      title="Drop a SKILL.md or a skill folder here"
-      draggingTitle="Drop to load this skill"
-      onFiles={loadFiles}
-      busy={loading}
-      progress="Reading the skill…"
-      status={loadStatus}
-      accept=".md,.markdown,.yaml,.yml"
-      folders
-      fileButtonLabel="Choose a SKILL.md"
-      folderButtonLabel="Choose a skill folder"
-      enterFolder={(path) => !/(^|\/)(node_modules|\.git)$/.test(path)}
-      captureWindowDrops
+      message={startMessage}
     >
-      A folder can hold an <code>agents/openai.yaml</code> for Codex beside its
-      <code>SKILL.md</code>; it’s read too. Other files, such as scripts and references, aren’t
-      edited here and stay in your folder.
-    </FileDropZone>
-
-    <PasteSkill onLoad={loadPasted} disabled={!mounted || loading} />
-
-    {#if loadError}
-      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-        <CodeText text={loadError} />
-      </p>
-    {/if}
-    {#if loadNotes.length > 0}
-      <ul
-        class="list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      >
-        {#each loadNotes as note (note)}
-          <li><CodeText text={note} /></li>
-        {/each}
-      </ul>
-    {/if}
+      <HistoryButtons
+        canUndo={canUndo(history)}
+        canRedo={canRedo(history)}
+        onUndo={undoEdit}
+        onRedo={redoEdit}
+        disabled={!mounted || loading}
+      />
+    </StartingPoint>
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+      To work on a skill you already have,
+      <a
+        href="#load-heading"
+        class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
+        >load or paste its file</a
+      >.
+    </p>
   </section>
 
   <TargetToggle
@@ -681,6 +654,55 @@
     {/each}
   </section>
 
+  <section aria-labelledby="load-heading" class="space-y-4">
+    <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">Load a skill</h2>
+    <FileDropZone
+      title="Drop a skill file or folder here"
+      draggingTitle="Drop to load this skill"
+      onFiles={loadFiles}
+      busy={loading}
+      progress="Reading the skill…"
+      status={loadStatus}
+      accept=".md,.markdown,.yaml,.yml"
+      folders
+      fileButtonLabel="Choose a file"
+      enterFolder={(path) => !/(^|\/)(node_modules|\.git)$/.test(path)}
+      captureWindowDrops
+    >
+      A folder can hold an <code>agents/openai.yaml</code> for Codex beside its
+      <code>SKILL.md</code>; it’s read too. Other files, such as scripts and references, aren’t
+      edited here and stay in your folder.
+    </FileDropZone>
+
+    <PasteBox
+      label="Or paste a SKILL.md"
+      action="Load pasted text"
+      rows={8}
+      placeholder={pastePlaceholder}
+      onSubmit={loadPasted}
+      disabled={!mounted || loading}
+    >
+      {#snippet help()}
+        From a gist, a chat, or a pull request. A code fence around it is fine.
+      {/snippet}
+    </PasteBox>
+
+    {#if loadError}
+      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
+        <CodeText text={loadError} />
+      </p>
+    {/if}
+    {#if loadNotes.length > 0}
+      <ul
+        class="list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+      >
+        {#each loadNotes as note (note)}
+          <li><CodeText text={note} /></li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
   <section aria-labelledby="notes-heading" class="space-y-2">
     <h2 id="notes-heading" class="text-xl font-bold text-slate-900 dark:text-white">Notes</h2>
     <ul class="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
@@ -704,7 +726,6 @@
         box, Ctrl or Cmd+Z undoes and Shift+Ctrl or Shift+Cmd+Z redoes; inside one, the browser’s
         own undo applies.
       </li>
-      <li>Everything runs in your browser. Nothing you load or type is uploaded.</li>
     </ul>
   </section>
 </div>

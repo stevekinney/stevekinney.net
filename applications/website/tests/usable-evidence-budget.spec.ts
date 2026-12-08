@@ -130,11 +130,12 @@ test('the paste box comes first, and Yours is the first bar once there is a past
   await expect(page.getByTestId('budget-bar')).toHaveCount(presetFigures.length + 1);
 });
 
-test('the answer asks for a paste, then states the result and what to do next', async ({
+test('there is no answer until something is pasted, then it states the result and what to do next', async ({
   page,
 }) => {
   await openExperiment(page, budgetPath);
-  await expect(page.getByTestId('verdict')).toContainText('Paste your /context output');
+  // The box already asks for the paste, so an answer panel repeating it would be filler.
+  await expect(page.getByTestId('verdict')).toHaveCount(0);
 
   await pasteReadout(page, readFixture('context-interactive.txt'));
   await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
@@ -175,9 +176,7 @@ test('Load the sample fills the box and adds a Yours bar, and Start blank remove
   await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
   await expect(bar(page, 'Yours')).toHaveCount(0);
   await expect(page.getByText('Started a blank readout.')).toBeVisible();
-
-  await group.getByRole('button', { name: 'Use your own' }).click();
-  await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toBeFocused();
+  await expect(page.getByTestId('verdict')).toHaveCount(0);
 });
 
 test('the starting-point message goes away once the box no longer holds what it described', async ({

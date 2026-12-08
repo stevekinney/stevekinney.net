@@ -14,7 +14,6 @@
   import { isSessionFile } from '../model-calculator/session-files';
 
   import { delegationVerdict } from './delegation-verdict';
-  import { answerDetail, answerText } from './display';
   import { evaluate, speedupCurve } from './economics';
   import { experiment } from './experiment';
   import Explanation from './explanation.svelte';
@@ -149,33 +148,31 @@
     </p>
   </header>
 
-  <VerdictPanel {verdict} label="Should you fan out?" testId="verdict" />
-
-  <section aria-labelledby="answer-heading" class="space-y-4" data-testid="answer">
-    <h2 id="answer-heading" class="sr-only">The numbers</h2>
-    <div class="max-w-3xl space-y-2">
-      <!-- The verdict above is the page's one headline. This line is the same result as numbers,
-           so it reads as the start of the detail, not as a second headline. -->
-      <p
-        class="text-base font-semibold text-slate-900 tabular-nums dark:text-white"
-        data-testid="answer-line"
-      >
-        {answerText(evaluation)}
-      </p>
-      <p class={bodyClasses} data-testid="answer-detail">
-        {answerDetail(evaluation, scenario.sharedTokens)}
-      </p>
-    </div>
+  <!-- The panel is the page's one answer. The chart under it is the same answer for every worker
+       count, so it needs no heading of its own. -->
+  <section aria-labelledby="answer-heading" class="space-y-6">
+    <h2 id="answer-heading" class="sr-only">The answer</h2>
+    <VerdictPanel {verdict} label="Should you fan out?" testId="verdict" />
+    <SpeedupChart
+      {curve}
+      workers={evaluation.workers}
+      bestWorkers={evaluation.best.workers}
+      ceiling={evaluation.ceiling}
+      onSelect={(workers: number) => change({ workers })}
+    />
   </section>
 
-  <section aria-labelledby="scenario-heading" class={panelClasses}>
-    <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
-    <p class={bodyClasses}>
-      These numbers start as an example. Replace them with your own estimates, or drop a session you
-      ran to fill in the minutes and the output.
-    </p>
+  <section aria-labelledby="scenario-heading" class="space-y-4">
+    <div class="max-w-3xl space-y-1">
+      <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
+      <p class={bodyClasses}>
+        These numbers start as an example. Replace them with your own estimates, or drop a session
+        you ran to fill in the minutes and the output.
+      </p>
+    </div>
     <StartingPoint noun="scenario" onSample={loadSample} disabled={!ready} message={startMessage} />
     <FileDropZone
+      class="max-w-3xl"
       title="Drop a Claude Code or Codex session here"
       draggingTitle="Drop to read the session"
       accept=".jsonl"
@@ -196,19 +193,10 @@
         in <code>~/.codex/sessions</code>.
       </p>
     </FileDropZone>
-    <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
-    <ScenarioControls {scenario} models={pricing.models} onChange={(patch) => change(patch)} />
-  </section>
-
-  <section aria-labelledby="chart-heading" class="space-y-4">
-    <h2 id="chart-heading" class="sr-only">Speedup by number of workers</h2>
-    <SpeedupChart
-      {curve}
-      workers={evaluation.workers}
-      bestWorkers={evaluation.best.workers}
-      ceiling={evaluation.ceiling}
-      onSelect={(workers: number) => change({ workers })}
-    />
+    <div class={panelClasses}>
+      <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
+      <ScenarioControls {scenario} models={pricing.models} onChange={(patch) => change(patch)} />
+    </div>
   </section>
 
   <section aria-labelledby="handoff-heading" class="space-y-4">

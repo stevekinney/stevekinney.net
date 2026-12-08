@@ -100,14 +100,14 @@ describe('delegation economics WebMCP tools', () => {
 
     expect(result.verdict).toMatchObject({
       headline: 'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
-      tone: 'caution',
-      toneLabel: 'Worth a look',
+      tone: null,
+      toneLabel: null,
     });
     expect(result.verdict.steps.length).toBeGreaterThan(0);
 
     const files = (await call('choose_preset', { preset: 'ten-files' })) as Result;
 
-    expect(files.verdict.tone).toBe('good');
+    expect(files.verdict.headline).toMatch(/^Worth fanning out/);
   });
 
   it('loads the sample, keeping the model and clearing the preset', async () => {

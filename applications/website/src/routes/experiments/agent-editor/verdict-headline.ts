@@ -89,7 +89,8 @@ export const agentVerdict = (
   return {
     headline,
     tone: 'good',
-    detail: checking ? 'Checking your changes…' : 'No errors or warnings.',
+    // "Ready" already says there is nothing to fix, so the detail has nothing to add.
+    ...(checking ? { detail: 'Checking your changes…' } : {}),
     steps: [`Download it or copy it, then save it as ${saveAs}.`],
   };
 };

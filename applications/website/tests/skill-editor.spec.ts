@@ -15,7 +15,7 @@ const fixtures = fileURLToPath(new URL('./fixtures/skill-editor/', import.meta.u
 const path = '/experiments/skill-editor';
 
 const dropZone = (page: Page): Locator =>
-  page.getByRole('group', { name: 'Drop a SKILL.md or a skill folder here' });
+  page.getByRole('group', { name: 'Drop a skill file or folder here' });
 
 const chooseFile = (page: Page, file: string): Promise<void> =>
   dropZone(page).locator('input[type="file"]:not([webkitdirectory])').setInputFiles(file);
@@ -87,12 +87,17 @@ test('says how it went and what to do next, in words as well as color', async ({
   await expect(page.getByTestId('verdict-steps')).toContainText('paste a SKILL.md');
 });
 
-test('puts the starting point, the loader, and the target above the settings', async ({ page }) => {
+test('puts the starting point, the target and the verdict above the settings', async ({ page }) => {
   await openExperiment(page, path);
 
   const startingPoint = page.getByRole('group', { name: 'Starting point for the skill' });
   await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeVisible();
-  await expect(dropZone(page).getByRole('button', { name: 'Choose a SKILL.md' })).toBeVisible();
+  // The loader sits below the export, as it does on the agent editor, with a link to it up here.
+  await expect(page.getByRole('link', { name: 'load or paste its file' })).toHaveAttribute(
+    'href',
+    '#load-heading',
+  );
+  await expect(dropZone(page).getByRole('button', { name: 'Choose a file' })).toBeVisible();
 
   const order = await page.evaluate(() => {
     const position = (element: Element | null): number =>
@@ -158,8 +163,7 @@ test.describe('undo and redo', () => {
 
 test.describe('pasting a SKILL.md', () => {
   const paste = async (page: Page, text: string): Promise<void> => {
-    await page.getByText('Paste a SKILL.md instead').click();
-    await page.getByLabel(/^Paste the text of a/).fill(text);
+    await page.getByLabel('Or paste a SKILL.md').fill(text);
     await page.getByRole('button', { name: 'Load pasted text' }).click();
   };
 
@@ -175,7 +179,7 @@ test.describe('pasting a SKILL.md', () => {
     await expect(dropZone(page)).toContainText('Loaded SKILL.md for Claude Code.');
     await expect(page.getByText('Removed the code fence around what you pasted.')).toBeVisible();
     await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
-    await expect(page.getByLabel(/^Paste the text of a/)).toHaveValue('');
+    await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('');
   });
 
   test('reports frontmatter that never closes and keeps the current skill', async ({ page }) => {
@@ -185,13 +189,12 @@ test.describe('pasting a SKILL.md', () => {
 
     await expect(page.getByRole('alert')).toContainText('never closes');
     await expect(page.locator('#skill-name')).toHaveValue('release-notes');
-    await expect(page.getByLabel(/^Paste the text of a/)).toHaveValue('---\nname: broken\n');
+    await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('---\nname: broken\n');
   });
 
   test('asks for text when the box is empty', async ({ page }) => {
     await openExperiment(page, path);
 
-    await page.getByText('Paste a SKILL.md instead').click();
     await page.getByRole('button', { name: 'Load pasted text' }).click();
 
     await expect(page.getByRole('alert')).toHaveText('Paste a SKILL.md first.');

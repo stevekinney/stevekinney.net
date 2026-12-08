@@ -169,11 +169,9 @@ test('answers in plain words and says what to do next', async ({ page }) => {
   await expect(page.getByTestId('check-verdict-tone')).toHaveText('Looks good');
 
   await page.locator('#payload').fill('{ "session_id": 42, "cwd": "/tmp" }');
+  // An edited payload has no result yet: one quiet line beside the button, not a panel.
   await expect(page.getByTestId('check-verdict')).toContainText('Not checked yet');
-  // The reader has just pasted their own payload, so the steps must not tell them to do that first.
-  await expect(page.getByTestId('check-verdict-steps')).toHaveText(
-    'Press Check it to test the payload in the box.',
-  );
+  await expect(page.getByRole('region', { name: 'Payload check' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Check it' }).click();
   await expect(page.getByTestId('check-verdict-tone')).toHaveText('Needs a fix');
   await expect(page.getByTestId('check-verdict-steps')).toContainText('Start with');
@@ -260,16 +258,10 @@ test('reads a payload that was pasted inside a code fence', async ({ page }) => 
   await expect(page.getByTestId('check-verdict')).toContainText('Valid stdin for PreToolUse');
 });
 
-test('“Use your own” selects the payload box, and “Load the sample” says what it did', async ({
-  page,
-}) => {
+test('“Load the sample” says what it did', async ({ page }) => {
   await openExperiment(page, explorerPath);
 
   const group = page.getByRole('group', { name: 'Starting point for the payload' });
-  await group.getByRole('button', { name: 'Use your own' }).click();
-  await expect(page.locator('#payload')).toBeFocused();
-  await expect(page.getByText('Ready for your own payload.')).toBeVisible();
-
   await group.getByRole('button', { name: 'Load the sample' }).click();
   await expect(page.getByText('Loaded the sample payload.')).toBeVisible();
 });

@@ -88,8 +88,22 @@ export const headlineOf = (analysis: Analysis): string =>
         ? `None of the ${plural(analysis.failures, 'failed tool call')} came from your environment.`
         : `${Math.round(analysis.floorShare * 100)}% of failed tool calls came from your environment, not the model.`;
 
-/** The answer and the next steps for the loaded sessions. */
-export const buildAnswer = (analysis: Analysis): Verdict => {
+/**
+ * The answer and the next steps for the loaded sessions. The sample's sessions are made up, so
+ * its answer carries no tone: a red panel would tell a visitor their own machine is broken
+ * before they have loaded anything.
+ */
+export const buildAnswer = (analysis: Analysis, sample = false): Verdict => {
+  const answer = answerFor(analysis);
+
+  if (!sample) return answer;
+
+  const { headline, detail, steps } = answer;
+
+  return { headline, ...(detail ? { detail } : {}), ...(steps ? { steps } : {}) };
+};
+
+const answerFor = (analysis: Analysis): Verdict => {
   const headline = headlineOf(analysis);
 
   if (analysis.floorShare === null) {

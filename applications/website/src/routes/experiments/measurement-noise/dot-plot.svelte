@@ -51,7 +51,7 @@
 </script>
 
 <div class="space-y-3">
-  <p class="text-sm text-slate-600 dark:text-slate-300" data-testid="dot-plot-caption">
+  <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300" data-testid="dot-plot-caption">
     One dot per timing. The bar under each row is its mean, with a 95% interval.
     {#if comparison.paired}
       Lines join each task’s two times: {fasterCount} of {comparison.a.length} tasks were quicker under

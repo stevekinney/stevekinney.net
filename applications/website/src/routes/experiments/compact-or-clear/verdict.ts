@@ -148,7 +148,6 @@ export const buildVerdict = (
     headline: closeCall
       ? `${headlines[best].replace(/\.$/, '')}, but it is a close call.`
       : headlines[best],
-    tone: best === 'keep' && !closeCall ? 'good' : 'caution',
     detail: verdictSentence(projection, turns, switchName),
     steps: closeCall
       ? [

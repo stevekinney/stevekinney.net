@@ -156,8 +156,8 @@ describe('compact or clear WebMCP tools', () => {
 
     expect(answer.verdict).toMatchObject({
       headline: 'Compact now.',
-      tone: 'caution',
-      toneLabel: 'Worth a look',
+      tone: null,
+      toneLabel: null,
     });
     expect(answer.verdict.detail).toMatch(/^Over the next 30 turns, /);
     expect(answer.verdict.steps[0]).toContain('/compact');

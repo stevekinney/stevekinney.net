@@ -16,10 +16,10 @@ const NOTICEABLE_COST_MULTIPLIER = 1.25;
 const MAXIMUM_STEPS = 3;
 
 const costDetail = (evaluation: Evaluation): string =>
-  `${formatCost(evaluation.fanCost)} fanned out against ${formatCost(evaluation.soloCost)} in one session, at uncached list prices.`;
+  `${formatCost(evaluation.fanCost)} (${formatTokens(evaluation.fan.total)} tokens) fanned out against ${formatCost(evaluation.soloCost)} (${formatTokens(evaluation.solo.total)}) in one session, at uncached list prices.`;
 
 const timeDetail = (evaluation: Evaluation): string =>
-  `${formatMinutes(evaluation.fanMinutes)} instead of ${formatMinuteCount(evaluation.soloMinutes)}.`;
+  `With ${evaluation.workers} workers, ${formatMinutes(evaluation.fanMinutes)} instead of ${formatMinuteCount(evaluation.soloMinutes)}.`;
 
 /** The worker-count advice, or null when the chosen count is already as fast as any. */
 const workerStep = (evaluation: Evaluation): string | null => {
@@ -83,7 +83,6 @@ export const delegationVerdict = (evaluation: Evaluation, sharedTokens: number):
   if (slower) {
     return {
       headline: 'Fanning out is slower than doing it in one session.',
-      tone: 'problem',
       detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}`,
       steps: [
         workerStep(evaluation),
@@ -110,7 +109,6 @@ export const delegationVerdict = (evaluation: Evaluation, sharedTokens: number):
   if (worthIt) {
     return {
       headline: `Worth fanning out: ${priced}.`,
-      tone: 'good',
       detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}`,
       steps:
         steps.length > 0
@@ -124,7 +122,6 @@ export const delegationVerdict = (evaluation: Evaluation, sharedTokens: number):
       faster < MINIMUM_WORTHWHILE_SPEEDUP
         ? `Barely faster: ${priced}.`
         : `Faster, but not worth the cost: ${priced}.`,
-    tone: 'caution',
     detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}`,
     steps:
       steps.length > 0

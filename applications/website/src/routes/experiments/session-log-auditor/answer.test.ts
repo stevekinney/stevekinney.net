@@ -44,6 +44,15 @@ describe('buildAnswer with the sample', () => {
     expect(buildAnswer(analysis).steps).toHaveLength(items.length);
   });
 
+  it('carries no tone as the sample, because made-up sessions are nobody’s fault', () => {
+    expect(buildAnswer(analysis).tone).toBe('problem');
+
+    const answer = buildAnswer(analysis, true);
+    expect(answer.tone).toBeUndefined();
+    expect(answer.headline).toBe(buildAnswer(analysis).headline);
+    expect(answer.steps).toEqual(buildAnswer(analysis).steps);
+  });
+
   it('never puts transcript text in the answer', () => {
     const words = JSON.stringify(buildAnswer(analysis));
 

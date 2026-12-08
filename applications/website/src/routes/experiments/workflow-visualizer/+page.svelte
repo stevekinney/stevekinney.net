@@ -305,7 +305,7 @@
     </StartingPoint>
   </header>
 
-  <section aria-label="Summary and checks" class="space-y-4">
+  <section aria-label="Summary and checks" class="space-y-6">
     <ChecksVerdict {checks} {checking} onReveal={reveal} />
     <WorkflowSummary summary={diagram.summary} {stale} />
   </section>
@@ -412,7 +412,7 @@
     />
   </section>
 
-  <section aria-labelledby="load-heading" class="max-w-4xl space-y-4">
+  <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
       <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">
         Load a workflow
@@ -510,7 +510,6 @@
         <code>phase()</code> titles that don’t match <code>meta.phases</code>, and a fan-out’s
         results passed through <code>.filter(Boolean)</code>, which hides the items that failed.
       </li>
-      <li>Files are read in your browser. Nothing is uploaded.</li>
     </ul>
   </section>
 </div>

@@ -11,7 +11,7 @@ type Answer = {
     paired: boolean;
     verdict: string;
     tasksQuickerUnderB?: number;
-    answer?: { headline: string; tone: string };
+    answer?: { headline: string; tone: string | null };
   };
   yours: {
     rows: { task: number; a: string; b: string }[];
@@ -20,7 +20,7 @@ type Answer = {
     result: {
       verdict: string;
       minutesBSaves: number;
-      answer: { headline: string; tone: string; toneLabel: string };
+      answer: { headline: string; tone: string | null; toneLabel: string | null };
     } | null;
     noVerdictBecause: string | null;
   };
@@ -220,10 +220,7 @@ describe('measurement noise WebMCP tools', () => {
     };
     expect(state.rows).toHaveLength(3);
     expect(result.pasteResult).toBe('Filled 3 tasks from your paste.');
-    expect(result.yours.result?.answer).toMatchObject({
-      tone: 'caution',
-      toneLabel: 'Worth a look',
-    });
+    expect(result.yours.result?.answer).toMatchObject({ tone: null, toneLabel: null });
 
     const before = state.rows.length;
     await expect(call('paste_timings', { text: '   \n  ' })).resolves.toMatchObject({ ok: false });
@@ -250,7 +247,7 @@ describe('measurement noise WebMCP tools', () => {
     const result = (await call('get_comparison')) as Answer;
 
     expect(result.example).toMatchObject({
-      answer: { tone: 'caution', headline: 'Can’t tell yet whether B is faster.' },
+      answer: { tone: null, headline: 'Can’t tell yet whether B is faster.' },
     });
   });
 });

@@ -88,7 +88,7 @@
   });
 </script>
 
-<div class="space-y-4">
+<div class="max-w-3xl space-y-4">
   <FileDropZone
     title="Calibrate from my session"
     draggingTitle="Drop to calibrate"
@@ -105,10 +105,9 @@
     onFiles={load}
   >
     <p>
-      Drop one or more Claude Code transcripts, one JSON object per line. They live in
+      Transcripts live in
       <code class={codeClasses}>~/.claude/<wbr />projects/<wbr />&lt;project&gt;/</code>, a hidden
-      folder. In the macOS file picker, press ⌘⇧. to show it. Everything is read in this tab and
-      nothing is sent anywhere.
+      folder. In the macOS file picker, press ⌘⇧. to show it.
     </p>
   </FileDropZone>
 

@@ -188,13 +188,31 @@
     </p>
   </header>
 
+  <!-- The answer comes first. Until the reader brings their own numbers it is for an example,
+       and the line above it says so. -->
+  <section aria-labelledby="answer-heading" class="max-w-3xl space-y-3">
+    <h2 id="answer-heading" class="sr-only">The answer</h2>
+    {#if showingExample}
+      <p class={bodyClasses} data-testid="example-note">
+        This answer is for an example session. Drop a transcript, paste /context, or change the
+        scenario to get yours.
+      </p>
+    {/if}
+    <VerdictPanel {verdict} label="Answer" testId="verdict">
+      <p class={bodyClasses} data-testid="paybacks">
+        {paybackText.compact}
+        {#if paybackText.switch}{paybackText.switch}{/if}
+      </p>
+    </VerdictPanel>
+  </section>
+
   <section aria-labelledby="calibrate-heading" class="space-y-4">
     <div class="max-w-3xl space-y-1">
       <h2 id="calibrate-heading" class={headingClasses}>Start from your own session</h2>
       <p class={bodyClasses}>
         Drop a Claude Code transcript and the scenario fills in with your real context size, turn
-        sizes, model, cache state, and how much your compactions actually shrink the context. Or
-        skip it and type the numbers below.
+        sizes, model, cache state, and how much your compactions shrink the context. Or set the
+        numbers yourself below.
       </p>
     </div>
     <StartingPoint
@@ -236,18 +254,6 @@
 
   <section aria-labelledby="chart-heading" class="space-y-4">
     <h2 id="chart-heading" class={headingClasses}>What each move costs from here</h2>
-    {#if showingExample}
-      <p class={bodyClasses} data-testid="example-note">
-        This answer is for an example session. Drop a transcript, paste /context, or change the
-        scenario to get yours.
-      </p>
-    {/if}
-    <VerdictPanel {verdict} label="Answer" testId="verdict">
-      <p class={bodyClasses} data-testid="paybacks">
-        {paybackText.compact}
-        {#if paybackText.switch}{paybackText.switch}{/if}
-      </p>
-    </VerdictPanel>
     <SpendChart {projection} turns={scenario.turns} />
   </section>
 

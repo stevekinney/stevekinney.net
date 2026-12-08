@@ -73,7 +73,8 @@ export const checksVerdict = (checks: readonly WorkflowCheck[], checking: boolea
   return {
     headline,
     tone: 'good',
-    detail: checking ? 'Checking your changes…' : 'No errors or warnings.',
+    // "Ready to run" already says there is nothing to fix, so the detail has nothing to add.
+    ...(checking ? { detail: 'Checking your changes…' } : {}),
     steps: checking
       ? []
       : [

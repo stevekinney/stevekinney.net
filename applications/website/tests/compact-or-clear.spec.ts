@@ -89,7 +89,9 @@ test.describe('the answer', () => {
     // The result changes as the controls move, so the tone and headline are a polite live region.
     const status = page.getByRole('status').filter({ has: verdict(page) });
     await expect(status).toHaveCount(1);
-    await expect(status.getByTestId('verdict-tone')).toHaveText('Worth a look');
+    // A recommendation is not a fault, so the panel carries no warning tone.
+    await expect(answerPanel(page)).toHaveAttribute('data-verdict-tone', 'neutral');
+    await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
     await expect(page.getByTestId('paybacks')).toHaveText(
       'Compacting costs $0.76 up front and pays for itself after 11 turns. Switching to Claude Sonnet 5.5 costs $1.60 up front and pays for itself after 34 turns, more than the 30 you have left.',
     );

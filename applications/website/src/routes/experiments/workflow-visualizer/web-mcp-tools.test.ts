@@ -190,7 +190,7 @@ describe('workflow visualizer WebMCP tools', () => {
       headline: 'Ready to run',
       tone: 'good',
       toneLabel: 'Looks good',
-      detail: 'No errors or warnings.',
+      detail: null,
       errors: 0,
       warnings: 0,
     });

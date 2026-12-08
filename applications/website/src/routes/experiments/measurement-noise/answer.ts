@@ -14,7 +14,6 @@ export const answerFor = (comparison: Comparison): Verdict => {
   if (test.degenerate) {
     return {
       headline: 'Can’t tell yet whether B is faster.',
-      tone: 'caution',
       detail: text.body,
       steps: ['Time more tasks, or use timings that aren’t rounded.'],
     };
@@ -26,7 +25,6 @@ export const answerFor = (comparison: Comparison): Verdict => {
     return {
       // The sentence after "Distinguishable." is the answer itself.
       headline: text.body.split('. ')[0] + '.',
-      tone: faster ? 'good' : 'caution',
       detail:
         'The 95% interval leaves out zero, so the gap is bigger than the noise in your timings.',
       steps: faster
@@ -39,7 +37,6 @@ export const answerFor = (comparison: Comparison): Verdict => {
 
   return {
     headline: 'Can’t tell yet whether B is faster.',
-    tone: 'caution',
     detail: text.body,
     steps: [
       text.plan ?? 'Time more tasks.',

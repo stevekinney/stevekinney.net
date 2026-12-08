@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { expectAlignedVerdictPanel } from './helpers/verdict-panel';
 import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const path = '/experiments/delegation-economics';
@@ -11,9 +12,9 @@ const sessionFixture = fileURLToPath(
   new URL('./fixtures/delegation-economics/session.jsonl', import.meta.url),
 );
 
-const answer = (page: Page): Locator => page.getByTestId('answer-line');
 const verdict = (page: Page): Locator => page.getByTestId('verdict');
-const detail = (page: Page): Locator => page.getByTestId('answer-detail');
+const panel = (page: Page): Locator => page.getByRole('region', { name: 'Should you fan out?' });
+const DEFAULT_HEADLINE = 'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.';
 const chart = (page: Page): Locator => page.getByTestId('speedup-chart');
 const field = (page: Page, id: string): Locator => page.locator(`#${id}`);
 
@@ -26,11 +27,9 @@ test('answers on load with the speedup, the cost, and the chart', async ({ page 
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
     'How much faster is fanning out?',
   );
-  await expect(answer(page)).toHaveText('4 workers: 1.33× faster, 1.53× the cost');
-  await expect(detail(page)).toContainText(
-    '45 min instead of 60, and 608K tokens instead of 370K.',
-  );
-  await expect(detail(page)).toContainText('Fastest at 3 or 4 workers (45 min).');
+  await expect(verdict(page)).toHaveText(DEFAULT_HEADLINE);
+  await expect(panel(page)).toContainText('With 4 workers, 45 min instead of 60.');
+  await expect(panel(page)).toContainText('$1.38 (608K tokens) fanned out against $0.90 (370K)');
   await expect(chart(page)).toBeVisible();
   await expect(page.getByTestId('ceiling-label')).toHaveText('never faster than 2.5×');
 });
@@ -38,13 +37,11 @@ test('answers on load with the speedup, the cost, and the chart', async ({ page 
 test('leads with a verdict in plain words, and the next steps', async ({ page }) => {
   await openExperiment(page, path);
 
-  const panel = page.getByRole('region', { name: 'Should you fan out?' });
-
-  await expect(verdict(page)).toHaveText(
-    'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
-  );
-  await expect(panel.getByText('Worth a look', { exact: true })).toBeVisible();
-  await expect(panel).toContainText('uncached list prices');
+  await expect(verdict(page)).toHaveText(DEFAULT_HEADLINE);
+  // A recommendation is not a warning: the panel carries no tone, so no warning icon or color.
+  await expect(panel(page)).toHaveAttribute('data-verdict-tone', 'neutral');
+  await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
+  await expect(panel(page)).toContainText('uncached list prices');
   await expect(page.getByTestId('verdict-steps')).toContainText('shared context, read 4 times');
 
   await page
@@ -52,7 +49,6 @@ test('leads with a verdict in plain words, and the next steps', async ({ page })
     .getByRole('button', { name: /Ten independent files/ })
     .click();
   await expect(verdict(page)).toContainText('Worth fanning out');
-  await expect(panel.getByText('Looks good', { exact: true })).toBeVisible();
 
   await field(page, 'workers').fill('1');
   await expect(verdict(page)).toHaveText('One worker is just the solo session.');
@@ -62,14 +58,14 @@ test('Load the sample puts every input back, and says so', async ({ page }) => {
   await openExperiment(page, path);
 
   await field(page, 'workers').fill('9');
-  await expect(answer(page)).toContainText('9 workers:');
+  await expect(panel(page)).toContainText('With 9 workers,');
 
   await page
     .getByRole('group', { name: 'Starting point for the scenario' })
     .getByRole('button', { name: 'Load the sample' })
     .click();
 
-  await expect(answer(page)).toHaveText('4 workers: 1.33× faster, 1.53× the cost');
+  await expect(verdict(page)).toHaveText(DEFAULT_HEADLINE);
   await expect(field(page, 'workers')).toHaveValue('4');
   await expect(page.getByText('Loaded the sample scenario.')).toBeVisible();
 });
@@ -87,7 +83,7 @@ test('a dropped session fills the minutes and the output, and keeps the rest', a
   await expect(field(page, 'serial-fraction')).toHaveValue('40%');
   await page.getByText('Assumptions', { exact: true }).click();
   await expect(field(page, 'output-tokens')).toHaveValue('10K');
-  await expect(answer(page)).not.toHaveText('4 workers: 1.33× faster, 1.53× the cost');
+  await expect(verdict(page)).not.toHaveText(DEFAULT_HEADLINE);
 });
 
 test('a dropped file that is not a session changes nothing and says why', async ({ page }) => {
@@ -123,10 +119,9 @@ test('shows five inputs, with the rest under Assumptions', async ({ page }) => {
   );
 
   await field(page, 'workers').fill('1');
-  await expect(answer(page)).toHaveText('1 worker is just the solo session.');
-  await expect(
-    page.getByRole('region', { name: 'Should you fan out?' }).getByRole('status'),
-  ).toContainText('One worker is just the solo session.');
+  await expect(panel(page).getByRole('status')).toContainText(
+    'One worker is just the solo session.',
+  );
 
   await field(page, 'workers').fill('abc');
   await expect(page.getByRole('alert')).toBeVisible();
@@ -139,8 +134,8 @@ test('Four reviewers, one monorepo costs three times as much for 1.5×', async (
     .getByRole('button', { name: /Four reviewers/ })
     .click();
 
-  await expect(answer(page)).toHaveText('4 workers: 1.52× faster, 3.02× the cost');
-  await expect(detail(page)).toContainText('reads the 200K of shared context for itself');
+  await expect(verdict(page)).toContainText('1.52× faster for 3.02× the cost');
+  await expect(page.getByTestId('verdict-steps')).toContainText('200K of shared context');
 });
 
 test('the chart reads each worker count from the keyboard, and Enter sets it', async ({ page }) => {
@@ -155,7 +150,7 @@ test('the chart reads each worker count from the keyboard, and Enter sets it', a
   await expect(tooltip).toContainText('5 workers');
   await page.keyboard.press('Enter');
   await expect(field(page, 'workers')).toHaveValue('5');
-  await expect(answer(page)).toContainText('5 workers:');
+  await expect(panel(page)).toContainText('With 5 workers,');
 });
 
 test('passing each item along finishes in 11 minutes instead of 20', async ({ page }) => {
@@ -215,7 +210,7 @@ test.describe('as WebMCP tools', () => {
     });
 
     expect(result.answer.headline).toBe('4 workers: 1.52× faster, 3.02× the cost');
-    await expect(answer(page)).toHaveText('4 workers: 1.52× faster, 3.02× the cost');
+    await expect(verdict(page)).toContainText('1.52× faster for 3.02× the cost');
   });
 
   test('an agent reads the verdict and loads the sample', async ({ page }) => {
@@ -233,14 +228,14 @@ test.describe('as WebMCP tools', () => {
 
     await callTool(page, 'delegation_economics_set_inputs', { workers: 9 });
     await callTool(page, 'delegation_economics_load_sample');
-    await expect(answer(page)).toHaveText('4 workers: 1.33× faster, 1.53× the cost');
+    await expect(verdict(page)).toHaveText(DEFAULT_HEADLINE);
   });
 
   test('an agent sets the workers and the handoff, and the page follows', async ({ page }) => {
     await openWithTools(page);
 
     await callTool<Answer>(page, 'delegation_economics_set_inputs', { workers: 1 });
-    await expect(answer(page)).toHaveText('1 worker is just the solo session.');
+    await expect(verdict(page)).toHaveText('One worker is just the solo session.');
 
     const result = await callTool<Answer>(page, 'delegation_economics_set_handoff', {
       style: 'pipeline',
@@ -263,6 +258,17 @@ test.describe('as WebMCP tools', () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toContain('workers');
-    await expect(answer(page)).toHaveText('4 workers: 1.33× faster, 1.53× the cost');
+    await expect(verdict(page)).toHaveText(DEFAULT_HEADLINE);
   });
 });
+
+for (const width of [1280, 375]) {
+  test(`the answer panel keeps one text edge and the introduction's width at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openExperiment(page, path);
+
+    await expectAlignedVerdictPanel(page, 'Should you fan out?');
+  });
+}

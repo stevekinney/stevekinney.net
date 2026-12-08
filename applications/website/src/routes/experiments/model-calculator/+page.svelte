@@ -248,18 +248,9 @@
     </p>
   </header>
 
-  <div class="space-y-4">
-    <StartingPoint
-      noun="session"
-      onSample={loadSample}
-      onBlank={startBlank}
-      disabled={!mounted}
-      message={startMessage}
-    />
-    <VerdictPanel {verdict} label="Cheapest model" testId="verdict" />
-  </div>
+  <VerdictPanel {verdict} label="Cheapest model" testId="verdict" />
 
-  <div class="grid gap-8 lg:grid-cols-2">
+  <div class="grid gap-x-10 gap-y-10 lg:grid-cols-2">
     <section aria-labelledby="token-counts-heading" class="space-y-4">
       <div class="space-y-1">
         <h2 id="token-counts-heading" class="text-xl font-bold text-slate-900 dark:text-white">
@@ -274,6 +265,14 @@
           {/if}
         </p>
       </div>
+
+      <StartingPoint
+        noun="session"
+        onSample={loadSample}
+        onBlank={startBlank}
+        disabled={!mounted}
+        message={startMessage}
+      />
 
       <div class="grid gap-4 sm:grid-cols-3">
         <TokenCountField
@@ -320,6 +319,13 @@
           />
         </div>
       </details>
+
+      <PasteUsage
+        onRead={readPasted}
+        message={pasteMessage}
+        error={pasteError}
+        disabled={!mounted || loading}
+      />
     </section>
 
     <section aria-labelledby="session-heading" class="flex flex-col gap-4">
@@ -335,12 +341,6 @@
       {#if readError}
         <p role="alert" class="text-sm text-red-700 dark:text-red-400">{readError}</p>
       {/if}
-      <PasteUsage
-        onRead={readPasted}
-        message={pasteMessage}
-        error={pasteError}
-        disabled={!mounted || loading}
-      />
     </section>
   </div>
 

@@ -63,12 +63,15 @@ export const verdictHeadline = (
       : `Ready for ${targetNames[target]}`;
 };
 
-/** The sentence under the verdict's headline. */
+/**
+ * The sentence under the verdict's headline, or null when the headline has said it all: a skill
+ * that is ready with no warnings.
+ */
 export const verdictSummary = (
   target: Target,
   issues: readonly SkillIssue[],
   blank: boolean,
-): string => {
+): string | null => {
   const errors = issues.filter((issue) => issue.severity === 'error').length;
   const warnings = issues.length - errors;
   const checked = `Checked against ${targetNames[target]}’s rules`;
@@ -79,9 +82,7 @@ export const verdictSummary = (
     return `${checked}${warnings > 0 ? `, with ${plural(warnings, 'warning')} too` : ''}. You can still export it.`;
   }
 
-  return warnings > 0
-    ? `${checked}, with ${plural(warnings, 'warning')} worth a look.`
-    : `${checked}: no errors or warnings.`;
+  return warnings > 0 ? `${checked}, with ${plural(warnings, 'warning')} worth a look.` : null;
 };
 
 /** Where each tool looks for a skill, for the verdict's save-it step. */
@@ -105,7 +106,7 @@ export const skillVerdict = (
   const errors = issues.filter((issue) => issue.severity === 'error').length;
   const warnings = issues.length - errors;
   const headline = verdictHeadline(target, issues, blank);
-  const detail = verdictSummary(target, issues, blank);
+  const detail = verdictSummary(target, issues, blank) ?? undefined;
 
   if (errors > 0) {
     return {
@@ -142,7 +143,7 @@ export const skillVerdict = (
         detail,
         steps: ['Read the warnings listed below. Each says what it affects.', save],
       }
-    : { headline, tone: 'good', detail, steps: [save] };
+    : { headline, tone: 'good', steps: [save] };
 };
 
 /** What the page says when the paste box is empty. */

@@ -74,7 +74,7 @@ const audit = (page: SessionLogAuditorPage, limit = DEFAULT_CLUSTERS, offset = 0
     status: page.status(),
     error: page.error(),
     headline: headlineOf(analysis),
-    answer: describeVerdict(buildAnswer(analysis)),
+    answer: describeVerdict(buildAnswer(analysis, page.isSample())),
     sessions: analysis.sessions,
     failedToolCalls: analysis.failures,
     floorFailedToolCalls: analysis.floorFailures,

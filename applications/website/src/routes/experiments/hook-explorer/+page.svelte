@@ -140,16 +140,6 @@
     startMessage = startingPointMessage('sample', 'payload');
   };
 
-  /** Moves focus into the payload box with its text selected, so a paste replaces it. */
-  const useYourOwn = (): void => {
-    const box = document.getElementById('payload');
-    if (box instanceof HTMLTextAreaElement) {
-      box.focus();
-      box.select();
-    }
-    startMessage = startingPointMessage('own', 'payload');
-  };
-
   const compactLayout = (): boolean =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 63.99rem)').matches;
 
@@ -297,10 +287,10 @@
     {#if input.length === 0 && output.length === 0}
       nothing.
     {:else}
-      {#if input.length > 0}stdin <CodeText
-          text={names(input)}
-        />{/if}{#if input.length > 0 && output.length > 0};
-      {/if}{#if output.length > 0}stdout <CodeText text={names(output)} />{/if}.
+      {#if input.length > 0}stdin <CodeText text={names(input)} />{/if}{input.length > 0 &&
+      output.length > 0
+        ? '; '
+        : ''}{#if output.length > 0}stdout <CodeText text={names(output)} />{/if}.
     {/if}
   </li>
 {/snippet}
@@ -385,10 +375,11 @@
 
     {#if event && fact}
       <section aria-labelledby="event-heading" data-testid="event-detail" class="min-w-0 space-y-8">
+        <!-- With nothing to say it leaves the flow, so the heading below lines up with the list's. -->
         <p
           role="status"
           data-testid="event-status"
-          class="text-sm text-slate-600 dark:text-slate-300"
+          class="text-sm text-slate-600 empty:sr-only dark:text-slate-300"
         >
           {status}
         </p>
@@ -460,26 +451,12 @@
             </p>
           </div>
 
-          <div data-testid="check-result">
-            <VerdictPanel
-              verdict={checkVerdict}
-              label="Payload check"
-              testId="check-verdict"
-              busy={checking}
-            >
-              {#if result && !result.ok && !result.syntaxError}
-                <ul class="space-y-1 text-sm text-slate-700 dark:text-slate-200">
-                  {#each result.issues as issue, index (index)}
-                    <li class="[overflow-wrap:anywhere]">
-                      <code class="font-mono font-semibold" data-testid="issue-path"
-                        >{issue.path || '(the whole payload)'}</code
-                      >: {issue.message}
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            </VerdictPanel>
-          </div>
+          <StartingPoint
+            noun="payload"
+            onSample={resetDraft}
+            disabled={!interactive}
+            message={startMessage}
+          />
 
           <fieldset class="min-w-0 space-y-1.5">
             <legend class="text-sm font-semibold text-slate-800 dark:text-slate-100">Check</legend>
@@ -572,22 +549,50 @@
             </p>
           {/if}
 
-          <Button
-            icon={ShieldCheck}
-            disabled={!interactive || checking}
-            loading={checking}
-            onclick={check}
-          >
-            Check it
-          </Button>
+          <!-- The result sits under the button that produces it. Until there is one, a single
+               quiet line beside the button says so, in place of a panel with nothing to report. -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              icon={ShieldCheck}
+              disabled={!interactive || checking}
+              loading={checking}
+              onclick={check}
+            >
+              Check it
+            </Button>
+            {#if result === null}
+              <p
+                role="status"
+                data-testid="check-verdict"
+                class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+              >
+                {checkVerdict.headline}
+              </p>
+            {/if}
+          </div>
 
-          <StartingPoint
-            noun="payload"
-            onSample={resetDraft}
-            onOwn={useYourOwn}
-            disabled={!interactive}
-            message={startMessage}
-          />
+          <div data-testid="check-result">
+            {#if result !== null}
+              <VerdictPanel
+                verdict={checkVerdict}
+                label="Payload check"
+                testId="check-verdict"
+                busy={checking}
+              >
+                {#if result && !result.ok && !result.syntaxError}
+                  <ul class="space-y-1 text-sm text-slate-700 dark:text-slate-200">
+                    {#each result.issues as issue, index (index)}
+                      <li class="[overflow-wrap:anywhere]">
+                        <code class="font-mono font-semibold" data-testid="issue-path"
+                          >{issue.path || '(the whole payload)'}</code
+                        >: {issue.message}
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </VerdictPanel>
+            {/if}
+          </div>
 
           {#if checkerFailed}
             <p role="alert" class="text-sm text-red-700 dark:text-red-400">
@@ -688,7 +693,7 @@
     {/if}
   </div>
 
-  <section aria-labelledby="exit-codes-heading" class="max-w-4xl space-y-4">
+  <section aria-labelledby="exit-codes-heading" class="space-y-4">
     <h2 id="exit-codes-heading" class="text-xl font-bold text-slate-900 dark:text-white">
       Exit codes
     </h2>

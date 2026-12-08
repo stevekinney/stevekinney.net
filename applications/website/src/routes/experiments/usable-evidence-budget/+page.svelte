@@ -3,6 +3,7 @@
 
   import SEO from '$lib/components/seo.svelte';
   import { url } from '$lib/metadata';
+  import { PASTE_PRIVACY_NOTE } from '$lib/experiments/privacy-note';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
@@ -28,7 +29,6 @@
   let readoutText = $state('');
   let mounted = $state(false);
   let startingMessage = $state<string | null>(null);
-  let readoutField = $state<HTMLTextAreaElement | null>(null);
 
   const evaluation = $derived(evaluateReadout(readoutText));
   const applied = $derived(evaluation.applied);
@@ -46,11 +46,6 @@
   const startBlank = (): void => {
     readoutText = '';
     startingMessage = startingPointMessage('blank', 'readout');
-  };
-
-  const useYourOwn = (): void => {
-    startingMessage = startingPointMessage('own', 'readout');
-    readoutField?.focus();
   };
 
   onMount(() => {
@@ -84,8 +79,7 @@
     <p class="text-lg text-slate-600 dark:text-slate-300">
       Before a context window holds any of the work you care about, instructions, tool definitions,
       history, room for the reply, and a margin before compaction have already claimed their share.
-      Paste your own <code>/context</code> output to see what your setup leaves free and what to change
-      first, or compare it with five reference setups.
+      See what your own setup leaves free, or compare five reference setups.
     </p>
   </header>
 
@@ -93,36 +87,39 @@
     <h2 id="yours-heading" class="text-xl font-bold text-slate-900 dark:text-white">
       Check your own setup
     </h2>
+    <StartingPoint
+      noun="readout"
+      onSample={loadSample}
+      onBlank={startBlank}
+      disabled={!mounted}
+      message={startingMessage}
+    />
     <label for="readout-text" class="block text-slate-700 dark:text-slate-200">
-      Run <code>/context</code> in Claude Code and paste what it prints to see what your setup leaves
-      free and what to change first.
+      Run <code>/context</code> in Claude Code and paste what it prints.
     </label>
     <textarea
       id="readout-text"
       rows="6"
       bind:value={readoutText}
-      bind:this={readoutField}
       oninput={() => (startingMessage = null)}
       disabled={!mounted}
       aria-describedby="readout-privacy"
       spellcheck="false"
-      placeholder="Paste your /context output here."
       class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
     ></textarea>
     <p id="readout-privacy" class="text-sm text-slate-500 dark:text-slate-400">
-      What you paste is read in your browser and never sent anywhere.
+      {PASTE_PRIVACY_NOTE}
     </p>
-    <StartingPoint
-      noun="readout"
-      onSample={loadSample}
-      onBlank={startBlank}
-      onOwn={useYourOwn}
-      disabled={!mounted}
-      message={startingMessage}
-    />
   </section>
 
-  <VerdictPanel verdict={evaluation.verdict} label="What your setup leaves free" testId="verdict" />
+  <!-- With nothing pasted there is no answer yet, and the box above already says what to do. -->
+  {#if evaluation.status !== 'empty'}
+    <VerdictPanel
+      verdict={evaluation.verdict}
+      label="What your setup leaves free"
+      testId="verdict"
+    />
+  {/if}
 
   <div
     class="max-w-3xl space-y-2 text-sm text-slate-700 dark:text-slate-200"

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { ShieldCheck } from '@lucide/svelte';
   import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
@@ -47,7 +46,7 @@
 
   const isSample = $derived(records === sample);
   const analysis = $derived(analyze(records));
-  const answer = $derived(buildAnswer(analysis));
+  const answer = $derived(buildAnswer(analysis, isSample));
 
   const percent = $derived(
     progress && progress.total > 0
@@ -186,37 +185,25 @@
     </p>
   </header>
 
-  <section aria-label="Your audit" class="max-w-4xl space-y-5">
+  <section aria-label="Your audit" class="max-w-3xl space-y-5">
     <div class="space-y-3" data-testid="answer">
       {#if isSample}
-        <p
-          class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold tracking-wide text-slate-700 uppercase dark:bg-slate-800 dark:text-slate-200"
-          data-testid="sample-label"
-        >
-          Sample data
+        <!-- One line, above the answer it qualifies, so nobody reads the example as their own. -->
+        <p class={bodyClasses}>
+          <strong class="font-semibold text-slate-900 dark:text-white" data-testid="sample-label"
+            >Sample data</strong
+          >: <span data-testid="sample-notice">{SAMPLE_NOTICE}</span>
         </p>
       {/if}
       <VerdictPanel verdict={answer} label="Answer" {busy} />
-      {#if isSample}
-        <p class={bodyClasses} data-testid="sample-notice">{SAMPLE_NOTICE}</p>
-      {/if}
-      <StartingPoint
-        noun="audit"
-        onSample={showSample}
-        disabled={!mounted}
-        message={startingMessage}
-      />
     </div>
 
-    <p
-      class="flex items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
-    >
-      <ShieldCheck aria-hidden="true" class="mt-0.5 size-5 flex-none" />
-      <span>
-        <strong>Everything stays on your machine.</strong> Transcripts hold your source code and maybe
-        secrets, so this page reads them in this tab and never sends them anywhere.
-      </span>
-    </p>
+    <StartingPoint
+      noun="audit"
+      onSample={showSample}
+      disabled={!mounted}
+      message={startingMessage}
+    />
 
     <FileDropZone
       title="Drop your session transcripts or whole folders here"

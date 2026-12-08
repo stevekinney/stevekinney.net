@@ -25,10 +25,23 @@
 </script>
 
 <div role="group" aria-label="Undo and redo" class={merge('flex flex-wrap gap-3', className)}>
-  <Button variant="secondary" icon={Undo2} disabled={disabled || !canUndo} onclick={onUndo}>
+  <!-- The keys work when focus is outside a text field. Inside one, the field's own undo applies. -->
+  <Button
+    variant="secondary"
+    icon={Undo2}
+    disabled={disabled || !canUndo}
+    onclick={onUndo}
+    title="Undo (⌘Z or Ctrl+Z)"
+  >
     Undo
   </Button>
-  <Button variant="secondary" icon={Redo2} disabled={disabled || !canRedo} onclick={onRedo}>
+  <Button
+    variant="secondary"
+    icon={Redo2}
+    disabled={disabled || !canRedo}
+    onclick={onRedo}
+    title="Redo (⇧⌘Z or Ctrl+Y)"
+  >
     Redo
   </Button>
 </div>

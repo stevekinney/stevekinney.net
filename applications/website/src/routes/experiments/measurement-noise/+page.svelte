@@ -4,6 +4,7 @@
 
   import SEO from '$lib/components/seo.svelte';
   import Button from '$lib/components/button';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
@@ -47,10 +48,9 @@
   const report = $derived(reportRows(rows, gridPaired));
 
   let table: HTMLTableElement | undefined = $state();
-  let pasteBox: HTMLTextAreaElement | undefined = $state();
-  let pasteText = $state('');
   let mounted = $state(false);
   let message: string | null = $state(null);
+  let pasteMessage: string | null = $state(null);
 
   const blankRows = (): { a: string; b: string }[] =>
     Array.from({ length: 5 }, () => ({ a: '', b: '' }));
@@ -60,29 +60,33 @@
     rows = EXAMPLE.a.map((a, index) => ({ a: String(a), b: String(EXAMPLE.b[index]) }));
     gridPaired = true;
     message = startingPointMessage('sample', 'grid');
+    pasteMessage = null;
   };
 
   const startBlank = (): void => {
     rows = blankRows();
     message = startingPointMessage('blank', 'grid');
-  };
-
-  const focusPasteBox = (): void => {
-    message = startingPointMessage('own', 'grid');
-    pasteBox?.focus();
+    pasteMessage = null;
   };
 
   /** Replaces the grid with pasted timings and returns what the page said about them. */
   const pasteTimings = (text: string): string => {
     const pasted = parseTimings(text);
-    message = describePaste(pasted);
+    message = null;
+    pasteMessage = describePaste(pasted);
 
     if (pasted.rows.length > 0) {
       rows = [...pasted.rows, ...blankRows()].slice(0, Math.max(5, pasted.rows.length));
-      pasteText = '';
     }
 
-    return message;
+    return pasteMessage;
+  };
+
+  /** The paste box empties once its timings are in the grid. */
+  const fillFromPaste = (text: string): boolean => {
+    pasteTimings(text);
+
+    return parseTimings(text).rows.length > 0;
   };
 
   /** Adds a row and moves focus into it, so the keyboard doesn't have to tab back past it. */
@@ -180,111 +184,98 @@
   <section aria-labelledby="yours-heading" class="space-y-5">
     <div class="max-w-3xl space-y-1">
       <h2 id="yours-heading" class={headingClasses}>Try your own numbers</h2>
-      <p class={bodyClasses}>
-        Minutes per task, one row per task. Blank cells are skipped. Nothing you type or paste
-        leaves this page.
-      </p>
+      <p class={bodyClasses}>Minutes per task, one row per task. Blank cells are skipped.</p>
     </div>
 
     <StartingPoint
       noun="grid"
       onSample={loadSample}
       onBlank={startBlank}
-      onOwn={focusPasteBox}
       disabled={!mounted}
       {message}
     />
 
-    <div class="max-w-xl space-y-2">
-      <label for="paste-timings" class="block text-sm font-semibold text-slate-900 dark:text-white">
-        Paste timings
-      </label>
-      <p id="paste-timings-help" class={bodyClasses}>
-        One task per line: A, then B, separated by a tab, comma or space. Copying two columns from a
-        spreadsheet works. A header row, a leading task name and units like “40 min” are fine.
-      </p>
-      <textarea
-        id="paste-timings"
-        bind:this={pasteBox}
-        bind:value={pasteText}
-        rows="4"
-        aria-describedby="paste-timings-help"
-        spellcheck="false"
-        class="{fieldClasses} w-full font-mono text-sm"></textarea>
-      <Button
-        variant="secondary"
-        size="small"
-        disabled={!mounted || pasteText.trim() === ''}
-        onclick={() => pasteTimings(pasteText)}
-      >
-        Fill the grid from the paste
-      </Button>
-    </div>
-
-    <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
-      <input type="checkbox" bind:checked={gridPaired} class="accent-primary-600 mt-1" />
-      <span>Each row is the same task, done both ways. Leave this off for different tasks.</span>
-    </label>
-
-    <div class="max-w-sm space-y-3">
-      <table bind:this={table} class="w-full text-left text-sm">
-        <caption class="sr-only">Minutes per task</caption>
-        <thead>
-          <tr
-            class="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+    <div class="grid max-w-3xl gap-x-10 gap-y-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <div class="space-y-3">
+        <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+          <input type="checkbox" bind:checked={gridPaired} class="accent-primary-600 mt-1" />
+          <span>Each row is the same task, done both ways. Leave this off for different tasks.</span
           >
-            <th scope="col" class="py-2 pr-2 font-semibold">Task</th>
-            <th scope="col" class="px-2 py-2 font-semibold">A (usual) minutes</th>
-            <th scope="col" class="px-2 py-2 font-semibold">B (new) minutes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as row, index (index)}
-            <tr class="border-b border-slate-100 dark:border-slate-800">
-              <th
-                scope="row"
-                class="py-1.5 pr-2 font-normal text-slate-600 tabular-nums dark:text-slate-300"
-              >
-                {index + 1}
-              </th>
-              {#each sides as side (side)}
-                <td class="px-2 py-1.5">
-                  <input
-                    type="text"
-                    inputmode="decimal"
-                    aria-label="{side.toUpperCase()} minutes, task {index + 1}"
-                    aria-invalid={parseMinutes(row[side]) === undefined || undefined}
-                    aria-describedby={report.notes[index] ? `row-note-${index}` : undefined}
-                    data-row={index}
-                    bind:value={row[side]}
-                    class="{fieldClasses} w-full py-1"
-                  />
-                </td>
-              {/each}
+        </label>
+
+        <table bind:this={table} class="w-full text-left text-sm">
+          <caption class="sr-only">Minutes per task</caption>
+          <thead>
+            <tr
+              class="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+            >
+              <th scope="col" class="py-2 pr-2 font-semibold">Task</th>
+              <th scope="col" class="px-2 py-2 font-semibold">A (usual) minutes</th>
+              <th scope="col" class="px-2 py-2 font-semibold">B (new) minutes</th>
             </tr>
-            {#if report.notes[index]}
-              <tr>
-                <td
-                  id="row-note-{index}"
-                  colspan="3"
-                  class="pb-1.5 text-xs text-red-700 dark:text-red-300"
+          </thead>
+          <tbody>
+            {#each rows as row, index (index)}
+              <tr class="border-b border-slate-100 dark:border-slate-800">
+                <th
+                  scope="row"
+                  class="py-1.5 pr-2 font-normal text-slate-600 tabular-nums dark:text-slate-300"
                 >
-                  {report.notes[index]}
-                </td>
+                  {index + 1}
+                </th>
+                {#each sides as side (side)}
+                  <td class="px-2 py-1.5">
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      aria-label="{side.toUpperCase()} minutes, task {index + 1}"
+                      aria-invalid={parseMinutes(row[side]) === undefined || undefined}
+                      aria-describedby={report.notes[index] ? `row-note-${index}` : undefined}
+                      data-row={index}
+                      bind:value={row[side]}
+                      class="{fieldClasses} w-full py-1"
+                    />
+                  </td>
+                {/each}
               </tr>
-            {/if}
-          {/each}
-        </tbody>
-      </table>
-      <Button
-        variant="secondary"
-        size="small"
-        icon={Plus}
-        disabled={rows.length >= MAX_ROWS}
-        onclick={addRow}
+              {#if report.notes[index]}
+                <tr>
+                  <td
+                    id="row-note-{index}"
+                    colspan="3"
+                    class="pb-1.5 text-xs text-red-700 dark:text-red-300"
+                  >
+                    {report.notes[index]}
+                  </td>
+                </tr>
+              {/if}
+            {/each}
+          </tbody>
+        </table>
+        <Button
+          variant="secondary"
+          size="small"
+          icon={Plus}
+          disabled={rows.length >= MAX_ROWS}
+          onclick={addRow}
+        >
+          Add a task
+        </Button>
+      </div>
+
+      <PasteBox
+        label="Or paste timings"
+        action="Fill the grid"
+        rows={7}
+        onSubmit={fillFromPaste}
+        message={pasteMessage}
+        disabled={!mounted}
       >
-        Add a task
-      </Button>
+        {#snippet help()}
+          One task per line: A, then B, separated by a tab, comma or space. A header row, task names
+          and units are fine.
+        {/snippet}
+      </PasteBox>
     </div>
 
     <p role="status" class={bodyClasses} data-testid="your-rows-summary">

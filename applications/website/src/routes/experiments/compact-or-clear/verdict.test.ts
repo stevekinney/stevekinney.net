@@ -55,7 +55,6 @@ describe('buildVerdict', () => {
     const verdict = buildVerdict(projection(5.89, 4.46, 6.05), 30, 'Claude Sonnet 5.5');
 
     expect(verdict.headline).toBe('Compact now.');
-    expect(verdict.tone).toBe('caution');
     expect(verdict.detail).toContain('$4.46, against $5.89 to keep going');
     expect(verdict.steps?.[0]).toContain('/compact');
   });
@@ -70,7 +69,7 @@ describe('buildVerdict', () => {
   it('needs nothing from the reader when keeping going wins clearly', () => {
     const verdict = buildVerdict(projection(2, 5, 6), 30, 'Claude Sonnet 5.5');
 
-    expect(verdict).toMatchObject({ headline: 'Keep going.', tone: 'good' });
+    expect(verdict.headline).toBe('Keep going.');
     expect(verdict.steps?.[0]).toContain('No action needed');
   });
 

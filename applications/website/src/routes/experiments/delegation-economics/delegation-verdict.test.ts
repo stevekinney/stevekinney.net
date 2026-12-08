@@ -32,10 +32,9 @@ describe('delegationVerdict', () => {
     expect(verdict.headline).toBe('There’s no work to speed up.');
   });
 
-  it('calls a faster but pricier default a caution, with the dollars and the shared context', () => {
+  it('says a faster but pricier default is not worth it, with the dollars and the shared context', () => {
     const verdict = verdictFor(base);
 
-    expect(verdict.tone).toBe('caution');
     expect(verdict.headline).toBe(
       'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
     );
@@ -52,23 +51,21 @@ describe('delegationVerdict', () => {
   it('names the shared context as the cause when four reviewers read the same code', () => {
     const verdict = verdictFor(preset('four-reviewers'));
 
-    expect(verdict.tone).toBe('caution');
+    expect(verdict.headline).toMatch(/not worth the cost|Barely faster/);
     expect(verdict.steps?.join(' ')).toContain('shared context');
   });
 
   it('calls independent work worth it, and differs from the reviewers preset', () => {
     const files = verdictFor(preset('ten-files'));
 
-    expect(files.tone).toBe('good');
     expect(files.headline).toMatch(/^Worth fanning out/);
     expect(files.headline).not.toBe(verdictFor(preset('four-reviewers')).headline);
     expect(files.steps?.length).toBeGreaterThan(0);
   });
 
-  it('flags a fan-out that finishes later than the solo session as a problem', () => {
+  it('says so when a fan-out finishes later than the solo session', () => {
     const verdict = verdictFor({ ...base, soloMinutes: 5, integrationMinutes: 4 });
 
-    expect(verdict.tone).toBe('problem');
     expect(verdict.headline).toBe('Fanning out is slower than doing it in one session.');
     expect(verdict.steps?.join(' ')).toContain('Keep it in one session');
   });

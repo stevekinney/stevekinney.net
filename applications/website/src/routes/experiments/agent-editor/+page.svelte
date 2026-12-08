@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { ChevronRight, ClipboardPaste } from '@lucide/svelte';
+  import { ChevronRight } from '@lucide/svelte';
   import { onMount, tick, untrack } from 'svelte';
 
-  import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
@@ -23,6 +22,7 @@
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import ToolAccessEditor from '$lib/experiments/tool-rules/tool-access-editor.svelte';
@@ -99,7 +99,6 @@
   let loading = $state(false);
   // What the last sample, blank, or undo did. File loads use `loadMessage`, which the drop zone shows.
   let startMessage = $state<string | null>(null);
-  let pasted = $state('');
   let loadMessage = $state<string | null>(null);
   let loadError = $state<string | null>(null);
   let choices = $state.raw<SourceFile[]>([]);
@@ -433,8 +432,9 @@
     applyLoaded(module, loaded, source.path);
   };
 
-  const loadPasted = async (): Promise<void> => {
-    if (loading) return;
+  /** Loads an agent file pasted as text. Resolves true when it loaded, so the box can empty. */
+  const loadPasted = async (pasted: string): Promise<boolean> => {
+    if (loading) return false;
 
     loadError = null;
     loadMessage = null;
@@ -443,7 +443,7 @@
     const found = readPastedAgent(pasted);
     if (!found.ok) {
       loadError = found.message;
-      return;
+      return false;
     }
 
     loading = true;
@@ -454,7 +454,7 @@
       const loaded = module.readAgentFile(found.path, found.text);
       if (!loaded.ok) {
         loadError = `The pasted text: ${loaded.message} Nothing was changed.`;
-        return;
+        return false;
       }
 
       // Pasted text has no file name, so the export follows the agent's name.
@@ -463,9 +463,12 @@
         { ...loaded, document: { ...loaded.document, fileName: null } },
         'the pasted text',
       );
-      pasted = '';
+
+      return true;
     } catch {
       loadError = 'That couldn’t be read. Try pasting it again.';
+
+      return false;
     } finally {
       loading = false;
     }
@@ -607,7 +610,7 @@
     </p>
   </header>
 
-  <section aria-label="Starting point" class="max-w-4xl space-y-3">
+  <section aria-label="Starting point" class="max-w-3xl space-y-3">
     <StartingPoint
       noun="agent"
       onSample={useSample}
@@ -632,12 +635,11 @@
         href="#load-heading"
         class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
         >load or paste its file</a
-      >. Undo with ⌘Z or Ctrl+Z when focus is outside a text field; inside one, the field’s own undo
-      applies.
+      >.
     </p>
   </section>
 
-  <section aria-label="Target" class="max-w-4xl space-y-2">
+  <section aria-label="Target" class="max-w-3xl space-y-2">
     <TargetToggle
       value={target}
       onChange={changeTarget}
@@ -683,7 +685,7 @@
     {/if}
   </VerdictPanel>
 
-  <section aria-label="Agent settings" class="max-w-4xl space-y-6">
+  <section aria-label="Agent settings" class="max-w-3xl space-y-6">
     <div class="grid gap-5 sm:grid-cols-2">
       <TextField
         id="agent-name"
@@ -823,7 +825,7 @@
   <details
     open
     data-testid="body-section"
-    class="group max-w-4xl rounded-lg border border-slate-200 dark:border-slate-700"
+    class="group max-w-3xl rounded-lg border border-slate-200 dark:border-slate-700"
   >
     <summary
       class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 hover:bg-slate-50 focus-visible:outline-2 dark:hover:bg-slate-800/60"
@@ -881,7 +883,7 @@
     onCopy={copy}
   />
 
-  <section aria-labelledby="load-heading" class="max-w-4xl space-y-4">
+  <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
       <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">
         Load an agent
@@ -953,27 +955,20 @@
       </div>
     {/if}
 
-    <div class="space-y-3">
-      <TextField
-        id="agent-paste"
-        label="Or paste an agent file"
-        value={pasted}
-        onChange={(text) => (pasted = text)}
-        hint="Paste the whole file, starting with `---` for Claude Code or with `name =` for Codex. A code fence around it is fine."
-        placeholder={pastePlaceholder}
-        rows={8}
-        monospace
-        disabled={!interactive}
-      />
-      <Button
-        variant="secondary"
-        icon={ClipboardPaste}
-        disabled={!interactive || loading || pasted.trim() === ''}
-        onclick={loadPasted}
-      >
-        Load pasted text
-      </Button>
-    </div>
+    <PasteBox
+      id="agent-paste"
+      label="Or paste an agent file"
+      action="Load pasted text"
+      rows={8}
+      placeholder={pastePlaceholder}
+      onSubmit={loadPasted}
+      disabled={!interactive || loading}
+    >
+      {#snippet help()}
+        Paste the whole file, starting with <code>---</code> for Claude Code or with
+        <code>name =</code> for Codex. A code fence around it is fine.
+      {/snippet}
+    </PasteBox>
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">
@@ -1002,7 +997,6 @@
         <code>[skills]</code>, it keeps only what turns skills off. The editor keeps the rest so a
         loaded file writes back unchanged, and marks it as having no effect.
       </li>
-      <li>Files are read in your browser. Nothing is uploaded.</li>
     </ul>
   </section>
 </div>

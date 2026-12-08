@@ -18,7 +18,12 @@ test('shows the unpaired verdict, its interval, and the task count on load', asy
 
   await expect(page.getByTestId('verdict-result')).toHaveAttribute('data-verdict', 'cant-tell');
   await expect(page.getByTestId('verdict')).toHaveText('Can’t tell yet whether B is faster.');
-  await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+  // A statistic is not a fault, so the panel carries no warning tone.
+  await expect(page.getByRole('region', { name: 'Answer for the example' })).toHaveAttribute(
+    'data-verdict-tone',
+    'neutral',
+  );
+  await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Answer for the example' })).toContainText(
     'The data is consistent with anything from B being 13.6 minutes slower to 27.6 minutes faster per task.',
   );
@@ -47,7 +52,7 @@ test('pairing the same five tasks makes the difference distinguishable', async (
   await expect(page.getByTestId('verdict')).toHaveText(
     'B is 3.83–10.17 minutes faster per task than A.',
   );
-  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
   await expect(page.getByTestId('verdict-steps')).not.toContainText('tasks per condition');
   await expect(page.getByTestId('dot-plot-caption')).toContainText(
     '5 of 5 tasks were quicker under B.',
@@ -144,20 +149,20 @@ test('loads the sample, starts blank, and says which it did', async ({ page }) =
   await expect(page.getByTestId('your-verdict-empty')).toBeVisible();
 });
 
-test('"Use your own" moves focus to the paste box', async ({ page }) => {
+test('an empty paste says what to paste instead of a greyed-out button', async ({ page }) => {
   await openExperiment(page, path);
 
-  await page.getByRole('button', { name: 'Use your own' }).click();
-  await expect(page.getByRole('textbox', { name: 'Paste timings', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Fill the grid', exact: true }).click();
+  await expect(page.getByTestId('paste-message')).toContainText('Couldn’t read any timings.');
 });
 
 test('pasting spreadsheet timings fills the grid and gives the verdict', async ({ page }) => {
   await openExperiment(page, path);
 
   await page
-    .getByRole('textbox', { name: 'Paste timings', exact: true })
+    .getByRole('textbox', { name: 'Or paste timings', exact: true })
     .fill('A\tB\r\n40\t35\r\n55\t46\r\n\r\n30\t26\r\n70\t60\r\n45\t38');
-  await page.getByRole('button', { name: 'Fill the grid from the paste' }).click();
+  await page.getByRole('button', { name: 'Fill the grid', exact: true }).click();
 
   await expect(
     page.getByText('Filled 5 tasks from your paste. The header row was skipped.'),
@@ -174,9 +179,9 @@ test('a paste with a cell that is not a number says which one', async ({ page })
   await openExperiment(page, path);
 
   await page
-    .getByRole('textbox', { name: 'Paste timings', exact: true })
+    .getByRole('textbox', { name: 'Or paste timings', exact: true })
     .fill('40\t35\n55\tabc\n30\t26');
-  await page.getByRole('button', { name: 'Fill the grid from the paste' }).click();
+  await page.getByRole('button', { name: 'Fill the grid', exact: true }).click();
 
   await expect(page.getByText('Task 2: B needs a number of minutes')).toBeVisible();
   await expect(page.getByTestId('your-rows-summary')).toHaveText('Using 2 of 3 tasks.');

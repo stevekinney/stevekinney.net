@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { expectAlignedVerdictPanel } from './helpers/verdict-panel';
 import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const editorPath = '/experiments/agent-editor';
@@ -369,7 +370,10 @@ test('loads an agent file pasted as text', async ({ page }) => {
 
   const paste = page.getByLabel('Or paste an agent file');
   const load = page.getByRole('button', { name: 'Load pasted text' });
-  await expect(load).toBeDisabled();
+
+  // The button works on an empty box and says what is missing, rather than sitting greyed out.
+  await load.click();
+  await expect(page.getByRole('alert')).toContainText('Paste the contents of an agent file first.');
 
   await paste.fill('You are a helpful reviewer.');
   await load.click();
@@ -475,3 +479,14 @@ test.describe('as WebMCP tools', () => {
     await expect(preview(page)).not.toContainText('permissionMode');
   });
 });
+
+for (const width of [1280, 375]) {
+  test(`the checks panel keeps one text edge and the introduction's width at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openExperiment(page, editorPath);
+
+    await expectAlignedVerdictPanel(page, 'Checks');
+  });
+}

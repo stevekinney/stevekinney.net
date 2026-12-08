@@ -46,7 +46,12 @@ test.describe('on load', () => {
     await expect(page.getByTestId('verdict')).toHaveText(
       '55% of failed tool calls came from your environment, not the model.',
     );
-    await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
+    // The sample's sessions are made up, so its answer is not dressed as the visitor's fault.
+    await expect(page.getByRole('region', { name: 'Answer' })).toHaveAttribute(
+      'data-verdict-tone',
+      'neutral',
+    );
+    await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Answer' }).getByRole('status')).toHaveAttribute(
       'aria-live',
       'polite',
@@ -65,7 +70,10 @@ test.describe('on load', () => {
     await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show the sample again' })).toHaveCount(0);
     await expect(page.getByTestId('sample-notice')).toContainText('Twenty-four made-up sessions');
-    await expect(page.getByText('Everything stays on your machine.')).toBeVisible();
+    // The page says once that nothing is uploaded, in the drop zone that takes the files.
+    await expect(
+      page.getByText('Files are read in your browser. Nothing is uploaded.'),
+    ).toHaveCount(1);
 
     await expect(clusterRows(page)).toHaveCount(9);
     await expect(page.getByTestId('timeline-chart')).toBeVisible();
@@ -108,6 +116,11 @@ test.describe('your own sessions', () => {
     );
     await expect(page.getByTestId('sample-label')).toHaveCount(0);
     await expect(page.getByTestId('verdict')).toContainText('60%');
+    // The visitor's own sessions do get the tone: more than half the failures are theirs to fix.
+    await expect(page.getByRole('region', { name: 'Answer' })).toHaveAttribute(
+      'data-verdict-tone',
+      'problem',
+    );
     await expect(page.getByRole('region', { name: 'Answer' })).toContainText(
       '3 failed tool calls out of 5',
     );
@@ -280,7 +293,7 @@ test.describe('as WebMCP tools', () => {
     showing: string;
     sessions: number;
     floorShare: number | null;
-    answer: { headline: string; tone: string; toneLabel: string; steps: string[] };
+    answer: { headline: string; tone: string | null; toneLabel: string | null; steps: string[] };
   };
 
   const openWithTools = async (page: Page): Promise<void> => {
@@ -324,7 +337,8 @@ test.describe('as WebMCP tools', () => {
     expect(audit.showing).toBe('sample');
     // The tool carries the page's own words.
     await expect(page.getByTestId('verdict')).toHaveText(audit.answer.headline);
-    await expect(page.getByTestId('verdict-tone')).toHaveText(audit.answer.toneLabel);
+    expect(audit.answer.tone).toBeNull();
+    await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
     await expect(page.getByTestId('verdict-steps').getByRole('listitem')).toHaveText(
       audit.answer.steps,
     );

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, FileUp, FolderUp } from '@lucide/svelte';
+  import { ChevronDown, FileUp } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
 
@@ -8,6 +8,7 @@
 
   import { collectDroppedFiles, toSourceFiles } from './dropped-files';
   import type { FolderOptions, SourceFile } from './dropped-files';
+  import { FILE_PRIVACY_NOTE } from './privacy-note';
 
   type Props = FolderOptions & {
     /** The zone's heading, such as "Drop Claude Code session files here". */
@@ -183,77 +184,86 @@
   ondragover={handleZoneDragOver}
   ondrop={handleZoneDrop}
   class={merge(
-    'relative flex flex-col justify-center rounded-lg border-2 border-dashed transition-colors',
-    collapsed ? 'gap-0 px-6 py-4' : 'gap-4 p-6',
+    // The icon and the toggle each get a column, so the title, the buttons, and the guidance all
+    // start on one left edge.
+    'relative grid grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-start gap-x-3 rounded-lg border border-dashed transition-colors',
+    collapsed ? 'px-5 py-3.5' : 'p-5',
     dragging
       ? 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-950/40'
       : 'border-slate-300 dark:border-slate-600',
     className,
   )}
 >
-  <div class="flex items-start gap-3">
-    <FileUp
-      aria-hidden="true"
-      class="text-primary-600 dark:text-primary-400 mt-0.5 size-6 flex-none"
-    />
+  <FileUp aria-hidden="true" class="text-primary-600 dark:text-primary-400 size-6" />
+
+  <div class={['flex min-w-0 flex-col', collapsed ? 'gap-0' : 'gap-4']}>
     <div class="space-y-1">
-      <p id="{id}-title" class="font-semibold text-slate-900 dark:text-white">
+      <p id="{id}-title" class="leading-6 font-semibold text-slate-900 dark:text-white">
         {dragging ? draggingTitle : title}
       </p>
       <p class={['text-sm text-slate-600 dark:text-slate-300', collapsed && 'hidden']}>
-        Files are read in your browser. Nothing is uploaded.
+        {FILE_PRIVACY_NOTE}
       </p>
     </div>
-    <button
-      type="button"
-      onclick={toggleCollapsed}
-      disabled={!interactive}
-      aria-expanded={!collapsed}
-      aria-controls="{id}-body"
-      aria-label={collapsed ? 'Show file controls' : 'Hide file controls'}
-      class="focus-visible:outline-primary-600 mt-0.5 ml-auto flex size-6 flex-none cursor-pointer items-center justify-center rounded text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-300 dark:hover:text-white"
-    >
-      <ChevronDown
-        aria-hidden="true"
-        class={['size-5 transition-transform', collapsed && '-rotate-90']}
-      />
-    </button>
-  </div>
 
-  <div class={['flex flex-wrap items-center gap-3', collapsed && hasStatus && 'mt-3']}>
-    <div id="{id}-body" class={collapsed ? 'hidden' : 'contents'}>
-      <Button
-        variant="secondary"
-        loading={busy}
-        disabled={!interactive || busy}
-        onclick={() => filePicker?.click()}
-        aria-describedby={children ? `${id}-guidance` : undefined}
-      >
-        {fileButtonLabel}
-      </Button>
-      {#if folders}
+    <div class={['flex flex-wrap items-center gap-3', collapsed && hasStatus && 'mt-2']}>
+      <div id="{id}-body" class={collapsed ? 'hidden' : 'contents'}>
         <Button
           variant="secondary"
-          icon={FolderUp}
+          loading={busy}
           disabled={!interactive || busy}
-          onclick={() => folderPicker?.click()}
+          onclick={() => filePicker?.click()}
           aria-describedby={children ? `${id}-guidance` : undefined}
         >
-          {folderButtonLabel}
+          {fileButtonLabel}
         </Button>
-      {/if}
+        {#if folders}
+          <Button
+            variant="secondary"
+            disabled={!interactive || busy}
+            onclick={() => folderPicker?.click()}
+            aria-describedby={children ? `${id}-guidance` : undefined}
+          >
+            {folderButtonLabel}
+          </Button>
+        {/if}
+      </div>
+      <p
+        class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+        aria-live="polite"
+      >
+        {#if busy && progress}
+          {progress}
+        {:else if !busy && status}
+          {status}
+        {/if}
+      </p>
     </div>
-    <p
-      class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      aria-live="polite"
-    >
-      {#if busy && progress}
-        {progress}
-      {:else if !busy && status}
-        {status}
-      {/if}
-    </p>
+
+    {#if children}
+      <div
+        id="{id}-guidance"
+        class={['text-sm text-slate-500 dark:text-slate-400', collapsed && 'hidden']}
+      >
+        {@render children()}
+      </div>
+    {/if}
   </div>
+
+  <button
+    type="button"
+    onclick={toggleCollapsed}
+    disabled={!interactive}
+    aria-expanded={!collapsed}
+    aria-controls="{id}-body"
+    aria-label={collapsed ? 'Show file controls' : 'Hide file controls'}
+    class="focus-visible:outline-primary-600 flex size-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-300 dark:hover:text-white"
+  >
+    <ChevronDown
+      aria-hidden="true"
+      class={['size-5 transition-transform', collapsed && '-rotate-90']}
+    />
+  </button>
 
   <input
     bind:this={filePicker}
@@ -276,14 +286,5 @@
       aria-hidden="true"
       onchange={handlePicked}
     />
-  {/if}
-
-  {#if children}
-    <div
-      id="{id}-guidance"
-      class={['text-sm text-slate-500 dark:text-slate-400', collapsed && 'hidden']}
-    >
-      {@render children()}
-    </div>
   {/if}
 </div>
