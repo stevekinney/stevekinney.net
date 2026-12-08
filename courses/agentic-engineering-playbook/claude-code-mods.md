@@ -203,4 +203,4 @@ From the community, there's [OneWave's eleven example mods](https://github.com/O
 
 Treat every mod, including your own, as code with the keys to everything.
 
-Next, [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md) gives an assistant its own door into Narrowleaf, with scopes on it.
+Next, [Packaging and Publishing Plugins](packaging-plugins.md) turns the workshop tool that has earned it into something another repository can install.

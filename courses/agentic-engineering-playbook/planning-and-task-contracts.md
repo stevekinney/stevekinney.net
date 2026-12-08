@@ -115,6 +115,14 @@ Each of the first three gets its full text in the step that builds it. The fourt
 
 Have the agent show its changes before applying them, then read every issue and relation back. The trap is an arrow pointing the wrong way: a tidy board that says to start with the deployment. Check that exactly one issue has no unresolved blocker.
 
+Now the project instructions can say where work is tracked. Add this to `CLAUDE.md` and commit it:
+
+```markdown
+## Where things are tracked
+
+- Work from a Linear issue takes its scope and criteria from the issue. Do not widen it.
+```
+
 ## Write the first ticket
 
 Here is the first ticket, exactly as we'll file it. It's the local Inbox, and it ends at the `local-list` tag. Each field answers a question a cold reader would otherwise guess.
@@ -281,4 +289,4 @@ Here's the demonstration, on the second ticket. After you groom it, one of two c
 
 Ask a reviewer to cite each change since the anchor and say whether the work is still Ready, the verification needs refreshing, or the owner needs to decide again. Change B is the dangerous one: the ticket still reads fine and the test still passes, and neither tells you the check stopped checking.
 
-The first ticket is Ready and anchored. Next, [hand it to a fresh session](handing-off-a-ready-issue.md).
+The first ticket is Ready and anchored. Before anyone builds it, [set up the review](independent-code-review.md) its candidate will face. Then [hand it to a fresh session](handing-off-a-ready-issue.md).

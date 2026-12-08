@@ -197,11 +197,6 @@ Then the continuation. The next issue in line is the one for the "Capture, Clari
 
 Its policy (base branch, merge method, required checks) lives in one optional file, and it is tracker-neutral, with Linear as one adapter. We leave out its `migrations` skill, which covers far more than a two-row fixture, along with the second-opinion skill and typed judgments.
 
-Install it after you have built your own. It needs version 0.14.0 or later; `claude plugin list` shows the installed version.
+We don't install it in this course. Read it after you have built your own, and you'll know what each part is doing for you.
 
-```sh
-claude plugin marketplace add 'stevekinney/agent-plugins#main'
-claude plugin install peanut-gallery@stevekinney --scope project
-```
-
-Next, [hand the same issue across harnesses](claude-code-and-codex-together.md#hand-an-issue-across-harnesses). Once the skill is worth sharing, [package it as a plugin](skills.md#from-a-project-skill-to-a-plugin).
+Next, [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md) gives an assistant its own door into Narrowleaf. [Handing the same issue across harnesses](claude-code-and-codex-together.md#hand-an-issue-across-harnesses) and [packaging the skill as a plugin](skills.md#from-a-project-skill-to-a-plugin) wait until after the retrospective.

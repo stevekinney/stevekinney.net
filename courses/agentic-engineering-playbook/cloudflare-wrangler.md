@@ -51,7 +51,7 @@ Run `pnpm run dev` for development. Run `pnpm run preview`, which builds and the
 
 ## Before the first deploy
 
-A first deploy needs four things I can't hand you. Two of them shape the sign-in change, so settle all four before that change is reviewed.
+A first deploy needs four things I can't hand you. Two of them shape the sign-in change, so all four get settled before that change is reviewed, which is why [the sign-in ticket](sign-in-and-authorization.md#write-the-third-ticket) sends you here first. Before you deploy, confirm each one.
 
 - **An account**: `pnpm exec wrangler login` signs Wrangler in through your browser, and `pnpm exec wrangler whoami` shows who it will act as.
 - **The production URL**: Without a domain of your own, a Worker is served at `<worker name>.<your subdomain>.workers.dev`. The name is the `name` in `wrangler.jsonc`. The subdomain belongs to your account, and the dashboard shows it under Workers & Pages as "Your subdomain," with a link to change it. That hostname is the passkey's relying party ID, and its `https://` form is the expected origin.

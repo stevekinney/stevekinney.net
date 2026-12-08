@@ -103,4 +103,20 @@ Some of what you just saw didn't need a test at all. A rule or a type can reject
 
 [Rules worth adding for Narrowleaf](linting-for-agents.md#rules-worth-adding-for-narrowleaf) has each rule and what the agent sees when it trips. The general rule set lives in [Lint Rules for Agent-Edited Code](lint-rules-for-agent-edited-code.md). A double submit, a stale fixture and a missing reload are still the count's job.
 
-Save the result: the revision, the command, the three counts, the completed state after the second reload, and the failing run against the variant. Once the build has been reviewed, tag it `persistent-list`. A second reviewer reads it against the ticket next, in [Independent Code Review](independent-code-review.md#give-the-reviewer-the-contract).
+Save the result: the revision, the command, the three counts, the completed state after the second reload, and the failing run against the variant.
+
+## Review it, then save the checkpoint
+
+Send the candidate through [the independent review](independent-code-review.md#give-the-reviewer-the-contract) you set up before the first build, with this ticket as the issue and the saved result in the check results. Fix what it confirms, and [write the record on the issue](independent-code-review.md#record-what-changed-after-review).
+
+Then save the checkpoint [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
+
+```sh
+git push origin main
+git tag persistent-list
+git push origin persistent-list
+```
+
+`git rev-parse main origin/main persistent-list` should print the same commit three times. Then mark "A captured task survives reload" Done in Linear. The review's record is already on it.
+
+Next come [real users](sign-in-and-authorization.md), and that change goes through this same review before it deploys.

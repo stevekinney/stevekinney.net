@@ -60,7 +60,13 @@ A **vault** is a folder on your computer where Obsidian keeps your notes as Mark
 
 We'll start a new vault for Narrowleaf instead of reusing the one you already have. An agent searching your existing vault will find notes about everything else you do. In Obsidian, use _Create new vault_, give it a name, and pick a location with _Browse_ ([Obsidian's own instructions](https://obsidian.md/help/Getting+started/Create+a+vault)). Keep it outside the repository.
 
-On day one it holds one folder for decision records and one note that says what Narrowleaf is. Add where the repository lives once [the scaffold](narrowleaf-stack.md#scaffold-the-app) exists, and the Linear project once you [set it up](planning-and-task-contracts.md#set-up-the-linear-project). It does not hold code, ticket status (that stays in Linear), or secrets.
+On day one it holds one folder for decision records and one note that says what Narrowleaf is, where [the repository](narrowleaf-stack.md#scaffold-the-app) lives, and which [Linear project](planning-and-task-contracts.md#set-up-the-linear-project) tracks the work. It does not hold code, ticket status (that stays in Linear), or secrets.
+
+Then tell the agent the vault exists. Add a second line under "Where things are tracked" in `CLAUDE.md`, and commit it:
+
+```markdown
+- Decision records live in the Narrowleaf vault. Read the record before changing what it covers, and say if the code has moved since its commit.
+```
 
 ## Write a decision record
 
@@ -78,7 +84,7 @@ Each decision gets a date, the commit it was true at, the evidence that changed 
 - Reopen when: <the change or observation that makes this wrong>
 ```
 
-The first real decision in the workshop is where the task store lives, and the next step puts it in front of you. [That section of the stack lesson](narrowleaf-stack.md#where-the-task-store-lives) tells you what to weigh. Once you've chosen there, come back and write the record before you write any code against it.
+The first real decision in the workshop was [where the task store lives](narrowleaf-stack.md#where-the-task-store-lives). You chose back then and kept a note of the choice, the evidence, and what would reopen it. Turn that note into the first record now, and cite the commit you're on: by now the code that follows the choice is in it.
 
 Not every correction belongs in a note. A stable rule a script can check, such as a control that must stay visible at 390 pixels wide, becomes a check. A taste call on one screen needs only the record and a before-and-after. A requirement the agent could have seen before starting belongs in the next ticket.
 
@@ -96,7 +102,7 @@ couldn't find. Do not edit anything.
 
 A good answer names the decision, the evidence, the commit, and the reopening condition, and if the commit has moved on, it says the old evidence describes an older revision. If it answers from memory or invents a measurement, your record is missing something.
 
-Two plugins from the [plugin marketplace](https://github.com/stevekinney/agent-plugins) make this easier. Brain Jar installs for your user, so it works today. Historian installs into a project, so run its line from inside the Narrowleaf repository once that exists.
+Two plugins from the [plugin marketplace](https://github.com/stevekinney/agent-plugins) make this easier. Brain Jar installs for your user. Historian installs into a project, so run its line from inside the Narrowleaf repository.
 
 - [Brain Jar](https://github.com/stevekinney/brain-jar) adds an `obsidian-vault` skill that reads and writes notes in a vault you already have. It does not create one, which is why you made the vault first. Ask it to find what the vault says about a decision and show the evidence.
 - [Historian](https://github.com/stevekinney/historian) keeps a searchable local history of your sessions and the decisions made in them, tied to the worktree and session that produced them. A fresh session can search it. It has no field for a reopening condition, so that stays in your note.
@@ -106,7 +112,7 @@ claude plugin marketplace add 'stevekinney/agent-plugins#main'
 claude plugin install brain-jar@stevekinney --scope user
 ```
 
-Later, from inside the Narrowleaf repository:
+Then, from inside the Narrowleaf repository:
 
 ```sh
 claude plugin install historian@stevekinney --scope project
@@ -114,4 +120,4 @@ claude plugin install historian@stevekinney --scope project
 
 In Codex, register the marketplace with `codex plugin marketplace add stevekinney/agent-plugins --ref main`, then run `codex plugin add brain-jar@stevekinney` and `codex plugin add historian@stevekinney`. Open a fresh session afterward.
 
-The vault holds what you decided. Next, [User and Project Instructions](user-and-project-instructions.md) covers what goes in the repository itself.
+The vault holds what you decided. Next, [Visual Review with Galleries and Recordings](visual-review.md) puts what you built in front of a reviewer.

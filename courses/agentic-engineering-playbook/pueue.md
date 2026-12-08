@@ -163,4 +163,4 @@ Read the two results against this table.
 
 Never raise a timeout to turn red into green. A timeout that fires under load is a measurement, and a bigger number only hides it. Remove the load with a queue, a lock, a Sprite, or CI, or find out what the check is really waiting for.
 
-The machine isn't the only component that degrades under load; [so do you](verification-and-evidence.md#you-are-a-load-sensitive-component). Save the receipt with the issue you're working on. Next, [Visual Review with Galleries and Recordings](visual-review.md) puts the same flows in front of a reviewer.
+The machine isn't the only component that degrades under load; [so do you](verification-and-evidence.md#you-are-a-load-sensitive-component). Save the receipt with the issue you're working on. Next, [GitHub Actions for Agents](github-actions-for-agents.md) puts the checks you can explain on every pull request.

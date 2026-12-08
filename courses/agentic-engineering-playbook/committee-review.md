@@ -7,7 +7,7 @@ Ask an agent whether the code it just wrote is ready for a pull request and it w
 
 My `/committee-review` skill is how I get a second opinion that isn't a mirror. It puts a panel of reviewers between "the code is ready" and [`gh pr create`](https://cli.github.com/manual/gh_pr_create): a handful of [subagents](subagents.md), each reading the diff from a different angle, plus a second model from a different family. The agent fixes what they find, they look again, and the pull request opens only once everyone approves or the fifth round runs out.
 
-If what you want is a review against the issue itself, with a verdict for each acceptance criterion, start with [Independent Code Review](independent-code-review.md). The two answer different questions: a committee widens the search for problems, and a contract review checks the change against what was asked.
+If what you want is a review against the issue itself, with a verdict for each acceptance criterion, that's the [Independent Code Review](independent-code-review.md) we already set up. The two answer different questions: a committee widens the search for problems, and a contract review checks the change against what was asked.
 
 The skill is also the most sentinel-dense thing I own. (A sentinel is a marker whose presence ends a loop or unlocks an action.) A file gates the pull request, a string ends the loop, and two more files carry state from one round to the next. So this lesson is [Sentinels](sentinels.md) applied, and it reads better if you've done that one first.
 

@@ -14,18 +14,11 @@ title = "Towards Systems Thinking"
 href = "why-systems.md"
 
 [[section]]
-title = "Give the Agent a Place to Look"
-
-[[section.item]]
-title = "Where State Lives"
-href = "where-state-lives.md"
+title = "Set Up the Repository"
 
 [[section.item]]
 title = "User and Project Instructions"
 href = "user-and-project-instructions.md"
-
-[[section]]
-title = "Settle the Stack"
 
 [[section.item]]
 title = "The Stack and the First Route"
@@ -47,7 +40,7 @@ title = "Design Language and the Inbox Prototype"
 href = "design-language-and-prototype.md"
 
 [[section]]
-title = "Scope the Work and Hand It Off"
+title = "Put the Work in Linear"
 
 [[section.item]]
 title = "Planning and Task Contracts"
@@ -57,20 +50,20 @@ href = "planning-and-task-contracts.md"
 title = "Jev"
 href = "jev.md"
 
+[[section]]
+title = "Build the First Issues"
+
+[[section.item]]
+title = "Independent Code Review"
+href = "independent-code-review.md"
+
 [[section.item]]
 title = "Handing a Ready Issue to a Fresh Session"
 href = "handing-off-a-ready-issue.md"
 
 [[section.item]]
-title = "The Enforcement Ladder"
-href = "the-enforcement-ladder.md"
-
-[[section.item]]
 title = "A Seeded Development User"
 href = "seeded-development-user.md"
-
-[[section]]
-title = "Prove and Review the Change"
 
 [[section.item]]
 title = "A Persistence Check That Can Fail"
@@ -85,23 +78,36 @@ title = "Proving It Works"
 href = "patterns-for-proving-it-works.md"
 
 [[section.item]]
-title = "Linting for Agents"
-href = "linting-for-agents.md"
+title = "Sign-in, Sessions, and Authorization"
+href = "sign-in-and-authorization.md"
 
 [[section.item]]
-title = "Independent Code Review"
-href = "independent-code-review.md"
+title = "Running Workflows"
+href = "running-workflows.md"
+
+[[section]]
+title = "Review the Code"
 
 [[section.item]]
 title = "Committee Review"
 href = "committee-review.md"
 
 [[section]]
-title = "Ship a Private Inbox"
+title = "Keep a Second Brain"
 
 [[section.item]]
-title = "Sign-in, Sessions, and Authorization"
-href = "sign-in-and-authorization.md"
+title = "Where State Lives"
+href = "where-state-lives.md"
+
+[[section]]
+title = "Review the Design"
+
+[[section.item]]
+title = "Visual Review with Galleries and Recordings"
+href = "visual-review.md"
+
+[[section]]
+title = "Ship a Private Inbox"
 
 [[section.item]]
 title = "Cloudflare Wrangler"
@@ -135,15 +141,19 @@ title = "Pueue, lockf, and Resource Contention"
 href = "pueue.md"
 
 [[section]]
-title = "Show the Work and Automate the Checks"
-
-[[section.item]]
-title = "Visual Review with Galleries and Recordings"
-href = "visual-review.md"
+title = "Automate the Checks"
 
 [[section.item]]
 title = "GitHub Actions for Agents"
 href = "github-actions-for-agents.md"
+
+[[section.item]]
+title = "The Enforcement Ladder"
+href = "the-enforcement-ladder.md"
+
+[[section.item]]
+title = "Linting for Agents"
+href = "linting-for-agents.md"
 
 [[section]]
 title = "Deliver the Next Slices"
@@ -169,19 +179,7 @@ title = "The Ralph Loop"
 href = "the-ralph-loop.md"
 
 [[section]]
-title = "Connect Agents and Tools"
-
-[[section.item]]
-title = "Claude Code and Codex, Together"
-href = "claude-code-and-codex-together.md"
-
-[[section.item]]
-title = "Claude Code Mods"
-href = "claude-code-mods.md"
-
-[[section.item]]
-title = "Running Workflows"
-href = "running-workflows.md"
+title = "Let an Agent Drive"
 
 [[section.item]]
 title = "Deploying an MCP Server with OAuth"
@@ -201,6 +199,14 @@ href = "routines-and-schedules.md"
 [[section.item]]
 title = "Recovering a Failing Session"
 href = "recovering-a-failing-session.md"
+
+[[section.item]]
+title = "Claude Code and Codex, Together"
+href = "claude-code-and-codex-together.md"
+
+[[section.item]]
+title = "Claude Code Mods"
+href = "claude-code-mods.md"
 
 [[section.item]]
 title = "Packaging and Publishing Plugins"

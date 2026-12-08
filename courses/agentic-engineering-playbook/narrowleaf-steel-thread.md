@@ -98,8 +98,8 @@ If you fall behind, each checkpoint has a **rejoin card** so you can pick the wo
 | Launch   | The command and URL we just used. The scaffold's launch command is `pnpm run dev` |
 | Data     | Whether the list starts empty, or how to load the starting tasks                  |
 
-Check out the tag, run the launch command, and confirm the starting data matches the card. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md).
+Check out the tag, run the launch command, and confirm the starting data matches the card. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md), which we get to later in the workshop.
 
 If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).
 
-Next, [Towards Systems Thinking](why-systems.md) explains why the course is about the system around the agent. Then we give the agent [a place to look](where-state-lives.md).
+Next, [Towards Systems Thinking](why-systems.md) explains why the course is about the system around the agent. Then we set up the repository, starting with [what belongs in its instruction files](user-and-project-instructions.md).
