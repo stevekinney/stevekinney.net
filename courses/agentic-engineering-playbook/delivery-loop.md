@@ -90,6 +90,8 @@ The coordinator reruns every acceptance check and the selector's checks, because
 
 The delivery boundary decides which gates apply. An issue bounded by "local behavior, independently reviewed" is done after review. One bounded by a live check stays open, pull request linked, until the smoke check passes on the live URL.
 
+By then the change has merged, so a failed live check leaves `main` ahead of what is serving traffic. In a dry run the loop recorded the failure, kept the issue open, and left the rollback to the person running it. [Rolling back](cloudflare-wrangler.md#run-the-live-smoke-check) put the previous version back in front of traffic and changed nothing else: `main` still held the change that failed, and the next release would have shipped it again. Revert it on `main` or fix it before anything else merges.
+
 Watch how you link it. A pull request that says `Closes #4` closes a GitHub issue [the moment it merges](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) into the default branch, and a Linear team's [pull request automation](https://linear.app/docs/github-integration) can move an issue to Done the same way. In a dry run the issue closed at the merge, before the live database had been migrated. Link without a closing word (`Part of`, not `Closes`), so the issue stays open until the coordinator closes it with the evidence. When the loop opens the pull request itself, it needs the same rule, so the prompt below carries it.
 
 ## Write the skill
