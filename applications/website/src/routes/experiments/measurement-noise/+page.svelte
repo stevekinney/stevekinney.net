@@ -8,6 +8,7 @@
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
+  import { toggleOption, toggleTrack } from '$lib/experiments/toggle-styles';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
@@ -168,17 +169,13 @@
       </p>
     </div>
 
-    <div
-      role="group"
-      aria-label="How the tasks were run"
-      class="flex max-w-xl gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
-    >
+    <div role="group" aria-label="How the tasks were run" class="flex max-w-xl {toggleTrack}">
       {#each designs as design (design.label)}
         <button
           type="button"
           aria-pressed={paired === design.paired}
           onclick={() => (paired = design.paired)}
-          class="focus-visible:outline-primary-600 flex-1 cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-slate-300 dark:text-slate-300 dark:hover:bg-slate-700 dark:aria-pressed:bg-slate-600 dark:aria-pressed:text-white dark:aria-pressed:ring-slate-500"
+          class="flex-1 {toggleOption(paired === design.paired)}"
         >
           {design.label}
         </button>

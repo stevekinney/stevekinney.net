@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { toggleOption, toggleTrack } from '$lib/experiments/toggle-styles';
+
   import { hintClasses, labelClasses } from './field-styles';
 
   type Option = { value: string; label: string };
@@ -25,7 +27,7 @@
     role="group"
     aria-labelledby="{id}-label"
     aria-describedby={hint ? `${id}-hint` : undefined}
-    class="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
+    class="flex {toggleTrack}"
   >
     {#each options as option (option.value)}
       <button
@@ -34,7 +36,7 @@
         aria-pressed={value === option.value}
         {disabled}
         onclick={() => onChange(option.value)}
-        class="focus-visible:outline-primary-600 flex-1 cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-slate-300 dark:text-slate-300 dark:hover:bg-slate-700 dark:aria-pressed:bg-slate-600 dark:aria-pressed:text-white dark:aria-pressed:ring-slate-500"
+        class="flex-1 {toggleOption(value === option.value)}"
       >
         {option.label}
       </button>
