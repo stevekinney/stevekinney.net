@@ -132,7 +132,7 @@ Check: Open the app and look.
 | The persistence ticket | The reviewer reports no open questions. Ready.          |
 | The seeded draft       | The reviewer holds it, because a no-op save would pass. |
 
-Then two requests that test routing, one per skill. "Groom this draft and tell me whether it's Ready" should load the grooming skill. "Fix the typo in the README's first heading" should not. Read the session transcript to see whether the skill was invoked. Don't judge by whether the answer sounded fine. Peanut Gallery keeps one "loads" and one "skips" case per skill, so a description edit that breaks triggering gets caught. If the two hosts disagree, believe the one that failed. It found a lean you haven't.
+Then two requests that test routing: one that should load the skill, and one that shouldn't. "Groom this draft and tell me whether it's Ready" should load the grooming skill. "Fix the typo in the README's first heading" should not. Read the session transcript to see whether the skill was invoked. Don't judge by whether the answer sounded fine. Peanut Gallery keeps "loads" and "skips" cases like these for its skills, so a description edit that breaks triggering gets caught. If the two hosts disagree, believe the one that failed. It found a lean you haven't.
 
 ## Publish through a marketplace
 
