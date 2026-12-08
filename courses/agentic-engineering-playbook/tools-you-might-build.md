@@ -40,7 +40,7 @@ A **registry** would record every environment, its owner, its ports, and its dat
 
 A **resource-aware scheduler** would admit a test run only when there's enough CPU, memory, and browser capacity free. I'd skip it. Load that you can move to CI or a disposable machine is load you don't need to schedule, and one lock around one known-heavy command covers most of the rest.
 
-A **garbage collector** would find resources whose owner is gone and delete them. It's the most dangerous of the three: a program whose job is deleting, running on guesses. If you still need one, make it the smallest version: dry-run by default, it lists what it would remove and why, and it touches only what carries an owner tag whose owner is gone. Better, give remote things an expiry so forgetting them is harmless. [Leases and expiration](resource-lifecycle.md#leases-and-expiration) covers that, and it removes most of what a collector would do.
+A **garbage collector** would find resources whose owner is gone and delete them. It's the most dangerous of the three: a program whose job is deleting, running on guesses. If you still need one, make it the smallest version: dry-run by default, it lists what it would remove and why, it touches only what carries an owner tag whose owner is gone, and it stops when it can't list the owners. Better, give remote things an expiry so forgetting them is harmless. [Leases and expiration](resource-lifecycle.md#leases-and-expiration) covers that, and it removes most of what a collector would do.
 
 ## Before you build any of them
 

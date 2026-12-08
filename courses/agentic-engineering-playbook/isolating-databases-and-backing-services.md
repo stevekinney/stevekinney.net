@@ -31,8 +31,10 @@ Check whichever you pick with a negative test: a row, key, or message written fr
 To copy a live database, [`VACUUM INTO`](https://sqlite.org/lang_vacuum.html) writes a consistent snapshot to a new file. The target must not exist, or must be an empty file.
 
 ```sh
-sqlite3 narrowleaf.db "VACUUM INTO '.scratch/runs/<run identifier>/test.db'"
+sqlite3 -readonly narrowleaf.db "VACUUM INTO '.scratch/runs/<run identifier>/test.db'"
 ```
+
+Keep `-readonly`. Without it, a wrong path makes `sqlite3` create an empty database there and copy that, and the command still exits 0.
 
 A plain file copy is riskier. SQLite's [documentation](https://sqlite.org/wal.html) says the `-wal` file must stay with the database when it is copied or moved, or committed transactions can be lost. For the same reason, delete a run's database together with its `-wal` and `-shm` files.
 

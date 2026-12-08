@@ -36,14 +36,17 @@ Setup runs inside the new worktree and can ask Git for that name. Teardown can't
 teardown = "sh scripts/teardown.sh {{ branch }}"
 ```
 
-Worktrunk shell-escapes the value, so leave the quotes off. A detached worktree has no branch, and Worktrunk stops a hook that uses `{{ branch }}` there unless you guard it with `{% if branch %}`. The script refuses to run without a name:
+Worktrunk shell-escapes the value, so leave the quotes off. The hook runs the primary checkout's copy of the script, so a script that exists only on the removed branch won't be found. A detached worktree has no branch, and Worktrunk stops a hook that uses `{{ branch }}` there unless you guard it with `{% if branch %}`. The script refuses to run without a name:
 
 ```sh
 branch=${1:?usage: teardown.sh <branch>}
-identifier="narrowleaf-$(printf '%s' "$branch" | tr -c 'a-z0-9' '-')"
+export LC_ALL=C
+identifier="narrowleaf-$(printf '%s' "$branch" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-')"
+database=$(printf '%s' "$identifier" | tr - _)
+dropdb --if-exists "$database"
 ```
 
-`feature/inbox-capture` gives `narrowleaf-feature-inbox-capture`. Use the same derivation in setup and teardown, because a mismatch is a leaked resource.
+`feature/inbox-capture` gives `narrowleaf-feature-inbox-capture`, and the database `narrowleaf_feature_inbox_capture`. Lowercasing comes first, or `ENG-12` and `COR-12` would both become `narrowleaf-----12`. `LC_ALL=C` makes `tr` count bytes, so a branch named `café` gets the same identifier from a hook as from your terminal. The derivation loses detail, so `feature/inbox` and `feature-inbox` share one identifier: don't keep both. Use the same derivation in setup and teardown, because a mismatch is a leaked resource.
 
 ## Stop processes and cancel jobs
 
@@ -69,26 +72,38 @@ A registry earns its place only for a resource nothing can enumerate. If you mus
 
 ## Find and collect orphans
 
-An orphan is a resource whose owner no longer exists. A collector is a script with three rules: it's a dry run unless you ask otherwise, it prints each target and the reason, and it removes only what carries an owner tag whose owner is gone.
+An orphan is a resource whose owner no longer exists. A collector is a script with four rules: it's a dry run unless you ask otherwise, it prints each target and the reason, it removes only what carries an owner tag whose owner is gone, and it removes nothing when it can't list the owners.
 
-Here's the smallest useful one, for the databases above. It's a sketch, and it assumes your PostgreSQL connection settings are in the environment.
+Here's the smallest useful one, for the databases above. It's a sketch. It assumes you run it inside the Narrowleaf repository, with your PostgreSQL connection settings in the environment.
 
 ```sh
 #!/bin/sh
-live=$(git worktree list --porcelain | awk '/^branch /{
-  sub("refs/heads/", "", $2); gsub(/[^a-z0-9]/, "-", $2); print "narrowleaf-" $2 }')
-psql -XAt -F ' ' -c "SELECT datname, shobj_description(oid, 'pg_database')
-  FROM pg_database WHERE datname LIKE 'narrowleaf\_%'" |
-while read -r name comment; do
-  owner=${comment#owner=}
-  [ "$owner" != "$comment" ] || continue
+export LC_ALL=C
+worktrees=$(git worktree list --porcelain) || exit 1
+if printf '%s\n' "$worktrees" | grep -qx detached; then
+  echo "a worktree is detached, so its owner is unknown" >&2; exit 1
+fi
+live=$(printf '%s\n' "$worktrees" | awk '/^branch /{ sub("refs/heads/", "", $2)
+  name = tolower($2); gsub(/[^a-z0-9]/, "-", name); print "narrowleaf-" name }')
+rows=$(psql -XAt -F ' ' -c "SELECT datname, shobj_description(oid, 'pg_database')
+  FROM pg_database WHERE datname LIKE 'narrowleaf\_%'") || exit 1
+printf '%s\n' "$rows" | while read -r name tag rest; do
+  case $tag in owner=?*) owner=${tag#owner=} ;; *) continue ;; esac
   printf '%s\n' "$live" | grep -qxF "$owner" && continue
   echo "orphan: $name (owner $owner has no worktree)"
   if [ "$1" = --apply ]; then dropdb --if-exists "$name"; fi
 done
 ```
 
-Run it bare, read the list, then add `--apply`, a flag this sketch invents. A detached worktree has no `branch` line, so it never counts as an owner under this scheme.
+Run it bare, read the list, then add `--apply`, a flag this sketch invents. The checks before the loop are the fourth rule. Outside a repository Git fails, and an empty list of owners would turn every tagged database into an orphan. A detached worktree has no `branch` line, whether it's in the middle of a rebase or checked out at a commit, so its database would look like an orphan too. If `psql` can't connect, the script stops instead of printing an empty list that reads as nothing to collect. Inside the wrong repository Git succeeds, and only the dry run shows you the mistake.
+
+The `awk` line repeats teardown's derivation under the same `LC_ALL=C`. Change one without the other, and a live database looks like an orphan. Three more cases fool the script, and the dry run is where you catch them:
+
+- Switch a worktree to another branch, and the first branch's database is listed.
+- Delete a worktree's folder by hand, and it still counts as an owner until `git worktree prune` forgets it.
+- Tag a run's database with the run identifier, and it's listed while the run is still going. Tag it with the worktree identifier.
+
+The loop reads the first word of the comment, so a creation date can follow the owner tag.
 
 I'd still reach for hooks first. A collector is the backstop for the day a hook didn't run. Add a schedule, a lock file, and a daemon, and you're building a second project, which is the position in [Send heavy work to a Sprite or CI](pueue.md#send-heavy-work-to-a-sprite-or-ci).
 
