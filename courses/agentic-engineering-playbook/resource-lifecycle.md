@@ -29,8 +29,17 @@ Whatever setup creates, teardown removes, and both are written in the same chang
 
 Teardown must be safe to run twice, so every delete says "if exists": `dropdb --if-exists narrowleaf_workshop_a` reports no error when the database is already gone. It must also survive a setup that died halfway, so it derives its targets from the branch name, not from a file setup might never have written.
 
+Setup runs inside the new worktree and can ask Git for that name. Teardown can't: in `post-remove`, `git branch --show-current` names the primary checkout's branch, so the script would delete the primary checkout's resources and leave the removed branch's behind. Worktrunk's `{{ branch }}` still names the removed branch, so pass it in:
+
+```toml
+[post-remove]
+teardown = "sh scripts/teardown.sh {{ branch }}"
+```
+
+Worktrunk shell-escapes the value, so leave the quotes off. A detached worktree has no branch, and Worktrunk stops a hook that uses `{{ branch }}` there unless you guard it with `{% if branch %}`. The script refuses to run without a name:
+
 ```sh
-branch=$(git branch --show-current)
+branch=${1:?usage: teardown.sh <branch>}
 identifier="narrowleaf-$(printf '%s' "$branch" | tr -c 'a-z0-9' '-')"
 ```
 

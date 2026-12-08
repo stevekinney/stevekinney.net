@@ -45,7 +45,7 @@ Add `.scratch` to `.gitignore` in the same change, and drop the manual install l
 - **`pre-start`**: runs once in the new worktree and blocks until it finishes. Install dependencies here; the scaffold's `postinstall` script runs `wrangler types` too.
 - **`post-start`**: runs in the background, for per-checkout chores nobody waits on. Its `hash_port` filter turns a branch name into a port from 10000 to 19999, one way to pick an [inspector port](portless.md#the-inspector-port-is-separate).
 - **`pre-remove`**: runs inside the worktree before deletion. Stop what this checkout started: its development and test servers. A failure aborts the removal, so succeed when nothing is running.
-- **`post-remove`**: runs in the primary worktree afterward, for anything outside the checkout tied to this branch.
+- **`post-remove`**: runs in the primary worktree afterward, for anything outside the checkout tied to this branch. Git answers for the primary checkout there, so [pass the removed branch's name in](resource-lifecycle.md#create-and-destroy-in-pairs).
 
 Hand the agent the stop half, because it is the half people forget:
 
