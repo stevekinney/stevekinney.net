@@ -288,4 +288,4 @@ git worktree remove <path of a checkout the run left>
 git branch -D queue/Q1 queue/Q2 queue/Q3
 ```
 
-The next time Linear holds more than one Ready issue is the queue of product slices, and by then [the delivery loop](delivery-loop.md) runs these same stages between a claim and a deploy. Next, [add pull request reviewers](independent-code-review.md#add-pull-request-reviewers).
+The next time Linear holds more than one Ready issue is the queue of product slices, and by then [the delivery loop](delivery-loop.md) runs these same stages between a claim and a deploy. Next, [open a pull request and put reviewers on it](pull-request-review.md).

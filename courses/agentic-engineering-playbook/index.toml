@@ -50,6 +50,10 @@ href = "planning-and-task-contracts.md"
 title = "Jev"
 href = "jev.md"
 
+[[section.item]]
+title = "The Linear Prompt Template"
+href = "linear-prompt-template.md"
+
 [[section]]
 title = "Build the First Issues"
 
@@ -87,6 +91,10 @@ href = "running-workflows.md"
 
 [[section]]
 title = "Review the Code"
+
+[[section.item]]
+title = "Code Review on a Pull Request"
+href = "pull-request-review.md"
 
 [[section.item]]
 title = "Committee Review"
