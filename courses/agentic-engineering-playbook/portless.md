@@ -47,7 +47,7 @@ Print the URL in the setup output and write it to `services.web` in [the environ
 Portless gives each checkout its own URL by choosing the application port. It does not manage the debugging inspector that the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/reference/api/) opens, which listens on port 9229 by default. Two checkouts with different URLs still both ask for 9229. The plugin's page doesn't say what happens next. Version 1.72 of the plugin takes the next free port and prints a one-line warning, so a debugger pointed at 9229 may be attached to the other checkout. If another Workers project is already running on your machine, its server may be the one holding 9229. Check which server holds a port before you attach to it.
 
 > [!NOTE] Cloudflare-specific: the Workers inspector
-> The Workers runtime opens a second, fixed port for debuggers, and a proxy that names the application port knows nothing about it. Any server run with a debugger enabled has the same shape: a second fixed port that the proxy never sees.
+> The Workers runtime opens a second port for debuggers, and a proxy that names the application port knows nothing about it. Any server run with a debugger enabled has the same shape: a second port that the proxy never sees.
 
 To see who holds a port, run `lsof -nP -iTCP:9229 -sTCP:LISTEN` while one server is up. It prints the owning process, or nothing. To give each checkout its own, set the plugin's `inspectorPort` option to a different number per checkout. The [`hash_port` filter in a start hook](worktrunk.md#set-up-and-tear-down-with-hooks) can pick one from the branch name, but two branches can hash alike, so check afterward.
 

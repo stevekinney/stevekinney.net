@@ -28,7 +28,7 @@ Four of the seven are small. Build them.
 - **environment provisioner**: a Worktrunk hook that calls one package script. The script installs, copies the local settings a new checkout lacks, applies migrations, and writes the manifest. Run it twice and you get the same checkout.
 - **environment doctor**: a second script that reads the manifest and reports what is wrong, so the agent doesn't have to guess.
 - **service discovery**: not a tool at all. It's a line of output from the provisioner and a key in the manifest. [Portless](portless.md#let-an-agent-find-the-url) can already print its routes as JSON, so a program can ask it directly.
-- **test launcher**: the per-run setup for a test run. It makes a run identifier, starts a server on a port nothing else holds, points the store at a new folder, and removes the folder afterward. In practice it's a package script and a few lines of test-runner configuration.
+- **test launcher**: the per-run setup for a test run. It makes a run identifier, starts a server on a port nothing else holds, points the store at a new folder, and removes the folder when the run passes. In practice it's a package script and a few lines of test-runner configuration.
 
 Each has one input and one output, and none keeps state between runs, so none can drift.
 

@@ -65,7 +65,7 @@ A **doctor** command answers "why not?". It runs every check, prints one line ea
 ok    Node.js 24
 ok    node_modules present
 fail  .dev.vars is missing. Copy .dev.vars.example and fill it in.
-fail  port 9229 is held by process 41872 (node). Stop it or move the inspector.
+fail  inspector port 14312 is held by process 41872 (node). Stop it or pick another.
 ```
 
 Each failure line names the fix. Never print a secret: the output lands in the agent's context.
