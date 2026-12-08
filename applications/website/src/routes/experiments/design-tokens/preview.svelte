@@ -92,7 +92,7 @@
   <p class={bodyClasses}>
     A sample app drawn with these tokens, the way shadcn/ui draws its components.
   </p>
-  {#each fallbacks as fallback (fallback.family)}
+  {#each fallbacks as fallback (`${fallback.family}\n${fallback.shown}`)}
     <p class={hintClasses} data-testid="font-fallback">
       <strong class="font-semibold text-slate-800 dark:text-slate-100">{fallback.family}</strong>
       isn’t installed on this device, so the preview shows {fallback.shown} in its place.
