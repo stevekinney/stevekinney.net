@@ -55,7 +55,13 @@
   import { experiment } from './experiment';
   import { essentialsGroup, fieldGroups, fieldsFor } from './fields';
   import type { FieldDefinition } from './fields';
-  import { changedGroup, sameSnapshot, undoShortcut } from './history-snapshot';
+  import {
+    changedGroup,
+    restoredDrafts,
+    sameSnapshot,
+    undoShortcut,
+    unfinishedDrafts,
+  } from './history-snapshot';
   import type { EditorSnapshot } from './history-snapshot';
   import NoEffect from './no-effect.svelte';
   import { readPastedAgent } from './pasted-agent';
@@ -109,6 +115,7 @@
     claudeSource,
     emptyAllowlist,
     pristine,
+    unfinished: unfinishedDrafts($state.snapshot(drafts), $state.snapshot(draftErrors)),
   });
 
   // Every change to the document is one entry, so Undo and Redo work for both tools.
@@ -313,8 +320,10 @@
     claudeSource = saved.claudeSource;
     emptyAllowlist = saved.emptyAllowlist;
     pristine = saved.pristine;
-    drafts = workbench?.structuredDrafts(saved.agent) ?? {};
-    draftErrors = {};
+    ({ drafts, draftErrors } = restoredDrafts(
+      workbench?.structuredDrafts(saved.agent) ?? {},
+      saved.unfinished,
+    ));
     choices = [];
     loadMessage = null;
     loadError = null;
@@ -368,6 +377,8 @@
     } else {
       draftErrors[id] = parsed.message;
       pristine = false;
+      // Text that does not parse is not in the document, so it is recorded as a step of its own.
+      record(id);
     }
   };
 

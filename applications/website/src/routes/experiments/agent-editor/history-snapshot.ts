@@ -8,6 +8,44 @@ export type EditorSnapshot = {
   claudeSource: ClaudeSource | null;
   emptyAllowlist: boolean;
   pristine: boolean;
+  /**
+   * Text in a structured field that does not parse yet, by field, with why. The document cannot
+   * hold it, so without this an undo of some other change would throw the unfinished text away.
+   */
+  unfinished: Record<string, UnfinishedDraft>;
+};
+
+export type UnfinishedDraft = { text: string; message: string };
+
+/** The unfinished text of a page, from its drafts and the fields whose draft did not parse. */
+export const unfinishedDrafts = (
+  drafts: Record<string, string>,
+  draftErrors: Record<string, string>,
+): Record<string, UnfinishedDraft> =>
+  Object.fromEntries(
+    Object.entries(draftErrors).map(([field, message]) => [
+      field,
+      { text: drafts[field] ?? '', message },
+    ]),
+  );
+
+/**
+ * The drafts and their errors a snapshot puts back: the document's own text for every structured
+ * field, with the unfinished text laid over it.
+ */
+export const restoredDrafts = (
+  fromDocument: Record<string, string>,
+  unfinished: Record<string, UnfinishedDraft>,
+): { drafts: Record<string, string>; draftErrors: Record<string, string> } => {
+  const entries = Object.entries(unfinished);
+
+  return {
+    drafts: {
+      ...fromDocument,
+      ...Object.fromEntries(entries.map(([field, { text }]) => [field, text])),
+    },
+    draftErrors: Object.fromEntries(entries.map(([field, { message }]) => [field, message])),
+  };
 };
 
 /** Whether two snapshots are the same, so an edit that changes nothing adds no undo step. */
@@ -16,6 +54,7 @@ export const sameSnapshot = (first: EditorSnapshot, second: EditorSnapshot): boo
   first.claudeSource === second.claudeSource &&
   first.emptyAllowlist === second.emptyAllowlist &&
   first.pristine === second.pristine &&
+  JSON.stringify(first.unfinished) === JSON.stringify(second.unfinished) &&
   JSON.stringify(first.agent) === JSON.stringify(second.agent);
 
 const sharedKeys = ['fileName', 'name', 'description', 'model', 'body'] as const;

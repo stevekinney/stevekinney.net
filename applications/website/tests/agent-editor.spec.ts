@@ -353,6 +353,30 @@ test('undoes and redoes edits with the buttons', async ({ page }) => {
   await expect(page.locator('#agent-name')).toHaveValue('first-name');
 });
 
+test('undoing another change keeps structured text that does not parse yet', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  await page.locator('summary', { hasText: 'MCP servers and hooks' }).click();
+  const hooks = page.getByRole('textbox', { name: /^Hooks/ });
+  const unfinished = 'PreToolUse: [';
+
+  await hooks.fill(unfinished);
+  await expect(page.getByText(/This isn’t valid YAML/).first()).toBeVisible();
+
+  await page.locator('#agent-name').fill('renamed');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+
+  await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
+  await expect(hooks).toHaveValue(unfinished);
+  await expect(page.getByText(/This isn’t valid YAML/).first()).toBeVisible();
+
+  // The unfinished text is a step of its own, so a second undo takes it out and redo brings it back.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(hooks).not.toHaveValue(unfinished);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(hooks).toHaveValue(unfinished);
+});
+
 test('undoes with the keyboard outside a text field only', async ({ page }) => {
   await openExperiment(page, editorPath);
 
