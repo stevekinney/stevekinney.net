@@ -54,6 +54,8 @@ The name is misleading. A skill with `context: fork` does not run in a fork of y
 - **It doesn't fan out.** Invoking a forked skill while an earlier invocation of the same skill is still running makes the harness wait. For parallel copies, use subagents.
 - **The result comes back summarized.** In the background, the result arrives as a notification that the main agent paraphrases. A fork whose final message _is_ the deliverable can lose detail, so have it write the deliverable to a file.
 
+![Two groups side by side. On the left, your conversation holds the skill body and arguments, CLAUDE.md, and your conversation history. On the right, a fresh subagent has an empty context and a final message. Solid arrows carry the skill body across, a dashed arrow carries CLAUDE.md except for Explore and Plan, and the history arrow is crossed out as not seen. A return arrow carries a summarized result back, with a note to write the deliverable to a file.](assets/skill-configuration-context-fork.svg)
+
 So, when should you fork? Fork a self-contained task that doesn't need your conversation when you want its noise out of your context. _Don't_ fork a skill that orchestrates other work. It needs your request and conversation to make routing decisions, and a fork throws exactly that away. [Skill or subagent?](subagents.md#skill-or-subagent) goes deeper on the choice.
 
 ## Anti-patterns

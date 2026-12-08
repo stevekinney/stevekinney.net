@@ -22,15 +22,7 @@ I'm not dogmatic about harnesses. My daily drivers are Claude Code, Codex, and [
 
 Here's the smallest loop that can check its own work:
 
-```mermaid
-flowchart LR
-  A["Observe"] --> B["Choose"]
-  B --> C["Act"]
-  C --> D["Observe again"]
-  D --> E{"Did we do the thing?"}
-  E -- No --> B
-  E -- Yes --> F["Stop"]
-```
+![A loop of four steps in a row: observe, choose, act, observe again. The last step leads to a red diamond that asks, did we do the thing. A dashed arrow marked no runs back over the top to choose a new move. An arrow marked yes leads down to stop. A note beside that arrow says to make the check deterministic.](assets/why-systems-agent-loop.svg)
 
 The agent looks at the current state—the code, the test output—makes a move, then looks again. If it's not done, it picks a new move based on what it just saw.
 
@@ -85,6 +77,8 @@ Each concern has one or more natural homes in the system, each with its own less
 - **A reviewable output** is a file, a diff, a report, or an artifact: something a person or a script can inspect without replaying the session. See [Verification and Evidence](verification-and-evidence.md).
 
 That's seven places for five concerns, and they don't line up one-to-one. A skill mostly supplies context: how to do a task, including how to use a capability the agent already has. A hook is a control. A tracker is state. A reviewable output is evidence.
+
+![Two columns joined by lines. On the left are five concerns: context, capability, control, state and evidence. On the right are seven places in the system. The instruction file and the skill both connect to context. The hook and the schedule or event both connect to control. The goal, queue or tracker connects to state, and the reviewable output connects to evidence. Capability and subagent are dashed with no solid line. A dotted line from skill to capability marks a loose tie: a skill mostly supplies context, including how to use a capability.](assets/why-systems-five-concerns.svg)
 
 ## Start with a blank canvas
 

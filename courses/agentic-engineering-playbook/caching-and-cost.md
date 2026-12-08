@@ -16,6 +16,8 @@ Every request the harness sends to the model carries the entire conversation so 
 
 **Prompt caching** lets the provider remember the part of your input it has already processed, so it charges a fraction of the normal input price for reading those messages back. Writing the cache in the first place costs a bit more than normal input on Claude: about 1.25× for the five-minute cache and 2× for the one-hour cache. It's easy to accidentally opt out of the savings—the next section lists how—and a growing conversation still means a growing bill. Caching makes context cheaper, not free. The Claude Code documentation on [prompt caching](https://code.claude.com/docs/en/prompt-caching) and [managing costs](https://code.claude.com/docs/en/costs) goes deeper.
 
+![A group labeled one turn, many requests, holds three horizontal bars, one per request, each longer than the last. Every bar starts with a teal cached prefix, the whole history sent again, followed by a short orange tail of new text. Below, two cards explain the bar colors: the cached prefix is read back at a fraction of normal input price, and new text is sent fresh as input. A third card notes that writing the cache costs more.](assets/caching-and-cost-request-resends-history.svg)
+
 ### What invalidates the cache
 
 Three things do most of the damage:

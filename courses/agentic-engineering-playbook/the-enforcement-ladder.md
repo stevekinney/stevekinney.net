@@ -11,6 +11,8 @@ The mistake is putting an important rule on a weak rung and assuming it's enforc
 
 The table runs from weakest at the top to strongest at the bottom. Each rung down refuses in more places and is harder for anyone—the model, you, or a teammate—to route around. So "move a rule down" means "make it stronger."
 
+![A ladder of eight rungs, weakest at the top. The top four only ask: something you said in the chat, auto memory, CLAUDE.md or AGENTS.md, and a skill. A red line crosses the ladder. The four rungs below it refuse: a permission rule at the tool boundary, a hook at one lifecycle event, a required CI check for everyone at the integration boundary, and the OS, the sandbox, or the network no matter what the model thinks.](assets/the-enforcement-ladder-rungs.svg)
+
 | Rung                                  | What it can do                                     |
 | ------------------------------------- | -------------------------------------------------- |
 | Something you said in the chat        | Ask, until the next compaction, when it may vanish |
@@ -91,6 +93,8 @@ Every rung from the permission rule down is a wall the agent can't talk, trick, 
 Simon Willison's [lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) says an agent is exploitable when it has all three of these at once: **untrusted content** (an issue, a web page, a dependency's README, a tool result), **private data** (your code, secrets, or customers' data), and **a way out** (network access, a `git push`, a public comment). The attack is **prompt injection**: someone hides instructions in content the agent reads, and the agent follows them.
 
 A coding agent has all three by default. Your only choice is which leg to cut, and you have to cut it structurally. Telling the agent to ignore untrusted instructions is a request made to the very faculty the payload is addressing. The same goes for auto mode. When Johann Rehberger [reported a prompt injection chain that got past it](https://embracethered.com/blog/posts/2026/breaking-claude-code-opus-5-and-automode/), Anthropic's position, as he relays it, was that auto mode is a convenience feature backed by a best-effort classifier, not a security guarantee.
+
+![Three overlapping circles labeled untrusted content, private data, and a way out. Where all three meet, a red label reads exploitable by default, because a coding agent has all three. On the right, three cards each name a structural cut that removes one leg: split readers from doers, isolate the whole process, and cut the way out. A dashed card below warns about deferred execution, such as core.fsmonitor in a git config, which is a way out you did not count.](assets/the-enforcement-ladder-lethal-trifecta.svg)
 
 - **Cut the way out**: Default-deny network egress. `Bash(curl *)` isn't a network boundary, and an allowlisted domain that accepts uploads, like `gist.github.com`, is an exfiltration channel.
 - **Isolate the whole process**: A container or virtual machine, with host credentials outside it and no sensitive data in the workspace. That cuts the private-data leg.

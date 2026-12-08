@@ -11,28 +11,7 @@ The [MCP authorization specification](https://modelcontextprotocol.io/specificat
 
 ## Follow the connection
 
-```mermaid
-sequenceDiagram
-  accTitle: OAuth discovery, consent, and the first MCP tool call
-  accDescr: The MCP client discovers the resource and issuer. The user approves access in the browser using their existing session. The client exchanges a code using PKCE and makes a bearer-authenticated tool call.
-  participant Client as MCP client
-  participant Tools as MCP server
-  participant Browser as User's browser
-  participant Issuer as Authorization server
-  Client->>Tools: Request to the protected MCP endpoint
-  Tools-->>Client: 401 with protected resource metadata URL
-  Client->>Tools: Get protected resource metadata
-  Tools-->>Client: Canonical resource and issuer
-  Client->>Issuer: Get issuer metadata and obtain a client ID
-  Client->>Browser: Open authorization request
-  Browser->>Issuer: Existing session, then approve requested access
-  Issuer-->>Browser: Redirect with an authorization code
-  Browser-->>Client: Return to the registered callback
-  Client->>Issuer: Exchange code with PKCE verifier and resource
-  Issuer-->>Client: Access token
-  Client->>Tools: Call a tool with the bearer token
-  Tools-->>Client: Return authorized data
-```
+![A sequence across four lifelines: MCP server, MCP client, Authorization server and the user's browser, in four phases. Discover: the client requests the endpoint, gets a 401 with a metadata URL, fetches the resource and issuer, then gets issuer metadata and a client ID. Consent: the client opens the authorization request in the browser, the user approves with their session, and the code returns through the browser callback. Exchange code: the client trades the code, PKCE verifier and resource for a token. Call tool, in teal: the bearer token call returns authorized data.](assets/deploying-an-mcp-server-with-oauth-authorization-flow.svg)
 
 The [protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728) tells the client which issuer protects the MCP URL. The client gets a client ID by a Client ID Metadata Document, pre-registration, or dynamic registration, whichever your issuer and target clients support. [PKCE](https://www.rfc-editor.org/rfc/rfc7636) ties the authorization code to the client that began the flow, and the canonical resource carried through both requests makes the token usable only at this endpoint.
 
@@ -41,18 +20,7 @@ The [protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728) tells 
 
 ## Decide what a tool may do
 
-```mermaid
-flowchart TD
-  accTitle: Authorization checks before a tool reaches the application
-  accDescr: The MCP server first validates the token and that the grant is still active, then checks the tool's scope and that the signed-in owner owns the particular record.
-  Request["Bearer-authenticated tool call"] --> Token{"Token valid for this endpoint, grant still active?"}
-  Token -->|No| Challenge["401 bearer challenge"]
-  Token -->|Yes| Scope{"Tool scope granted?"}
-  Scope -->|No| Deny["403 insufficient scope"]
-  Scope -->|Yes| Owner{"Does the grant's owner own this record?"}
-  Owner -->|No| Block["Deny record access"]
-  Owner -->|Yes| Domain["Run the same task operation the app runs"]
-```
+![A column of steps runs top to bottom. A bearer-authenticated tool call passes three gates in order. First, is the token valid for this endpoint and the grant still active; a no returns a 401 bearer challenge. Second, is the tool scope granted; a no returns a 403 insufficient scope. Third, does the grant's owner own this record; a no denies record access. Only a call that passes all three runs the same task operation the app runs.](assets/deploying-an-mcp-server-with-oauth-tool-call-checks.svg)
 
 The product's first integration has two scopes and no more. `narrowleaf.read` lets a client read the owner's Inbox. `narrowleaf.capture` lets it add one plain-text item to that Inbox. Neither edits, completes or deletes anything.
 

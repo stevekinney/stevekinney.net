@@ -38,21 +38,7 @@ Write one negative isolation test, and aim it at something Git doesn't isolate: 
 
 I start with two tasks that can safely run together. Each gets a branch, a base commit, and an owner for the files and interfaces it can change. Give the checkout a stable identifier scoped to the repository and the worktree. Derive it from the repository name and the branch name, so `narrowleaf` on the branch `workshop-a` becomes `narrowleaf-workshop-a`. It then appears in the [URL](portless.md), a [hashed port](worktrunk.md#provision-what-git-ignores), the state folder, and the [database or Compose project name](isolating-databases-and-backing-services.md#pick-the-unit-of-isolation). Use a separate run identifier for resources that should disappear after one test. A branch name alone can collide across repositories, and two test runs can overlap in the same checkout.
 
-```mermaid
-flowchart TD
-  accTitle: Parallel worktree architecture
-  accDescr: Each task gets a checkout, a development server and data, and disposable test data. Both worktrees can reuse deterministic outputs. CI verifies a specific revision.
-  Start["Task and base commit"] --> A["Worktree A"]
-  Start --> B["Worktree B"]
-  A --> DevA["Server A and development data A"]
-  B --> DevB["Server B and development data B"]
-  A --> TestA["Disposable test run A"]
-  B --> TestB["Disposable test run B"]
-  A --> Cache["Shared deterministic task cache"]
-  B --> Cache
-  A --> CI["CI checks the candidate revision"]
-  B --> CI
-```
+![A task and base commit at the top splits into two parallel lanes, Worktree A and Worktree B. Each lane holds its own server with development data, and its own disposable test run. A bracket under both lanes joins them to one shared band holding the deterministic task cache and the CI check of the candidate revision. The cache holds immutable inputs and deterministic outputs; CI checks the revision you will actually merge.](assets/worktrees-parallel-lanes.svg)
 
 From the repository, fetch the base and create each checkout on its own branch with [Worktrunk](worktrunk.md). Here the two tasks own separate parts of an inbox. Use your harness's assigned worktree directory if it manages checkouts for you.
 
@@ -158,15 +144,6 @@ The safe order: stop the task's processes and check status, including ignored fi
 
 When a checkout also owns external resources, have setup print their identifiers. Stop its processes, release its local route, and delete only the disposable databases, volumes, or previews that setup tied to that checkout. Make cleanup safe to retry. Use provider expiration for things a crashed process can leave behind, and verify a sibling checkout still responds after cleanup.
 
-```mermaid
-flowchart LR
-  accTitle: Worktree resource lifecycle
-  accDescr: Create, initialize, validate, and integrate a checkout. Then stop its processes and release only its owned resources before removing the checkout.
-  Create["Create checkout"] --> Setup["Initialize owned resources"]
-  Setup --> Run["Develop and validate"]
-  Run --> Preserve["Integrate or preserve work"]
-  Preserve --> Stop["Stop processes and release resources"]
-  Stop --> Remove["Remove checkout"]
-```
+![Six numbered steps in two rows. The top row, set up and work, creates the checkout, initializes its resources and runs the project's own check, then validates. The bottom row, clean up, stops the checkout's processes in teal, preserves the work, and only then, marked in red, deletes what setup tied to the checkout and removes it without force. A bent arrow carries the reader from step three to step four.](assets/worktrees-checkout-lifecycle.svg)
 
 Once a fresh checkout can run your project, give the agent a fast way to tell when its edit broke a rule. [Linting for Agents](linting-for-agents.md) covers that.

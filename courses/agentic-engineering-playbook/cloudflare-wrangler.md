@@ -10,16 +10,7 @@ description: 'Run Narrowleaf with Wrangler, isolate development and test state, 
 > [!NOTE] Cloudflare-specific: this whole page
 > The general idea is the same on any host: the runtime configuration lives in the repository, each environment gets its own state, and every release records which source revision it came from so you can read it back. On a hosted Node.js server that record is your platform's release or image tag; here it's a Worker version and its message.
 
-```mermaid
-flowchart TD
-  accTitle: Where Wrangler fits
-  accDescr: Wrangler reads the project and its checked-in configuration. It runs a local Worker for development and can deploy a Worker on Cloudflare with bindings to its deployed resources.
-  Code["Application code and framework build"] --> Wrangler["Wrangler reads wrangler.jsonc"]
-  Wrangler --> Local["Local Worker in workerd"]
-  Wrangler --> Deployed["Deployed Worker on Cloudflare"]
-  Local --> Simulated["Simulated bindings"]
-  Deployed --> Bound["Resources bound to the deployed Worker"]
-```
+![A fork. Application code and framework build feed Wrangler, which reads wrangler.jsonc. Wrangler splits into two groups. On your machine, a local Worker in workerd uses bindings that Miniflare simulates. On Cloudflare, a deployed Worker uses resources bound to that Worker. The bindings are what differ between the two, so the same code meets different data.](assets/cloudflare-wrangler-local-and-deployed.svg)
 
 ## Put the runtime in the repository
 
@@ -39,17 +30,7 @@ Keep local secrets in a gitignored `.dev.vars` or `.env` file (the scaffold's `.
 
 [Local development](https://developers.cloudflare.com/workers/local-development/) runs your Worker in [`workerd`](https://github.com/cloudflare/workerd), the runtime that powers hosted Workers. [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) simulates supported bindings locally. By default that state lives in each checkout's `.wrangler/state`, so two checkouts of the repository don't share a task store. A browser test that starts another server inside the same checkout still needs its own directory.
 
-```mermaid
-flowchart TD
-  accTitle: Development, test, and production state
-  accDescr: The same Worker code can run against persistent local development data, disposable per-run test data, or Cloudflare resources in the deployment environment.
-  Worker["Worker code and binding names"] --> Dev["Development server"]
-  Worker --> Test["Test server or Workers test pool"]
-  Worker --> Cloud["Deployed Worker"]
-  Dev --> DevState["Per-checkout development state"]
-  Test --> TestState["Disposable test state"]
-  Cloud --> ProdState["Resources bound to that environment"]
-```
+![Three rows pair a server with its state. The development server keeps per-checkout state in .wrangler/state. The browser test server gets a fresh directory set with persist-to or persistState, and the Workers test pool isolates state per test file. The deployed Worker uses resources bound to its environment. A warning card under the test row says a reused Playwright server quietly tests the development state.](assets/cloudflare-wrangler-state-by-server.svg)
 
 `pnpm exec wrangler dev --persist-to <directory>` moves a standalone Worker's state. In the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/reference/api/#persiststate), pass `persistState: { path: testStateDirectory }`. Give the browser test its own server with a fresh directory, set up the task store there the same way you do for development, and seed only the rows the test needs. Disable [reuse of an existing server](https://playwright.dev/docs/test-webserver) for that run, or Playwright will quietly test your development server and its state. The [Workers Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/) isolates local storage per test file by default, but tests sharing a file still need their own fixtures or a reset.
 

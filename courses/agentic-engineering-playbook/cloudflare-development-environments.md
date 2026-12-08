@@ -7,6 +7,8 @@ Two agents in two worktrees both run the app and both add a task. Do they share 
 
 [Cloudflare Workers](cloudflare-workers.md) gives a branch three places for data: a simulation inside the checkout, a real resource reached from local code, and a deployed copy of the Worker with its own bindings. We met this at the deployment step, in [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) and [Match the deployed revision](cloudflare-wrangler.md#match-the-deployed-revision).
 
+![Two zones stepping down from left to right, Your machine and Cloudflare, with three numbered rows. Row one: pnpm run dev runs locally and writes to the simulation in .wrangler/state, all on your machine. Row two: a remote binding keeps code local but sends a red arrow, labeled remote: true, one binding, across into Cloudflare to the deployed resource, where writes are real. Row three: a deployed Preview runs on Cloudflare against whatever its bindings name.](assets/cloudflare-development-environments-three-places.svg)
+
 ## What runs on your machine
 
 > [!NOTE] Cloudflare-specific: this whole page

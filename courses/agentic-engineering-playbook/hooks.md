@@ -53,6 +53,8 @@ The other way to block on purpose is to print a JSON decision to stdout and exit
 
 There's also a safety net for the accidental case. Set `"onFailure": "block"` on a `command`, `http`, or `mcp_tool` hook (Claude Code v2.1.295 or later, v2.1.328 for `mcp_tool`) and a hook that can't start, times out, or exits with anything other than `0` or `2` blocks the action instead of waving it through. It has no effect on `Stop`, `SubagentStop`, `TaskCompleted`, or `TeammateIdle` hooks.
 
+![Event JSON arrives on stdin at your hook script, which fans out by exit code. Exit 0 means no objection, not approval, and permission rules still decide. Exit 2, in red, blocks when the event allows it. Anything else is a non-blocking error by default. Below, the onFailure setting set to block turns a crash, a timeout or any other exit code into a block, except on Stop, SubagentStop, TaskCompleted and TeammateIdle hooks. A JSON decision on stdout also blocks.](assets/hooks-exit-code-contract.svg)
+
 Some details that will save you an afternoon:
 
 - **Decision fields differ per event**: `PreToolUse` takes `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "..."}}`. `Stop` and `SubagentStop` take `{"decision": "block", "reason": "..."}`. `PermissionRequest` uses `hookSpecificOutput.decision.behavior`. JSON shaped for the wrong event does nothing, silently.

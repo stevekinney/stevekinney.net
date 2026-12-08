@@ -32,6 +32,8 @@ Three terms need pinning down, because people use them interchangeably:
 
 Each contains the one before it, and you write the smallest one the task deserves. If the spec is longer than the diff it describes, you used the wrong tool.
 
+![Three nested boxes show how much a task needs written down. The outer box is a spec, which adds the interfaces involved and an explicit out-of-scope list. Inside it, a plan adds the exact files, the order of the changes, and a check for each step. At the center sits the task contract: the outcome you want, how far the agent may go, and what would prove it worked. The three items are numbered.](assets/planning-and-task-contracts-contract-plan-spec.svg)
+
 ## Research, plan, implement
 
 For anything cross-cutting, split the work into three phases. Each one ends in an artifact you actually read. The first two are files: `research.md` and `plan.md`. [HumanLayer's write-up](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md) makes the case for this: a small misunderstanding in research turns into a large error in the code.

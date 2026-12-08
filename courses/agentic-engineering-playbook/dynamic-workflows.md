@@ -102,6 +102,8 @@ The barrier's cost is easy to underestimate. Take three items and two stages, wi
 
 With a barrier between the stages, stage 2 can't start until C finishes stage 1, so the run takes 10 + 10 = 20 minutes. Pass each item along as soon as it's ready and the run takes as long as the slowest single path: 11 minutes. Same work, almost half the time, and the more the item durations vary, the bigger the gap. Calling `parallel()` once per stage, or `Promise.all` per stage in your own code, puts the barrier back. The [delegation economics experiment](/experiments/delegation-economics) lets you play with the numbers.
 
+![Two timelines on the same minute scale, each with three items A, B and C running two stages. With a barrier between stages, a red line at minute 10 makes A and B wait for C before stage 2, so the run takes 20 minutes when parallel is called once per stage. Without a barrier, each item moves on when ready and the run ends at 11 minutes, the slowest single path, assuming enough agents to run all three at once.](assets/dynamic-workflows-pipeline-versus-parallel-timing.svg)
+
 ## Errors and null results
 
 The [workflow documentation](https://code.claude.com/docs/en/workflows#what-the-saved-script-looks-like) describes several ways an `agent()` call can fail, and they reach your script in two shapes: a thrown error or a `null`.

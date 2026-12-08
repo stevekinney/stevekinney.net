@@ -38,6 +38,8 @@ The worktree boundary is free, and this lesson builds the run boundary. The test
 
 The run needs a name, a port, and a folder before Playwright starts. Generate those values once, in a small script, and hand them down through the environment. That script is the _test launcher_, and I think it is worth writing. The browser tests run with [Playwright](https://playwright.dev/).
 
+![A flow from left to right. The test launcher generates three values once and passes them in the environment: RUN_PORT, an unused port; RUN_FOLDER, under .scratch/runs; and RUN_IDENTIFIER, which names the run and its folder. RUN_PORT goes to the Playwright webServer, a dev server started with strictPort that is never reused. RUN_FOLDER goes to the Vite plugin's persistState and to the outputDir and HTML report. Below, the launcher checks the exit code: a pass deletes the folder, a fail keeps it for the trace.](assets/isolating-test-state-launcher.svg)
+
 ```ts
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';

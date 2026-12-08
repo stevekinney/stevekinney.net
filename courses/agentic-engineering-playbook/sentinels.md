@@ -46,6 +46,8 @@ File presence only tells you something was written. A ported module can exist wi
 
 Always know which rung of each list you're relying on.
 
+![Two separate ladders of six rungs, strongest at the top, with a grey arrow between them. Markers, from the top: one from an independently protected writer, CI job or human, a file check plus tests the agent cannot edit, a test suite exit code, a passes true field in JSON, a promise string, and touch done in red. Exit conditions run from a validated artifact down to a string in the output in red.](assets/sentinels-marker-strength.svg)
+
 ## How completion sentinels work
 
 Each harness wires this up a little differently:

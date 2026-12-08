@@ -47,6 +47,8 @@ Under the one-liner, a real loop has five parts:
 
 Notice how small the agent's part is: one task. It still reads the instruction file, the specs, and the plan, but measuring, choosing, accepting, and stopping all belong to your script.
 
+![A group labelled your script holds four numbered steps: measure, pick, run, and accept. Run is the only step the agent controls and is highlighted in orange. A dashed arrow loops from accept back to measure. A governor card lists limits, stall detection, a repeated-failure stop, and a stop file. Two arrows leave accept: pass leads to kept work, which goes to a human integration gate, and veto or fail leads to rejected work, which is discarded.](assets/the-ralph-loop-five-parts.svg)
+
 ## Setting it up
 
 Explore the problem with the model interactively first. Then write specs (short documents that each describe one topic of the system's behavior). _Then_ start the loop. A good scope test for a spec: you can describe its topic in one sentence without the word "and."

@@ -21,6 +21,8 @@ A **turn** is one round where the agent responds to a message, running as many c
 
 `/loop` only handles the trigger. `/goal` handles the target and uses a separate evaluator model as the oracle. That's a weaker oracle than a test suite's exit code: it judges only the evidence that gets surfaced, so a persuasive transcript can sway it, and it can't verify files it never read. The governor is on you.
 
+![A grid with four jobs as rows and two commands as columns. Trigger is covered by /loop. Target is covered by /goal. Oracle is covered weakly by a separate evaluator model under /goal, weaker than a test suite's exit code. The Governor row is empty for both commands and highlighted in red: caps, stall detection, and a kill switch are on you, since neither command supplies caps. A footnote notes that per-run caps exist only in print mode.](assets/goals-and-loops-four-jobs.svg)
+
 > [!NOTE] Codex's `/goal` is a different pattern
 > [Codex](https://learn.chatgpt.com/docs/codex/cli) ships a command with the same name, but the model doing the work audits itself, and its budget only asks it to wrap up. [More on Codex's `/goal`](goals-and-loops-in-practice.md#more-on-codexs-goal) has the details.
 

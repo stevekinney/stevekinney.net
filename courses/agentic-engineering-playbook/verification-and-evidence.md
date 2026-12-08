@@ -42,6 +42,8 @@ The common thread: distrust any evidence whose author and judge are the same pro
 
 An agent has two routes to a green suite. It can fix the code, or it can change the test. The second one has a sneaky cousin: change the _configuration_. That might be a `jest.config` exclusion that skips a failing file, a lowered coverage floor, or an `eslint-disable` comment that silences a rule.
 
+![Three routes run from the agent to the oracle, whatever decides the work is done. Fix the code runs straight through on a teal arrow. Change the test and change the configuration, such as an exclusion, a lowered coverage floor or eslint-disable, both meet one navy block of defenses: freeze the tests, ratchet the suppressions, watch the protected paths. Below, two more ways to close the routes: gate on diff-scoped coverage, and test the judge.](assets/verification-and-evidence-three-routes.svg)
+
 Here's how to close those routes:
 
 - **Freeze the tests**: Deny edits to test files and snapshot baselines with permission rules (settings that allow or deny specific tool calls), not just an instruction. An instruction is a request. The harness enforces a permission rule whatever the model decides. It still isn't airtight: an `Edit` deny covers Claude Code's own file tools, plus the redirects and file commands like `sed` and `tee` in shell commands it can analyze, but a Python or Node script that opens the file itself still gets through. For anything that must hold, add a [hook](hooks.md) or the sandbox.

@@ -19,6 +19,8 @@ The grooming skill usually gets there first. A ticket goes in and a verdict come
 
 A plugin is a folder that [Claude Code](https://code.claude.com/docs/en/overview) and [Codex](https://learn.chatgpt.com/docs/codex/cli) can both install. Each host has its own manifest and its own catalog file. The skills are shared, because both hosts read the same `SKILL.md` folders.
 
+![A folder named workshop-tools holds three columns. On the left, Claude Code has a .claude-plugin folder with its manifest and catalog, and agents/ready-reviewer.md. In the middle, a skills folder holds groom-workshop-issue and setup, and setup holds reviewers/ready-reviewer.toml. On the right, Codex has its own manifest and catalog, and Codex plugins can't ship agents. Red arrows trace the reviewer: a script generates the TOML, then the setup skill copies it to .codex/agents/ in your project.](assets/packaging-plugins-one-plugin-two-hosts.svg)
+
 ```text
 workshop-tools/
   .claude-plugin/

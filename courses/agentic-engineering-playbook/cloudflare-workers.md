@@ -10,16 +10,7 @@ In [Narrowleaf's first release](narrowleaf-steel-thread.md), Alex adds "Organize
 
 A [Cloudflare Worker](https://developers.cloudflare.com/workers/) runs a handler in response to an event. For an HTTP request, Cloudflare selects an execution location and gives the handler a `Request`. Your code reads it, does some work, and returns a `Response`. The runtime can reuse a [V8 isolate](https://developers.cloudflare.com/workers/reference/how-workers-works/) across requests. A module variable might happen to be warm on the next request. Put anything the user expects to keep in durable storage.
 
-```mermaid
-flowchart TD
-  accTitle: A request through a Cloudflare Worker
-  accDescr: Cloudflare routes a request to an event handler. The handler reads or writes through bindings and returns a response. Longer or durable work moves to the appropriate service.
-  Request["Incoming HTTP request"] --> Runtime["Worker handler in an isolate"]
-  Runtime --> State["Read or write through a binding"]
-  State --> Runtime
-  Runtime --> Response["Return or stream a response"]
-  Runtime --> Background["Enqueue or start durable work"]
-```
+![A left to right path. An HTTP request enters a Worker handler running in an isolate. The handler holds three inputs: request, env and ctx. From the middle of the handler, three arrows fan out. One goes to a binding for reading or writing. One returns or streams a response. One enqueues or starts durable work in Queues, Workflows, Durable Objects or Containers.](assets/cloudflare-workers-request-path.svg)
 
 ## The handler is the entry point
 

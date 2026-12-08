@@ -7,15 +7,7 @@ An agent puts a database call in a button component. The build passes. The new b
 
 Start with the mistake you keep having to explain. Put the check in the repository's normal lint or type-check command so humans, agents, and [GitHub Actions](github-actions-for-agents.md) all see the same diagnostic. [The Enforcement Ladder](the-enforcement-ladder.md) covers when a convention needs that kind of enforcement.
 
-```mermaid
-flowchart LR
-  accTitle: The lint feedback loop
-  accDescr: A recurring mistake becomes a small executable rule. The agent uses the diagnostic to fix its edit, and CI reruns the same check.
-  Mistake["Repeated review finding"] --> Rule["Small executable rule"]
-  Rule --> Diagnostic["File, line, and next action"]
-  Diagnostic --> Repair["Agent fixes the edit"]
-  Repair --> CI["CI runs the same check"]
-```
+![A line of five steps. A repeated review finding becomes a small executable rule. The rule produces a diagnostic with a file, a line, and the next action, shown in red as the point of the lesson. The agent uses it to fix its edit, and CI runs the same check. A bracket under the rule and the diagnostic marks them as living in one normal lint or type-check command.](assets/linting-for-agents-feedback-loop.svg)
 
 ## Start with correctness
 

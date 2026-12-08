@@ -39,6 +39,8 @@ A hook does one of three things:
 - **Rewrite**: `return next({ ...e, changed })`.
 - **Answer**: Return a result _without_ calling `next`. Nothing after your hook runs.
 
+![An event enters a hook that receives dollar, e and next. Three outcomes sit inside. Observe returns next of e, and Rewrite returns next with a changed copy; both call next and continue to the remaining mods and then Claude Code's own behavior. Answer, in red, returns a result without calling next and ends at a stop bar, so nothing after the hook runs. Below, the dollar API, passed in to the hook, is the only way to reach files, processes, the network, models and the interface.](assets/claude-code-mods-hook-anatomy.svg)
+
 Here's the observe case: a hook that watches every prompt you submit and leaves it alone.
 
 ```ts

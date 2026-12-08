@@ -13,15 +13,7 @@ These five patterns move the decision about "done" out of the agent's head and i
 
 **How it works:** Order the checks from cheap and narrow to expensive and broad. Type checking and linting catch structural problems in seconds. Unit tests check local behavior. Integration and end-to-end checks ask whether the feature works the way a person would use it. A failure at any layer goes back to diagnosis, not straight to another edit.
 
-```mermaid
-flowchart LR
-  A["Implement"] --> B["Targeted check"]
-  B -- Fail --> D["Diagnose the output"]
-  D --> A
-  B -- Pass --> C["Broader checks"]
-  C -- Fail --> D
-  C -- Pass --> E["Report the evidence"]
-```
+![A verification loop. Implement leads to a targeted check covering types, lint and unit tests, then to broader checks covering integration and end-to-end, then to reporting the evidence: the command, its exit code and the output. An axis above the two checks runs from cheap and narrow to expensive and broad. A failure at either check, drawn in red, drops to diagnose the output, which leads back to implement.](assets/patterns-for-proving-it-works-verification-loop.svg)
 
 The last step matters more than it looks. "Done" should come with the command that ran, its exit code, and the relevant output, so you can check the claim after the session is over. Anthropic's [write-up of its long-running agent harness](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) found that agents happily passed unit tests and `curl` checks while the feature was broken end to end. They got better when they were told to test in a real browser.
 
@@ -65,15 +57,7 @@ The same idea extends to anything with a direction: coverage, lint rules, and su
 
 **How it works:** A mutation testing tool makes small, deliberate defects one at a time: `>` becomes `>=`, a `return x` becomes `return 0`, a function call disappears. Each broken version is a _mutant_. For each one, it runs the tests. If a test fails, the mutant is "killed," and the tests have proved they can see that kind of breakage. If everything still passes, the mutant "survived," and you have a concrete fact: this line can be wrong and nothing will tell you.
 
-```mermaid
-flowchart LR
-  A["Agent's diff and tests"] --> B["Mutate the changed lines"]
-  B --> C["Run the tests"]
-  C --> D{"Any mutant survive?"}
-  D -- Yes --> E["Fail: show the survivors"]
-  E --> A
-  D -- No --> F["Pass"]
-```
+![A mutation gate. The agent's diff and tests go to a step that mutates the changed lines, for example turning a greater-than sign into greater-than-or-equal. The tests then run once for each mutant. If everything passes, that mutant survived, the gate fails, the survivors are shown, and the loop returns to the agent. If a test fails, the mutant is killed, and when every mutant is killed the gate passes.](assets/patterns-for-proving-it-works-mutation-gate.svg)
 
 This matters because agent-written tests are often weak. A [study of 86,156 test-file patches from agent-authored pull requests](https://arxiv.org/abs/2606.18168) found that 80.2% had weak or no explicit assertions. They ran the code without checking much about what it did. [Salesforce Engineering lists this gate](https://engineering.salesforce.com/maintaining-code-quality-at-agent-speed-7-patterns-for-agentic-engineering/) among its patterns for keeping quality up at agent speed.
 

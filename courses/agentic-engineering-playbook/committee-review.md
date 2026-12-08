@@ -84,6 +84,8 @@ You are running a review round for the committee-review skill. Read
 
 Five rounds means round one, which runs inline, plus four more that the hook feeds back.
 
+![A loop of review rounds. Round one runs inline, then the agent writes two state files, the memory and the control file with its prompt, and tries to stop. The Stop hook checks the promise and the cap. It allows the stop when the agent printed the promise or the cap of max_iterations: 5 hit. Otherwise it blocks the stop and feeds the stored prompt back, in red, which sends the agent into a re-review round and another stop attempt.](assets/committee-review-stop-hook-loop.svg)
+
 Stopping is the trigger. The skill ships a `Stop` hook, `scripts/stop-hook.sh`, meant to run whenever the agent tries to end its turn. Roughly in order, it:
 
 - **Finds no control file**: Allows the stop. No loop is running.

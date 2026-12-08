@@ -31,6 +31,8 @@ After the pull request lands, check `git status --short` in the worktree and sto
 
 A fresh checkout is not a ready one, and a removed checkout can leave things running. [Worktrunk hooks](https://worktrunk.dev/hook/) put both chores in `.config/wt.toml` at the repository root, where the whole team shares them. Worktrunk asks you to approve a project's hooks the first time they run.
 
+![A vertical timeline. The command wt switch --create creates the worktree. Inside the worktree, pre-start runs once and blocks, then post-start runs in the background, then work happens. Running wt remove fires pre-remove, which stops this checkout's servers and aborts the removal if it fails. Then the worktree is deleted. Last, post-remove runs in the primary worktree and cleans up outside resources tied to the branch.](assets/worktrunk-four-hooks.svg)
+
 A start configuration for Narrowleaf, with the string form for the install and the named-table form for a scratch folder:
 
 ```toml

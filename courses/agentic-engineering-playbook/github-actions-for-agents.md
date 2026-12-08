@@ -68,6 +68,8 @@ A red run says nothing about your change until you know whether the base would h
 
 So before anyone retries, run the same check on the candidate and on its exact base commit. Use the base SHA, not the branch name, because the branch may have moved or already contain a fix. Give both runs the same toolchain, fixture, and selection, and run them at the same time so they see the same load. In CI, a second job can check out the base with the [checkout action's `ref` input](https://github.com/actions/checkout). Locally, use a second worktree at that SHA.
 
+![A flow from top to bottom. A red run, which you must not simply rerun, leads into a group holding two cards side by side: the candidate and the exact base commit by SHA. The group says both get the same toolchain, fixture and selection, at the same time. Both results go into a receipt. Four outcomes follow once the inputs are checked: inputs differ means nothing is decided, so fix the comparison; fails with base passing means the change owns it; same assertion fails means baseline; both pass means compare fixtures and keep the issue open.](assets/github-actions-for-agents-red-run-against-pinned-base.svg)
+
 ```text
 Identify the failing assertion or setup step, the command, the candidate
 revision, the pinned base, the toolchain, and the fixture. Run the same check on
