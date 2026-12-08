@@ -1,17 +1,29 @@
 <script lang="ts">
   import { ChevronRight } from '@lucide/svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
-  import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
   import TargetToggle from '$lib/experiments/editor-fields/target-toggle.svelte';
   import TextField from '$lib/experiments/editor-fields/text-field.svelte';
+  import {
+    canRedo,
+    canUndo,
+    createHistory,
+    recordEdit,
+    redo,
+    undo,
+  } from '$lib/experiments/edit-history';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
+  import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
   import { url } from '$lib/metadata';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import ExportFileCard from './export-file.svelte';
@@ -21,7 +33,10 @@
   import {
     blankDocument,
     effectiveDirectory,
+    draftKeys,
     isBlankSkill,
+    MAXIMUM_FILE_SIZE,
+    normalizePastedSkill,
     notWrittenFor,
     pickSkillFiles,
     targetNames,
@@ -30,7 +45,8 @@
   import type { DraftKey, SkillDocument, SkillResults, Target } from './skill-document';
   import { applyDraft, fieldsFor, groupOrder, groups, isFieldSet, readText } from './skill-fields';
   import type { FieldDefinition, GroupId } from './skill-fields';
-  import VerdictPanel from './verdict-panel.svelte';
+  import { editGroup, historyShortcut, sameSkill } from './skill-history';
+  import SkillVerdict from './skill-verdict.svelte';
 
   type Workbench = typeof import('./workbench');
 
@@ -41,12 +57,17 @@
     { name: experiment.title, url: `${url}/experiments/skill-editor` },
   ]);
 
-  const MAXIMUM_FILE_SIZE = 1_000_000;
   const RECOMMENDED_LINES = 500;
 
   // The page starts with the sample, and the server's results for it, so the
   // verdict and the export are there before any script runs.
-  let skill = $state.raw<SkillDocument>(untrack(() => structuredClone(data.sample)));
+  // Every edit and load is a step in the history, so any of them can be undone.
+  let history = $state.raw(
+    untrack(() =>
+      createHistory<SkillDocument>(structuredClone(data.sample), { equals: sameSkill }),
+    ),
+  );
+  const skill = $derived(history.present);
   let target = $state<Target>('claude');
   let computed = $state.raw<SkillResults | null>(null);
   let workbench = $state.raw<Workbench | null>(null);
@@ -54,8 +75,14 @@
   let draftErrors = $state<Partial<Record<DraftKey, string>>>({});
 
   let loading = $state(false);
+
+  const pastePlaceholder = '---\nname: release-notes\ndescription: …\n---';
   let loadStatus = $state<string | null>(null);
+  /** What the last sample, blank, undo, or redo did. File loads report through `loadStatus`. */
+  let startMessage = $state<string | null>(null);
   let loadError = $state<string | null>(null);
+  // Which control the last load came from, so its message sits under that control and not the other.
+  let loadFrom = $state<'drop' | 'paste'>('drop');
   let loadNotes = $state<string[]>([]);
 
   const loadWorkbench = (): Promise<Workbench> => import('./workbench');
@@ -76,6 +103,7 @@
   // Typing is checked after a short pause; a new target or a loaded file at once,
   // so the export never shows the previous skill or target.
   let checkImmediately = true;
+  let checking = $state(false);
 
   $effect(() => {
     const current = skill;
@@ -85,6 +113,7 @@
 
     const check = (): void => {
       computed = bench.analyzeSkill(current, currentTarget);
+      checking = false;
     };
 
     if (checkImmediately || untrack(() => computed?.target) !== currentTarget) {
@@ -94,6 +123,7 @@
       return;
     }
 
+    checking = true;
     const timer = setTimeout(check, 150);
 
     return () => clearTimeout(timer);
@@ -119,30 +149,94 @@
   const lineCount = $derived(skillFile ? skillFile.text.split('\n').length : 0);
   const bodyLineCount = $derived(skill.body === '' ? 0 : skill.body.split('\n').length);
 
+  const commit = (next: SkillDocument, group?: string): void => {
+    history = recordEdit(history, next, { at: Date.now(), group });
+  };
+
   const update = (next: SkillDocument): void => {
-    skill = next;
+    startMessage = null;
+    commit(next, editGroup(skill, next));
+  };
+
+  // The structured fields keep their YAML text in the document, so a step back can bring back
+  // text that doesn't parse. Its error is worked out again, not remembered.
+  const syncDraftErrors = (): void => {
+    const next: Partial<Record<DraftKey, string>> = {};
+    for (const key of draftKeys) {
+      const parsed = workbench?.parseDraft(key, skill.drafts[key]);
+      if (parsed && !parsed.ok) next[key] = parsed.message;
+    }
+    draftErrors = next;
+  };
+
+  // A file load can switch the target, and the document it replaces was written for the old one.
+  // The target is recorded against the loaded document, so undoing or redoing that load brings it back.
+  const loadTargets = new WeakMap<SkillDocument, { before: Target; after: Target }>();
+
+  const stepHistory = (next: typeof history, message: string, direction: 'undo' | 'redo'): void => {
+    if (next === history) return;
+
+    const crossed = loadTargets.get(direction === 'undo' ? history.present : next.present);
+    if (crossed) target = direction === 'undo' ? crossed.before : crossed.after;
+
+    checkImmediately = true;
+    history = next;
+    syncDraftErrors();
+    loadError = null;
+    loadNotes = [];
+    loadStatus = null;
+    startMessage = message;
+  };
+
+  const undoEdit = (): void => stepHistory(undo(history), 'Undid the last change.', 'undo');
+  const redoEdit = (): void => stepHistory(redo(history), 'Redid the change.', 'redo');
+
+  const takesTyping = (target: EventTarget | null): boolean =>
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor',
+    ) !== null;
+
+  // Inside a text box the browser's own undo applies, so the shortcut only works outside one.
+  const handleKeydown = (event: KeyboardEvent): void => {
+    if (!mounted || event.defaultPrevented || takesTyping(event.target)) return;
+
+    const action = historyShortcut(event);
+    if (!action) return;
+
+    event.preventDefault();
+    if (action === 'undo') undoEdit();
+    else redoEdit();
   };
 
   const updateDraft = (key: DraftKey, text: string): void => {
     if (!workbench) return;
 
     const parsed = workbench.parseDraft(key, text);
-    skill = applyDraft(skill, key, text, parsed);
+    commit(applyDraft(skill, key, text, parsed), `draft.${key}`);
+    startMessage = null;
     draftErrors = { ...draftErrors, [key]: parsed.ok ? undefined : parsed.message };
   };
 
-  const replaceDocument = (next: SkillDocument, status: string | null): void => {
+  const replaceDocument = (
+    next: SkillDocument,
+    status: { loaded?: string; started?: string },
+  ): void => {
     checkImmediately = true;
-    skill = next;
-    draftErrors = {};
+    commit(next);
+    syncDraftErrors();
     loadError = null;
     loadNotes = [];
-    loadStatus = status;
+    loadStatus = status.loaded ?? null;
+    startMessage = status.started ?? null;
   };
 
-  const startBlank = (): void => replaceDocument(blankDocument(), 'Started a blank skill.');
+  const startBlank = (): void =>
+    replaceDocument(blankDocument(), { started: startingPointMessage('blank', 'skill') });
   const loadSample = (): void =>
-    replaceDocument(structuredClone(data.sample), 'Loaded the sample skill.');
+    replaceDocument(structuredClone(data.sample), {
+      started: startingPointMessage('sample', 'skill'),
+    });
 
   const plural = (count: number, word: string): string =>
     `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -152,12 +246,18 @@
   ): Promise<{ path: string; text: string } | null> =>
     file ? { path: file.path, text: await file.file.text() } : null;
 
-  const loadFiles = async (source: Promise<SourceFile[]>): Promise<void> => {
+  const loadFiles = async (
+    source: Promise<SourceFile[]>,
+    extraNotes: string[] = [],
+    from: 'drop' | 'paste' = 'drop',
+  ): Promise<void> => {
     if (loading) return;
 
     loading = true;
+    loadFrom = from;
     loadError = null;
     loadStatus = null;
+    startMessage = null;
 
     try {
       const files = await source;
@@ -197,11 +297,12 @@
         return;
       }
 
+      const targetBefore = target;
       if (result.target) target = result.target;
 
       // The drop zone shows its status as plain text, so the paths aren't backticked.
       const loadedNames = [picked.skill?.path, picked.openai?.path].filter(Boolean).join(' and ');
-      const notes: string[] = [];
+      const notes: string[] = [...extraNotes];
       if (result.foldedAlias) {
         notes.push('Folded `disallowedTools`, an undocumented alias, into `disallowed-tools`.');
       }
@@ -216,10 +317,12 @@
         );
       }
 
-      replaceDocument(
-        result.document,
-        `Loaded ${loadedNames}${result.target ? ` for ${targetNames[result.target]}` : ''}.`,
-      );
+      replaceDocument(result.document, {
+        loaded: `Loaded ${loadedNames}${result.target ? ` for ${targetNames[result.target]}` : ''}.`,
+      });
+      if (targetBefore !== target && history.present === result.document) {
+        loadTargets.set(result.document, { before: targetBefore, after: target });
+      }
       loadNotes = notes;
     } catch {
       loadError = 'Those files couldn’t be read. Try choosing them again.';
@@ -227,6 +330,95 @@
       loading = false;
     }
   };
+
+  // What the page's WebMCP tools do beyond editing state: read files as a drop
+  // would, and finish loading the workbench before they answer.
+  const loadWorkbenchNow = async (): Promise<Workbench> => {
+    workbench ??= await loadWorkbench();
+
+    return workbench;
+  };
+
+  const loadSkillFiles = (files: { path: string; text: string }[]): Promise<void> =>
+    loadFiles(
+      Promise.resolve(
+        files.map(({ path, text }) => ({
+          path,
+          file: new File([text], path.split('/').at(-1) ?? path),
+        })),
+      ),
+    );
+
+  // Pasted text goes through the same reader as a dropped file, so it gets the same checks and
+  // the same messages.
+  const loadPasted = async (text: string): Promise<boolean> => {
+    if (loading) return false;
+
+    const pasted = normalizePastedSkill(text);
+    if (pasted.error) {
+      loadFrom = 'paste';
+      loadStatus = null;
+      startMessage = null;
+      loadNotes = [];
+      loadError = pasted.error;
+
+      return false;
+    }
+
+    await loadFiles(
+      Promise.resolve([{ path: 'SKILL.md', file: new File([pasted.text], 'SKILL.md') }]),
+      pasted.notes,
+      'paste',
+    );
+
+    return loadError === null;
+  };
+
+  const updateDraftNow = async (key: DraftKey, text: string): Promise<void> => {
+    await loadWorkbenchNow();
+    updateDraft(key, text);
+  };
+
+  onMount(() =>
+    connectWebMcpTools('skill-editor', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        options: data.options,
+        skill: () => skill,
+        target: () => target,
+        draftErrors: () => draftErrors,
+        load: () => ({
+          busy: loading,
+          status: loadStatus ?? startMessage,
+          error: loadError,
+          notes: [...loadNotes],
+        }),
+        update,
+        updateDraft: updateDraftNow,
+        setTarget: (next) => (target = next),
+        loadSample,
+        startBlank,
+        loadFiles: loadSkillFiles,
+        loadPasted,
+        history: () => ({ canUndo: canUndo(history), canRedo: canRedo(history) }),
+        undo: () => {
+          const before = history;
+          undoEdit();
+
+          return history !== before;
+        },
+        redo: () => {
+          const before = history;
+          redoEdit();
+
+          return history !== before;
+        },
+        analyze: async () => (await loadWorkbenchNow()).analyzeSkill(skill, target),
+        settled: tick,
+      });
+    }),
+  );
 
   const groupSummary = (group: GroupId): string => {
     const groupFields = fieldsFor(target, group);
@@ -267,24 +459,63 @@
   />
 {/snippet}
 
+<svelte:window onkeydown={handleKeydown} />
+
 <div class="max-w-3xl space-y-10">
   <header class="space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Skill Editor</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
+      Skill Editor
+    </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       Set every frontmatter option a skill can have, with checks for the mistakes that quietly break
-      one, then export the files for Claude Code or Codex. Start from the sample below, a blank
-      skill, or a <code>SKILL.md</code> of your own.
+      one, then export the files for Claude Code or Codex. Start from the sample or a blank skill,
+      or bring your own <code>SKILL.md</code>.
     </p>
   </header>
 
-  <div class="flex flex-wrap gap-2">
-    <Button variant="secondary" disabled={!mounted || loading} onclick={loadSample}>
-      Load the sample
-    </Button>
-    <Button variant="secondary" disabled={!mounted || loading} onclick={startBlank}>
-      Start blank
-    </Button>
-  </div>
+  <section aria-label="Starting point" class="space-y-3">
+    <StartingPoint
+      noun="skill"
+      onSample={loadSample}
+      onBlank={startBlank}
+      disabled={!mounted || loading}
+      message={startMessage}
+    >
+      <HistoryButtons
+        canUndo={canUndo(history)}
+        canRedo={canRedo(history)}
+        onUndo={undoEdit}
+        onRedo={redoEdit}
+        disabled={!mounted || loading}
+      />
+    </StartingPoint>
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+      To work on a skill you already have,
+      <a
+        href="#load-heading"
+        class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
+        >load or paste its file</a
+      >.
+    </p>
+  </section>
+
+  <TargetToggle
+    value={target}
+    onChange={(next) => (target = next)}
+    name="skill-target"
+    disabled={!mounted}
+  />
+
+  <SkillVerdict
+    {target}
+    issues={results.issues}
+    {notWritten}
+    {kept}
+    blank={isBlankSkill(skill)}
+    {directory}
+    {checking}
+    fileCount={results.files.length}
+  />
 
   <section aria-label="Skill settings" class="space-y-5">
     {#if target === 'codex'}
@@ -364,7 +595,9 @@
           aria-hidden="true"
           class="size-4 flex-none text-slate-500 transition-transform group-open:rotate-90"
         />
-        <h2 id="body-heading" class="text-xl font-bold text-slate-900 dark:text-white">Body</h2>
+        <h2 id="body-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+          Body
+        </h2>
       </span>
       <span class="text-sm text-slate-500 tabular-nums dark:text-slate-400"
         >{bodyLineCount.toLocaleString('en-US')} {bodyLineCount === 1 ? 'line' : 'lines'}</span
@@ -405,18 +638,9 @@
     </div>
   </details>
 
-  <TargetToggle
-    value={target}
-    onChange={(next) => (target = next)}
-    name="skill-target"
-    disabled={!mounted}
-  />
-
-  <VerdictPanel {target} issues={results.issues} {notWritten} {kept} blank={isBlankSkill(skill)} />
-
   <section aria-labelledby="export-heading" class="space-y-4">
     <div class="space-y-1">
-      <h2 id="export-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2 id="export-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Export for {targetNames[target]}
       </h2>
       <p class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
@@ -441,18 +665,20 @@
   </section>
 
   <section aria-labelledby="load-heading" class="space-y-4">
-    <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">Load a skill</h2>
+    <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Load a skill
+    </h2>
     <FileDropZone
-      title="Drop a SKILL.md or a skill folder here"
+      title="Drop a skill file or folder here"
       draggingTitle="Drop to load this skill"
       onFiles={loadFiles}
       busy={loading}
       progress="Reading the skill…"
-      status={loadStatus}
+      status={loadFrom === 'drop' ? loadStatus : null}
+      error={loadFrom === 'drop' ? loadError : null}
       accept=".md,.markdown,.yaml,.yml"
       folders
-      fileButtonLabel="Choose a SKILL.md"
-      folderButtonLabel="Choose a skill folder"
+      fileButtonLabel="Choose a file"
       enterFolder={(path) => !/(^|\/)(node_modules|\.git)$/.test(path)}
       captureWindowDrops
     >
@@ -461,24 +687,42 @@
       edited here and stay in your folder.
     </FileDropZone>
 
-    {#if loadError}
-      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-        <CodeText text={loadError} />
-      </p>
-    {/if}
+    <PasteBox
+      label="Or paste a SKILL.md"
+      action="Load pasted text"
+      rows={8}
+      placeholder={pastePlaceholder}
+      onSubmit={loadPasted}
+      message={loadFrom === 'paste' ? loadStatus : null}
+      error={loadFrom === 'paste' ? loadError : null}
+      disabled={!mounted || loading}
+    >
+      {#snippet help()}
+        From a gist, a chat, or a pull request. A code fence around it is fine.
+      {/snippet}
+    </PasteBox>
+
     {#if loadNotes.length > 0}
-      <ul
-        class="list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      >
-        {#each loadNotes as note (note)}
-          <li><CodeText text={note} /></li>
-        {/each}
-      </ul>
+      <div class="space-y-1.5">
+        <p id="load-notes-heading" class="text-sm font-semibold text-slate-900 dark:text-white">
+          About what was loaded
+        </p>
+        <ul
+          aria-labelledby="load-notes-heading"
+          class="list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+        >
+          {#each loadNotes as note (note)}
+            <li><CodeText text={note} /></li>
+          {/each}
+        </ul>
+      </div>
     {/if}
   </section>
 
   <section aria-labelledby="notes-heading" class="space-y-2">
-    <h2 id="notes-heading" class="text-xl font-bold text-slate-900 dark:text-white">Notes</h2>
+    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Notes
+    </h2>
     <ul class="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         The verdict checks the file the export would write: the frontmatter schema for the target,
@@ -494,7 +738,12 @@
         Fields one target doesn’t read stay in the editor when you switch, and come back when you
         switch back. Keys neither tool reads are written back unchanged.
       </li>
-      <li>Everything runs in your browser. Nothing you load or type is uploaded.</li>
+      <li>
+        Undo and Redo step back through your edits and loads, so loading a file or the sample is
+        never final, and undoing a load that switched the target switches it back. Outside a text
+        box, Ctrl or Cmd+Z undoes and Shift+Ctrl or Shift+Cmd+Z redoes; inside one, the browser’s
+        own undo applies.
+      </li>
     </ul>
   </section>
 </div>

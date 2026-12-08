@@ -5,6 +5,7 @@ import type { z } from 'zod';
 
 import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
 import { readFrontmatterFile, writeFrontmatterFile } from '$lib/experiments/frontmatter-file';
+import { firstSentence, plainMissingValue } from '$lib/experiments/sentence';
 import {
   claudeAgentFrontmatterSchema,
   claudeAgentMcpServerSchema,
@@ -104,7 +105,9 @@ const claudeField = (path: readonly PropertyKey[]): { field: FieldPath; rest: Pr
 };
 
 const schemaMessage = (rest: readonly PropertyKey[], message: string): string =>
-  rest.length > 0 ? `\`${describePath(rest)}\`: ${message}` : message;
+  rest.length > 0
+    ? `\`${describePath(rest)}\`: ${plainMissingValue(message)}`
+    : plainMissingValue(message);
 
 const claudeReport = (document: AgentDocument, source: ClaudeSource | null): AgentReport => {
   const values = claudeValues(document);
@@ -143,7 +146,10 @@ const claudeReport = (document: AgentDocument, source: ClaudeSource | null): Age
     target: 'claude',
     fileName: exportFileName(document, 'claude'),
     text,
-    issues: validation.issues,
+    issues: validation.issues.map((issue) => ({
+      ...issue,
+      message: plainMissingValue(issue.message),
+    })),
     fieldIssues,
   };
 };
@@ -170,7 +176,7 @@ const codexReport = (document: AgentDocument): AgentReport => {
     const [head, ...rest] = issue.path;
     issues.push({
       severity: 'error',
-      message: `\`${describePath(issue.path)}\`: ${issue.message}`,
+      message: `\`${describePath(issue.path)}\`: ${plainMissingValue(issue.message)}`,
     });
     addFieldIssue(fieldIssues, fieldPath('codex', String(head ?? '')), {
       severity: 'error',
@@ -200,8 +206,17 @@ export const buildReport = (
   source: ClaudeSource | null = null,
 ): AgentReport => (target === 'claude' ? claudeReport(document, source) : codexReport(document));
 
+/**
+ * A parser's complaint as one sentence, so the page can follow it with what happened next.
+ * smol-toml opens every message with "Invalid TOML document:", which the page has just said.
+ */
 const firstLine = (cause: unknown): string =>
-  (cause instanceof Error ? cause.message : String(cause)).split('\n')[0] ?? '';
+  firstSentence(
+    (cause instanceof Error ? cause.message : String(cause)).replace(
+      /^Invalid TOML document:\s*/,
+      '',
+    ),
+  );
 
 const baseName = (path: string): string =>
   (path.split('/').pop() ?? path).replace(/\.(md|toml)$/i, '');

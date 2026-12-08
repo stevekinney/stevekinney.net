@@ -11,10 +11,12 @@
     busy: boolean;
     /** What happened with the last files read, announced once reading finishes. */
     message: string | null;
+    /** Why the last files could not be used, shown in red under the zone. */
+    error: string | null;
     onFiles: (files: Promise<SourceFile[]>) => void;
   };
 
-  const { progress, busy, message, onFiles }: Props = $props();
+  const { progress, busy, message, error, onFiles }: Props = $props();
 </script>
 
 <FileDropZone
@@ -30,13 +32,14 @@
       ? 'Collecting files…'
       : null}
   status={message}
+  {error}
   {onFiles}
 >
   <ul class="space-y-1">
     <li>
       <span class="font-semibold text-slate-600 dark:text-slate-300">Claude Code:</span>
       <code>~/.claude/<wbr />projects/<wbr />&lt;project&gt;/<wbr />&lt;session&gt;.jsonl</code>.
-      Subagents live in the folder with the same name, so drop both to include them.
+      Drop the folder with the same name too, to include subagents.
     </li>
     <li>
       <span class="font-semibold text-slate-600 dark:text-slate-300">Codex:</span>
@@ -44,11 +47,9 @@
         >~/.codex/<wbr />sessions/<wbr />&lt;year&gt;/<wbr />&lt;month&gt;/<wbr />&lt;day&gt;/</code
       >.
     </li>
-    <li>Both folders are hidden. In the macOS file picker, press ⌘⇧. to show them.</li>
     <li>
-      On Windows, <code>~</code> is your user folder. Paste
-      <code>%USERPROFILE%\<wbr />.claude\<wbr />projects</code> or
-      <code>%USERPROFILE%\<wbr />.codex\<wbr />sessions</code> into the file picker's address bar.
+      Both folders are hidden. In the macOS file picker, press ⌘⇧. to show them. On Windows,
+      <code>~</code> is <code>%USERPROFILE%</code>.
     </li>
   </ul>
 </FileDropZone>

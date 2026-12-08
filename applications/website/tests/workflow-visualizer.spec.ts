@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const path = '/experiments/workflow-visualizer';
 
@@ -76,6 +77,96 @@ test.describe('without JavaScript', () => {
       '× each item in review?.findings ?? []',
     );
   });
+});
+
+test('says it starts with a sample and offers the sample, a blank start, and a file at the top', async ({
+  page,
+}) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  const intro = page.getByRole('heading', { level: 1, name: 'Workflow Visualizer' }).locator('..');
+  await expect(intro).toContainText('sample workflow');
+  await expect(intro.getByRole('group', { name: 'Starting point for the workflow' })).toBeVisible();
+  await expect(intro.getByRole('button', { name: 'Load the sample' })).toBeEnabled();
+  await expect(intro.getByRole('link', { name: 'load a file' })).toHaveAttribute(
+    'href',
+    '#load-heading',
+  );
+
+  // The controls come before the diagram.
+  const controlsBox = await intro.getByRole('button', { name: 'Start blank' }).boundingBox();
+  const diagramBox = await diagram(page).boundingBox();
+  expect(controlsBox?.y ?? Infinity).toBeLessThan(diagramBox?.y ?? 0);
+
+  await intro.getByRole('button', { name: 'Start blank' }).click();
+  await expect(page.getByText('Started a blank workflow.')).toBeVisible();
+  await expect(page.getByTestId('workflow-start')).toContainText('my-workflow');
+  await expect(page.getByTestId('summary-agents')).toHaveText('0');
+  // A script with nothing in it passes every check; green "Ready to run" would be wrong here.
+  await expect(verdict(page)).toHaveText('Nothing to run yet');
+
+  await intro.getByRole('button', { name: 'Undo the last load' }).click();
+  await expect(agentNode(page, 'List changed files')).toBeVisible();
+});
+
+test('keeps focus in the starting-point controls after undoing a load', async ({ page }) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  const startingPoint = page.getByRole('group', { name: 'Starting point for the workflow' });
+  const undo = startingPoint.getByRole('button', { name: 'Undo the last load' });
+  await expect(undo).toHaveCount(0);
+
+  await startingPoint.getByRole('button', { name: 'Start blank' }).click();
+  await expect(undo).toBeVisible();
+
+  // Undo from the keyboard. The button leaves the page as it runs, and focus has to go somewhere.
+  await undo.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(agentNode(page, 'List changed files')).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await expect(startingPoint).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await expect(
+    startingPoint
+      .locator('..')
+      .getByRole('status')
+      .filter({ hasText: 'Restored your previous script.' }),
+  ).toBeVisible();
+
+  // The next Tab lands on the first starting-point button, not back at the top of the page.
+  await page.keyboard.press('Tab');
+  await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeFocused();
+});
+
+test('puts the answer first, with what to do next', async ({ page }) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(page.getByTestId('verdict-steps')).toContainText('.claude/workflows/');
+  const verdictBox = await verdict(page).boundingBox();
+  const summaryBox = await page.getByTestId('summary').boundingBox();
+  expect(verdictBox?.y ?? Infinity).toBeLessThan(summaryBox?.y ?? 0);
+
+  await fileInput(page).setInputFiles(brokenFixture);
+  await expect(verdict(page)).toHaveText('2 errors to fix');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Start with the error on line');
+});
+
+test('offers to remove a Markdown code fence around a pasted script', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await replaceScript(page, `\`\`\`js\n${smallWorkflow}\`\`\``);
+  await expect(page.getByTestId('parse-error')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove the code fence' }).click();
+
+  await expect(page.getByTestId('parse-error')).toHaveCount(0);
+  await expect(agentNode(page, 'Count TODOs')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove the code fence' })).toHaveCount(0);
 });
 
 test('draws the sample once the page is interactive', async ({ page }) => {
@@ -242,3 +333,77 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    ok?: boolean;
+    error?: string;
+    summary: { agentCalls: number };
+    verdict: { headline: string; tone: string | null; steps: string[] };
+    workflow: { name: string } | null;
+    export: { options: { models: Record<string, string> } };
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, path);
+    await scriptEditor(page);
+    await expect.poll(async () => (await listTools(page)).length).toBe(12);
+  };
+
+  test('an agent replaces the script and the page redraws it', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'workflow_visualizer_set_script', {
+      script: smallWorkflow,
+    });
+
+    expect(result.workflow?.name).toBe('count-todos');
+    expect(result.summary.agentCalls).toBe(1);
+    await expect(agentNode(page, 'Count TODOs')).toBeVisible();
+    await expect(page.getByTestId('summary-agents')).toHaveText('1');
+    await expect(verdict(page)).toHaveText('Ready to run');
+  });
+
+  test('an agent loads a workflow as text, then undoes the load', async ({ page }) => {
+    await openWithTools(page);
+
+    const loaded = await callTool<Answer>(page, 'workflow_visualizer_load_files', {
+      files: [{ path: 'count-todos.workflow.js', text: smallWorkflow }],
+    });
+
+    expect(loaded.ok).toBe(true);
+    await expect(page.getByText('Loaded count-todos.workflow.js.')).toBeVisible();
+    await expect(agentNode(page, 'Count TODOs')).toBeVisible();
+
+    await callTool(page, 'workflow_visualizer_undo_load');
+    await expect(agentNode(page, 'List changed files')).toBeVisible();
+  });
+
+  test('an agent changes the export settings and the preview follows', async ({ page }) => {
+    await openWithTools(page);
+    await expect(page.getByTestId('codex-export-preview')).toContainText('const CONFIG = {');
+
+    const result = await callTool<Answer>(page, 'workflow_visualizer_set_export_options', {
+      models: { sonnet: 'gpt-test-model' },
+    });
+
+    expect(result.export.options.models).toEqual({ sonnet: 'gpt-test-model' });
+    await expect(page.getByTestId('codex-export-preview')).toContainText(
+      "sonnet: 'gpt-test-model',",
+    );
+    await expect(page.getByRole('combobox', { name: /^sonnet\b/ })).toHaveValue('gpt-test-model');
+  });
+
+  test('an agent that names a model the script does not use is told why', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'workflow_visualizer_set_export_options', {
+      models: { gemini: 'gpt-test-model' },
+    });
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('gemini');
+    await expect(page.getByTestId('codex-export-preview')).not.toContainText('gpt-test-model');
+  });
+});

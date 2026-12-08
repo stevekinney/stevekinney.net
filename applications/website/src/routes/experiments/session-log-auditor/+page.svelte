@@ -1,25 +1,23 @@
 <script lang="ts">
-  import { ShieldCheck } from '@lucide/svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import { formatTokenCount } from '$lib/experiments/format';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
   import { analyze } from './analysis';
+  import { buildAnswer } from './answer';
   import type { AuditData } from './audit-data';
   import ClustersTable from './clusters-table.svelte';
   import { experiment } from './experiment';
-  import {
-    bodyClasses,
-    buttonClasses,
-    codeClasses,
-    headingClasses,
-    linkButtonClasses,
-  } from './field-styles';
+  import { bodyClasses, buttonClasses, codeClasses, headingClasses } from './field-styles';
   import { createLatestRequest } from './latest-request';
   import { isAbortError, isSessionFile, readSessionFiles } from './read-sessions';
   import type { ReadProgress } from './read-sessions';
@@ -42,13 +40,13 @@
   let progress = $state<ReadProgress | null>(null);
   let status = $state<string | null>(null);
   let error = $state<string | null>(null);
+  let startingMessage = $state<string | null>(null);
+  let mounted = $state(false);
   let controller: AbortController | null = null;
 
   const isSample = $derived(records === sample);
   const analysis = $derived(analyze(records));
-  const floorPercent = $derived(
-    analysis.floorShare === null ? null : Math.round(analysis.floorShare * 100),
-  );
+  const answer = $derived(buildAnswer(analysis, isSample));
 
   const percent = $derived(
     progress && progress.total > 0
@@ -74,6 +72,7 @@
     busy = true;
     error = null;
     status = null;
+    startingMessage = null;
     progress = null;
 
     try {
@@ -98,7 +97,9 @@
         .concat('.');
 
       if (result.sessions.length === 0) {
-        error = 'Nothing in those files looked like a Claude Code session.';
+        // One line for one failure, and it says the table below is still the earlier read.
+        status = null;
+        error = `Nothing in ${result.files.length === 1 ? 'that file' : 'those files'} looked like a Claude Code session, so the results below are unchanged.`;
       } else {
         records = result;
       }
@@ -116,11 +117,16 @@
     }
   };
 
-  const handleFiles = (files: Promise<SourceFile[]>): void => {
-    void requests.follow(files, readFiles, () => {
+  const followFiles = (files: Promise<SourceFile[]>): Promise<void> =>
+    requests.follow(files, readFiles, () => {
       error = 'Couldn’t open what was dropped. Try choosing the files instead.';
     });
+
+  const handleFiles = (files: Promise<SourceFile[]>): void => {
+    void followFiles(files);
   };
+
+  const cancelRead = (): void => controller?.abort();
 
   const showSample = (): void => {
     requests.start();
@@ -128,16 +134,49 @@
     records = sample;
     status = null;
     error = null;
+    // Clear first so a second press changes the live region's text and is announced again.
+    startingMessage = null;
+    void tick().then(() => {
+      startingMessage = startingPointMessage('sample', 'audit');
+    });
   };
 
-  onMount(() => () => controller?.abort());
+  onMount(() => {
+    mounted = true;
+
+    return () => controller?.abort();
+  });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('session-log-auditor', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        records: () => records,
+        isSample: () => isSample,
+        busy: () => busy,
+        status: () => status,
+        error: () => error,
+        loadFiles: (files) => followFiles(Promise.resolve(files)),
+        showSample,
+        cancelRead: () => {
+          const running = controller !== null;
+          cancelRead();
+
+          return running;
+        },
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Is it the model, or your machine?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -148,55 +187,31 @@
     </p>
   </header>
 
-  <section aria-labelledby="answer-heading" class="max-w-3xl space-y-5">
-    <div class="space-y-2" data-testid="verdict">
+  <!-- The answer comes first, in a section of its own, so the controls that load other sessions
+       sit a full section below it and not 20 pixels under the panel. -->
+  <section aria-label="Your audit" class="max-w-3xl">
+    <div class="space-y-3" data-testid="answer">
       {#if isSample}
-        <p
-          class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold tracking-wide text-slate-700 uppercase dark:bg-slate-800 dark:text-slate-200"
-          data-testid="sample-label"
-        >
-          Sample data
+        <!-- One line, above the answer it qualifies, so nobody reads the example as their own. -->
+        <p class={bodyClasses}>
+          <strong class="font-semibold text-slate-900 dark:text-white" data-testid="sample-label"
+            >Sample data</strong
+          >: <span data-testid="sample-notice">{SAMPLE_NOTICE}</span>
         </p>
       {/if}
-      <div aria-live="polite" class="space-y-2" data-testid="headline-live">
-        <h2 id="answer-heading" class="text-2xl font-bold text-slate-900 dark:text-white">
-          {#if floorPercent === null}
-            No failed tool calls in {plural(analysis.sessions, 'session')}.
-          {:else}
-            <span data-testid="floor-share">{floorPercent}%</span> of failed tool calls came from your
-            environment, not the model.
-          {/if}
-        </h2>
-        {#if floorPercent !== null}
-          <p class={bodyClasses}>
-            {plural(analysis.floorFailures, 'failed tool call')} out of {formatTokenCount(
-              analysis.failures,
-            )}, in {formatTokenCount(analysis.floorSessions)} of {plural(
-              analysis.sessions,
-              'session',
-            )}, came from the environment rather than the work. Fix those once and they stop for
-            every model.
-          </p>
-        {/if}
-      </div>
-      {#if isSample}
-        <p class={bodyClasses} data-testid="sample-notice">{SAMPLE_NOTICE}</p>
-      {:else}
-        <button type="button" class={linkButtonClasses} onclick={showSample}>
-          Show the sample again
-        </button>
-      {/if}
+      <VerdictPanel verdict={answer} label="Answer" {busy} />
     </div>
+  </section>
 
-    <p
-      class="flex items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
-    >
-      <ShieldCheck aria-hidden="true" class="mt-0.5 size-5 flex-none" />
-      <span>
-        <strong>Everything stays on your machine.</strong> Transcripts hold your source code and maybe
-        secrets, so this page reads them in this tab and never sends them anywhere.
-      </span>
-    </p>
+  <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
+    <h2 id="load-heading" class={headingClasses}>Audit your own sessions</h2>
+
+    <StartingPoint
+      noun="audit"
+      onSample={showSample}
+      disabled={!mounted}
+      message={startingMessage}
+    />
 
     <FileDropZone
       title="Drop your session transcripts or whole folders here"
@@ -210,6 +225,7 @@
       {busy}
       progress={progressText}
       {status}
+      {error}
       onFiles={handleFiles}
     >
       Claude Code keeps one <code class={codeClasses}>.jsonl</code> file per session in
@@ -226,14 +242,8 @@
           aria-label="Reading transcripts"
           class="accent-primary-600 h-2 min-w-0 flex-1"
         ></progress>
-        <button type="button" class={buttonClasses} onclick={() => controller?.abort()}>
-          Cancel
-        </button>
+        <button type="button" class={buttonClasses} onclick={cancelRead}> Cancel </button>
       </div>
-    {/if}
-
-    {#if error}
-      <p role="alert" class="text-sm text-red-700 dark:text-red-400">{error}</p>
     {/if}
   </section>
 
@@ -283,7 +293,9 @@
           <strong>{rule.category}</strong>:
           {#each rule.pattern.split('|') as pattern, index (pattern)}{index > 0 ? ', ' : ''}<code
               class={codeClasses}>{pattern.trim()}</code
-            >{/each}. {rule.why}
+            >{/each}. {#each rule.why.split('`') as part, index (index)}{#if index % 2 === 1}<code
+                class={codeClasses}>{part}</code
+              >{:else}{part}{/if}{/each}
         </li>
       {/each}
     </ul>

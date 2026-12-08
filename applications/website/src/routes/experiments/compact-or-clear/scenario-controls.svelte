@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import {
     formatSummary,
@@ -110,16 +111,12 @@
   </div>
 </div>
 
-<details class="group mt-2 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-  <summary
-    class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-  >
-    Assumptions
-    <span class="ml-1 font-normal text-slate-500 dark:text-slate-400">
-      Cache lifetime, summary size, and per-turn growth. The defaults are reasonable.
-    </span>
-  </summary>
-  <div class="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+<Disclosure
+  summary="Assumptions"
+  detail="Cache lifetime, summary size, and per-turn growth"
+  class="mt-2"
+>
+  <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
     <ToggleGroup
       id="ttl"
       label="Cache lifetime"
@@ -185,4 +182,4 @@
       fromSession={imported.baseline === true}
     />
   </div>
-</details>
+</Disclosure>

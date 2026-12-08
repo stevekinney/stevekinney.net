@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { schedule, SLOW_FIRST_SLOW_LAST, STAGE_NAMES, totalWork } from './pipelining';
+  import {
+    handoffSummary,
+    schedule,
+    SLOW_FIRST_SLOW_LAST,
+    STAGE_NAMES,
+    totalWork,
+  } from './pipelining';
   import type { Handoff } from './pipelining';
   import ToggleGroup from './toggle-group.svelte';
 
-  type Props = { ready: boolean };
+  type Props = { ready: boolean; handoff: Handoff };
 
-  const { ready }: Props = $props();
-
-  let handoff = $state<Handoff>('barrier');
+  let { ready, handoff = $bindable() }: Props = $props();
 
   const grid = SLOW_FIRST_SLOW_LAST;
   const work = totalWork(grid);
@@ -23,11 +27,7 @@
     'bg-amber-500 dark:bg-amber-300 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(0_0_0/0.18)_4px_7px)]',
   ];
 
-  const summary = $derived(
-    handoff === 'barrier'
-      ? `Finishes in ${result.makespan} minutes. Every item waits at minute ${result.barriers[0]} for the slow first item, then the slow last item runs alone.`
-      : `Finishes in ${result.makespan} minutes. The quick items finish while the slow ones are still running, so the two slow agents overlap.`,
-  );
+  const summary = $derived(handoffSummary(handoff, result));
 </script>
 
 <div class="space-y-4">
@@ -103,7 +103,7 @@
       </div>
     </div>
 
-    <figcaption class="text-sm text-slate-600 dark:text-slate-300">
+    <figcaption class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
       Four items, two stages, {work} minutes of agent work. Item 1 takes 1 minute to find and 10 to fix;
       item 4 takes 10 to find and 1 to fix; the others take 1 minute each. Minutes along the bottom.
     </figcaption>

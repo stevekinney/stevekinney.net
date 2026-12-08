@@ -27,9 +27,11 @@
   };
 </script>
 
-<section aria-labelledby="export-heading" class="max-w-4xl space-y-4">
+<section aria-labelledby="export-heading" class="max-w-3xl space-y-4">
   <div class="space-y-1">
-    <h2 id="export-heading" class="text-xl font-bold text-slate-900 dark:text-white">Export</h2>
+    <h2 id="export-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Export
+    </h2>
     <p class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
       Save it as <code>{installFolders[target]}{fileName}</code> in your project{#if target === 'claude'},
         or in <code>~/.claude/agents/</code> to use it in every project{/if}.

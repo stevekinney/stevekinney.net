@@ -1,4 +1,4 @@
-export const headingClasses = 'text-xl font-bold text-slate-900 dark:text-white';
+export const headingClasses = 'text-xl font-bold text-balance text-slate-900 dark:text-white';
 
 export const bodyClasses = 'text-sm text-slate-600 dark:text-slate-300';
 

@@ -161,7 +161,11 @@ describe('loading and exporting a Codex agent', () => {
   });
 
   it('reports a file that is not TOML', () => {
-    expect(readAgentFile('broken.toml', 'name = "unterminated')).toMatchObject({ ok: false });
+    const loaded = readAgentFile('broken.toml', 'name = "unterminated');
+
+    expect(loaded).toMatchObject({ ok: false });
+    // One sentence that ends, so the page can add "Nothing was changed.", and says TOML once.
+    expect(loaded.ok ? '' : loaded.message).toBe('That file isn’t valid TOML: unfinished string.');
   });
 });
 
@@ -229,6 +233,17 @@ describe('field issues', () => {
       'claude.permissionMode',
     ]);
     expect(report.issues.some((issue) => issue.severity === 'error')).toBe(true);
+  });
+
+  it('says a missing name is missing, not that it received undefined', () => {
+    const noName = { ...sampleDocument(), name: '' };
+    const claude = buildReport(noName, 'claude').issues.map((issue) => issue.message);
+    const codex = buildReport(switchTarget(noName, 'codex'), 'codex').issues.map(
+      (issue) => issue.message,
+    );
+
+    expect(claude).toEqual(['invalid frontmatter — name: missing (it takes text)']);
+    for (const message of codex) expect(message).not.toContain('undefined');
   });
 
   it('warns about an MCP server item Claude Code would drop, naming the bad field', () => {

@@ -5,11 +5,13 @@
   import Button from '$lib/components/button';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
+  import { closeSentence } from '$lib/experiments/sentence';
 
   import {
     codexSandboxModes,
     inheritedModelKey,
     noteSegments,
+    type CodexExportOptions,
     type CodexSandboxMode,
     type CompatibilityNote,
   } from './codex-export-options';
@@ -17,6 +19,9 @@
 
   type Props = {
     source: string;
+    /** The models and sandbox the page holds, so an agent's tools and the controls agree. */
+    options: CodexExportOptions;
+    onOptionsChange: (options: CodexExportOptions) => void;
     disabled?: boolean;
     /** OpenAI model ids to suggest for each Claude model. */
     openAiModels: readonly string[];
@@ -24,7 +29,14 @@
     onRevealLine?: (line: number) => void;
   };
 
-  const { source, disabled = false, openAiModels, onRevealLine }: Props = $props();
+  const {
+    source,
+    options,
+    onOptionsChange,
+    disabled = false,
+    openAiModels,
+    onRevealLine,
+  }: Props = $props();
 
   type Exporter = typeof import('./codex-export');
   type ModelRow = { key: string; label: string; calls: number };
@@ -33,9 +45,6 @@
   let loadFailed = $state(false);
   let result = $state.raw<CodexExportResult | null>(null);
   let rows = $state.raw<ModelRow[]>([]);
-  let modelChoices = $state<Record<string, string>>({});
-  let sandboxMode = $state<CodexSandboxMode>('workspace-write');
-  let networkAccessEnabled = $state(false);
   let copyStatus = $state<string | null>(null);
 
   const ready = $derived(exporter !== null && !disabled);
@@ -70,17 +79,17 @@
   $effect(() => {
     const module = exporter;
     const script = source;
-    const options = {
-      models: { ...modelChoices },
-      sandboxMode,
-      networkAccessEnabled,
+    const current = {
+      models: { ...options.models },
+      sandboxMode: options.sandboxMode,
+      networkAccessEnabled: options.networkAccessEnabled,
     };
     if (!module) return;
 
     const timer = setTimeout(
       () => {
         firstRun = false;
-        result = module.generateCodexWorkflow(script, options);
+        result = module.generateCodexWorkflow(script, current);
         const models = module.listClaudeModels(script);
         if (models.ok) rows = toRows(models.models, models.inherited.calls);
       },
@@ -90,7 +99,12 @@
   });
 
   const setModel = (key: string, value: string): void => {
-    modelChoices = { ...modelChoices, [key]: value };
+    onOptionsChange({ ...options, models: { ...options.models, [key]: value } });
+  };
+
+  const setSandboxMode = (value: string): void => {
+    const mode = codexSandboxModes.find((candidate) => candidate === value);
+    if (mode) onOptionsChange({ ...options, sandboxMode: mode });
   };
 
   const download = (): void => {
@@ -186,7 +200,7 @@
                   <input
                     id="codex-model-{index}"
                     type="text"
-                    value={modelChoices[row.key] ?? ''}
+                    value={options.models[row.key] ?? ''}
                     placeholder="Codex’s default"
                     list="codex-model-suggestions"
                     autocomplete="off"
@@ -224,7 +238,8 @@
         </label>
         <select
           id="codex-sandbox-mode"
-          bind:value={sandboxMode}
+          value={options.sandboxMode}
+          onchange={(event) => setSandboxMode(event.currentTarget.value)}
           disabled={!ready}
           aria-describedby="codex-sandbox-hint"
           class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
@@ -234,15 +249,17 @@
           {/each}
         </select>
         <p id="codex-sandbox-hint" class="text-sm text-slate-600 dark:text-slate-300">
-          {@render message(sandboxHints[sandboxMode])}
+          {@render message(sandboxHints[options.sandboxMode])}
         </p>
       </div>
       <div class="flex items-start gap-2">
         <input
           id="codex-network-access"
           type="checkbox"
-          bind:checked={networkAccessEnabled}
-          disabled={!ready || sandboxMode !== 'workspace-write'}
+          checked={options.networkAccessEnabled}
+          onchange={(event) =>
+            onOptionsChange({ ...options, networkAccessEnabled: event.currentTarget.checked })}
+          disabled={!ready || options.sandboxMode !== 'workspace-write'}
           aria-describedby="codex-network-hint"
           class="accent-primary-600 mt-0.5 size-4 flex-none"
         />
@@ -269,7 +286,7 @@
       aria-live="polite"
       data-testid="codex-export-error"
     >
-      Can’t convert this script: {result.error}
+      Can’t convert this script: {closeSentence(result.error)}
     </p>
   {/if}
 

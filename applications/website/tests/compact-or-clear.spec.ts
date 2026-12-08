@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 // The fixtures are synthetic Claude Code sessions: a streamed response, a
 // subagent response, a placeholder response, one manual compaction from
@@ -12,7 +14,8 @@ const fixture = (name: string): string =>
 
 const path = '/experiments/compact-or-clear';
 
-const DEFAULT_VERDICT =
+const DEFAULT_VERDICT = 'Compact now.';
+const DEFAULT_COMPARISON =
   'Over the next 30 turns, compact now: it comes to $4.46, against $5.89 to keep going and $6.05 to switch to Claude Sonnet 5.5.';
 
 const calibrationZone = (page: Page): Locator =>
@@ -34,6 +37,9 @@ const openAssumptions = async (page: Page): Promise<void> => {
 const field = (page: Page, id: string): Locator => page.locator(`#${id}`);
 const chart = (page: Page): Locator => page.getByTestId('spend-chart');
 const verdict = (page: Page): Locator => page.getByTestId('verdict');
+/** The whole answer: headline, comparison, next steps, and payback sentences. */
+const answerPanel = (page: Page): Locator =>
+  page.getByRole('region', { name: 'Answer', exact: true });
 const summary = (page: Page): Locator => page.getByTestId('calibration-summary');
 const modelNow = (page: Page): Locator => page.locator('#model');
 const switchTo = (page: Page): Locator => page.locator('#switch-model');
@@ -79,13 +85,31 @@ test.describe('the answer', () => {
     await expect(row.getByRole('cell')).toHaveText(['11 turns', 'Right away', '34 turns']);
 
     await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
-    // The result changes as the controls move, so it is announced as a polite live region.
+    await expect(answerPanel(page)).toContainText(DEFAULT_COMPARISON);
+    // The result changes as the controls move, so the tone and headline are a polite live region.
     const status = page.getByRole('status').filter({ has: verdict(page) });
     await expect(status).toHaveCount(1);
-    await expect(status.getByTestId('paybacks')).toBeVisible();
+    // A recommendation is not a fault, so the panel carries no warning tone.
+    await expect(answerPanel(page)).toHaveAttribute('data-verdict-tone', 'neutral');
+    await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
     await expect(page.getByTestId('paybacks')).toHaveText(
       'Compacting costs $0.76 up front and pays for itself after 11 turns. Switching to Claude Sonnet 5.5 costs $1.60 up front and pays for itself after 34 turns, more than the 30 you have left.',
     );
+  });
+
+  test('says what to do next and that the first answer is an example', async ({ page }) => {
+    await open(page);
+
+    await expect(page.getByTestId('verdict-steps')).toContainText('Run /compact');
+    await expect(page.getByTestId('example-note')).toContainText('example session');
+
+    await field(page, 'turns-ahead').fill('31');
+    await expect(page.getByTestId('example-note')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Load the sample' }).click();
+    await expect(page.getByTestId('example-note')).toBeVisible();
+    await expect(field(page, 'turns-ahead')).toHaveValue('30');
+    await expect(page.getByText('Loaded the sample scenario.')).toBeVisible();
   });
 
   test('shows five inputs and keeps the rest under Assumptions', async ({ page }) => {
@@ -131,7 +155,7 @@ test.describe('the scenario', () => {
     await expect(page.getByText('Switch model (dashed)', { exact: true })).toBeVisible();
     await expect(chart(page).locator('svg text', { hasText: /^turn 11$/ })).toHaveCount(1);
     await expect(chart(page).locator('svg text', { hasText: /^turn 34$/ })).toHaveCount(1);
-    await expect(verdict(page)).toContainText('Over the next 60 turns');
+    await expect(answerPanel(page)).toContainText('Over the next 60 turns');
   });
 
   test('pays back both moves on the first turn once the cache has expired', async ({ page }) => {
@@ -152,7 +176,7 @@ test.describe('the scenario', () => {
 
     await expect(switchTo(page).locator('option[value="claude-sonnet-5-5"]')).toHaveCount(0);
     await expect(switchTo(page)).toHaveValue('claude-haiku-4-5');
-    await expect(verdict(page)).toContainText('Claude Haiku 4.5');
+    await expect(answerPanel(page)).toContainText('Claude Haiku 4.5');
   });
 
   test('reads a turn from the chart with the keyboard', async ({ page }) => {
@@ -167,6 +191,38 @@ test.describe('the scenario', () => {
     await expect(tooltip).toContainText('Turn 2');
     await expect(tooltip).toContainText('Switch model');
     await expect(chart(page)).toHaveAttribute('aria-valuetext', /^Turn 2: Keep going \$0\.\d\d/);
+  });
+});
+
+test.describe('pasting /context', () => {
+  const readout = [
+    'Tokens: 120k / 1m (12%)',
+    'System prompt: 20k tokens (2%)',
+    'System tools: 10k tokens (1%)',
+    'Messages: 90k tokens (9%)',
+  ].join('\n');
+
+  test('fills in context now and the baseline prefix', async ({ page }) => {
+    await open(page);
+    await page.getByRole('textbox', { name: 'Or paste what /context prints' }).fill(readout);
+    await page.getByRole('button', { name: 'Use these numbers' }).click();
+
+    await expect(page.getByText('Read 120K tokens in the window')).toBeVisible();
+    await expect(field(page, 'context-now')).toHaveValue('120K');
+    await openAssumptions(page);
+    await expect(field(page, 'baseline-prefix')).toHaveValue('30K');
+    await expect(page.getByTestId('example-note')).toHaveCount(0);
+  });
+
+  test('says what to paste when it can’t read the text', async ({ page }) => {
+    await open(page);
+    await page.getByRole('textbox', { name: 'Or paste what /context prints' }).fill('hello');
+    await page.getByRole('button', { name: 'Use these numbers' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'doesn’t look like what /context prints' }),
+    ).toBeVisible();
+    await expect(field(page, 'context-now')).toHaveValue('400K');
   });
 });
 
@@ -288,3 +344,93 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    verdict: { headline: string; detail: string | null; steps: string[] };
+    scenario: { turns: number; cacheWarm: boolean };
+    calibration: { turns: number } | null;
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await open(page);
+    await expect.poll(async () => (await listTools(page)).length).toBe(9);
+  };
+
+  test('an agent changes the scenario and the page shows the new answer', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'compact_or_clear_set_scenario', {
+      turns: 60,
+      cacheWarm: false,
+    });
+
+    expect(answer.scenario).toMatchObject({ turns: 60, cacheWarm: false });
+    await expect(field(page, 'turns-ahead')).toHaveValue('60');
+    await expect(page.locator('#cache-cold')).toHaveAttribute('aria-pressed', 'true');
+    await expect(answerPanel(page)).toContainText('Over the next 60 turns');
+    await expect(verdict(page)).toHaveText(answer.verdict.headline);
+    await expect(page.getByTestId('verdict-steps')).toContainText(answer.verdict.steps[0]);
+  });
+
+  test('an agent calibrates from a transcript given as text, then discards it', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'compact_or_clear_load_session', {
+      files: [{ name: 'session.jsonl', text: readFileSync(fixture('session.jsonl'), 'utf8') }],
+    });
+
+    expect(answer.calibration?.turns).toBe(4);
+    await expect(summary(page)).toContainText('1 file, 4 turns across 1 session');
+    await expect(field(page, 'context-now')).toHaveValue('17.4K');
+
+    await callTool(page, 'compact_or_clear_discard_import');
+
+    await expect(summary(page)).toHaveCount(0);
+    await expect(field(page, 'context-now')).toHaveValue('400K');
+    await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
+  });
+
+  test('an agent reads a pasted /context readout', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool(page, 'compact_or_clear_load_context_readout', {
+      text: 'Tokens: 120k / 1m (12%)\nSystem prompt: 30k tokens\nMessages: 90k tokens',
+    });
+
+    await expect(field(page, 'context-now')).toHaveValue('120K');
+  });
+
+  test('an agent that sends a bad value is told why, and nothing changes', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'compact_or_clear_set_scenario',
+      { turns: 9_999 },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('turns');
+    await expect(field(page, 'turns-ahead')).toHaveValue('30');
+    await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
+  });
+});
+
+test('Assumptions is the shared disclosure, with a chevron in place of the browser’s triangle', async ({
+  page,
+}) => {
+  await openExperiment(page, path);
+
+  const summary = page
+    .locator('details')
+    .filter({ hasText: 'Assumptions' })
+    .first()
+    .locator('summary')
+    .first();
+  await expect(summary.locator('svg')).toBeVisible();
+  expect(await summary.evaluate((node) => getComputedStyle(node).display)).toBe('flex');
+});

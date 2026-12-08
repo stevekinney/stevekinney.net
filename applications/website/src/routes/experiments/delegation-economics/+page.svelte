@@ -1,17 +1,25 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
-  import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+  import type { SourceFile } from '$lib/experiments/dropped-files';
+  import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
-  import { answerText, bestWorkersText, detailText } from './display';
+  import { isSessionFile } from '../model-calculator/session-files';
+
+  import { delegationVerdict } from './delegation-verdict';
   import { evaluate, speedupCurve } from './economics';
   import { experiment } from './experiment';
   import Explanation from './explanation.svelte';
   import { bodyClasses, headingClasses, panelClasses } from './field-styles';
   import PipelineGantt from './pipeline-gantt.svelte';
+  import type { Handoff } from './pipelining';
   import PresetPicker from './preset-picker.svelte';
   import { applyPreset, findPreset } from './presets';
   import type { PresetId } from './presets';
@@ -19,6 +27,7 @@
   import { defaultScenario, toInputs } from './scenario';
   import type { Scenario } from './scenario';
   import ScenarioControls from './scenario-controls.svelte';
+  import { estimateFill, readSessionEstimate } from './session-estimate';
   import SpeedupChart from './speedup-chart.svelte';
 
   const { data } = $props();
@@ -33,15 +42,70 @@
 
   let scenario = $state<Scenario>(defaultScenario(pricing.defaultModelId));
   let presetId = $state<PresetId | null>(null);
+  let handoff = $state<Handoff>('barrier');
   let ready = $state(false);
+  let startMessage = $state<string | null>(null);
+  let sessionBusy = $state(false);
+  let sessionProgress = $state<{ current: number; total: number } | null>(null);
+  let sessionMessage = $state<string | null>(null);
+  // A drop that changed nothing is a failure, so it is said in red under the zone.
+  let sessionError = $state<string | null>(null);
 
   const inputs = $derived(toInputs(scenario, findModel(pricing.models, scenario.modelId)));
   const evaluation = $derived(evaluate(inputs));
   const curve = $derived(speedupCurve(inputs));
+  const verdict = $derived(delegationVerdict(evaluation, scenario.sharedTokens));
 
-  const change = (patch: Partial<Scenario>): void => {
+  const change = (patch: Partial<Scenario>, fromSession = false): void => {
     Object.assign(scenario, patch);
     presetId = null;
+    startMessage = null;
+    if (!fromSession) {
+      sessionMessage = null;
+      sessionError = null;
+    }
+  };
+
+  const loadSample = (): void => {
+    scenario = defaultScenario(scenario.modelId);
+    presetId = null;
+    handoff = 'barrier';
+    sessionMessage = null;
+    sessionError = null;
+    startMessage = startingPointMessage('sample', 'scenario');
+  };
+
+  const loadSessionFiles = async (pending: Promise<SourceFile[]>): Promise<void> => {
+    sessionBusy = true;
+    sessionMessage = null;
+    sessionError = null;
+
+    try {
+      const files = await pending;
+
+      if (files.length === 0) {
+        sessionError = 'No session files were found, so nothing changed.';
+        return;
+      }
+
+      sessionProgress = { current: 1, total: files.length };
+      const estimate = await readSessionEstimate(files, (index) => {
+        sessionProgress = { current: index + 1, total: files.length };
+      });
+      const fill = estimateFill(estimate, scenario.workers);
+
+      if (Object.keys(fill.patch).length > 0) {
+        change(fill.patch, true);
+        sessionMessage = fill.message;
+      } else {
+        sessionError = fill.message;
+      }
+    } catch {
+      sessionError = 'Couldn’t read those files, so nothing changed.';
+    } finally {
+      sessionBusy = false;
+      sessionProgress = null;
+    }
   };
 
   const selectPreset = (id: PresetId): void => {
@@ -50,18 +114,43 @@
 
     scenario = applyPreset(chosen, scenario);
     presetId = id;
+    startMessage = null;
+    sessionMessage = null;
+    sessionError = null;
   };
 
   onMount(() => {
     ready = true;
   });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('delegation-economics', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        models: pricing.models,
+        pricesUpdated: pricing.updated,
+        scenario: () => $state.snapshot(scenario),
+        presetId: () => presetId,
+        handoff: () => handoff,
+        change: (patch) => change(patch),
+        selectPreset,
+        loadSample,
+        setHandoff: (next) => {
+          handoff = next;
+        },
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       How much faster is fanning out?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -71,24 +160,11 @@
     </p>
   </header>
 
-  <section aria-labelledby="answer-heading" class="space-y-4" data-testid="answer">
+  <!-- The panel is the page's one answer. The chart under it is the same answer for every worker
+       count, so it needs no heading of its own. -->
+  <section aria-labelledby="answer-heading" class="space-y-6">
     <h2 id="answer-heading" class="sr-only">The answer</h2>
-    <div class="max-w-3xl space-y-2" role="status">
-      <p
-        class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white"
-        data-testid="answer-line"
-      >
-        {answerText(evaluation)}
-      </p>
-      <p class={bodyClasses} data-testid="answer-detail">
-        {#if evaluation.workers > 1}
-          {detailText(evaluation)} Each worker reads the {formatTokens(scenario.sharedTokens)} of shared
-          context for itself, so it’s paid {evaluation.workers} times.
-        {/if}
-        {bestWorkersText(evaluation)}
-      </p>
-    </div>
-
+    <VerdictPanel {verdict} label="Should you fan out?" testId="verdict" />
     <SpeedupChart
       {curve}
       workers={evaluation.workers}
@@ -98,10 +174,42 @@
     />
   </section>
 
-  <section aria-labelledby="scenario-heading" class={panelClasses}>
-    <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
-    <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
-    <ScenarioControls {scenario} models={pricing.models} onChange={change} />
+  <section aria-labelledby="scenario-heading" class="space-y-4">
+    <div class="max-w-3xl space-y-1">
+      <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
+      <p class={bodyClasses}>
+        These numbers start as an example. Replace them with your own estimates, or drop a session
+        you ran to fill in the minutes and the output.
+      </p>
+    </div>
+    <StartingPoint noun="scenario" onSample={loadSample} disabled={!ready} message={startMessage} />
+    <FileDropZone
+      class="max-w-3xl"
+      title="Drop a Claude Code or Codex session here"
+      draggingTitle="Drop to read the session"
+      accept=".jsonl"
+      keepFile={isSessionFile}
+      busy={sessionBusy}
+      progress={sessionProgress
+        ? `Reading file ${sessionProgress.current} of ${sessionProgress.total}…`
+        : sessionBusy
+          ? 'Collecting files…'
+          : null}
+      status={sessionMessage}
+      error={sessionError}
+      onFiles={loadSessionFiles}
+    >
+      <p>
+        Reads the session’s active minutes, skipping any pause over five minutes, and its output
+        tokens. A session can’t show the serial share or the integration minutes, so those stay
+        yours to estimate. Claude Code keeps sessions in <code>~/.claude/projects</code> and Codex
+        in <code>~/.codex/sessions</code>.
+      </p>
+    </FileDropZone>
+    <div class={panelClasses}>
+      <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
+      <ScenarioControls {scenario} models={pricing.models} onChange={(patch) => change(patch)} />
+    </div>
   </section>
 
   <section aria-labelledby="handoff-heading" class="space-y-4">
@@ -115,7 +223,7 @@
         deduplicating findings.
       </p>
     </div>
-    <PipelineGantt {ready} />
+    <PipelineGantt {ready} bind:handoff />
   </section>
 
   <section aria-labelledby="when-not-heading" class="space-y-3">

@@ -55,6 +55,11 @@
     start === end ? `Line ${start}` : `Lines ${start}–${end}`;
 
   const box = 'rounded-lg border p-3 dark:bg-slate-950/40';
+  // Branches, loops, error handling and the return are plain boxes named by their icon and title.
+  // Amber, red and green are the page's words for a warning, an error and a pass, so a box that
+  // is none of those can't wear them. Colour is left to the steps that fan work out.
+  const plainBorder = 'border-slate-300 dark:border-slate-600';
+  const plainTitle = 'text-slate-900 dark:text-slate-100';
   const heading = 'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm';
   const lineText = 'text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400';
   const inlineCode = 'font-mono text-[0.9em] [overflow-wrap:anywhere]';
@@ -249,11 +254,9 @@
             </ol>
           </div>
         {:else if step.kind === 'branch'}
-          <div class="{box} @container space-y-3 border-amber-300 dark:border-amber-800">
+          <div class="{box} @container space-y-3 {plainBorder}">
             <p class={heading}>
-              <span
-                class="flex min-w-0 items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200"
-              >
+              <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
                 <Split aria-hidden="true" class="size-4 flex-none" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">
                   {#if step.subject}
@@ -267,12 +270,8 @@
             </p>
             <ul class="grid gap-3 @lg:grid-cols-2">
               {#each step.arms as arm (arm.id)}
-                <li
-                  class="min-w-0 space-y-2 rounded-md border border-amber-200 bg-amber-50/50 p-2 dark:border-amber-900 dark:bg-amber-950/20"
-                >
-                  <p
-                    class="text-xs font-semibold [overflow-wrap:anywhere] text-amber-900 dark:text-amber-200"
-                  >
+                <li class="min-w-0 space-y-2 rounded-md border p-2 {plainBorder}">
+                  <p class="text-xs font-semibold [overflow-wrap:anywhere] {plainTitle}">
                     {armTitle(arm)}
                     {#if arm.test}<code class="{inlineCode} font-normal">{arm.test}</code>{/if}
                   </p>
@@ -287,11 +286,9 @@
             {/if}
           </div>
         {:else if step.kind === 'loop'}
-          <div class="{box} space-y-3 border-orange-300 dark:border-orange-800">
+          <div class="{box} space-y-3 {plainBorder}">
             <p class={heading}>
-              <span
-                class="flex min-w-0 items-center gap-1.5 font-semibold text-orange-900 dark:text-orange-200"
-              >
+              <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
                 <Repeat aria-hidden="true" class="size-4 flex-none" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">
                   Repeat <code class="{inlineCode} font-normal">{step.header}</code>
@@ -302,11 +299,9 @@
             <FlowSteps steps={step.steps} {selectedLine} {onReveal} />
           </div>
         {:else if step.kind === 'try'}
-          <div class="{box} space-y-3 border-rose-300 dark:border-rose-800">
+          <div class="{box} space-y-3 {plainBorder}">
             <p class={heading}>
-              <span
-                class="flex items-center gap-1.5 font-semibold text-rose-900 dark:text-rose-200"
-              >
+              <span class="flex items-center gap-1.5 font-semibold {plainTitle}">
                 <ShieldAlert aria-hidden="true" class="size-4 flex-none" />
                 Try
               </span>
@@ -314,14 +309,14 @@
             </p>
             <FlowSteps steps={step.steps} {selectedLine} {onReveal} />
             {#if step.handler}
-              <p class="text-xs font-semibold text-rose-900 dark:text-rose-200">
+              <p class="text-xs font-semibold {plainTitle}">
                 If it throws{#if step.handler.parameter}
                   (<code class="{inlineCode} font-normal">{step.handler.parameter}</code>){/if}
               </p>
               <FlowSteps steps={step.handler.steps} {selectedLine} {onReveal} />
             {/if}
             {#if step.finalizer}
-              <p class="text-xs font-semibold text-rose-900 dark:text-rose-200">Finally</p>
+              <p class="text-xs font-semibold {plainTitle}">Finally</p>
               <FlowSteps steps={step.finalizer} {selectedLine} {onReveal} />
             {/if}
           </div>
@@ -390,13 +385,9 @@
             <span class={lineText}>Line {step.line}</span>
           </p>
         {:else if step.kind === 'return'}
-          <div
-            class="rounded-lg border-2 border-emerald-400 bg-emerald-50 p-3 dark:border-emerald-700 dark:bg-emerald-950/40"
-          >
+          <div class="{box} {plainBorder}">
             <p class={heading}>
-              <span
-                class="flex min-w-0 items-center gap-1.5 font-semibold text-emerald-900 dark:text-emerald-200"
-              >
+              <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
                 <Flag aria-hidden="true" class="size-4 flex-none" />
                 Returns
               </span>
@@ -404,11 +395,11 @@
             </p>
             {#if step.expression}
               <code
-                class="mt-1 block font-mono text-sm [overflow-wrap:anywhere] text-emerald-950 dark:text-emerald-100"
+                class="mt-1 block font-mono text-sm [overflow-wrap:anywhere] text-slate-900 dark:text-slate-100"
                 >{step.expression}</code
               >
             {:else}
-              <p class="mt-1 text-sm text-emerald-900 dark:text-emerald-200">Nothing.</p>
+              <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Nothing.</p>
             {/if}
           </div>
         {:else if step.kind === 'code'}

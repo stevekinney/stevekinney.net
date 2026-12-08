@@ -8,6 +8,11 @@ export type DraftStore = {
   edit: (tool: Tool, event: string, kind: PayloadKind, text: string) => void;
   /** Drops the edit and returns the sample. */
   reset: (tool: Tool, event: string, kind: PayloadKind) => string;
+  /**
+   * Moves an edit to the event it is for. `from` goes back to its sample, so returning to it
+   * doesn't show text that now belongs to `to`, and `to` keeps the text.
+   */
+  move: (tool: Tool, from: string, to: string, kind: PayloadKind, text: string) => void;
 };
 
 export const createDraftStore = (
@@ -17,7 +22,7 @@ export const createDraftStore = (
   const keyOf = (tool: Tool, event: string, kind: PayloadKind): string =>
     JSON.stringify([tool, event, kind]);
 
-  return {
+  const store: DraftStore = {
     get: (tool, event, kind) => edits.get(keyOf(tool, event, kind)) ?? sampleFor(tool, event, kind),
     edit: (tool, event, kind, text) => {
       edits.set(keyOf(tool, event, kind), text);
@@ -27,5 +32,11 @@ export const createDraftStore = (
 
       return sampleFor(tool, event, kind);
     },
+    move: (tool, from, to, kind, text) => {
+      store.reset(tool, from, kind);
+      store.edit(tool, to, kind, text);
+    },
   };
+
+  return store;
 };

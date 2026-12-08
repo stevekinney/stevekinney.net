@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { ANALYTICS_SCRIPT_ORIGIN } from '@stevekinney/utilities/response-headers';
 
 import { openExperiment } from './helpers/open-experiment';
+import { installModelContext, listTools, toolRefusals } from './helpers/web-mcp';
 
 // Every experiment folder gets these checks without adding anything here. An
 // experiment's own spec covers its behavior; this one covers the contract
@@ -62,6 +63,7 @@ test('the experiments index lists every experiment', async ({ page }) => {
 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1, name: 'Experiments' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Related experiments' })).toHaveCount(0);
 
   const listed = await page
     .getByRole('main')
@@ -94,6 +96,23 @@ for (const slug of slugs) {
       expect(errors).toEqual([]);
     });
 
+    test('ends with links to two or three other experiments, once', async ({ page }) => {
+      await openExperiment(page, path);
+
+      const related = page.getByRole('navigation', { name: 'Related experiments' });
+      await expect(related).toHaveCount(1);
+
+      const hrefs = await related
+        .getByRole('link')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+      expect(hrefs.length).toBeGreaterThanOrEqual(2);
+      expect(hrefs.length).toBeLessThanOrEqual(3);
+      for (const href of hrefs) {
+        expect(href).not.toBe(path);
+        expect(slugs.map((other) => `/experiments/${other}`)).toContain(href);
+      }
+    });
+
     test('lets the keyboard reach every scrolling region it shows', async ({ page }) => {
       await openExperiment(page, path);
 
@@ -107,6 +126,44 @@ for (const slug of slugs) {
           .map((region) => region.getAttribute('aria-label') ?? region.id),
       );
       expect(unreachable).toEqual([]);
+    });
+
+    test('offers its actions to an agent as WebMCP tools, and takes them back', async ({
+      page,
+    }) => {
+      const errors = watchForErrors(page);
+      await installModelContext(page);
+      await openExperiment(page, path);
+
+      const prefix = `${slug.replaceAll('-', '_')}_`;
+      await expect.poll(async () => (await listTools(page)).length).toBeGreaterThan(0);
+
+      const tools = await listTools(page);
+      for (const tool of tools) {
+        expect(tool.name.startsWith(prefix), tool.name).toBe(true);
+        expect(tool.title, tool.name).toBeTruthy();
+        expect(tool.description.length, tool.name).toBeGreaterThan(40);
+        expect(tool.inputSchema, tool.name).toMatchObject({ type: 'object' });
+      }
+      // At least one tool reads the page's current answer without changing anything.
+      expect(tools.some((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+      expect(await toolRefusals(page)).toEqual([]);
+
+      // Leaving by a client-side navigation unregisters them. A full page load would also empty
+      // the list, by replacing the stand-in, so a marker on the window proves there wasn't one.
+      await page.evaluate(() => {
+        (window as unknown as { samePage?: boolean }).samePage = true;
+      });
+      await page
+        .getByRole('navigation', { name: 'Main Navigation' })
+        .getByRole('link', { name: 'Experiments' })
+        .click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Experiments' })).toBeVisible();
+      await expect.poll(() => listTools(page)).toEqual([]);
+      expect(
+        await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage),
+      ).toBe(true);
+      expect(errors).toEqual([]);
     });
 
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -124,22 +181,25 @@ for (const slug of slugs) {
 test.describe('file drop zones', () => {
   const path = '/experiments/model-calculator';
 
-  test('start closed, and remember being opened', async ({ page }) => {
-    await openExperiment(page, path, { fileControlsOpen: false });
+  test('start open, and remember being closed', async ({ page }) => {
+    await openExperiment(page, path);
 
-    const toggle = page.getByRole('button', { name: 'Show file controls' });
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('button', { name: 'Choose files' })).toBeHidden();
+    const toggle = page.getByRole('button', { name: 'Hide file controls' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(
+      page.getByText('Files are read in your browser. Nothing is uploaded.'),
+    ).toBeVisible();
 
     await toggle.click();
-    await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeHidden();
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
-    await expect(page.getByRole('button', { name: 'Hide file controls' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Show file controls' })).toHaveAttribute(
       'aria-expanded',
-      'true',
+      'false',
     );
-    await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeHidden();
   });
 });
