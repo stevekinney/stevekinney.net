@@ -29,7 +29,7 @@ type Commit = {
   author: number;
 };
 
-type FileState = { hash: string; semantic: string; published: string; modified?: string };
+type FileState = { semanticId: number; published: string; modified?: string };
 type RepositoryState = {
   files: Map<string, FileState>;
   courses: Map<string, string>;
@@ -223,7 +223,7 @@ const canonicalFrontmatterValue = (key: string, value: unknown): unknown => {
   return value.replace(/\s+/gu, ' ').trim();
 };
 
-const markdownSemantic = (contents: string, canonicalPath: string): string => {
+const markdownSemantic = (contents: string, includesDate: boolean): string => {
   const normalized = contents.replaceAll('\r\n', '\n');
   let parsed;
   try {
@@ -232,10 +232,7 @@ const markdownSemantic = (contents: string, canonicalPath: string): string => {
     return JSON.stringify({ raw: normalized });
   }
   const data = parsed.data as Record<string, unknown>;
-  const fields =
-    canonicalPath.startsWith('writing/') || canonicalPath.endsWith('/README.md')
-      ? ['title', 'description', 'date']
-      : ['title', 'description'];
+  const fields = includesDate ? ['title', 'description', 'date'] : ['title', 'description'];
   const frontmatter = Object.fromEntries(
     fields
       .filter((key) => data[key] !== undefined)
@@ -299,15 +296,17 @@ const courseFingerprint = (files: Map<string, FileState>, slug: string): string 
   const entries = [...files.entries()]
     .filter(([filePath]) => courseFor(filePath) === slug)
     .sort(([left], [right]) => left.localeCompare(right));
-  return JSON.stringify(entries.map(([filePath, state]) => [filePath, state.semantic]));
+  return JSON.stringify(entries.map(([filePath, state]) => [filePath, state.semanticId]));
 };
 
 const matchingParentFileState = (
   parents: RepositoryState[],
   filePath: string,
-  semantic: string,
+  semanticId: number,
 ): FileState | undefined =>
-  parents.map((parent) => parent.files.get(filePath)).find((state) => state?.semantic === semantic);
+  parents
+    .map((parent) => parent.files.get(filePath))
+    .find((state) => state?.semanticId === semanticId);
 
 const matchingParentCourseDate = (
   parents: RepositoryState[],
@@ -390,10 +389,29 @@ export const collectContentHistory = async (
   const changesByCommit = new Map<string, Change[]>();
   for (const change of changes)
     changesByCommit.set(change.commit, [...(changesByCommit.get(change.commit) ?? []), change]);
-  const semanticFor = (hash: string, filePath: string, kind: Alias['kind']): string => {
+  // Intern exact semantic values once per history walk. Course fingerprints
+  // can then compare file paths and IDs without serializing whole Markdown bodies.
+  const semanticIds = new Map<string, number>([['', 0]]);
+  const blobSemanticIds = new Map<string, number>();
+  const semanticIdFor = (hash: string, filePath: string, kind: Alias['kind']): number => {
     const contents = blobs.get(hash);
-    if (contents === undefined) return '';
-    return kind === 'markdown' ? markdownSemantic(contents, filePath) : tomlSemantic(contents);
+    if (contents === undefined) return 0;
+
+    const includesDate = filePath.startsWith('writing/') || filePath.endsWith('/README.md');
+    const schema = kind === 'toml' ? 'toml' : includesDate ? 'dated-markdown' : 'markdown';
+    const key = `${schema}:${hash}`;
+    const cached = blobSemanticIds.get(key);
+    if (cached !== undefined) return cached;
+
+    const semantic =
+      kind === 'markdown' ? markdownSemantic(contents, includesDate) : tomlSemantic(contents);
+    let id = semanticIds.get(semantic);
+    if (id === undefined) {
+      id = semanticIds.size;
+      semanticIds.set(semantic, id);
+    }
+    blobSemanticIds.set(key, id);
+    return id;
   };
   const statesByCommit = new Map<string, RepositoryState>();
   let current = emptyState();
@@ -408,27 +426,26 @@ export const collectContentHistory = async (
       const newPath = canonical.newPath ?? oldPath;
       if (!newPath) continue;
       const oldState = oldPath ? state.files.get(oldPath) : state.files.get(newPath);
-      const oldSemantic =
-        oldState?.semantic ?? semanticFor(change.oldHash, oldPath ?? newPath, canonical.kind);
+      const oldSemanticId =
+        oldState?.semanticId ?? semanticIdFor(change.oldHash, oldPath ?? newPath, canonical.kind);
       const deleted = ZERO_HASH.test(change.newHash);
       if (oldPath && oldPath !== newPath) state.files.delete(oldPath);
       if (deleted) {
         state.files.delete(newPath);
       } else {
-        const semantic = semanticFor(change.newHash, newPath, canonical.kind);
-        const matchingParent = matchingParentFileState(parentStates, newPath, semantic);
+        const semanticId = semanticIdFor(change.newHash, newPath, canonical.kind);
+        const matchingParent = matchingParentFileState(parentStates, newPath, semanticId);
         const publication =
           matchingParent?.published ??
           (oldPath && oldState?.published) ??
-          (oldPath && matchingParentFileState(parentStates, oldPath, semantic)?.published) ??
+          (oldPath && matchingParentFileState(parentStates, oldPath, semanticId)?.published) ??
           (oldPath ? undefined : oldState?.published) ??
           dateOnly(change.author);
         const semanticModified =
           matchingParent?.modified ??
-          (oldSemantic !== semantic ? dateIso(change.committer) : oldState?.modified);
+          (oldSemanticId !== semanticId ? dateIso(change.committer) : oldState?.modified);
         state.files.set(newPath, {
-          hash: change.newHash,
-          semantic,
+          semanticId,
           published: publication,
           modified: semanticModified,
         });

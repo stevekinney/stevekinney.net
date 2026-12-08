@@ -164,6 +164,14 @@ openclaw browser create-profile --name chrome-live --driver existing-session
 openclaw browser create-profile --name remote --cdp-url https://browser-host.example.com
 ```
 
+An external browser service might give you a complete authenticated `wss://` CDP URL rather than an HTTPS discovery address. Use the URL the service provides. If it contains a token, treat the entire URL as a credential: don't put the literal token into your shell history or a shared config file. On the Gateway host, set `REMOTE_CDP_URL` in the Gateway's private environment, then configure the profile with a literal environment reference:
+
+```sh
+openclaw config set browser.profiles.remote.cdpUrl '${REMOTE_CDP_URL}'
+```
+
+The single quotes preserve the reference instead of expanding the secret in your shell. Restart the Gateway to apply the configuration. Select the `remote` profile explicitly. As a concrete example of this setup with an externally managed desktop, see the [Cloudbrowser connection walkthrough](https://cloudbrowser.tv/openclaw-browser). The remote provider still owns the browser's lifecycle; disconnecting OpenClaw does not necessarily stop remote compute, and a paused desktop must be resumed through its provider before reconnecting. The [OpenClaw remote browser documentation](https://docs.openclaw.ai/tools/browser/remote) explains the supported endpoint forms and stopping behavior.
+
 Delete a profile you no longer need with `openclaw browser delete-profile --name work`.
 
 Creating a profile doesn't make it the default. The agent keeps using `openclaw` unless you name the new profile in the prompt or set `browser.defaultProfile`. Leave the default alone unless you have a reason. If you set it to `user`, **every** browsing task starts in your real signed-in browser.
