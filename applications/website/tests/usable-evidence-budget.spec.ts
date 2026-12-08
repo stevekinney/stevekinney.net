@@ -23,7 +23,7 @@ const bar = (page: Page, name: string): Locator =>
 const free = (page: Page, name: string): Locator => bar(page, name).getByTestId('bar-free');
 
 const pasteReadout = async (page: Page, contents: string): Promise<void> => {
-  const box = page.getByRole('textbox', { name: /paste what it prints/ });
+  const box = page.getByRole('textbox', { name: /Paste what \/context prints/ });
 
   await expect(box).toBeEnabled();
   await box.fill(contents);
@@ -72,7 +72,7 @@ test.describe('without JavaScript', () => {
       await expect(free(page, name)).toContainText(`${figure} free`);
     }
     await expect(page.getByTestId('headline')).toContainText('from 603K free to 775K');
-    await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: /Paste what \/context prints/ })).toBeDisabled();
   });
 });
 
@@ -116,7 +116,7 @@ test('the paste box comes first, and Yours is the first bar once there is a past
   await pasteReadout(page, readFixture('context-interactive.txt'));
 
   const boxBeforeBars = await page
-    .getByRole('textbox', { name: /paste what it prints/ })
+    .getByRole('textbox', { name: /Paste what \/context prints/ })
     .evaluate(
       (box) =>
         !!(
@@ -165,7 +165,7 @@ test('Load the sample fills the box and adds a Yours bar, and Start blank remove
   const group = page.getByRole('group', { name: 'Starting point for the readout' });
 
   await group.getByRole('button', { name: 'Load the sample' }).click();
-  await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue(
+  await expect(page.getByRole('textbox', { name: /Paste what \/context prints/ })).toHaveValue(
     /MCP tools: 90k tokens/,
   );
   await expect(page.getByText('Loaded the sample readout.')).toBeVisible();
@@ -173,7 +173,7 @@ test('Load the sample fills the box and adds a Yours bar, and Start blank remove
   await expect(page.getByTestId('verdict-steps')).toContainText('MCP tools hold 90K');
 
   await group.getByRole('button', { name: 'Start blank' }).click();
-  await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: /Paste what \/context prints/ })).toHaveValue('');
   await expect(bar(page, 'Yours')).toHaveCount(0);
   await expect(page.getByText('Started a blank readout.')).toBeVisible();
   await expect(page.getByTestId('verdict')).toHaveCount(0);
@@ -184,7 +184,7 @@ test('the starting-point message goes away once the box no longer holds what it 
 }) => {
   await openExperiment(page, budgetPath);
   const group = page.getByRole('group', { name: 'Starting point for the readout' });
-  const box = page.getByRole('textbox', { name: /paste what it prints/ });
+  const box = page.getByRole('textbox', { name: /Paste what \/context prints/ });
   const status = startingStatus(page);
 
   await group.getByRole('button', { name: 'Load the sample' }).click();
@@ -285,7 +285,9 @@ test.describe('as WebMCP tools', () => {
     await callTool(page, 'usable_evidence_budget_clear_readout');
 
     await expect(bar(page, 'Yours')).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
+    await expect(page.getByRole('textbox', { name: /Paste what \/context prints/ })).toHaveValue(
+      '',
+    );
   });
 
   test('an agent that replaces the readout takes down the message about the old one', async ({

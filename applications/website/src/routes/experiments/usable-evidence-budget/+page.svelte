@@ -94,8 +94,8 @@
       disabled={!mounted}
       message={startingMessage}
     />
-    <label for="readout-text" class="block text-slate-700 dark:text-slate-200">
-      Run <code>/context</code> in Claude Code and paste what it prints.
+    <label for="readout-text" class="block text-sm font-semibold text-slate-900 dark:text-white">
+      Paste what <code>/context</code> prints
     </label>
     <textarea
       id="readout-text"
@@ -107,7 +107,8 @@
       spellcheck="false"
       class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
     ></textarea>
-    <p id="readout-privacy" class="text-sm text-slate-500 dark:text-slate-400">
+    <p id="readout-privacy" class="text-sm text-slate-600 dark:text-slate-300">
+      Run <code>/context</code> in Claude Code and paste all of it.
       {PASTE_PRIVACY_NOTE}
     </p>
   </section>
