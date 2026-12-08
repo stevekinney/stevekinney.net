@@ -80,6 +80,18 @@ describe('configurationFromSearch', () => {
     expect(result.notice).toContain('could not be read');
   });
 
+  it('says what is wrong in sentences, without the settings’ keys', () => {
+    expect(configurationFromSearch('?brand=teal').notice).toBe(
+      'This link’s settings could not be read, so the defaults are shown. Color must be a hex color such as #4f46e5 (three or six digits).',
+    );
+
+    const two = configurationFromSearch('?brand=teal&harmony=rainbow').notice ?? '';
+
+    expect(two).not.toMatch(/\b(brand|harmony): /);
+    expect(two).toContain('Color must be a hex color');
+    expect(two).toContain('Harmony must be one of');
+  });
+
   it('does not let one good setting survive next to a bad one', () => {
     const result = configurationFromSearch('?brand=0d9488&radius=wide');
 

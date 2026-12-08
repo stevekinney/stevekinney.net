@@ -206,7 +206,7 @@
 -->
 <div class="space-y-12 [color-scheme:light] dark:[color-scheme:dark]">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Design Token Generator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -229,7 +229,7 @@
     <p
       role="status"
       data-testid="link-notice"
-      class="max-w-3xl rounded-md border border-amber-600 bg-amber-50 p-3 text-sm text-slate-900 dark:border-amber-400 dark:bg-slate-800 dark:text-white"
+      class="max-w-3xl text-sm text-slate-700 dark:text-slate-200"
     >
       {linkNotice}
     </p>

@@ -4,7 +4,7 @@ export const fieldClasses =
 
 export const labelClasses = 'block text-sm font-semibold text-slate-700 dark:text-slate-200';
 
-export const headingClasses = 'text-xl font-bold text-slate-900 dark:text-white';
+export const headingClasses = 'text-xl font-bold text-balance text-slate-900 dark:text-white';
 
 /**
  * The widest a paragraph gets: the same 768 pixels as the page's introduction, so every block of
