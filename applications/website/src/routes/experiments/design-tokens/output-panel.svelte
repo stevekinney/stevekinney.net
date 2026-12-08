@@ -5,7 +5,13 @@
 
   import CodeText from './code-text.svelte';
   import { countLines } from './display';
-  import { bodyClasses, fieldClasses, headingClasses, labelClasses } from './field-styles';
+  import {
+    bodyClasses,
+    fieldClasses,
+    headingClasses,
+    labelClasses,
+    measureClasses,
+  } from './field-styles';
   import type { OutputFile, OutputFileId } from './output-files';
   import type { StylesheetOptions } from './stylesheet';
 
@@ -59,7 +65,10 @@
     </select>
   </div>
 
-  <p class="max-w-3xl text-sm text-slate-700 dark:text-slate-200" data-testid="file-destination">
+  <p
+    class="{measureClasses} text-sm text-slate-700 dark:text-slate-200"
+    data-testid="file-destination"
+  >
     <strong>Where it goes:</strong>
     <CodeText text={selected.destination} />
   </p>
@@ -67,7 +76,7 @@
   {#if selected.id === 'stylesheet'}
     <div class="space-y-2">
       <label
-        class="flex cursor-pointer items-start gap-3 text-sm text-slate-800 dark:text-slate-100"
+        class="flex cursor-pointer items-start gap-3 py-0.5 text-sm text-slate-800 dark:text-slate-100"
       >
         <input
           type="checkbox"
@@ -79,7 +88,7 @@
         <span>Replace Tailwind’s neutral scale with the tinted one</span>
       </label>
       <label
-        class="flex cursor-pointer items-start gap-3 text-sm text-slate-800 dark:text-slate-100"
+        class="flex cursor-pointer items-start gap-3 py-0.5 text-sm text-slate-800 dark:text-slate-100"
       >
         <input
           type="checkbox"

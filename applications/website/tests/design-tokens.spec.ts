@@ -179,6 +179,117 @@ test('no box in the preview bends a thick left border around a rounded corner', 
   expect(bentBars).toEqual([]);
 });
 
+test('the text above the preview sits clear of its frame', async ({ page }) => {
+  await openGenerator(page);
+  const gap = await preview(page).evaluate((stage) => {
+    const above = stage.previousElementSibling;
+    if (!above) return null;
+    return Math.round(stage.getBoundingClientRect().top - above.getBoundingClientRect().bottom);
+  });
+  expect(gap).not.toBeNull();
+  expect(gap).toBeGreaterThanOrEqual(12);
+});
+
+test('the preview grows with the page and is not a scroll area inside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGenerator(page);
+  // The preview is far taller than the window. It must not get its own vertical scrollbar, which
+  // traps the wheel and hides most of it behind a second scroll position.
+  const scrollers = await preview(page).evaluate((stage) => {
+    const found: string[] = [];
+    for (let element: Element | null = stage; element && element !== document.body;) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (
+        (overflow === 'auto' || overflow === 'scroll') &&
+        element.scrollHeight > element.clientHeight + 1
+      ) {
+        found.push(element.tagName);
+      }
+      element = element.parentElement;
+    }
+    return found;
+  });
+  expect(scrollers).toEqual([]);
+  expect(
+    await preview(page).evaluate((stage) => stage.getBoundingClientRect().height),
+  ).toBeGreaterThan(800);
+});
+
+test('every checkbox and radio label is at least 24 pixels tall', async ({ page }) => {
+  await openGenerator(page, '?secondary=derived');
+  const short = await page.locator('main').evaluate((main) =>
+    [...main.querySelectorAll('label')]
+      .filter(
+        (label) =>
+          label.querySelector('input[type="checkbox"], input[type="radio"]') !== null ||
+          (label.htmlFor !== '' &&
+            document
+              .getElementById(label.htmlFor)
+              ?.matches('[role="switch"], input[type="checkbox"]')),
+      )
+      .map((label) => ({
+        text: label.textContent?.trim().slice(0, 40),
+        height: Math.round(label.getBoundingClientRect().height),
+      }))
+      .filter((label) => label.height < 24),
+  );
+  expect(short).toEqual([]);
+});
+
+test('no paragraph runs past 75 characters a line on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGenerator(page);
+  // The page heading's introduction is the same on every experiment and is left out here.
+  const longLines = await page.locator('main').evaluate((main) => {
+    const longestLine = (paragraph: Element): number => {
+      const perLine = new Map<number, number>();
+      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const length = node.textContent?.length ?? 0;
+        for (let index = 0; index < length; index += 1) {
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          const box = range.getClientRects()[0];
+          if (!box || box.width === 0) continue;
+          const line = Math.round(box.top);
+          perLine.set(line, (perLine.get(line) ?? 0) + 1);
+        }
+      }
+      return Math.max(0, ...perLine.values());
+    };
+    return [...main.querySelectorAll('p, li')]
+      .filter(
+        (paragraph) =>
+          paragraph.closest('header') === null &&
+          paragraph.querySelector('p, li') === null &&
+          (paragraph.textContent?.trim().length ?? 0) > 200,
+      )
+      .map((paragraph) => ({
+        text: paragraph.textContent?.trim().slice(0, 40),
+        characters: longestLine(paragraph),
+      }))
+      .filter((paragraph) => paragraph.characters > 75);
+  });
+  expect(longLines).toEqual([]);
+});
+
+test('at phone width every text field is at least 16 pixels, so a phone does not zoom in', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openGenerator(page);
+  const small = await page.locator('main').evaluate((main) =>
+    [...main.querySelectorAll('input[type="text"], input:not([type]), textarea, select')]
+      .map((field) => ({
+        name: field.getAttribute('aria-label') ?? field.id,
+        size: parseFloat(getComputedStyle(field).fontSize),
+      }))
+      .filter((field) => field.size < 16),
+  );
+  expect(small).toEqual([]);
+});
+
 test('the primitives file is JSON that holds the brand’s exact hex', async ({ page }) => {
   await openGenerator(page);
   const defaultPrimary = await appliedVariable(page, '--primary');

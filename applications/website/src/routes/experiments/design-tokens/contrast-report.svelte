@@ -4,7 +4,7 @@
   import { formatOklch } from './color-math';
   import CodeText from './code-text.svelte';
   import { contrastVerdict, summarizeContrast } from './display';
-  import { bodyClasses, headingClasses } from './field-styles';
+  import { bodyClasses, headingClasses, measureClasses } from './field-styles';
   import type { Theme } from './generate-theme';
   import PaleBrandWarning from './pale-brand-warning.svelte';
   import type { ThemeMode } from './roles';
@@ -95,7 +95,9 @@
 
   <div class="space-y-2">
     <h3 class="text-lg font-bold text-slate-900 dark:text-white">Notes from the generator</h3>
-    <ul class="max-w-3xl list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
+    <ul
+      class="{measureClasses} list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300"
+    >
       {#each notes as note, index (index)}
         <li><CodeText text={note} /></li>
       {/each}

@@ -28,7 +28,7 @@
   const typeSteps = ['xs', 'sm', 'base', 'lg', 'xl'] as const;
 </script>
 
-<section aria-labelledby="preview-heading" class="space-y-3">
+<section aria-labelledby="preview-heading" class="space-y-4">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 id="preview-heading" class={headingClasses}>Live preview</h2>
     <fieldset class="flex items-center gap-4">
@@ -68,7 +68,7 @@
       <div class="stack">
         <div>
           <p class="display">Display heading</p>
-          <p class="muted">
+          <p class="muted measure">
             Body text in the sans font, with muted text for supporting detail. The spacing base sets
             every gap here.
           </p>
@@ -205,7 +205,9 @@
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
     gap: var(--gap);
   }
-  p {
+  /* Only paragraphs inside the preview lose their margin. A bare `p` here would also match the
+     description above the frame and take away the gap between the two. */
+  .stage p {
     margin: 0;
   }
   .display {
@@ -224,6 +226,10 @@
     color: var(--muted-foreground);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
+  }
+  /* Running text stops at a readable line length however wide the preview is. */
+  .measure {
+    max-width: 52ch;
   }
   .small {
     font-size: var(--text-xs);
