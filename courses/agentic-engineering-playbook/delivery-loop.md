@@ -72,7 +72,7 @@ Never put two issues that touch the same files in the same wave. Two workers edi
 
 Claim first: assign the issue, move its status, comment with the worker and the anchor commit, and read it back. An invisible claim is not a claim. Then [recheck the plan against the anchor commit](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim). If any part needs revisiting, the issue goes back to grooming and the loop moves on.
 
-The worker gets its own checkout, so its application, ports and task store are its own ([two worktrees](worktrees.md#walk-two-narrowleaf-worktrees)). Have the loop make it with `wt switch --create`, the way you do, so [the project's hooks](worktrunk.md#set-up-and-tear-down-with-hooks) run. In a dry run of this step the loop used `git worktree add`, and the new checkout had no settings file and no inspector port, so the development server refused to start.
+The worker gets its own checkout, so its application, ports and task store are its own ([two worktrees](worktrees.md#walk-two-narrowleaf-worktrees)). Have the loop make it with `wt switch --create`, the way you do, so [the project's hooks](worktrunk.md#set-up-and-tear-down-with-hooks) run. In a dry run of this step the loop used `git worktree add`, and the new checkout had no settings file and no inspector port, so the development server refused to start. In a later dry run, on a machine where nobody had approved the hooks, the loop stopped here and gave three choices: approve the hooks, pass `--yes`, or release the claim. That's the right behavior, because approving hooks is your call and not the loop's.
 
 The worker starts from [the cold-start packet](handing-off-a-ready-issue.md#assemble-the-cold-start-packet), passes the [echo test](handing-off-a-ready-issue.md#run-the-echo-test), and returns a diff with [one evidence row per criterion](handing-off-a-ready-issue.md#ask-for-the-diff-and-the-evidence). Ask for one more thing: a run of the checks [the selector](github-actions-for-agents.md#use-one-selector) picks for that diff. The issue's checks show the new behavior works, and the selector's show nothing else broke. Only the coordinator writes to the tracker.
 
@@ -182,7 +182,7 @@ git push origin first-upgrade
 
 Save the fixture, the before and after rows, and the command you ran with the `first-upgrade` checkpoint ([the first upgrade](narrowleaf-steel-thread.md#the-first-upgrade), [rejoin](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint)). If a check fails, leave the checkpoint untagged and record which data failed.
 
-Then the continuation. The next issue in line is "Capture, Clarify, Focus as a real flow," where Alex turns the "Organize a meetup" capture into a next action and completes it from Focus. It was blocked until the Inbox state shipped. It's still a draft, so `plan` reports nothing eligible until you groom it.
+Then the continuation. The next issue in line is the one for the "Capture, Clarify, Focus as a real flow" slice, where Alex turns the "Organize a meetup" capture into a next action and completes it from Focus. It was blocked until the Inbox state shipped. It's still a draft, so `plan` reports nothing eligible until you groom it.
 
 ## Compare with Peanut Gallery
 

@@ -17,6 +17,8 @@ Don't build anything until you can watch the problem happen. Contention has a re
 
 The cheapest confirmation takes two minutes. Run the focused check once with nothing else going and note how long it takes. Then start the same check from two or three worktrees at the same moment, with your machine's CPU and memory monitor open. If the checks slow down or time out only when they overlap, you have found contention. If one fails alone, it's a real failure: skip to [Regression or load](#regression-or-load).
 
+Don't be surprised if nothing happens. In a dry run on a ten-core machine, two overlapping runs of Narrowleaf's unit tests took nine and ten seconds, about the same as one run alone. Queue the small check anyway to learn the commands. The trouble starts when several agents each run a check that starts servers and browsers.
+
 ## Queue focused jobs with Pueue
 
 [Pueue](https://github.com/Nukesor/pueue) queues shell commands and runs them in the background. A daemon called `pueued` owns the queue. The `pueue` client submits jobs and reads their results. By default it runs one task at a time, so the checks take turns.
@@ -34,7 +36,15 @@ The daemon runs the command in the directory where you queued it. It also captur
 
 If the task ID is `0`, `pueue follow 0` watches it and `pueue log 0` reads the saved output. Check `pueue status` for the result before calling the check green. A successful `add` only tells you the daemon accepted the command.
 
-Queue a second check from a different [Worktrunk checkout](worktrunk.md). Each entry in `pueue status` should show the checkout where you submitted it, and the second should wait for the first. To let two checks run at once, run `pueue parallel 2`. Lowering the number later doesn't stop tasks already running. A bare `pueue wait` blocks until every task in the default group finishes, whoever queued it. To wait on your own task, keep its ID: `id=$(pueue add --print-task-id -- pnpm test)`, then `pueue wait "$id"`.
+Queue a second check from a different [Worktrunk checkout](worktrunk.md). Each entry in `pueue status` should show the checkout where you submitted it, and the second should wait for the first. To let two checks run at once, run `pueue parallel 2`. The limit stays at 2 until you put it back with `pueue parallel 1`, and lowering it doesn't stop tasks already running. A bare `pueue wait` blocks until every task in the default group finishes, whoever queued it. To wait on your own task, keep its ID: `id=$(pueue add --print-task-id -- pnpm test)`, then `pueue wait "$id"`.
+
+`pueue wait` exits 0 even when the task failed, so its status isn't the check's. Read the result from `pueue status`. In a script, ask for the JSON and test it with [jq](https://jqlang.org/):
+
+```sh
+pueue status --json | jq -e --arg id "$id" '.tasks[$id].status.Done.result == "Success"'
+```
+
+That line exits 0 for a task that succeeded and 1 for one that failed.
 
 ## Serialize with lockf
 
@@ -46,7 +56,7 @@ lockf -k -t 600 /tmp/narrowleaf-test.lock pnpm test
 
 Put the lock file outside every checkout, at one fixed path every agent uses. Don't build the path from `$TMPDIR`: it can differ between sessions, and two agents locking two different files never wait for each other. `-k` keeps the file, which the man page recommends when many processes compete. `-t 600` waits up to 600 seconds for the lock. A second agent running the same line simply waits its turn.
 
-If the lock was taken, you get the command's own exit status. If it wasn't obtained in time, `lockf` exits with 75 and the tests never ran. That's a contention result, not a test failure.
+If `lockf` got the lock, you get the command's own exit status. If it didn't get it in time, `lockf` exits with 75 and the tests never ran. That's a contention result, not a test failure.
 
 Linux has no `lockf`. It has `flock`, from util-linux, and this is the equivalent:
 
@@ -77,7 +87,7 @@ pnpm exec vitest run --maxWorkers=2
 pnpm exec playwright test --workers=2
 ```
 
-Vitest's configuration file takes the same cap:
+Vitest's configuration file takes the same cap, as one more key in the `test` object you already have:
 
 ```ts
 import { defineConfig } from 'vitest/config';
@@ -101,7 +111,7 @@ pueue parallel -g browser 1
 pueue add -g browser -- pnpm exec playwright test
 ```
 
-Tasks added without `-g` go to the default queue. [Stop processes and cancel jobs](resource-lifecycle.md#stop-processes-and-cancel-jobs) covers what to stop when a session ends.
+Tasks added without `-g` go to the default queue. When you're finished and nothing else is queued, `pueue clean` clears the finished tasks, `pueue group remove browser` deletes the empty group, and `pueue shutdown` stops the daemon for every terminal on the machine. [Stop processes and cancel jobs](resource-lifecycle.md#stop-processes-and-cancel-jobs) covers what to stop when a session ends.
 
 ## Send heavy work to a Sprite or CI
 
@@ -128,7 +138,7 @@ A Sprite tests what you pushed, not your working tree. Commit and push first, ch
 
 ## Regression or load
 
-A check is red. Is it your change, or the machine? Don't guess, and don't rerun it until it goes green. Run the failing check alone on the candidate, then alone on its exact base, close together in time so both see the same load. Pin the base to its commit SHA, not a branch name that may have moved. A red CI run gets the same treatment; see [Prove the revision you will merge](github-actions-for-agents.md#prove-the-revision-you-will-merge).
+A check is red. Is it your change, or the machine? Don't guess, and don't rerun it until it goes green. Run the failing check alone on the candidate, then alone on its exact base, close together in time so both see the same load. Pin the base to its commit SHA, not a branch name that may have moved. `wt switch --create load-base --base <sha>` makes a checkout at that exact commit and runs [the project's hooks](worktrunk.md#set-up-and-tear-down-with-hooks). A red CI run gets the same treatment; see [Prove the revision you will merge](github-actions-for-agents.md#prove-the-revision-you-will-merge).
 
 Write down what you observed in a receipt:
 

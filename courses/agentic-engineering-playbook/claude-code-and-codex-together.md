@@ -15,7 +15,7 @@ The short version: almost every route shells out to the other agent's headless m
 ```bash
 verdict_file=$(mktemp) || exit 1
 trap 'rm -f "$verdict_file"' EXIT
-if ! codex exec --sandbox read-only --ephemeral -o "$verdict_file" "Is the retry path in src/queue.ts safe?" < /dev/null; then
+if ! codex exec --sandbox read-only --ephemeral -o "$verdict_file" "Is the owner check in app/lib/tasks.ts safe?" < /dev/null > /dev/null; then
   echo "Review process failed" >&2
   exit 1
 fi
@@ -26,10 +26,10 @@ fi
 cat "$verdict_file"
 ```
 
-That pins a read-only shell sandbox (`--sandbox read-only`), runs one question with no saved session (`--ephemeral`), writes only the final answer to a file (`-o`), and closes stdin. It works as written from a terminal or a script. Claude Code's own sandbox is another story, covered under [Things that will bite you](#things-that-will-bite-you). A few habits make it dependable:
+That pins a read-only shell sandbox (`--sandbox read-only`), runs one question with no saved session (`--ephemeral`), writes only the final answer to a file (`-o`), and closes stdin. Codex prints that answer to standard output as well, so the script discards Codex's own output and prints the file once. Save it as a script and run it, so `exit` ends the script and not your terminal, and point the question at a file your repository has. Claude Code's own sandbox is another story, covered under [Things that will bite you](#things-that-will-bite-you). A few habits make it dependable:
 
 - **Read the `-o` file, not the stream**: It holds just the final message. Add `--output-schema schema.json` when code needs to act on the answer.
-- **Close stdin and check the file**: `codex exec` appends anything on stdin to your prompt. When another agent or script launches it, stdin may never close, so Codex can wait forever or exit `0` having done no work, printing only `Reading additional input from stdin...` (the [non-interactive mode docs](https://learn.chatgpt.com/docs/non-interactive-mode) cover the stdin behavior). Redirect stdin from `/dev/null`, write to a fresh `mktemp` path every time so a failed call can't reuse an earlier verdict, and require both a successful exit and a nonempty file. A reviewer that produced nothing hasn't approved anything. [Agent reviewers](verification-and-evidence.md#agent-reviewers) covers using agents as reviewers.
+- **Close stdin and check the file**: `codex exec` appends anything on stdin to your prompt. When another agent or script launches it, stdin may never close, so Codex can wait forever or exit `0` having done no work, printing only `Reading additional input from stdin...` (the [non-interactive mode docs](https://learn.chatgpt.com/docs/non-interactive-mode) cover the stdin behavior). Redirect stdin from `/dev/null`, write to a fresh `mktemp` path every time so a failed call can't reuse an earlier verdict, and require both a successful exit and a nonempty file. A reviewer that produced nothing hasn't approved anything. A nonempty file isn't a verdict either: in a dry run, a question about a file the repository didn't have exited `0` with a paragraph asking where the file was. Read the answer, or make it checkable with `--output-schema`. [Agent reviewers](verification-and-evidence.md#agent-reviewers) covers using agents as reviewers.
 - **Control configuration**: `--ephemeral` only disables session persistence. Add `--ignore-user-config` when the review must exclude user configuration and its MCP servers too, as the [non-interactive mode docs](https://learn.chatgpt.com/docs/non-interactive-mode#permissions-and-safety) describe. Codex loads project configuration and project-defined MCP servers only for projects you've trusted. In a trusted one, review them and any enabled tools separately; the shell sandbox does not constrain an external MCP service.
 - **Contain it**: Call it from a [subagent](subagents.md) (a helper agent with its own fresh context) or a [skill](skills.md) that runs with `context: fork`, so Codex's output stays out of your main context. A plain skill loads into your current conversation, so it won't.
 
@@ -41,7 +41,7 @@ That pins a read-only shell sandbox (`--sandbox read-only`), runs one question w
 
 ## Hand an issue across harnesses
 
-A consult asks the other agent a question. A handoff gives it the work. Peanut Gallery's `second-opinion` skill (version 0.14.0 or later; `claude plugin list` shows what you have) is the consult. It is input, not evidence, and it never replaces a required reviewer. A handoff is different, because the receiver owns the next step. For the exercise below, use the issue the delivery loop left next in your Narrowleaf queue, "Capture, Clarify, Focus as a real flow."
+A consult asks the other agent a question. A handoff gives it the work. Peanut Gallery's `second-opinion` skill (version 0.14.0 or later; `claude plugin list` shows what you have) is the consult. It is input, not evidence, and it never replaces a required reviewer. A handoff is different, because the receiver owns the next step. For the exercise below, use the issue the delivery loop left next in your Narrowleaf queue, the one for the "Capture, Clarify, Focus as a real flow" slice. Groom it and claim it first, because the handoff note below names the commit the issue was groomed against and who has claimed it.
 
 Only five things cross the boundary: the issue, the revision, the anchor, the evidence so far, and the next decision. Claude Code's memory and Codex's thread history do not travel with the work. If the handoff only works because of what the first session remembers, it has failed already. The coordinator posts the note on the issue, so the tracker holds it for whichever harness picks the work up next.
 
