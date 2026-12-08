@@ -43,7 +43,7 @@ export const readGeneratedObsidianContentAsync = async (
 ): Promise<GeneratedObsidianContent> =>
   parseGeneratedObsidianContent(filename, await readFile(filename, 'utf8'));
 
-/** Normalize published Markdown before mdsvex while registering embed dependencies with Vite. */
+/** Normalize published Markdown before mdsvex, with the generated artifact as its one dependency. */
 export const obsidianPreprocessor = (options: {
   artifactPath: string;
   repositoryRoot: string;
@@ -87,12 +87,11 @@ export const obsidianPreprocessor = (options: {
         );
       return {
         code: normalized.markdown,
-        dependencies: [
-          options.artifactPath,
-          ...normalized.dependencies.map((dependency) =>
-            path.resolve(options.repositoryRoot, dependency),
-          ),
-        ],
+        // The artifact is the only file read here: linked and embedded notes are resolved from
+        // it, never from disk. Naming those notes as well made vite-plugin-svelte emit a change
+        // for every note that links to a changed one, and two notes that link to each other
+        // then emitted for each other until the dev server's stack overflowed.
+        dependencies: [options.artifactPath],
       };
     },
   };
