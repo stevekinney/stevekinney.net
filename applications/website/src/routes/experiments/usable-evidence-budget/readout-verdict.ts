@@ -81,8 +81,15 @@ const stepsFor = (parsed: ParsedReadout, scenario: Scenario): string[] => {
     ) {
       steps.push(`${overCommitted}. Compact or clear before the next large file read.`);
     } else {
+      // Whether history could cover the shortfall is a subtraction, not a guess from its share.
+      const shortBy = formatTokens(-left);
+      const history =
+        scenario.history > -left
+          ? `History holds ${formatTokens(scenario.history)}, more than the ${shortBy} the window is short by, so compacting or clearing it can make room too.`
+          : `History holds only ${formatTokens(scenario.history)} against the ${shortBy} the window is short by, so compacting it will not make enough room.`;
+
       steps.push(
-        `${overCommitted}. ${resident.label} is the largest resident row at ${formatTokens(resident.tokens)} (${share(resident.tokens)}), so cut that first. Compacting history will not make room.`,
+        `${overCommitted}. ${resident.label} is the largest resident row at ${formatTokens(resident.tokens)} (${share(resident.tokens)}), so cut that first. ${history}`,
       );
     }
   }

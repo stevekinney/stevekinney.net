@@ -75,6 +75,19 @@ describe('evaluateReadout', () => {
     expect(verdict.steps?.[0]).toContain('Instructions is the largest resident row');
     expect(verdict.steps?.[0]).not.toContain('no room is left');
     expect(verdict.steps?.[0]).not.toMatch(/^Compact or clear/);
+    expect(verdict.steps?.[0]).toContain('compacting it will not make enough room');
+  });
+
+  it('does not rule out compacting when history is larger than the shortfall', () => {
+    const { verdict } = evaluateReadout(
+      `${header(180, 200)}\nSystem prompt: 110k tokens\nMessages: 70k tokens`,
+    );
+
+    expect(verdict.tone).toBe('problem');
+    expect(verdict.steps?.[0]).toContain('Instructions is the largest resident row');
+    expect(verdict.steps?.[0]).toContain('History holds 70K, more than the 12K');
+    expect(verdict.steps?.[0]).toContain('compacting or clearing it can make room too');
+    expect(verdict.steps?.[0]).not.toContain('will not make');
   });
 
   it('calls a nearly full window worth a look', () => {
