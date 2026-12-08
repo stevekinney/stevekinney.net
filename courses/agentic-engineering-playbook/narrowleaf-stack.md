@@ -25,12 +25,24 @@ So we choose against the journey, not a feature list. Alex adds a task, reloads,
 One command creates the project:
 
 ```sh
-pnpm create cloudflare@latest narrowleaf --framework=react-router
+pnpm create cloudflare@latest narrowleaf --framework=react-router --git --no-deploy
 ```
+
+`--git` makes the folder a Git repository with a first commit. `--no-deploy` skips the offer to deploy, which we don't want until [the first release](cloudflare-wrangler.md). That leaves one question, from React Router's own installer: "Include the React Router agent skill?" Say yes.
 
 It creates the routes under `app/`, a Worker entry point in `workers/app.ts`, `wrangler.jsonc`, `vite.config.ts`, and Tailwind already wired in. Run `pnpm dev` and open the URL it prints.
 
-It also creates `.agents/skills/react-router/`, a React Router skill for coding agents. It tells an agent to identify the project's React Router mode before applying any pattern, then read the installed docs. A model remembers a blend of React Router versions, so instructions in the repository beat a prompt you have to remember.
+Saying yes adds `.agents/skills/react-router/`, a React Router skill for coding agents. It tells an agent to identify the project's React Router mode before applying any pattern, then read the installed docs. A model remembers a blend of React Router versions, so instructions in the repository beat a prompt you have to remember. That folder isn't `.claude/skills/`, where the project skills we write later go, so ask a fresh session which skills it can see. If the React Router one isn't listed, point to its `SKILL.md` from `CLAUDE.md`.
+
+The first branch takes the name of your Git default, or `main` if you never set one. The rest of the course says `main`, so if `git branch --show-current` prints something else, run `git branch -M main`. Later steps fetch from a remote, push tags, and open pull requests, so give the repository a private home on GitHub now. With the [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh repo create narrowleaf --private --source=. --remote=origin --push
+```
+
+Without it, create an empty private repository on GitHub, then run `git remote add origin <its URL>` and `git push -u origin main`.
+
+Now do what the last step was waiting for. Write [the starter `CLAUDE.md`](user-and-project-instructions.md#a-starter-file-for-narrowleaf), add [`CLAUDE.local.md` to `.gitignore`](user-and-project-instructions.md#keep-personal-instructions-out-of-the-shared-file), and commit both.
 
 > [!NOTE] Cloudflare-specific: the scaffold command
 > On a hosted Node.js server you would start from React Router's own template and get a Node entry point where this one has a Worker.
@@ -102,7 +114,7 @@ A **SQLite-backed Durable Object** per owner gives each person a small database 
 | Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
 | A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
 
-This is the first decision worth writing down as a [decision record](where-state-lives.md#write-a-decision-record). Record the choice, the commit, the evidence, and what would reopen it, such as a need to query across owners or a migration you cannot rehearse on a copy.
+Choose one before you leave this step. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. This is the first decision worth writing down as a [decision record](where-state-lives.md#write-a-decision-record), and now there's a commit to cite. Record the choice, the commit, the evidence, and what would reopen it, such as a need to query across owners or a migration you cannot rehearse on a copy. Then run [the recovery test](where-state-lives.md#let-a-fresh-session-recover-a-decision) from a fresh session.
 
 > [!NOTE] Cloudflare-specific: D1 and Durable Objects
 > The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
@@ -161,4 +173,4 @@ Now add a second test that imports `env` from `cloudflare:workers` and reads `VA
 > [!NOTE] Cloudflare-specific: the Vitest plugin
 > The general idea is to test in the runtime you deploy to. On a hosted Node.js server plain Vitest already does.
 
-These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed. Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.
+These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed. Commit what this step added and push it. Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.

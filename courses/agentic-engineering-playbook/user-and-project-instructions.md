@@ -53,7 +53,7 @@ Each one tells the agent what to do, and most tell it how to know it worked. Tha
 
 ## A starter file for Narrowleaf
 
-Here is a first `CLAUDE.md` for the Narrowleaf repository. Every line is a fact an agent cannot guess from the code, taken from the scaffold you create in [the stack lesson](narrowleaf-stack.md#scaffold-the-app). Commit it with the scaffold.
+Here is a first `CLAUDE.md` for the Narrowleaf repository. Every line is a fact an agent cannot guess from the code, taken from the scaffold you create in [the stack lesson](narrowleaf-stack.md#scaffold-the-app). That's the next step, so read this as the target for now. You'll write the file, and commit it, as soon as the scaffold exists.
 
 ```markdown
 # Narrowleaf
@@ -85,7 +85,7 @@ Read bindings with `import { env } from "cloudflare:workers"`. React Router 8 re
 
 ## Where things are tracked
 
-- Work, scope, and acceptance criteria live in the Linear issue. Do not widen them.
+- Work from a Linear issue takes its scope and criteria from the issue. Do not widen it.
 - Decision records live in the Narrowleaf vault. Read the record before changing what it covers, and say if the code has moved since its commit.
 ```
 
@@ -96,7 +96,7 @@ The file holds no style rules or anything the type checker enforces. When a rule
 
 ### Keep personal instructions out of the shared file
 
-`CLAUDE.local.md`, at the project root, holds what is true only for you: your local URL, your preferred test data, your summary style. The scaffold's `.gitignore` does not list `CLAUDE.local.md`, so add it before your first commit, then check:
+`CLAUDE.local.md`, at the project root, holds what is true only for you: your local URL, your preferred test data, your summary style. This waits for the scaffold too. Its `.gitignore` does not list `CLAUDE.local.md`, so from inside the Narrowleaf folder, add it before your next commit, then check:
 
 ```sh
 echo 'CLAUDE.local.md' >> .gitignore
@@ -140,4 +140,4 @@ The [Claude Code settings documentation](https://code.claude.com/docs/en/setting
 > [!TIP] Repository-scoped skills without committing them
 > If you're working in a shared repository and want your own repository-scoped skills or configuration, add their patterns to Git's local exclude file, which works like `.gitignore` but isn't checked in: `echo '.claude/skills/my-skill/' >> "$(git rev-parse --git-path info/exclude)"`. Ask Git for the path instead of typing `.git/info/exclude`: in a linked worktree, `.git` is a pointer file, so the hand-built path fails. Linked worktrees share the repository's exclude file.
 
-The best instruction file is the shortest one that still prevents the mistakes you keep seeing.
+The best instruction file is the shortest one that still prevents the mistakes you keep seeing. Next, [The Stack and the First Route](narrowleaf-stack.md) creates the repository this one goes in.

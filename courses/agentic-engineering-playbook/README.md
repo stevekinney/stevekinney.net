@@ -8,7 +8,7 @@ You ask an agent to build one screen. It comes back with three new abstractions,
 
 Narrowleaf is the app we'll build to find out. It's a personal task app: you get whatever has your attention out of your head and into an Inbox, decide later what each thing means, and work from a list of what you can do now.
 
-We're going to build it from an empty checkout to a private Inbox people can use. Alex adds "Organize a meetup," reloads, and completes it. We'll do that first with a seeded local user, then with real sign-in at the production URL. That one journey is the first release, and the course calls it the **steel thread**: the smallest journey that reaches the running system. Each stage is a Git tag: `local-list` at step 8, `persistent-list` at step 10, and `private-list`, the release itself, at step 12. Once that works, we'll take one upgrade through the same delivery system, tag it `first-upgrade` at step 19, and queue the rest of the product in Linear.
+We're going to build it from an empty checkout to a private Inbox people can use. Alex adds "Organize a meetup," reloads, and completes it. We'll do that first with a seeded local user, then with real sign-in at the production URL. That one journey is the first release, and the course calls it the **steel thread**: the smallest journey that reaches the running system. Each stage is a Git tag: `local-list` at step 8, `persistent-list` at step 10, and `private-list`, the release itself, at step 12. Once that works, we'll build the system for changing it safely, queue the rest of the product in Linear, and take the first upgrade through that system. The upgrade gives existing tasks an Inbox state, so the app can tell a capture from an action without losing a task you already added. We tag it `first-upgrade` at step 19.
 
 A to-do list is the demo every tool gets right. The trouble starts after it: state that has to survive a reload, a second user, a real deployment, two agents on one laptop, and a change to data that already exists. Each step of the workshop meets one of those early, while it's still cheap.
 
@@ -50,10 +50,10 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 t
 3. Settle the stack and get one route running with [The Stack and the First Route](narrowleaf-stack.md). [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.
 4. Define the design language before asking for screens, in [Design Language and the Inbox Prototype](design-language-and-prototype.md).
 5. Prototype the Inbox and [walk through its states](design-language-and-prototype.md#walk-the-states-together) with the agent.
-6. Turn the first milestones into a Linear project with [Planning and Task Contracts](planning-and-task-contracts.md). [Jev](jev.md) is the optional triage helper.
+6. Turn the first checkpoints into a Linear project of four ordered issues with [Planning and Task Contracts](planning-and-task-contracts.md). [Jev](jev.md) is the optional triage helper.
 7. Hand one Ready issue to a fresh session, following [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md). When the agent wanders, [The Enforcement Ladder](the-enforcement-ladder.md) helps you pick what would have stopped it.
 8. Build the local Inbox with [A Seeded Development User](seeded-development-user.md), and tag it `local-list`.
-9. Make persistence earn its green check with [A Persistence Check That Can Fail](persistence-check.md). [Verification and Evidence](verification-and-evidence.md) and [Linting for Agents](linting-for-agents.md) carry the ideas further.
+9. Make persistence earn its green check with [A Persistence Check That Can Fail](persistence-check.md). [Verification and Evidence](verification-and-evidence.md), [Proving It Works](patterns-for-proving-it-works.md), and [Linting for Agents](linting-for-agents.md) carry the ideas further.
 10. Set up [Independent Code Review](independent-code-review.md), and tag the reviewed build `persistent-list`. [Committee Review](committee-review.md) is the wider version.
 11. Add real users with [Sign-in, Sessions, and Authorization](sign-in-and-authorization.md).
 12. Deploy the private list, prove it on the live URL with [Cloudflare Wrangler](cloudflare-wrangler.md), and tag it `private-list`.
@@ -63,11 +63,11 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 t
 16. [Record the behavior a screenshot can't show](visual-review.md#record-what-a-screenshot-cannot-show).
 17. Set up [GitHub Actions for Agents](github-actions-for-agents.md) around checks you can explain.
 18. Plan the next product slices from the running app, at the start of [The Delivery Loop](delivery-loop.md).
-19. [Turn the delivery loop into a project skill](delivery-loop.md#turn-the-loop-into-a-skill) and ship the first upgrade through it. [Skills](skills.md), [Goals and Loops](goals-and-loops.md), and [The Ralph Loop](the-ralph-loop.md) are the background.
-20. Hand work between [Claude Code and Codex](claude-code-and-codex-together.md), then build a [Claude Code Mod](claude-code-mods.md) to supervise it.
-21. Add one scoped MCP operation with [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md).
-22. Run a [retrospective](retrospectives.md) and [schedule the next review](routines-and-schedules.md).
-23. Package and publish the workshop tools with [Packaging and Publishing Plugins](packaging-plugins.md).
+19. [Turn the delivery loop into a project skill](delivery-loop.md#turn-the-loop-into-a-skill) and ship the first upgrade through it. [Skills](skills.md), [Configuring Skills](skill-configuration.md), [Goals and Loops](goals-and-loops.md), and [The Ralph Loop](the-ralph-loop.md) are the background.
+20. Hand work between [Claude Code and Codex](claude-code-and-codex-together.md), then build a [Claude Code Mod](claude-code-mods.md) to supervise the sessions doing the work. [Running Workflows](running-workflows.md) covers when a dynamic workflow earns its cost.
+21. Add an MCP server with two scoped tools, one that reads the Inbox and one that captures into it, in [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md).
+22. Run a [retrospective](retrospectives.md) and [schedule a review of its one change](routines-and-schedules.md#schedule-a-review-of-one-change). If a session went in circles instead of hitting a defect, start with [Recovering a Failing Session](recovering-a-failing-session.md).
+23. Package and publish the workshop tool that has earned it, usually the grooming skill and its reviewer, with [Packaging and Publishing Plugins](packaging-plugins.md).
 24. Take a bonus lap and do something a little silly with [Higgsfield](https://higgsfield.ai/).
 
 The sections after those in the sidebar are reference: environments and isolation for stacks other than ours, exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.

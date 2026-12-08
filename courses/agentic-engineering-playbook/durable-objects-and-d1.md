@@ -61,4 +61,4 @@ flowchart TD
   Authorize --> Room["Durable Object room"]
 ```
 
-Run one protected page read locally, then against the built app, and check that signed in as Sam it never returns Alex's task. If you add live updates, do the same with one WebSocket upgrade and check that the page and socket enforce the same project membership, including when the session expires. For the commands and local state paths, return to [Cloudflare Wrangler](cloudflare-wrangler.md).
+Once sign-in exists, run one protected page read locally, then against the built app, and check that signed in as Sam it never returns Alex's task. If you add live updates, do the same with one WebSocket upgrade and check that the page and socket enforce the same project membership, including when the session expires. For the commands and local state paths, see [Cloudflare Wrangler](cloudflare-wrangler.md), which comes later in the workshop.

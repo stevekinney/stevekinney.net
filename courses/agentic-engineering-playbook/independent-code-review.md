@@ -69,7 +69,7 @@ Drop what isn't confirmed, and keep the list of what you dropped. The [stickler 
 
 ## Add pull request reviewers
 
-Now the review has a home. [Request a review](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/requesting-a-pull-request-review) from a person or team in the Reviewers sidebar, and use the re-request icon after you push a fix. A review is a comment, an approval, or a request for changes, and administrators can [require approvals before merging](https://docs.github.com/en/pull-requests/reference/pull-request-reviews). Automated reviewers, such as GitHub Copilot code review, are requested the same way and need a plan that includes them.
+If the candidate is on a pull request, the review has a home there. [Request a review](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/requesting-a-pull-request-review) from a person or team in the Reviewers sidebar, and use the re-request icon after you push a fix. A review is a comment, an approval, or a request for changes, and administrators can [require approvals before merging](https://docs.github.com/en/pull-requests/reference/pull-request-reviews). Automated reviewers, such as GitHub Copilot code review, are requested the same way and need a plan that includes them.
 
 One rule matters more than the setup. If the issue says a reviewer is required, no other reviewer stands in for it. When it can't run, the gate holds. Another model approving in its place is a different gate, and you've quietly changed the contract.
 
@@ -102,4 +102,11 @@ Final revision: <full commit>
 
 If review never changes anything, either the work was perfect or the review was decoration. This record is how you tell. [Agent reviewers](verification-and-evidence.md#agent-reviewers) makes the longer case for a fresh context, and [the delivery loop](delivery-loop.md#close-out-with-evidence) reads this record at closeout.
 
-Tag the final revision `persistent-list`. Next come [real users](sign-in-and-authorization.md), and that change comes back through this same review before it deploys.
+Tag the final revision and push the tag:
+
+```sh
+git tag persistent-list
+git push origin persistent-list
+```
+
+Next come [real users](sign-in-and-authorization.md), and that change comes back through this same review before it deploys.
