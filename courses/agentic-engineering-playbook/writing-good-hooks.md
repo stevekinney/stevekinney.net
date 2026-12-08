@@ -7,6 +7,8 @@ A bad hook is worse than no hook. It fires at the wrong time, dumps a build log 
 
 This lesson builds on [Hooks](hooks.md), which covers the mechanics, and [The Enforcement Ladder](the-enforcement-ladder.md), which covers when to reach for one. Here's how to write ones that hold up.
 
+![A failing hook can end two ways. By default an unhandled crash exits 1, fails open, and the action proceeds, which is fine for a notification. Two choices you make fail closed and end in a blocked action, usually right for a security guard: a guard that catches its own errors and exits 2 or returns a deny, or the onFailure block field. A note says onFailure does nothing on Stop or asynchronous hooks.](assets/writing-good-hooks-open-or-closed.svg)
+
 ## Rules for hooks
 
 - **Keep scope narrow and output actionable**: "Verification failed" is less useful than "The account-settings test failed; here is the command and the first relevant failure." Avoid dumping an entire build log into every continuation.

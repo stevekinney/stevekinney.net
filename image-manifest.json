@@ -7,6 +7,12 @@
       "height": 490,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/agent-ready-development-environments-four-commands.svg": {
+      "hash": "38be753fe40446da",
+      "width": 800,
+      "height": 450,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/agent-teams-subagents-versus-team.svg": {
       "hash": "de657d4388738cd3",
       "width": 800,
@@ -19,16 +25,34 @@
       "height": 540,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/claude-code-and-codex-together-routes.svg": {
+      "hash": "e72d4281e8bdaec2",
+      "width": 800,
+      "height": 620,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/claude-code-mods-hook-anatomy.svg": {
       "hash": "1255ab6d43722bb6",
       "width": 800,
       "height": 530,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/claude-code-mods-inside-and-outside.svg": {
+      "hash": "85ec9c873c093921",
+      "width": 800,
+      "height": 520,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/cloudflare-development-environments-three-places.svg": {
       "hash": "6beec73ab17a3289",
       "width": 800,
       "height": 570,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/cloudflare-workers-cpu-time.svg": {
+      "hash": "7a844ea80358523e",
+      "width": 800,
+      "height": 440,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/cloudflare-workers-request-path.svg": {
@@ -43,16 +67,34 @@
       "height": 580,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/cloudflare-wrangler-reviewed-commit-to-live.svg": {
+      "hash": "045a94d35b23de2f",
+      "width": 800,
+      "height": 670,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/cloudflare-wrangler-state-by-server.svg": {
       "hash": "7c0d7eeaf3dc5dd6",
       "width": 800,
       "height": 510,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/committee-review-assembly.svg": {
+      "hash": "6ea993d910e0e3ef",
+      "width": 800,
+      "height": 470,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/committee-review-stop-hook-loop.svg": {
       "hash": "318e76356237be63",
       "width": 800,
       "height": 540,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/containers-and-isolation-levels-ladder.svg": {
+      "hash": "044c62e66d7cdb80",
+      "width": 800,
+      "height": 560,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/delivery-loop-one-pass.svg": {
@@ -73,6 +115,12 @@
       "height": 600,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/design-language-and-prototype-tokens-to-screens.svg": {
+      "hash": "7be7f31c23b82b50",
+      "width": 800,
+      "height": 620,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/durable-objects-and-d1-edit-path.svg": {
       "hash": "1fb366897154fb9c",
       "width": 800,
@@ -89,6 +137,12 @@
       "hash": "07572e5c772c0d18",
       "width": 800,
       "height": 570,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/dynamic-workflows-script-and-context.svg": {
+      "hash": "c9501c47d8e675ee",
+      "width": 800,
+      "height": 480,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/exemplar-subagents-catalog-map.svg": {
@@ -109,14 +163,26 @@
       "height": 570,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/handing-off-a-ready-issue-cold-start-packet.svg": {
+      "hash": "cc3b6693cdc1a7ef",
+      "width": 800,
+      "height": 570,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/hooks-exit-code-contract.svg": {
       "hash": "7d93e1d10ec3d7a4",
       "width": 800,
       "height": 600,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/hooks-lifecycle-events.svg": {
+      "hash": "40180dae0ac53f91",
+      "width": 800,
+      "height": 600,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/independent-code-review-pipeline.svg": {
-      "hash": "7e77ab846b9042d1",
+      "hash": "aac6c2a86405c675",
       "width": 800,
       "height": 580,
       "avif": []
@@ -127,16 +193,34 @@
       "height": 550,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/isolating-test-state-nested-levels.svg": {
+      "hash": "e67e47ce493313d6",
+      "width": 800,
+      "height": 440,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/jev-decision-points.svg": {
+      "hash": "06fd50d973e9bd55",
+      "width": 800,
+      "height": 440,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/linting-for-agents-feedback-loop.svg": {
       "hash": "6a8950c5d297b681",
       "width": 800,
       "height": 350,
       "avif": []
     },
-    "courses/agentic-engineering-playbook/assets/narrowleaf-checkpoints.svg": {
-      "hash": "1dec3ac3f31cccde",
-      "width": 760,
-      "height": 592,
+    "courses/agentic-engineering-playbook/assets/linting-for-agents-which-layer.svg": {
+      "hash": "9b76ac1141dcf48e",
+      "width": 800,
+      "height": 440,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/managing-a-long-session-what-each-move-keeps.svg": {
+      "hash": "c3009d6a30e6c156",
+      "width": 800,
+      "height": 480,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/narrowleaf-clarify.png": {
@@ -171,6 +255,30 @@
       "height": 493,
       "avif": [480, 960],
       "lqip": "data:image/webp;base64,UklGRjYAAABXRUJQVlA4ICoAAADwAgCdASoYAAoAPxFysFAsJqSisAgBgCIJZwC90DKUAAD+74hV75MWAAA="
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-stack-binding-path.svg": {
+      "hash": "3ccb5ee528a05d58",
+      "width": 800,
+      "height": 470,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-stack-task-store-options.svg": {
+      "hash": "b2eabb1ac4aa8981",
+      "width": 800,
+      "height": 560,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-steel-thread-checkpoints.svg": {
+      "hash": "8202b2a43f5ab3c8",
+      "width": 800,
+      "height": 590,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/narrowleaf-steel-thread-migration-rows.svg": {
+      "hash": "9e3aa91c602c76b9",
+      "width": 800,
+      "height": 490,
+      "avif": []
     },
     "courses/agentic-engineering-playbook/assets/narrowleaf-weekly-review.png": {
       "hash": "bede7c7d75055f31",
@@ -209,8 +317,32 @@
       "height": 450,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/patterns-for-running-unattended-work-three-gates.svg": {
+      "hash": "bf8e7f53e076f0d3",
+      "width": 800,
+      "height": 480,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/persistence-check-three-stores.svg": {
+      "hash": "b86c37e8c28dea53",
+      "width": 800,
+      "height": 520,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/planning-and-task-contracts-contract-plan-spec.svg": {
       "hash": "95dfa9f75f23a857",
+      "width": 800,
+      "height": 440,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/planning-and-task-contracts-ready-ticket.svg": {
+      "hash": "21458e21b4d079f4",
+      "width": 800,
+      "height": 600,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/planning-and-task-contracts-research-plan-implement.svg": {
+      "hash": "173fb4c268711387",
       "width": 800,
       "height": 440,
       "avif": []
@@ -221,10 +353,58 @@
       "height": 560,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/pueue-runs-and-workers.svg": {
+      "hash": "71f91beebee8535e",
+      "width": 800,
+      "height": 490,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/recovering-a-failing-session-when-to-restart.svg": {
+      "hash": "6cd49ca173c05bb5",
+      "width": 800,
+      "height": 630,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/retrospectives-one-failure-one-change.svg": {
+      "hash": "9c5a3b60ed1974fc",
+      "width": 800,
+      "height": 420,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/routines-and-schedules-propose-and-dispose.svg": {
+      "hash": "d208bef002a512d9",
+      "width": 800,
+      "height": 540,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/running-workflows-pause-versus-relaunch.svg": {
+      "hash": "2d2f5b42c1527003",
+      "width": 800,
+      "height": 390,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/seeded-development-user-owner-resolver.svg": {
+      "hash": "8c69c519155c2ed4",
+      "width": 800,
+      "height": 490,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/sentinels-layered-exits.svg": {
+      "hash": "f14c2e1e017883eb",
+      "width": 800,
+      "height": 570,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/sentinels-marker-strength.svg": {
       "hash": "b60fb2144ec123c7",
       "width": 800,
       "height": 560,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/sign-in-and-authorization-passkey-enrollment.svg": {
+      "hash": "5ccb8eb6d4e54afc",
+      "width": 800,
+      "height": 620,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/sign-in-and-authorization-session-to-owner-path.svg": {
@@ -237,6 +417,18 @@
       "hash": "73ec5207c2a1320b",
       "width": 800,
       "height": 570,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/skills-cost-by-stage.svg": {
+      "hash": "20ca8a9085c3a994",
+      "width": 800,
+      "height": 510,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/skills-tool-call.svg": {
+      "hash": "72c6d7a59fe4467c",
+      "width": 800,
+      "height": 380,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/the-enforcement-ladder-lethal-trifecta.svg": {
@@ -257,10 +449,34 @@
       "height": 630,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/the-ralph-loop-oracle-ranking.svg": {
+      "hash": "51f598c0c214aa23",
+      "width": 800,
+      "height": 520,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/user-and-project-instructions-scopes.svg": {
+      "hash": "fa5c90d0628c3630",
+      "width": 800,
+      "height": 540,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/verification-and-evidence-three-routes.svg": {
       "hash": "9ea2358f45fb07fe",
       "width": 800,
       "height": 600,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/visual-review-capture-to-gallery.svg": {
+      "hash": "4bd9e74569ca6c39",
+      "width": 800,
+      "height": 540,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/where-state-lives-venues.svg": {
+      "hash": "49e56e59badc4a44",
+      "width": 800,
+      "height": 520,
       "avif": []
     },
     "courses/agentic-engineering-playbook/assets/why-systems-agent-loop.svg": {
@@ -275,6 +491,18 @@
       "height": 690,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/why-systems-model-harness-system.svg": {
+      "hash": "6e64dbe4d92e51b9",
+      "width": 800,
+      "height": 540,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/workshop-at-a-glance.svg": {
+      "hash": "19e5c36c114f98bf",
+      "width": 800,
+      "height": 966,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/worktrees-checkout-lifecycle.svg": {
       "hash": "5a8124b55f0f0ea8",
       "width": 800,
@@ -287,10 +515,22 @@
       "height": 610,
       "avif": []
     },
+    "courses/agentic-engineering-playbook/assets/worktrees-two-agents-one-laptop.svg": {
+      "hash": "e9d969f32e02d9cd",
+      "width": 800,
+      "height": 510,
+      "avif": []
+    },
     "courses/agentic-engineering-playbook/assets/worktrunk-four-hooks.svg": {
       "hash": "60dd466535766dd0",
       "width": 800,
       "height": 700,
+      "avif": []
+    },
+    "courses/agentic-engineering-playbook/assets/writing-good-hooks-open-or-closed.svg": {
+      "hash": "09581c2c4fb09881",
+      "width": 800,
+      "height": 520,
       "avif": []
     },
     "courses/ai-development/assets/notebooklm.png": {

@@ -17,6 +17,8 @@ By the third failed attempt, you haven't made three bad patches. You've falsifie
 
 So the limit is three attempts: the original and two corrections. Then `/clear`, which starts a new conversation with an empty context. [Managing a Long Session](managing-a-long-session.md) covers `/clear` and its sibling `/compact`.
 
+![Two stacked groups. The first, up to three attempts, asks before each patch whether you can say how it breaks the chain from cause to symptom, and shows the original fix and two corrections. After the third failure, a red arrow leads to the second group, salvage and clear: preserve the work, remove failed commits, write a handoff, which is highlighted in teal, then run clear, which starts a new session with an empty context plus the handoff. A dashed line from the handoff ends in a cross at the failed diff, which is left out.](assets/recovering-a-failing-session-when-to-restart.svg)
+
 ## Salvage, then clear
 
 Before you clear anything, save what you learned:

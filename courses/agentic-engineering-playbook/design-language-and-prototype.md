@@ -65,6 +65,8 @@ That writes `app/components/ui/input.tsx` and `app/components/ui/checkbox.tsx`, 
 
 Build all four on a scratch page, a route of its own in `app/routes.ts`, that shows every state side by side. One screenshot of it covers the whole design language. Resist variants: the first release needs one of each. The Inbox, when we build it, is assembled from these four.
 
+![A pipeline from design decisions to screens. Design tokens, a JSON file, are copied by hand into the theme block in app/app.css, which turns them into Tailwind utilities such as bg-brand. A rule in the project instructions, linked to the tokens by a dashed line, says to use only these tokens. The utilities feed the group of four primitives, built on shadcn/ui on Base UI: capture field, task row, completion control, empty state. The scratch page and the real app's screens reuse them.](assets/design-language-and-prototype-tokens-to-screens.svg)
+
 ## Prototype the Inbox
 
 The [Narrowleaf prototype](https://claude.ai/artifact/KY9SzZcW2AUH8U3h2cc3GC) covers the whole product, not just our slice. Start with the boards titled "2. Inbox", "32. Inbox: all clear", and "43. Phone width: Inbox". The Inbox board carries controls for later features, such as Clarify. Ignore them: the first release has a capture field, rows, and a completion control.

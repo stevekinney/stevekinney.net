@@ -54,6 +54,8 @@ Add the meetup task, then reload. The variant should show one row after capture 
 
 Be picky about _why_ it failed. If the server never started, you learned nothing about persistence. And if the variant holds tasks in a variable on the server instead, a reload will keep them, because the server stayed up. That variant only fails on a restart, so the check you just ran can't tell it from the real thing. This is the same move as the [mutation gate](patterns-for-proving-it-works.md#mutation-gate), done by hand, and it is the "test the judge" idea in [Protecting the oracle](verification-and-evidence.md#protecting-the-oracle).
 
+![A grid compares one check across three stores at two moments. The real task store holds one row after capture and one after reload. The page-state variant holds one row after capture and zero after reload, marked in red as the evidence to save. The server-variable variant also holds one row after reload because the server stayed up, so the check cannot tell it from the real store. Only a restart fails it.](assets/persistence-check-three-stores.svg)
+
 ## Count the rows
 
 Assert a count, not "a row is there". [Playwright's](https://playwright.dev/docs/api/class-locatorassertions) `toHaveCount` on the locator for the matching rows does it, and it retries until the number settles. Count three times.

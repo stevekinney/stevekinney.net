@@ -34,6 +34,8 @@ The limits stack. A call can stay under 4,096 items and still hit the 1,000-agen
 
 Pausing a live run in `/workflows` and pressing `p` again picks up where it paused. Nothing replays. Relaunching a stopped run or an edited script is different: Claude Code replays from the top, returning saved results for unchanged successful calls until the first changed or failed call. Everything after that runs live. (One exception, on v2.1.318 or later: an agent that failed at a usage limit runs again, and the agents that had already completed usually keep their saved results.) Either way, a run is only resumable within the same session. The [resume reference](https://code.claude.com/docs/en/workflows#resume-after-a-pause) distinguishes these paths.
 
+![Two tracks. The top track, pausing a live run in the workflows view and pressing p again, is one unbroken teal bar: it picks up where it paused and nothing replays. The bottom track, relaunching a stopped or edited run, is teal up to a red cut line, where saved results are returned, then orange after it, where everything runs live. The cut falls at the first changed or failed call.](assets/running-workflows-pause-versus-relaunch.svg)
+
 ## What doesn't work in a script
 
 A workflow script is JavaScript, not TypeScript, and it runs in a restricted environment. These are out:

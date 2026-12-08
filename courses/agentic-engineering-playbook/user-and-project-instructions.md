@@ -26,6 +26,8 @@ You have a few layers to work with, from broad to narrow:
 
 You can also keep private preferences out of the shared file. In Claude Code, `CLAUDE.local.md` is loaded alongside `CLAUDE.md`, and you add it to `.gitignore`. One catch: because `CLAUDE.local.md` counts as a `CLAUDE.md`, adding one to a repository that relies on `AGENTS.md` stops Claude Code from reading `AGENTS.md`. To get both, set **Project instructions** in `/config` to `claude-md-and-agents-md`. In Codex, `AGENTS.override.md` _replaces_ `AGENTS.md` at its level, so it has to carry everything from the file it hides.
 
+![Four bands from broad to narrow. User scope and repository scope sit above a red line and load at launch. Below the line, directory scope loads on demand, when Claude reads, writes, or edits a file there. Task prompt, the immediate goal and ideally the acceptance test, is the narrowest band. A dashed card for CLAUDE.local.md hangs off the repository band, loaded alongside CLAUDE.md and added to gitignore.](assets/user-and-project-instructions-scopes.svg)
+
 What happens when two scopes disagree? Codex puts the files closest to your working directory last, and later guidance wins. Claude Code concatenates the files instead of overriding, and its documentation says that when two conflict, Claude may pick one arbitrarily. So don't write a conflict and trust precedence to settle it. Keep the scopes from contradicting each other. In Claude Code, `/doctor prompt-audit` will look for outdated and conflicting instructions across your files and propose edits, and it changes nothing until you tell it to.
 
 ## Write operational facts

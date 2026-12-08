@@ -23,6 +23,8 @@ Once agents work across sessions, they need somewhere to put what they know. If 
 
 A **second brain** is a personal knowledge base: a folder of linked notes you keep across projects. The tool matters less than the rule: each kind of state goes in the venue built for it, because each venue is bad at the others' jobs. Work status in a notes folder drifts. Long research in an issue tracker becomes a wall of text nobody reads.
 
+![A map from five of the nine kinds of state to their homes, one arrow per row. Source and shared project instructions live in the repository, in CLAUDE.md. Personal instructions live in CLAUDE.local.md, drawn as a dashed card because it stays out of Git. Decision records live in a second brain such as Obsidian, in a vault of its own. Work status lives in an issue tracker such as Linear. Evidence lives in CI, logs, and reports.](assets/where-state-lives-venues.svg)
+
 Loop plans are throwaway: the `IMPLEMENTATION_PLAN.md` in [The Ralph Loop](the-ralph-loop.md) gets regenerated whenever it goes stale. Gate markers aren't, because they are evidence; [When a scheme has already failed](sentinels.md#when-a-scheme-has-already-failed) explains.
 
 A progress file, or the note the [session handoff skill](exemplar-skills.md#session-handoff) writes, is a handoff. It orients the next session and nothing more, so it goes wherever the agent can write it and the next agent will read it first.

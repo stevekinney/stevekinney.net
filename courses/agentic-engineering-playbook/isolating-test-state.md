@@ -26,6 +26,8 @@ Keep each set in its own seed, and never let one call another. A development see
 
 Pick the cheapest level that stops the collision you actually have.
 
+![Three nested boxes, outermost first. The worktree level stops two checkouts overwriting each other's development state. Inside it, the test run level, marked as built here, stops a run polluting your development server, or two runs in one checkout. Inside that, the test case level stops one test's rows leaking into the next. On the right, what each level costs: almost nothing, a server, a port and a state folder, and unique data per test.](assets/isolating-test-state-nested-levels.svg)
+
 | Level     | Protects against                                                                         | Costs                                                                                                                         |
 | --------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Worktree  | Two checkouts overwriting each other's development state                                 | Almost nothing: [local state](cloudflare-development-environments.md#where-local-state-lives) is already inside each checkout |

@@ -9,6 +9,8 @@ A **mod** can. It's a [plugin](https://code.claude.com/docs/en/plugins) (a bundl
 
 The short version: a mod is unsandboxed code running as you.
 
+![A large blue box labeled Claude Code process holds a red-topped card for a mod, unsandboxed code running as you. Below it are five things only a mod can do: draw panes and the band, redraw the spinner, tool rows and messages, step into a model request, answer a tool call so the tool never runs, and add instant commands. At left, in a separate box outside it, sit settings hooks, skills and MCP servers, which can only react or hand it text.](assets/claude-code-mods-inside-and-outside.svg)
+
 ## What only a mod can do
 
 - Draw its own interface: panes, or the band above the prompt.

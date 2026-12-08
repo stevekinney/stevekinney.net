@@ -46,6 +46,8 @@ The payoff is where your review goes: you read the short research and plan inste
 
 Start each phase with a fresh context and the previous phase's artifact. The artifact is the handoff, not the conversation. [Managing a Long Session](managing-a-long-session.md) covers what to do when one session gets long.
 
+![Three phase cards run left to right: research, plan, implement. Each sits under a label saying fresh context. Between research and plan stands a card for research.md, and between plan and implement a card for plan.md, both marked as the files you read. A dashed arrow loops from implement back to plan.md once checks pass. The point is that you review two short files instead of the long diff.](assets/planning-and-task-contracts-research-plan-implement.svg)
+
 Be suspicious of the research phase in particular, because a fluent summary of a codebase is not evidence. Ask for the claims as a numbered list with a file and line number for each, open the citations, and delete the ones that don't hold up. ([Verification and Evidence](verification-and-evidence.md) applies the same instinct to finished work.)
 
 ## Let the agent interview you
@@ -147,6 +149,8 @@ Delivery boundary: Local behavior demonstrated on the candidate and tagged
 - **Action, observation and check**: What Alex does, what you can see afterward, and the steps that produce it. The observations are the [design rows](design-language-and-prototype.md#carry-the-states-into-tickets), pasted in.
 - **Failure witness**: A plausible wrong implementation, and what the check shows against it. People skip this field, and it's the one that makes the check worth running. If you can't name a wrong implementation your check would catch, you haven't written a check yet. The next ticket's witness, a list that lives in memory, gets run for real in [A Persistence Check That Can Fail](persistence-check.md).
 - **Delivery boundary**: Where the work stops. Storage isn't in this ticket, and neither is sign-in.
+
+![A ticket drawn as a card with eight rows, using the first Narrowleaf ticket as the example: title, caller, starting state, user action, expected observation, check, failure witness and delivery boundary. Brackets on the right group the rows. Caller and starting state say who and from what. Action, observation and check say what Alex does and what you see. Failure witness, in red, is the field people skip. Delivery boundary says where the work stops.](assets/planning-and-task-contracts-ready-ticket.svg)
 
 The second ticket, "A captured task survives reload," is written out in [A Persistence Check That Can Fail](persistence-check.md#start-from-zero), and the third, "Deploy a private task list," in [Sign-in, Sessions, and Authorization](sign-in-and-authorization.md#write-the-third-ticket). Every ticket gets a narrow scope, observable acceptance criteria, a verification command, and a delivery boundary.
 

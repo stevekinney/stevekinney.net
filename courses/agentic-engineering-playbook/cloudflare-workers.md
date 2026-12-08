@@ -37,6 +37,8 @@ Where you read a binding follows from that. React Router 8 no longer passes a lo
 
 Say your Worker spends 5 milliseconds validating a request and waits a further 3 seconds for an upstream service. The user waits about 3 seconds. The Worker used about 5 milliseconds of active CPU, plus whatever it spent preparing and processing the upstream call. A CPU-heavy transform can hit a limit while an I/O-bound request that takes longer on the clock still runs. The limits depend on the invocation and plan. Check [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and use current [pricing](https://developers.cloudflare.com/workers/platform/pricing/) with measured requests, CPU, and storage usage.
 
+![Three horizontal bars, not to scale, in two groups. For one request, the first bar shows the clock: a short solid block for validating the request, then a long dashed block for waiting on an upstream service, so the user waits about 3 seconds. The second bar shows only the CPU used, a short solid block of about 5 milliseconds. Below a divider, for a different request, a CPU-heavy transform is a solid bar shorter on the clock that can still hit a limit.](assets/cloudflare-workers-cpu-time.svg)
+
 Stream a large response when you can pass it through in chunks. Buffering the whole payload consumes memory and delays the first byte. Measure where your data is, too. A nearby Worker can spend most of its time waiting on a distant database it calls three times in a row.
 
 ## Give longer work the right home

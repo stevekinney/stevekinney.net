@@ -87,6 +87,8 @@ In this course, [pnpm](https://pnpm.io/) manages the workspace and [Vite](https:
 
 Two agents, one machine, and a list nobody wrote down: an application port, a debugger port, a local state folder, a scratch directory, and a browser test that quietly attaches to the other checkout's server. Before you start both, name what each checkout has to own. Anything two checkouts share is a collision waiting for a busy afternoon.
 
+![A grid with two columns, Agent A and Agent B, and four rows of things each agent owns. Files and branch come from Worktrunk, a browser address from Portless, local state in a dot wrangler state folder inside each project directory, and a test run with its own server, port and folder from the test configuration. Below the grid, one red bar spans both agents: same CPU, memory and disk. Pueue queues focused checks, and heavy suites go to CI or a Sprite.](assets/worktrees-two-agents-one-laptop.svg)
+
 | Resource           | What makes it separate                                                             | Where it comes from                                                                                                            |
 | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Application URL    | A name that includes the branch, such as `https://workshop-a.narrowleaf.localhost` | [Portless](portless.md#run-the-app-through-portless)                                                                           |

@@ -60,6 +60,8 @@ Each must-fix item becomes a task, and the agent works through them along with a
 
 Reviewers will disagree, so the tiebreaker is built in: pick the simpler option, and when `simplicity-engineer` is one of the two sides, it wins. The skill never asks you to arbitrate. Ties go to the reviewer whose whole job is cutting machinery.
 
+![Three stages left to right. A card lists what a round-one reviewer gets: the diff, a stat summary and the commit log, but not the conversation. It feeds a panel that runs in parallel: subagent reviewers picked from the diff, at least two, and Codex, which is never picked and always seated, in red. Their reports go into four piles, and conflicts go to a tiebreaker: the simpler option wins, and simplicity-engineer wins whenever it is a side.](assets/committee-review-assembly.svg)
+
 ## Keeping the loop alive
 
 One round never finishes the job. Even a unanimous round one goes around again, because the pull request only opens from the loop prompt. After round one, the skill writes two files into `tmp/` (adding `tmp/` to `.gitignore` if it isn't there) and then stops.

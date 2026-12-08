@@ -47,6 +47,8 @@ What the server must verify is the part an agent skips: the response answers the
 
 [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) covers the server half. `generateRegistrationOptions()` builds the challenge and `verifyRegistrationResponse()` checks the answer against `expectedChallenge`, `expectedOrigin` and `expectedRPID`. Sign-in uses `generateAuthenticationOptions()` and `verifyAuthenticationResponse()` the same way. Save the challenge between the two calls, or there is nothing to verify against.
 
+![Two lanes, the server on the left and the browser and device on the right. The server issues a one-time challenge and saves it. The browser asks the device for a credential and sends back the response. The server then verifies the response against three expected values: the challenge it issued, the origin it expects, and the relying party ID, which is the hostname. Only after that does it store the public key and counter.](assets/sign-in-and-authorization-passkey-enrollment.svg)
+
 Passkeys need a secure context (HTTPS, or `localhost`) and are bound to a hostname, called the relying party ID. For local development that means three things:
 
 - `localhost` works over plain HTTP, and the documentation lists it as okay for local development. An IP address such as `127.0.0.1` can't be a relying party ID, because it has to be a name.

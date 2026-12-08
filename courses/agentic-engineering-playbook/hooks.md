@@ -33,6 +33,8 @@ A few of the events you'll see throughout this course:
 
 There are more, including `TaskCreated`, `TaskCompleted`, and `TeammateIdle` for [agent teams](agent-teams.md), and `PreCompact` and `PostCompact` around compaction. The [hooks reference](https://code.claude.com/docs/en/hooks) lists them all.
 
+![Six hook events listed top to bottom from earlier to later, then a dashed seventh set apart below. SessionStart and UserPromptSubmit come first, then a bracket labeled around a tool call spans PreToolUse, PermissionRequest and PostToolUse, then Stop. PreToolUse and Stop are dark rows marked can block. SessionStart and PostToolUse cannot block. SubagentStop, also can block, sits apart because it fires when a subagent finishes, not on the main timeline.](assets/hooks-lifecycle-events.svg)
+
 ## A caveat from someone who's used them
 
 Almost every time I've decided to use hooks, I've eventually ripped them out because they were more annoying than helpful.
