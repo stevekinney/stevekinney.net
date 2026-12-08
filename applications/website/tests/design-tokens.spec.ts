@@ -1,0 +1,298 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
+
+const generatorPath = '/experiments/design-tokens';
+
+const openGenerator = (page: Page, search = ''): Promise<void> =>
+  openExperiment(page, `${generatorPath}${search}`);
+
+const preview = (page: Page): Locator => page.getByTestId('theme-preview');
+
+/** One CSS variable the generator applied to the preview, and to nothing else on the page. */
+const appliedVariable = (page: Page, name: string): Promise<string> =>
+  preview(page).evaluate(
+    (element, variable) => (element as HTMLElement).style.getPropertyValue(variable).trim(),
+    name,
+  );
+
+const brandField = (page: Page): Locator =>
+  page.getByRole('textbox', { name: 'Brand color', exact: true });
+
+const selectFile = (page: Page, id: string): Promise<string[]> =>
+  page.getByLabel('File', { exact: true }).selectOption(id);
+
+const fileText = (page: Page): Promise<string> =>
+  page.getByTestId('file-contents').evaluate((element) => element.textContent ?? '');
+
+test('responds with 200 and a descriptive title', async ({ page }) => {
+  const response = await page.goto(generatorPath);
+
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(/Design Token Generator/);
+});
+
+test('renders a theme for the default brand color', async ({ page }) => {
+  await openGenerator(page);
+
+  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(preview(page)).toHaveAttribute('data-mode', 'light');
+  expect(await appliedVariable(page, '--primary')).toMatch(/^oklch\(/);
+  await expect(page.getByRole('group', { name: 'brand scale', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'neutral scale', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'brand-secondary scale' })).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: /^Contents of app\.css, \d+ lines$/ }),
+  ).toBeVisible();
+});
+
+test('changing the brand color changes the preview and the stylesheet', async ({ page }) => {
+  await openGenerator(page);
+
+  const primaryBefore = await appliedVariable(page, '--primary');
+  const stylesheetBefore = await fileText(page);
+
+  await brandField(page).fill('#0d9488');
+
+  await expect.poll(() => appliedVariable(page, '--primary')).not.toBe(primaryBefore);
+  await expect.poll(() => fileText(page)).not.toBe(stylesheetBefore);
+  expect(await fileText(page)).toContain('--color-brand-500');
+});
+
+test('an invalid hex shows a message inline and keeps the last theme', async ({ page }) => {
+  await openGenerator(page);
+
+  const defaultPrimary = await appliedVariable(page, '--primary');
+  await brandField(page).fill('#0d9488');
+  await expect.poll(() => appliedVariable(page, '--primary')).not.toBe(defaultPrimary);
+  const primary = await appliedVariable(page, '--primary');
+
+  await brandField(page).fill('#0d94');
+
+  await expect(page.getByText('isn’t a complete hex color')).toBeVisible();
+  await expect(brandField(page)).toHaveAttribute('aria-invalid', 'true');
+  expect(await appliedVariable(page, '--primary')).toBe(primary);
+
+  // Leaving the box discards the entry and shows the color the theme uses.
+  await brandField(page).blur();
+  await expect(brandField(page)).toHaveValue('#0d9488');
+  await expect(page.getByText('isn’t a complete hex color')).toHaveCount(0);
+});
+
+test('turning on the second color adds its scale and a harmony choice', async ({ page }) => {
+  await openGenerator(page);
+
+  await expect(page.getByLabel('Harmony', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'brand-secondary scale' })).toHaveCount(0);
+
+  await page.getByRole('switch', { name: 'Second brand color' }).check();
+
+  await expect(page.getByRole('group', { name: 'brand-secondary scale' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'brand-tertiary scale' })).toHaveCount(0);
+  await expect(page.getByLabel('Harmony', { exact: true })).toBeVisible();
+
+  await page.getByRole('switch', { name: 'Second brand color' }).uncheck();
+
+  await expect(page.getByRole('group', { name: 'brand-secondary scale' })).toHaveCount(0);
+});
+
+test('the preview’s dark mode changes its variables and not the site’s theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGenerator(page);
+
+  const siteBefore = await page.evaluate(() => ({
+    className: document.documentElement.className,
+    background: getComputedStyle(document.body).backgroundColor,
+  }));
+  const backgroundBefore = await appliedVariable(page, '--background');
+
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+
+  await expect(preview(page)).toHaveAttribute('data-mode', 'dark');
+  expect(await appliedVariable(page, '--background')).not.toBe(backgroundBefore);
+  await expect(page.getByRole('region', { name: 'Contrast pairs in dark mode' })).toBeVisible();
+  expect(
+    await page.evaluate(() => ({
+      className: document.documentElement.className,
+      background: getComputedStyle(document.body).backgroundColor,
+    })),
+  ).toEqual(siteBefore);
+});
+
+test('the primitives file is JSON that holds the brand’s exact hex', async ({ page }) => {
+  await openGenerator(page);
+  const defaultPrimary = await appliedVariable(page, '--primary');
+  await brandField(page).fill('#0d9488');
+  await expect.poll(() => appliedVariable(page, '--primary')).not.toBe(defaultPrimary);
+
+  await selectFile(page, 'primitives');
+  await expect(
+    page.getByRole('region', { name: /^Contents of primitives\.tokens\.json/ }),
+  ).toBeVisible();
+
+  const text = await fileText(page);
+  const document = JSON.parse(text) as { color: Record<string, unknown> };
+
+  expect(Object.keys(document.color)).toContain('brand');
+  expect(text.toLowerCase()).toContain('"hex": "#0d9488"');
+  await expect(page.getByRole('button', { name: 'Download primitives.tokens.json' })).toBeVisible();
+});
+
+test('a link with the configuration reproduces it', async ({ page }) => {
+  await openGenerator(page, '?brand=0d9488&radius=0.25');
+
+  await expect(brandField(page)).toHaveValue('#0d9488');
+  await expect.poll(() => appliedVariable(page, '--radius')).toContain('0.25');
+  await expect(page.getByTestId('link-notice')).toHaveCount(0);
+});
+
+test('the address follows the settings', async ({ page }) => {
+  await openGenerator(page);
+
+  await brandField(page).fill('#0d9488');
+
+  await expect(page).toHaveURL(/[?&]brand=0d9488(&|$)/);
+});
+
+test('a link that cannot be read shows a notice and the defaults', async ({ page }) => {
+  await openGenerator(page, '?brand=teal');
+
+  await expect(page.getByTestId('link-notice')).toContainText('could not be read');
+  await expect(brandField(page)).toHaveValue('#4f46e5');
+});
+
+test('the default theme has no failing contrast row, in either mode', async ({ page }) => {
+  await openGenerator(page);
+
+  for (const mode of ['light', 'dark'] as const) {
+    await page
+      .getByRole('radio', { name: mode === 'light' ? 'Light' : 'Dark', exact: true })
+      .check();
+    await expect(
+      page.getByRole('region', { name: `Contrast pairs in ${mode} mode` }),
+    ).toBeVisible();
+
+    const table = page.getByTestId('contrast-table');
+
+    expect(await table.getByRole('row').count()).toBeGreaterThan(5);
+    // Every row says "Passes", or says an advisory pair falls short. None says "Fails".
+    await expect(table.getByText('Fails', { exact: true })).toHaveCount(0);
+  }
+});
+
+test.describe('as WebMCP tools', () => {
+  type Summary = {
+    ok: boolean;
+    brand: { hex: string };
+    scales: string[];
+    error?: string;
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openGenerator(page);
+    await expect.poll(async () => (await listTools(page)).length).toBe(13);
+  };
+
+  test('lists the tools, and at least one only reads', async ({ page }) => {
+    await openWithTools(page);
+
+    const tools = await listTools(page);
+
+    expect(tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining([
+        'design_tokens_get_theme',
+        'design_tokens_get_output_file',
+        'design_tokens_get_contrast_report',
+        'design_tokens_set_brand_color',
+        'design_tokens_reset_theme',
+      ]),
+    );
+    expect(tools.filter((tool) => tool.annotations?.readOnlyHint)).toHaveLength(3);
+  });
+
+  test('an agent reads the theme', async ({ page }) => {
+    await openWithTools(page);
+
+    const theme = await callTool<Summary>(page, 'design_tokens_get_theme');
+
+    expect(theme.ok).toBe(true);
+    expect(theme.brand.hex).toBe('#4f46e5');
+    expect(theme.scales).toContain('brand');
+  });
+
+  test('an agent sets the brand color and the page changes', async ({ page }) => {
+    await openWithTools(page);
+    const primaryBefore = await appliedVariable(page, '--primary');
+
+    const result = await callTool<Summary>(page, 'design_tokens_set_brand_color', {
+      color: '#0d9488',
+    });
+
+    expect(result.brand.hex).toBe('#0d9488');
+    await expect(brandField(page)).toHaveValue('#0d9488');
+    expect(await appliedVariable(page, '--primary')).not.toBe(primaryBefore);
+    await expect(page).toHaveURL(/brand=0d9488/);
+  });
+
+  test('an agent reads a file that matches the one the page shows', async ({ page }) => {
+    await openWithTools(page);
+
+    const file = await callTool<{ ok: boolean; content: string }>(
+      page,
+      'design_tokens_get_output_file',
+      { file: 'stylesheet' },
+    );
+
+    expect(file.ok).toBe(true);
+    expect(file.content).toBe(await fileText(page));
+  });
+
+  test('an agent turns on the third color and the page shows its scale', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool(page, 'design_tokens_set_extra_brand_color', {
+      which: 'tertiary',
+      mode: 'derived',
+      harmony: 'triadic',
+    });
+
+    await expect(page.getByRole('group', { name: 'brand-tertiary scale' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Third brand color' })).toBeChecked();
+  });
+
+  test('an agent switches the preview to dark', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool(page, 'design_tokens_set_preview_mode', { mode: 'dark' });
+
+    await expect(preview(page)).toHaveAttribute('data-mode', 'dark');
+    await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
+  });
+
+  test('an agent that sends a bad color is told why, and the theme stays', async ({ page }) => {
+    await openWithTools(page);
+    const primaryBefore = await appliedVariable(page, '--primary');
+
+    const answer = await callTool<Summary>(page, 'design_tokens_set_brand_color', {
+      color: 'teal',
+    });
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('color');
+    expect(await appliedVariable(page, '--primary')).toBe(primaryBefore);
+    await expect(brandField(page)).toHaveValue('#4f46e5');
+  });
+
+  test('an agent resets the theme', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool(page, 'design_tokens_set_brand_color', { color: '#0d9488' });
+    await expect(brandField(page)).toHaveValue('#0d9488');
+    await callTool(page, 'design_tokens_reset_theme');
+
+    await expect(brandField(page)).toHaveValue('#4f46e5');
+  });
+});
