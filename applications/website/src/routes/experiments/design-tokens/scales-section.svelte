@@ -1,6 +1,7 @@
 <script lang="ts">
   import { colorToHex, formatOklch } from './color-math';
   import { semanticColorNames } from './configuration';
+  import Disclosure from './disclosure.svelte';
   import { bodyClasses, headingClasses } from './field-styles';
   import type { Theme } from './generate-theme';
   import { namedColors } from './palette';
@@ -11,8 +12,10 @@
 
   const { theme }: Props = $props();
 
+  let commonOpen = $state(false);
   let tableOpen = $state(false);
 
+  const commonScales = $derived(namedColors.map((color) => theme.scales.named[color.name]));
   const groups = $derived([
     {
       id: 'brand',
@@ -32,15 +35,9 @@
     {
       id: 'semantic',
       title: 'Semantic',
-      description: 'Success, warning, info, and destructive, nudged toward the brand’s hue.',
-      scales: semanticColorNames.map((name) => theme.scales.semantic[name]),
-    },
-    {
-      id: 'common',
-      title: 'Common colors',
       description:
-        'The named Tailwind colors, each nudged a few degrees toward the brand and given the same lightness steps.',
-      scales: namedColors.map((color) => theme.scales.named[color.name]),
+        'Success, warning, info, and destructive. Each starts as green, amber, blue, or red and leans toward the brand’s hue, unless you set it by hand.',
+      scales: semanticColorNames.map((name) => theme.scales.semantic[name]),
     },
   ]);
 </script>
@@ -49,8 +46,8 @@
   <div class="space-y-1">
     <h2 id="scales-heading" class={headingClasses}>Scales</h2>
     <p class={bodyClasses}>
-      Every scale runs from 50 to 950. Each swatch shows its step and hex, and its OKLCH value
-      appears when you hover it. The same values are in the table at the end of this section.
+      Every scale runs from 50 to 950. Each swatch shows its step and hex. The OKLCH values are in
+      the table at the end of this section.
     </p>
   </div>
 
@@ -70,12 +67,29 @@
     </section>
   {/each}
 
-  <details bind:open={tableOpen} class="space-y-4">
-    <summary
-      class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-    >
-      Show every scale as a table
-    </summary>
+  <!-- The stylesheet leaves these out unless asked, and four of them repeat the semantic scales
+       above, so they stay folded until someone wants them. -->
+  <Disclosure
+    summary="Common colors"
+    detail="{commonScales.length} scales"
+    bind:open={commonOpen}
+    testId="common-scales"
+  >
+    {#if commonOpen}
+      <div class="space-y-6">
+        <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+          The named Tailwind colors, each leaning a few degrees toward the brand, on the same
+          lightness steps. They ship in the token files. The stylesheet includes them only when you
+          ask it to, under Files.
+        </p>
+        {#each commonScales as scale (scale.name)}
+          <ScaleSwatches {scale} {theme} />
+        {/each}
+      </div>
+    {/if}
+  </Disclosure>
+
+  <Disclosure summary="Every scale as a table" bind:open={tableOpen} testId="scale-tables">
     {#if tableOpen}
       <div class="space-y-6">
         {#each theme.scaleList as scale (scale.name)}
@@ -113,5 +127,5 @@
         {/each}
       </div>
     {/if}
-  </details>
+  </Disclosure>
 </section>

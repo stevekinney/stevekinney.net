@@ -70,9 +70,11 @@ export const themeVerdict = (theme: Theme): Verdict => {
   return {
     headline: 'Every required contrast check passes in light and dark mode.',
     tone: 'good',
+    // The headline says "passes", so this must not say anything "falls short" beside it. Borders
+    // and inputs are advisory: the report measures them and the generator does not hold them.
     detail: advisoryFalling
-      ? 'Borders and inputs fall short of 3:1, which is how shadcn keeps them quiet.'
+      ? 'Borders and inputs are advisory, and they stay quiet the way shadcn draws them.'
       : undefined,
-    steps: ['Copy app.css into your app, or download the token files below.'],
+    steps: ['Download app.css or the token files under Files.'],
   };
 };

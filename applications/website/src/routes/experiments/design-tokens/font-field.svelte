@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { bodyClasses, errorClasses, fieldClasses, labelClasses } from './field-styles';
+  import { errorClasses, fieldClasses, hintClasses, labelClasses } from './field-styles';
 
   type Props = {
     id: string;
@@ -59,6 +59,6 @@
   {#if error}
     <p id="{id}-error" class={errorClasses}>{error}</p>
   {:else if description}
-    <p id="{id}-description" class={bodyClasses}>{description}</p>
+    <p id="{id}-description" class={hintClasses}>{description}</p>
   {/if}
 </div>

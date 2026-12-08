@@ -5,7 +5,9 @@
   import type { ConfigurationActions } from './configuration-actions';
   import { semanticColorNames } from './configuration';
   import type { Configuration, SemanticColorName } from './configuration';
+  import Disclosure from './disclosure.svelte';
   import { derivedSemanticHex, semanticFillHex } from './display';
+  import { hintClasses } from './field-styles';
   import type { Theme } from './generate-theme';
 
   type Props = {
@@ -22,25 +24,14 @@
     info: 'Info',
     destructive: 'Destructive',
   };
-  const conventions: Record<SemanticColorName, string> = {
-    success: 'green',
-    warning: 'amber',
-    info: 'blue',
-    destructive: 'red',
-  };
 </script>
 
-<details class="space-y-4">
-  <summary
-    class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-  >
-    Semantic colors
-  </summary>
-  <p class="text-sm text-slate-600 dark:text-slate-300">
-    Each starts from its conventional hue and leans a few degrees toward the brand. Set one by hand
-    if you need an exact color.
-  </p>
+<Disclosure summary="Semantic colors">
   <div class="space-y-4">
+    <p class={hintClasses}>
+      Success, warning, info, and destructive start from green, amber, blue, and red, each leaning a
+      few degrees toward the brand. Set one by hand if you need an exact color.
+    </p>
     {#each semanticColorNames as name (name)}
       {@const overridden = configuration.semanticOverrides[name] !== undefined}
       <div class="space-y-2">
@@ -48,9 +39,6 @@
           id="semantic-{name}"
           label="{titles[name]} color"
           value={semanticFillHex(theme, name)}
-          description={overridden
-            ? 'Set by hand.'
-            : `Derived from ${conventions[name]}, nudged toward your brand.`}
           onchange={(hex) => actions.setSemanticOverride(name, hex)}
         />
         {#if overridden}
@@ -65,4 +53,4 @@
       </div>
     {/each}
   </div>
-</details>
+</Disclosure>

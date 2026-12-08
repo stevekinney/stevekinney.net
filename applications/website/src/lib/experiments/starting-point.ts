@@ -1,15 +1,16 @@
-/** The ways a page can start: with its sample, with nothing, or with the reader's own material. */
-export type StartingPointKind = 'sample' | 'blank' | 'own';
+/**
+ * The ways a page can start: with its sample, or with nothing. A reader's own material comes in
+ * through the page's drop zone or paste box, which is open on the page and needs no button.
+ */
+export type StartingPointKind = 'sample' | 'blank';
 
 /**
  * The words every experiment uses for these choices, so a reader meets the same label for the
- * same action on every page. `own` is the label of the button that points at the page's way to
- * bring material, such as a file drop zone or a paste box.
+ * same action on every page.
  */
 export const startingPointLabels: Record<StartingPointKind, string> = {
   sample: 'Load the sample',
   blank: 'Start blank',
-  own: 'Use your own',
 };
 
 /**
@@ -22,8 +23,6 @@ export const startingPointMessage = (kind: StartingPointKind, noun: string): str
       return `Loaded the sample ${noun}.`;
     case 'blank':
       return `Started a blank ${noun}.`;
-    case 'own':
-      return `Ready for your own ${noun}.`;
   }
 };
 

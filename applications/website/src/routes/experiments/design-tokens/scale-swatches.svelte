@@ -20,9 +20,11 @@
   <div class="flex flex-wrap items-baseline gap-x-3">
     <h4 class="font-mono text-sm font-semibold text-slate-900 dark:text-white">{scale.name}</h4>
     <span class="text-xs text-slate-600 dark:text-slate-300">
-      {scale.hue === null ? 'no hue' : `hue ${Math.round(scale.hue)}°`}{#if inStylesheet}
-        · <code>bg-{scale.name}-500</code>{/if}
+      {scale.hue === null ? 'no hue' : `hue ${Math.round(scale.hue)}°`}
     </span>
+    {#if inStylesheet}
+      <code class="text-xs text-slate-600 dark:text-slate-300">bg-{scale.name}-500</code>
+    {/if}
   </div>
   <ol class="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-11">
     {#each entries as { step, color } (step)}

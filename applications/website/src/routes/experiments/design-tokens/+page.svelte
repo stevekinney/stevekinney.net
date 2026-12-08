@@ -7,19 +7,19 @@
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
   import LazySection from '$lib/experiments/lazy-section.svelte';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
-  import Button from '$lib/components/button';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
-  import { bodyClasses, errorClasses, fieldClasses } from './field-styles';
   import ControlsPanel from './controls-panel.svelte';
   import { defaultConfiguration } from './configuration';
   import type { Configuration, SemanticColorName } from './configuration';
   import type { ConfigurationActions } from './configuration-actions';
+  import Disclosure from './disclosure.svelte';
   import { summarizeContrast, themeAnnouncement } from './display';
   import { experiment } from './experiment';
   import { generateTheme, safeGenerateTheme } from './generate-theme';
@@ -55,9 +55,8 @@
   let linkNotice = $state<string | null>(null);
   let announcement = $state('');
   let startingMessage = $state<string | null>(null);
-  let pasteText = $state('');
-  let pasteResult = $state<{ ok: boolean; message: string } | null>(null);
-  let pasteField = $state<HTMLTextAreaElement | null>(null);
+  let pasteMessage = $state<string | null>(null);
+  let pasteError = $state<string | null>(null);
   // Set once the address has been read, so a prerendered page never writes to it first.
   let ready = $state(false);
 
@@ -126,21 +125,20 @@
     return null;
   };
 
-  const usePaste = (): void => {
-    const error = applyPastedTheme(pasteText);
-    pasteResult = error ? { ok: false, message: error } : { ok: true, message: announcement };
+  /** Applies what was pasted. The text stays in the box either way, so it can be corrected. */
+  const usePaste = (text: string): boolean => {
+    pasteError = applyPastedTheme(text);
+    pasteMessage = pasteError ? null : announcement;
     startingMessage = null;
+
+    return false;
   };
 
   const loadSample = (): void => {
     actions.reset();
-    pasteResult = null;
+    pasteMessage = null;
+    pasteError = null;
     startingMessage = startingPointMessage('sample', 'theme');
-  };
-
-  const focusPaste = (): void => {
-    startingMessage = startingPointMessage('own', 'theme');
-    pasteField?.focus();
   };
 
   const setPreviewMode = (mode: ThemeMode): void => {
@@ -177,7 +175,11 @@
   };
 
   onMount(() => {
-    // The page is prerendered, so the address can only be read here.
+    // The page is prerendered light. Start the preview on the visitor's own scheme instead, so a
+    // dark screen does not open on a white panel.
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) previewMode = 'dark';
+
+    // The address can only be read here, for the same reason.
     const fromLink = configurationFromSearch(location.search);
     if (fromLink.recognized) {
       commit(fromLink.configuration);
@@ -253,54 +255,15 @@
       drops into any Tailwind CSS 4 and shadcn/ui project, and token files in the Design Tokens
       Community Group format for everything else.
     </p>
-  </header>
-
-  <section aria-labelledby="own-theme-heading" class="max-w-3xl space-y-3">
-    <h2 id="own-theme-heading" class="text-xl font-bold text-slate-900 dark:text-white">
-      Start from your own colors
-    </h2>
-    <StartingPoint
-      noun="theme"
-      onSample={loadSample}
-      onOwn={focusPaste}
-      disabled={!ready}
-      message={startingMessage}
-    />
-    <div class="space-y-1.5">
-      <label
-        for="paste-theme"
-        class="block text-sm font-semibold text-slate-700 dark:text-slate-200"
+    <p class="text-base">
+      <a
+        href="#files"
+        class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
       >
-        Paste a :root block or a list of hex colors
-      </label>
-      <textarea
-        id="paste-theme"
-        bind:this={pasteField}
-        bind:value={pasteText}
-        rows="4"
-        spellcheck="false"
-        aria-describedby="paste-theme-help"
-        aria-invalid={pasteResult && !pasteResult.ok ? 'true' : undefined}
-        placeholder={':root {\n  --primary: oklch(0.205 0 0);\n  --radius: 0.5rem;\n}'}
-        class="{fieldClasses} w-full font-mono text-sm"></textarea>
-      <p id="paste-theme-help" class={bodyClasses}>
-        From a :root block it reads --primary as the brand color, plus --destructive and --radius.
-        From a list of hex colors, the first is the brand color and the next two become the second
-        and third. Nothing leaves this page.
-      </p>
-    </div>
-    <Button variant="secondary" disabled={!ready || pasteText.trim() === ''} onclick={usePaste}>
-      Apply to the theme
-    </Button>
-    <p
-      role="status"
-      aria-live="polite"
-      data-testid="paste-result"
-      class={pasteResult && !pasteResult.ok ? errorClasses : bodyClasses}
-    >
-      {pasteResult?.message ?? ''}
+        Jump to the files
+      </a>
     </p>
-  </section>
+  </header>
 
   <VerdictPanel {verdict} label="Contrast verdict" testId="verdict" />
 
@@ -314,34 +277,70 @@
     </p>
   {/if}
 
-  <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-    <ControlsPanel {configuration} {theme} {actions} />
+  <ControlsPanel {configuration} {theme} {actions}>
+    {#snippet preview()}
+      <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
+    {/snippet}
+    {#snippet paste()}
+      <!-- Folded, because most people start from one color. Someone with a theme already opens it. -->
+      <Disclosure summary="Paste colors you already have" testId="paste-theme">
+        <PasteBox
+          id="paste-theme"
+          label="A :root block or a list of hex colors"
+          action="Apply to the theme"
+          rows={4}
+          placeholder={':root {\n  --primary: oklch(0.205 0 0);\n  --radius: 0.5rem;\n}'}
+          disabled={!ready}
+          onSubmit={usePaste}
+          message={pasteMessage}
+          error={pasteError}
+        >
+          {#snippet help()}
+            From a <code class="whitespace-nowrap">:root</code> block it reads
+            <code class="whitespace-nowrap">--primary</code> as the brand color, plus
+            <code class="whitespace-nowrap">--destructive</code> and
+            <code class="whitespace-nowrap">--radius</code>. From a list of hex colors, the first is
+            the brand color and the next two become the second and third.
+          {/snippet}
+        </PasteBox>
+      </Disclosure>
+    {/snippet}
+    {#snippet start()}
+      <StartingPoint
+        noun="theme"
+        onSample={loadSample}
+        disabled={!ready}
+        message={startingMessage}
+      />
+    {/snippet}
+  </ControlsPanel>
 
-    <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
+  <!-- Everything below the preview loads after the page is interactive, to keep the first chunk
+       small. The files come first: they are what the page is for, and the scales and the contrast
+       report are reference. -->
+  <div id="files" class="scroll-mt-6">
+    <LazySection
+      load={() => import('./output-panel.svelte')}
+      props={{
+        files,
+        selectedId: selectedFileId,
+        stylesheetOptions,
+        copyStatus,
+        onselect: selectFile,
+        onoptions: setStylesheetOptions,
+        oncopy: copyFile,
+        ondownload: downloadFile,
+      }}
+      name="the files"
+    />
   </div>
 
-  <!-- Everything below the preview loads after the page is interactive, to keep the first chunk small. -->
   <LazySection load={() => import('./scales-section.svelte')} props={{ theme }} name="the scales" />
 
   <LazySection
     load={() => import('./contrast-report.svelte')}
-    props={{ theme, mode: previewMode }}
+    props={{ theme, mode: previewMode, onmodechange: setPreviewMode }}
     name="the contrast report"
-  />
-
-  <LazySection
-    load={() => import('./output-panel.svelte')}
-    props={{
-      files,
-      selectedId: selectedFileId,
-      stylesheetOptions,
-      copyStatus,
-      onselect: selectFile,
-      onoptions: setStylesheetOptions,
-      oncopy: copyFile,
-      ondownload: downloadFile,
-    }}
-    name="the files"
   />
 
   <p role="status" class="sr-only" data-testid="theme-announcement">{announcement}</p>

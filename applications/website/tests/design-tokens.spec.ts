@@ -15,7 +15,7 @@ const openGenerator = async (page: Page, search = ''): Promise<void> => {
   await openExperiment(page, `${generatorPath}${search}`);
   await expect(page.getByRole('group', { name: 'brand scale', exact: true })).toBeVisible();
   await expect(page.getByTestId('contrast-table')).toBeVisible();
-  await expect(page.getByLabel('File', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Choose a file', { exact: true })).toBeVisible();
 };
 
 const preview = (page: Page): Locator => page.getByTestId('theme-preview');
@@ -30,8 +30,23 @@ const appliedVariable = (page: Page, name: string): Promise<string> =>
 const brandField = (page: Page): Locator =>
   page.getByRole('textbox', { name: 'Brand color', exact: true });
 
+/** One button of the Light and Dark pair beside the preview. The contrast report has its own. */
+const previewModeButton = (page: Page, name: 'Light' | 'Dark'): Locator =>
+  page.getByRole('group', { name: 'Preview mode' }).getByRole('button', { name, exact: true });
+
+/** Opens the folded paste box in the colors section and returns its text box. */
+const openPasteBox = async (page: Page): Promise<Locator> => {
+  await page.getByTestId('paste-theme').locator('summary').click();
+
+  return page.getByLabel('A :root block or a list of hex colors');
+};
+
+/** The top edge of an element on the page, whatever the scroll position. */
+const pageTop = (locator: Locator): Promise<number> =>
+  locator.evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
+
 const selectFile = (page: Page, id: string): Promise<string[]> =>
-  page.getByLabel('File', { exact: true }).selectOption(id);
+  page.getByLabel('Choose a file', { exact: true }).selectOption(id);
 
 const fileText = (page: Page): Promise<string> =>
   page.getByTestId('file-contents').evaluate((element) => element.textContent ?? '');
@@ -117,7 +132,7 @@ test('the preview’s dark mode changes its variables and not the site’s theme
   }));
   const backgroundBefore = await appliedVariable(page, '--background');
 
-  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await previewModeButton(page, 'Dark').click();
 
   await expect(preview(page)).toHaveAttribute('data-mode', 'dark');
   expect(await appliedVariable(page, '--background')).not.toBe(backgroundBefore);
@@ -273,42 +288,154 @@ test('every checkbox and radio label is at least 24 pixels tall', async ({ page 
   expect(short).toEqual([]);
 });
 
-test('no paragraph runs past 75 characters a line on a wide screen', async ({ page }) => {
+test('no long paragraph is wider than the page’s introduction', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openGenerator(page);
-  // The page heading's introduction is the same on every experiment and is left out here.
-  const longLines = await page.locator('main').evaluate((main) => {
-    const longestLine = (paragraph: Element): number => {
-      const perLine = new Map<number, number>();
-      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const length = node.textContent?.length ?? 0;
-        for (let index = 0; index < length; index += 1) {
-          const range = document.createRange();
-          range.setStart(node, index);
-          range.setEnd(node, index + 1);
-          const box = range.getClientRects()[0];
-          if (!box || box.width === 0) continue;
-          const line = Math.round(box.top);
-          perLine.set(line, (perLine.get(line) ?? 0) + 1);
-        }
-      }
-      return Math.max(0, ...perLine.values());
-    };
+  // Every experiment holds its prose to the introduction's width. A paragraph that ran the full
+  // 1,376 pixels of this page was the defect; one that stopped at 460 beside it was the next.
+  const tooWide = await page.locator('main').evaluate((main) => {
+    const measure = main.querySelector('header')?.getBoundingClientRect().width ?? 0;
+
     return [...main.querySelectorAll('p, li')]
       .filter(
         (paragraph) =>
           paragraph.closest('header') === null &&
+          paragraph.closest('[data-testid="theme-preview"]') === null &&
           paragraph.querySelector('p, li') === null &&
           (paragraph.textContent?.trim().length ?? 0) > 200,
       )
       .map((paragraph) => ({
         text: paragraph.textContent?.trim().slice(0, 40),
-        characters: longestLine(paragraph),
+        width: Math.round(paragraph.getBoundingClientRect().width),
+        measure: Math.round(measure),
       }))
-      .filter((paragraph) => paragraph.characters > 75);
+      .filter((paragraph) => paragraph.measure === 0 || paragraph.width > paragraph.measure + 1);
   });
-  expect(longLines).toEqual([]);
+  expect(tooWide).toEqual([]);
+});
+
+test('the files come right after the preview, ahead of the scales and the report', async ({
+  page,
+}) => {
+  await openGenerator(page);
+
+  const files = await pageTop(page.getByRole('heading', { name: 'Files', exact: true }));
+  const scales = await pageTop(page.getByRole('heading', { name: 'Scales', exact: true }));
+  const report = await pageTop(page.getByRole('heading', { name: 'Contrast report' }));
+
+  expect(await pageTop(preview(page))).toBeLessThan(files);
+  expect(files).toBeLessThan(scales);
+  expect(scales).toBeLessThan(report);
+
+  await page.getByRole('link', { name: 'Jump to the files' }).click();
+  await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeInViewport();
+});
+
+test('at phone width the preview follows the brand color, ahead of the other controls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openGenerator(page);
+
+  const previewTop = await pageTop(page.getByRole('heading', { name: 'Live preview' }));
+
+  expect(await pageTop(brandField(page))).toBeLessThan(previewTop);
+  expect(previewTop).toBeLessThan(
+    await pageTop(page.getByRole('heading', { name: 'Neutral, shape, and spacing' })),
+  );
+});
+
+test('at phone width the contrast report shows every column without scrolling sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openGenerator(page);
+  await page.getByRole('button', { name: /^Show all \d+ pairs$/ }).click();
+
+  const region = page.getByRole('region', { name: 'Contrast pairs in light mode' });
+  const overflow = await region.evaluate((element) => element.scrollWidth - element.clientWidth);
+  const lastColumn = await page
+    .getByTestId('contrast-table')
+    .getByRole('columnheader', { name: 'Result' })
+    .evaluate((cell) => Math.round(cell.getBoundingClientRect().right));
+
+  expect(overflow).toBeLessThanOrEqual(1);
+  expect(lastColumn).toBeLessThanOrEqual(375);
+});
+
+test('the report leads with the pairs that fall short and keeps the rest one click away', async ({
+  page,
+}) => {
+  await openGenerator(page);
+  const table = page.getByTestId('contrast-table');
+
+  // The default theme has two advisory pairs under their ratio, and a heading row above them.
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(table.getByText('Falls short', { exact: true })).toHaveCount(2);
+  await expect(table.getByText('Passes', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Show all \d+ pairs$/ }).click();
+
+  expect(await table.getByRole('row').count()).toBeGreaterThan(5);
+  await expect(table.getByRole('row').nth(1)).toContainText('Falls short');
+});
+
+test('the contrast report has its own Light and Dark switch', async ({ page }) => {
+  await openGenerator(page);
+
+  await page
+    .getByRole('group', { name: 'Contrast report mode' })
+    .getByRole('button', { name: 'Dark', exact: true })
+    .click();
+
+  await expect(page.getByRole('region', { name: 'Contrast pairs in dark mode' })).toBeVisible();
+  // One mode drives both, so the preview above shows what the report now measures.
+  await expect(preview(page)).toHaveAttribute('data-mode', 'dark');
+  await expect(previewModeButton(page, 'Dark')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a switch is drawn as a switch, not as a checkbox', async ({ page }) => {
+  await openGenerator(page);
+
+  const drawn = await page
+    .getByRole('switch', { name: 'Second brand color' })
+    .evaluate((element) => {
+      const box = element.getBoundingClientRect();
+
+      return {
+        appearance: getComputedStyle(element).appearance,
+        wide: box.width >= box.height * 1.5,
+        thumb: getComputedStyle(element, '::before').content !== 'none',
+      };
+    });
+
+  expect(drawn).toEqual({ appearance: 'none', wide: true, thumb: true });
+});
+
+test('the common colors stay folded until someone opens them', async ({ page }) => {
+  await openGenerator(page);
+
+  await expect(page.getByRole('group', { name: 'red scale', exact: true })).toHaveCount(0);
+
+  await page.getByTestId('common-scales').locator('summary').click();
+
+  await expect(page.getByRole('group', { name: 'red scale', exact: true })).toBeVisible();
+});
+
+test('the preview says which first-choice font the device lacks', async ({ page }) => {
+  await openGenerator(page);
+
+  await page.getByLabel('Sans font', { exact: true }).fill("'No Such Font 9x7', sans-serif");
+
+  await expect(
+    page.getByTestId('font-fallback').filter({ hasText: 'No Such Font 9x7' }),
+  ).toContainText('shows sans-serif in its place');
+
+  await page.getByLabel('Sans font', { exact: true }).fill('sans-serif');
+
+  await expect(page.getByTestId('font-fallback').filter({ hasText: 'No Such Font' })).toHaveCount(
+    0,
+  );
 });
 
 test('at phone width every text field is at least 16 pixels, so a phone does not zoom in', async ({
@@ -384,23 +511,32 @@ test('states the verdict in words and changes it for a pale brand color', async 
   await expect(page.getByTestId('verdict-steps')).toContainText('darker brand color');
 });
 
+test('the first screen holds the brand color and the start of the preview', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGenerator(page);
+
+  // A paste box and an answer panel once filled this screen, with the brand color 1,050 pixels
+  // down. The paste box is folded into the colors section now.
+  expect(await pageTop(brandField(page))).toBeLessThan(800);
+  expect(await pageTop(page.getByRole('heading', { name: 'Live preview' }))).toBeLessThan(800);
+  await expect(page.getByLabel('A :root block or a list of hex colors')).toBeHidden();
+});
+
 test('pasted hex colors set the brand and the extra colors', async ({ page }) => {
   await openGenerator(page);
 
-  await page.getByLabel('Paste a :root block or a list of hex colors').fill('#0d9488 #f59e0b');
+  await (await openPasteBox(page)).fill('#0d9488 #f59e0b');
   await page.getByRole('button', { name: 'Apply to the theme' }).click();
 
   await expect(brandField(page)).toHaveValue('#0d9488');
   await expect(page.getByRole('switch', { name: 'Second brand color' })).toBeChecked();
-  await expect(page.getByTestId('paste-result')).toContainText('Applied brand color');
+  await expect(page.getByTestId('paste-message')).toContainText('Applied brand color');
 });
 
 test('a pasted :root block sets the brand color and the radius', async ({ page }) => {
   await openGenerator(page);
 
-  await page
-    .getByLabel('Paste a :root block or a list of hex colors')
-    .fill(':root { --primary: #0d9488; --radius: 0.25rem; }');
+  await (await openPasteBox(page)).fill(':root { --primary: #0d9488; --radius: 0.25rem; }');
   await page.getByRole('button', { name: 'Apply to the theme' }).click();
 
   await expect(brandField(page)).toHaveValue('#0d9488');
@@ -410,10 +546,10 @@ test('a pasted :root block sets the brand color and the radius', async ({ page }
 test('a paste that cannot be read says so and keeps the theme', async ({ page }) => {
   await openGenerator(page);
 
-  await page.getByLabel('Paste a :root block or a list of hex colors').fill('no colors here');
+  await (await openPasteBox(page)).fill('no colors here');
   await page.getByRole('button', { name: 'Apply to the theme' }).click();
 
-  await expect(page.getByTestId('paste-result')).toContainText('Nothing in that could be read');
+  await expect(page.getByTestId('paste-error')).toContainText('Nothing in that could be read');
   await expect(brandField(page)).toHaveValue('#4f46e5');
 });
 
@@ -429,11 +565,11 @@ test('loading the sample puts the default theme back', async ({ page }) => {
 
 test('the default theme has no failing contrast row, in either mode', async ({ page }) => {
   await openGenerator(page);
+  // The report opens on the pairs that fall short. This test reads every pair.
+  await page.getByRole('button', { name: /^Show all \d+ pairs$/ }).click();
 
   for (const mode of ['light', 'dark'] as const) {
-    await page
-      .getByRole('radio', { name: mode === 'light' ? 'Light' : 'Dark', exact: true })
-      .check();
+    await previewModeButton(page, mode === 'light' ? 'Light' : 'Dark').click();
     await expect(
       page.getByRole('region', { name: `Contrast pairs in ${mode} mode` }),
     ).toBeVisible();
@@ -533,7 +669,7 @@ test.describe('as WebMCP tools', () => {
     await callTool(page, 'design_tokens_set_preview_mode', { mode: 'dark' });
 
     await expect(preview(page)).toHaveAttribute('data-mode', 'dark');
-    await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
+    await expect(previewModeButton(page, 'Dark')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('an agent that sends a bad color is told why, and the theme stays', async ({ page }) => {

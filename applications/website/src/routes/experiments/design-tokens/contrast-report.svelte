@@ -1,106 +1,174 @@
 <script lang="ts">
   import { Check, X } from '@lucide/svelte';
 
+  import Button from '$lib/components/button';
+
   import { formatOklch } from './color-math';
   import CodeText from './code-text.svelte';
-  import { contrastVerdict, summarizeContrast } from './display';
+  import Disclosure from './disclosure.svelte';
+  import { contrastRowDetail, contrastVerdict, groupContrast, summarizeContrast } from './display';
   import { bodyClasses, headingClasses, measureClasses } from './field-styles';
   import type { Theme } from './generate-theme';
+  import ModeToggle from './mode-toggle.svelte';
   import PaleBrandWarning from './pale-brand-warning.svelte';
-  import type { ThemeMode } from './roles';
+  import type { ContrastEntry, RoleName, ThemeMode } from './roles';
 
-  type Props = { theme: Theme; mode: ThemeMode };
+  type Props = {
+    theme: Theme;
+    mode: ThemeMode;
+    onmodechange: (mode: ThemeMode) => void;
+  };
 
-  const { theme, mode }: Props = $props();
+  const { theme, mode, onmodechange }: Props = $props();
+
+  // A line is drawn as a line. Every other non-text role is a fill.
+  const lineRoles: readonly RoleName[] = [
+    'border',
+    'input',
+    'ring',
+    'sidebar-border',
+    'sidebar-ring',
+  ];
+
+  let showAll = $state(false);
 
   const entries = $derived(theme.contrast[mode]);
   const summary = $derived(summarizeContrast(entries));
+  const groups = $derived(groupContrast(entries));
+  const rows = $derived(showAll ? [...groups.shortfalls, ...groups.passing] : groups.shortfalls);
+  const quietBorders = $derived(
+    groups.shortfalls.some(
+      (entry) => !entry.required && (entry.foreground === 'border' || entry.foreground === 'input'),
+    ),
+  );
   const notes = $derived(theme.notes.filter((note) => !note.includes('primary fill is')));
+
+  const roleColor = (role: RoleName): string => formatOklch(theme.roles[mode][role].color);
+  const rowKey = (entry: ContrastEntry): string => `${entry.foreground}-${entry.background}`;
 </script>
 
 <section aria-labelledby="contrast-heading" class="space-y-4">
-  <div class="space-y-1">
+  <div class="flex max-w-3xl flex-wrap items-center justify-between gap-3">
     <h2 id="contrast-heading" class={headingClasses}>Contrast report</h2>
-    <p class={bodyClasses}>
-      The pairs in {mode} mode, measured the WCAG 2 way. {summary.requiredPassing} of
-      {summary.requiredTotal} required pairs pass.
-      {#if summary.advisoryFailing > 0}
-        {summary.advisoryFailing}
-        advisory {summary.advisoryFailing === 1 ? 'pair falls' : 'pairs fall'} short on purpose: shadcn
-        keeps borders and inputs quiet, and a pale brand color cannot stand out on a white page.
-      {/if}
-      Switch the preview mode above to read the other mode.
-    </p>
+    <ModeToggle label="Contrast report mode" {mode} onchange={onmodechange} />
   </div>
+  <p class={bodyClasses} data-testid="contrast-summary">
+    In {mode} mode, {summary.requiredPassing} of {summary.requiredTotal} required pairs pass, measured
+    the WCAG 2 way.
+    {#if summary.advisoryFailing > 0}
+      {summary.advisoryFailing}
+      advisory {summary.advisoryFailing === 1 ? 'pair falls' : 'pairs fall'} short{quietBorders
+        ? ', because shadcn keeps borders and inputs quiet on purpose'
+        : ''}.
+    {/if}
+  </p>
 
   <PaleBrandWarning {theme} {mode} />
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
+    id="contrast-pairs"
     role="region"
     tabindex="0"
     aria-label="Contrast pairs in {mode} mode"
-    class="focus-visible:outline-primary-600 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
+    class="focus-visible:outline-primary-600 relative max-w-3xl overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
   >
-    <table class="w-full min-w-176 text-left text-sm" data-testid="contrast-table">
-      <thead>
-        <tr class="border-b border-slate-300 dark:border-slate-600">
-          <th scope="col" class="py-2 pr-4 font-semibold">Pair</th>
-          <th scope="col" class="py-2 pr-4 font-semibold">Sample</th>
-          <th scope="col" class="py-2 pr-4 font-semibold">Ratio</th>
-          <th scope="col" class="py-2 pr-4 font-semibold">Needs</th>
-          <th scope="col" class="py-2 font-semibold">Result</th>
-        </tr>
-      </thead>
-      <tbody class="text-slate-700 dark:text-slate-200">
-        {#each entries as entry (`${entry.foreground}-${entry.background}`)}
-          <tr class="border-b border-slate-200 dark:border-slate-700">
-            <th scope="row" class="py-2 pr-4 align-top font-semibold">
-              {entry.foreground} on {entry.background}
-              <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">
-                {entry.description}
-              </span>
-            </th>
-            <td class="py-2 pr-4 align-top">
-              <span
-                aria-hidden="true"
-                class="inline-block rounded-md border border-slate-400 px-3 py-1 font-bold"
-                style="background: {formatOklch(
-                  theme.roles[mode][entry.background].color,
-                )}; color: {formatOklch(theme.roles[mode][entry.foreground].color)}"
-              >
-                Aa
-              </span>
-            </td>
-            <td class="py-2 pr-4 align-top tabular-nums">{entry.ratio}:1</td>
-            <td class="py-2 pr-4 align-top">
-              {entry.kind === 'text' ? 'Text' : 'Non-text'}, {entry.threshold}:1
-              {entry.required ? '' : '(advisory)'}
-            </td>
-            <td class="py-2 align-top font-semibold">
-              <span class="inline-flex items-center gap-1">
-                {#if entry.passes}
-                  <Check aria-hidden="true" class="size-4" />
-                {:else}
-                  <X aria-hidden="true" class="size-4" />
-                {/if}
-                {contrastVerdict(entry)}
-              </span>
-            </td>
+    {#if rows.length === 0}
+      <p class="text-sm text-slate-700 dark:text-slate-200">
+        Every pair reaches its ratio in {mode} mode.
+      </p>
+    {:else}
+      <table class="w-full text-left text-sm" data-testid="contrast-table">
+        <thead>
+          <tr class="border-b border-slate-300 dark:border-slate-600">
+            <th scope="col" class="py-2 pr-3 font-semibold">Pair</th>
+            <th scope="col" class="py-2 pr-3 font-semibold">Ratio</th>
+            <th scope="col" class="py-2 font-semibold">Result</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody class="text-slate-700 dark:text-slate-200">
+          {#each rows as entry (rowKey(entry))}
+            {@const detail = contrastRowDetail(entry)}
+            <tr class="border-b border-slate-200 dark:border-slate-700">
+              <th scope="row" class="py-2 pr-3 align-top font-semibold">
+                <span class="flex items-start gap-3">
+                  <!-- Text pairs show letters. A non-text pair shows the thing itself, a line or a
+                       fill, since letters in a border color say nothing about a border. -->
+                  <span
+                    aria-hidden="true"
+                    class="flex h-8 w-10 flex-none items-center justify-center rounded-md border border-slate-400 text-sm font-bold dark:border-slate-500"
+                    style="background: {roleColor(entry.background)}; color: {roleColor(
+                      entry.foreground,
+                    )}"
+                  >
+                    {#if entry.kind === 'text'}
+                      Aa
+                    {:else if lineRoles.includes(entry.foreground)}
+                      <span class="h-4 w-6 rounded-sm border-2 border-current"></span>
+                    {:else}
+                      <span class="h-4 w-6 rounded-sm bg-current"></span>
+                    {/if}
+                  </span>
+                  <span class="min-w-0 [overflow-wrap:anywhere]">
+                    {entry.foreground} on {entry.background}
+                    {#if detail}
+                      <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">
+                        {detail}
+                      </span>
+                    {/if}
+                  </span>
+                </span>
+              </th>
+              <td class="py-2 pr-3 align-top whitespace-nowrap tabular-nums">
+                {entry.ratio}:1
+                <span class="block text-xs text-slate-600 dark:text-slate-300">
+                  <span class="sr-only">{entry.kind === 'text' ? 'Text' : 'Non-text'},</span>
+                  needs {entry.threshold}:1
+                </span>
+              </td>
+              <td class="py-2 align-top font-semibold">
+                <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                  {#if entry.passes}
+                    <Check aria-hidden="true" class="size-4" />
+                  {:else}
+                    <X aria-hidden="true" class="size-4" />
+                  {/if}
+                  {contrastVerdict(entry)}
+                </span>
+                {#if !entry.required}
+                  <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">
+                    Advisory
+                  </span>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   </div>
 
-  <div class="space-y-2">
-    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Notes from the generator</h3>
-    <ul
-      class="{measureClasses} list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300"
-    >
-      {#each notes as note, index (index)}
-        <li><CodeText text={note} /></li>
-      {/each}
-    </ul>
-  </div>
+  <Button
+    variant="secondary"
+    size="small"
+    aria-expanded={showAll}
+    aria-controls="contrast-pairs"
+    onclick={() => (showAll = !showAll)}
+  >
+    {showAll ? 'Show only the pairs that fall short' : `Show all ${entries.length} pairs`}
+  </Button>
+
+  {#if notes.length > 0}
+    <div class="max-w-3xl">
+      <Disclosure summary="How these colors were chosen" detail="{notes.length} notes">
+        <ul
+          class="{measureClasses} list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300"
+        >
+          {#each notes as note, index (index)}
+            <li><CodeText text={note} /></li>
+          {/each}
+        </ul>
+      </Disclosure>
+    </div>
+  {/if}
 </section>

@@ -11,6 +11,8 @@ describe('themeVerdict', () => {
     expect(verdict.tone).toBe('good');
     expect(verdict.headline).toBe('Every required contrast check passes in light and dark mode.');
     expect(verdict.detail).toContain('Borders and inputs');
+    // A headline that says "passes" beside a detail that said "fall short" read as two answers.
+    expect(`${verdict.headline} ${verdict.detail}`).not.toMatch(/falls? short/);
     expect(verdict.steps?.[0]).toContain('app.css');
   });
 

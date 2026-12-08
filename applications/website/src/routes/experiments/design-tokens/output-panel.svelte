@@ -9,6 +9,7 @@
     bodyClasses,
     fieldClasses,
     headingClasses,
+    hintClasses,
     labelClasses,
     measureClasses,
   } from './field-styles';
@@ -45,17 +46,16 @@
   <div class="space-y-1">
     <h2 id="output-heading" class={headingClasses}>Files</h2>
     <p class={bodyClasses}>
-      The stylesheet is for Tailwind and shadcn. The token files follow the Design Tokens Community
-      Group format, 2025.10. The combined file is the same tokens in one document, for pasting into
-      an agent’s context. Each file downloads on its own.
+      A stylesheet for Tailwind and shadcn, token files in the Design Tokens Community Group format
+      (2025.10), and one combined file for pasting into an agent’s context.
     </p>
   </div>
 
-  <div class="max-w-xl space-y-1.5">
-    <label for="output-file" class={labelClasses}>File</label>
+  <div class="space-y-1.5">
+    <label for="output-file" class={labelClasses}>Choose a file</label>
     <select
       id="output-file"
-      class="{fieldClasses} w-full"
+      class="{fieldClasses} block max-w-full"
       value={selectedId}
       onchange={(event) => onselect(event.currentTarget.value as OutputFileId)}
     >
@@ -66,7 +66,7 @@
   </div>
 
   <p
-    class="{measureClasses} text-sm text-slate-700 dark:text-slate-200"
+    class="{measureClasses} text-base text-slate-700 dark:text-slate-200"
     data-testid="file-destination"
   >
     <strong>Where it goes:</strong>
@@ -104,6 +104,12 @@
           and its siblings in the app.
         </span>
       </label>
+      <!-- The one change this file makes that no option here turns off, so it is said where the
+           file is chosen and not left in the generator's notes. -->
+      <p class="{measureClasses} {hintClasses}">
+        Its type scale also replaces the size and line height of every Tailwind <code>text-*</code>
+        utility. Delete that block from the file to keep Tailwind’s sizes.
+      </p>
     </div>
   {/if}
 
@@ -121,15 +127,32 @@
     </p>
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- The file sits in a titled panel, so its name and length show before any scrolling. On a
+       phone the panel is shorter, to leave room to scroll the page past it. -->
   <div
-    role="region"
-    tabindex="0"
-    aria-label="Contents of {selected.fileName}, {lineCount} lines"
-    class="focus-visible:outline-primary-600 relative max-h-[36rem] overflow-auto rounded-md border border-slate-300 bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-slate-600 dark:bg-slate-900"
+    class="overflow-hidden rounded-md border border-slate-300 bg-slate-50 dark:border-slate-600 dark:bg-slate-900"
   >
-    <pre
-      data-testid="file-contents"
-      class="p-4 font-mono text-sm text-slate-800 dark:text-slate-100">{selected.content}</pre>
+    <p
+      class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-slate-300 bg-slate-100 px-4 py-2 text-sm dark:border-slate-600 dark:bg-slate-800"
+    >
+      <span class="font-mono font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-white">
+        {selected.fileName}
+      </span>
+      <span class="text-slate-600 tabular-nums dark:text-slate-300">
+        {lineCount.toLocaleString('en-US')}
+        {lineCount === 1 ? 'line' : 'lines'}
+      </span>
+    </p>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      role="region"
+      tabindex="0"
+      aria-label="Contents of {selected.fileName}, {lineCount} lines"
+      class="focus-visible:outline-primary-600 relative max-h-80 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 sm:max-h-[36rem]"
+    >
+      <pre
+        data-testid="file-contents"
+        class="p-4 font-mono text-sm text-slate-800 dark:text-slate-100">{selected.content}</pre>
+    </div>
   </div>
 </section>

@@ -1,11 +1,13 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+
   import ColorField from './color-field.svelte';
-  import { configurationLimits, defaultFontFamilies, harmonyNames } from './configuration';
+  import { configurationLimits, harmonyNames } from './configuration';
   import type { Configuration, Harmony } from './configuration';
   import type { ConfigurationActions } from './configuration-actions';
   import { extraColorHex } from './display';
   import ExtraColorControl from './extra-color-control.svelte';
-  import { bodyClasses, fieldClasses, headingClasses, labelClasses } from './field-styles';
+  import { fieldClasses, headingClasses, hintClasses, labelClasses } from './field-styles';
   import FontField from './font-field.svelte';
   import type { Theme } from './generate-theme';
   import RangeField from './range-field.svelte';
@@ -15,9 +17,15 @@
     configuration: Configuration;
     theme: Theme;
     actions: ConfigurationActions;
+    /** The live preview, which sits right after the brand color so a phone shows it next. */
+    preview: Snippet;
+    /** A way to bring colors in from elsewhere. It closes the colors section. */
+    paste?: Snippet;
+    /** The way back to the page's sample theme. It closes the controls. */
+    start?: Snippet;
   };
 
-  const { configuration, theme, actions }: Props = $props();
+  const { configuration, theme, actions, preview, paste, start }: Props = $props();
 
   const harmonyLabels: Record<Harmony, string> = {
     analogous: 'Analogous (30° either side)',
@@ -32,17 +40,29 @@
   const extrasOn = $derived(
     configuration.secondary.mode !== 'off' || configuration.tertiary.mode !== 'off',
   );
+  const anExtraIsOff = $derived(
+    configuration.secondary.mode === 'off' || configuration.tertiary.mode === 'off',
+  );
 </script>
 
-<form class="space-y-8" onsubmit={(event) => event.preventDefault()} aria-label="Theme controls">
-  <section aria-labelledby="brand-heading" class="space-y-4">
-    <h2 id="brand-heading" class={headingClasses}>Brand color</h2>
+<!--
+  One grid holds the controls and the preview. On a wide screen the controls run down the left and
+  the preview fills the right. On a narrow one they follow the order of the markup: the brand
+  color, the preview, then everything else, so a new color shows its effect without a long scroll.
+-->
+<form
+  class="grid items-start gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]"
+  onsubmit={(event) => event.preventDefault()}
+  aria-label="Theme controls"
+>
+  <section aria-labelledby="brand-heading" class="space-y-4 lg:col-start-1 lg:row-start-1">
+    <h2 id="brand-heading" class={headingClasses}>Colors</h2>
     <ColorField
       id="brand-color"
       label="Brand color"
       value={theme.brand.hex}
-      description="Paste hex with or without the #. This exact color becomes brand-{theme.brand
-        .step} and your primary color in light mode. Dark mode uses a lighter step of the same scale."
+      description="Becomes brand-{theme.brand
+        .step} and the primary color. Dark mode uses a lighter step."
       onchange={actions.setBrand}
     />
 
@@ -75,95 +95,107 @@
               <option value={name}>{harmonyLabels[name]}</option>
             {/each}
           </select>
-          <p class={bodyClasses}>
+          <p class={hintClasses}>
             Picks the hues of the second and third colors that you have not set by hand.
           </p>
         </div>
       {/if}
+      {#if anExtraIsOff}
+        <p class={hintClasses}>
+          A color that is off has no scale. The chart colors fill in from the common colors.
+        </p>
+      {/if}
     </div>
 
     <SemanticOverrides {configuration} {theme} {actions} />
+    {@render paste?.()}
   </section>
 
-  <section aria-labelledby="shape-heading" class="space-y-4">
-    <h2 id="shape-heading" class={headingClasses}>Neutral, shape, and spacing</h2>
-    <RangeField
-      id="neutral-tint"
-      label="Neutral tint"
-      value={configuration.neutralTint}
-      minimum={configurationLimits.neutralTint.minimum}
-      maximum={configurationLimits.neutralTint.maximum}
-      step={0.05}
-      format={percent}
-      description="How far the grays lean toward the brand. 0% is pure gray."
-      onchange={actions.setNeutralTint}
-    />
-    <RangeField
-      id="radius"
-      label="Corner radius"
-      value={configuration.radius}
-      minimum={configurationLimits.radius.minimum}
-      maximum={configurationLimits.radius.maximum}
-      step={0.025}
-      format={remAndPixels}
-      description="shadcn’s --radius. Every other radius is a multiple of it."
-      onchange={actions.setRadius}
-    />
-    <RangeField
-      id="spacing"
-      label="Spacing base"
-      value={configuration.spacing}
-      minimum={configurationLimits.spacing.minimum}
-      maximum={configurationLimits.spacing.maximum}
-      step={0.01}
-      format={remAndPixels}
-      description="Tailwind’s --spacing. Every p-4 and gap-2 is a multiple of it."
-      onchange={actions.setSpacing}
-    />
-  </section>
+  <div class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+    {@render preview()}
+  </div>
 
-  <section aria-labelledby="type-heading" class="space-y-4">
-    <h2 id="type-heading" class={headingClasses}>Type</h2>
-    <FontField
-      id="font-sans"
-      label="Sans font"
-      value={configuration.fonts.sans}
-      description="A CSS font-family list. The default is {defaultFontFamilies.sans}."
-      onchange={(value) => actions.setFont('sans', value)}
-    />
-    <FontField
-      id="font-heading"
-      label="Heading font"
-      value={configuration.fonts.heading}
-      onchange={(value) => actions.setFont('heading', value)}
-    />
-    <FontField
-      id="font-mono"
-      label="Mono font"
-      value={configuration.fonts.mono}
-      onchange={(value) => actions.setFont('mono', value)}
-    />
-    <RangeField
-      id="type-base-size"
-      label="Type base size"
-      value={configuration.typeScale.baseSize}
-      minimum={configurationLimits.typeBaseSize.minimum}
-      maximum={configurationLimits.typeBaseSize.maximum}
-      step={0.0625}
-      format={remAndPixels}
-      description="The size of text-base."
-      onchange={actions.setTypeBaseSize}
-    />
-    <RangeField
-      id="type-ratio"
-      label="Type scale ratio"
-      value={configuration.typeScale.ratio}
-      minimum={configurationLimits.typeRatio.minimum}
-      maximum={configurationLimits.typeRatio.maximum}
-      step={0.001}
-      format={(value) => value.toFixed(3)}
-      description="Each step up multiplies the size by this. 1.067 is tight, 1.5 is dramatic."
-      onchange={actions.setTypeRatio}
-    />
-  </section>
+  <div class="space-y-10 lg:col-start-1 lg:row-start-2">
+    <section aria-labelledby="shape-heading" class="space-y-4">
+      <h2 id="shape-heading" class={headingClasses}>Neutral, shape, and spacing</h2>
+      <RangeField
+        id="neutral-tint"
+        label="Neutral tint"
+        value={configuration.neutralTint}
+        minimum={configurationLimits.neutralTint.minimum}
+        maximum={configurationLimits.neutralTint.maximum}
+        step={0.05}
+        format={percent}
+        description="How far the grays lean toward the brand. 0% is pure gray."
+        onchange={actions.setNeutralTint}
+      />
+      <RangeField
+        id="radius"
+        label="Corner radius"
+        value={configuration.radius}
+        minimum={configurationLimits.radius.minimum}
+        maximum={configurationLimits.radius.maximum}
+        step={0.025}
+        format={remAndPixels}
+        onchange={actions.setRadius}
+      />
+      <RangeField
+        id="spacing"
+        label="Spacing base"
+        value={configuration.spacing}
+        minimum={configurationLimits.spacing.minimum}
+        maximum={configurationLimits.spacing.maximum}
+        step={0.01}
+        format={remAndPixels}
+        description="Scales every padding and gap."
+        onchange={actions.setSpacing}
+      />
+    </section>
+
+    <section aria-labelledby="type-heading" class="space-y-4">
+      <h2 id="type-heading" class={headingClasses}>Type</h2>
+      <p class={hintClasses}>Each font is a CSS font-family list, first choice first.</p>
+      <FontField
+        id="font-sans"
+        label="Sans font"
+        value={configuration.fonts.sans}
+        onchange={(value) => actions.setFont('sans', value)}
+      />
+      <FontField
+        id="font-heading"
+        label="Heading font"
+        value={configuration.fonts.heading}
+        onchange={(value) => actions.setFont('heading', value)}
+      />
+      <FontField
+        id="font-mono"
+        label="Mono font"
+        value={configuration.fonts.mono}
+        onchange={(value) => actions.setFont('mono', value)}
+      />
+      <RangeField
+        id="type-base-size"
+        label="Type base size"
+        value={configuration.typeScale.baseSize}
+        minimum={configurationLimits.typeBaseSize.minimum}
+        maximum={configurationLimits.typeBaseSize.maximum}
+        step={0.0625}
+        format={remAndPixels}
+        onchange={actions.setTypeBaseSize}
+      />
+      <RangeField
+        id="type-ratio"
+        label="Type scale ratio"
+        value={configuration.typeScale.ratio}
+        minimum={configurationLimits.typeRatio.minimum}
+        maximum={configurationLimits.typeRatio.maximum}
+        step={0.001}
+        format={(value) => value.toFixed(3)}
+        description="Each step up multiplies the size by this."
+        onchange={actions.setTypeRatio}
+      />
+    </section>
+
+    {@render start?.()}
+  </div>
 </form>

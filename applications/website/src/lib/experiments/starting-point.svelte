@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FilePlus, FlaskConical, Upload } from '@lucide/svelte';
+  import { FilePlus, FlaskConical } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
   import Button from '$lib/components/button';
@@ -14,12 +14,6 @@
     onSample?: () => void;
     /** Offers "Start blank". Leave it out on a page that can't start empty. */
     onBlank?: () => void;
-    /**
-     * Offers "Use your own", for a page where the way to bring material is not a file drop zone,
-     * such as a paste box. Have it move focus there. A page with a drop zone leaves this out,
-     * because the zone is already open beside the buttons.
-     */
-    onOwn?: () => void;
     /** Disables every button, such as until the page has mounted and can handle a click. */
     disabled?: boolean;
     /** What the last choice did, from `startingPointMessage`. Announced politely. */
@@ -33,7 +27,6 @@
     noun,
     onSample,
     onBlank,
-    onOwn,
     disabled = false,
     message = null,
     children,
@@ -66,11 +59,6 @@
     {#if onBlank}
       <Button variant="secondary" icon={FilePlus} {disabled} onclick={onBlank}>
         {startingPointLabels.blank}
-      </Button>
-    {/if}
-    {#if onOwn}
-      <Button variant="secondary" icon={Upload} {disabled} onclick={onOwn}>
-        {startingPointLabels.own}
       </Button>
     {/if}
     {@render children?.()}

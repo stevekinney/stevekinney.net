@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { bodyClasses, errorClasses, labelClasses } from './field-styles';
+  import { errorClasses, hintClasses, labelClasses } from './field-styles';
 
   type Props = {
     id: string;
@@ -50,6 +50,6 @@
   {#if error}
     <p id="{id}-error" class={errorClasses}>{error}</p>
   {:else if description}
-    <p id="{id}-description" class={bodyClasses}>{description}</p>
+    <p id="{id}-description" class={hintClasses}>{description}</p>
   {/if}
 </div>

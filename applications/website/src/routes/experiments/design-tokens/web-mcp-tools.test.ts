@@ -121,8 +121,8 @@ describe('design tokens WebMCP tools', () => {
       headline: 'Every required contrast check passes in light and dark mode.',
       tone: 'good',
       toneLabel: 'Looks good',
-      detail: 'Borders and inputs fall short of 3:1, which is how shadcn keeps them quiet.',
-      steps: ['Copy app.css into your app, or download the token files below.'],
+      detail: 'Borders and inputs are advisory, and they stay quiet the way shadcn draws them.',
+      steps: ['Download app.css or the token files under Files.'],
     });
   });
 

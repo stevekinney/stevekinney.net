@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 
@@ -26,13 +27,15 @@ describe('server rendering', () => {
     expect(body).toContain('color-scheme: dark');
   });
 
-  it('renders every scale, including the extra brand colors', () => {
+  it('renders the brand, neutral and semantic scales, and folds the common colors', () => {
     const { body } = render(ScalesSection, { props: { theme } });
 
-    for (const name of ['brand', 'brand-secondary', 'brand-tertiary', 'neutral', 'rose']) {
+    for (const name of ['brand', 'brand-secondary', 'brand-tertiary', 'neutral', 'success']) {
       expect(body).toContain(`aria-label="${name} scale"`);
     }
     expect(body).toContain('Your color');
+    expect(body).toContain('Common colors');
+    expect(body).not.toContain('aria-label="rose scale"');
   });
 
   it('renders the controls with a label on every field', () => {
@@ -53,6 +56,7 @@ describe('server rendering', () => {
           setSpacing: noop,
           reset: () => {},
         },
+        preview: createRawSnippet(() => ({ render: () => '<div data-stub-preview></div>' })),
       },
     });
 
@@ -61,11 +65,43 @@ describe('server rendering', () => {
     }
   });
 
-  it('renders the contrast report in words', () => {
-    const { body } = render(ContrastReport, { props: { theme, mode: 'light' } });
+  it('puts the preview after the brand color and ahead of the other controls', () => {
+    const { body } = render(ControlsPanel, {
+      props: {
+        configuration: theme.configuration,
+        theme,
+        actions: {
+          setBrand: noop,
+          setHarmony: noop,
+          setExtraColor: noop,
+          setSemanticOverride: noop,
+          setNeutralTint: noop,
+          setRadius: noop,
+          setFont: noop,
+          setTypeBaseSize: noop,
+          setTypeRatio: noop,
+          setSpacing: noop,
+          reset: () => {},
+        },
+        preview: createRawSnippet(() => ({ render: () => '<div data-stub-preview></div>' })),
+      },
+    });
+    const preview = body.indexOf('data-stub-preview');
 
-    expect(body).toContain('Passes');
-    expect(body).toContain('Falls short (advisory)');
+    expect(body.indexOf('Brand color')).toBeLessThan(preview);
+    expect(preview).toBeLessThan(body.indexOf('Corner radius'));
+  });
+
+  it('renders the contrast report in words', () => {
+    const { body } = render(ContrastReport, {
+      props: { theme, mode: 'light', onmodechange: noop },
+    });
+
+    // It opens on the pairs under their ratio. The passing ones are behind a button.
+    expect(body).toContain('Falls short');
+    expect(body).toContain('Advisory');
+    expect(body).not.toContain('Passes');
+    expect(body).toMatch(/Show all \d+ pairs/);
   });
 
   it('renders only the selected file', () => {
