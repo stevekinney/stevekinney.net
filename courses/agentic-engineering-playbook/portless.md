@@ -58,8 +58,9 @@ Make the Cloudflare Vite plugin's inspectorPort come from a Git-ignored local
 file of its own, not .dev.vars, with a different value in each checkout, and
 fail with a clear message when it is missing. Have the post-start hook in
 .config/wt.toml write that file for a new checkout, using Worktrunk's hash_port
-filter on the branch name. Then start this checkout and another together and
-show me lsof output with exactly one listener per inspector port.
+filter on the branch name. That hook runs only when a worktree is created, so
+write the file for this checkout now too. Then start this checkout and another
+together and show me lsof output with exactly one listener per inspector port.
 ```
 
 ## When a port has to be exact

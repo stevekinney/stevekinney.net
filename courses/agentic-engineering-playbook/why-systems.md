@@ -68,7 +68,7 @@ Nearly any agent problem is one of these going missing. The convention was never
 
 ## Where each concern lives
 
-Each concern has one or more natural homes in the system, each with its own lesson:
+What you add to the system goes in one of a handful of places, each with its own lesson:
 
 - **Standing rules** go in the instruction file: `CLAUDE.md` for Claude Code, `AGENTS.md` in Codex. It carries the context that's true for the whole project. In Claude Code, working-directory and ancestor instructions load at launch; descendant `CLAUDE.md` files load only once Claude reads, writes, or edits a file in that subdirectory. Put rules needed for initial planning in a launch-loaded file, and explicitly read subtree instructions before planning there. See [User and Project Instructions](user-and-project-instructions.md).
 - **A reusable procedure** goes in a [skill](skills.md): a folder of instructions the agent loads only when the task calls for it.
@@ -78,7 +78,7 @@ Each concern has one or more natural homes in the system, each with its own less
 - **A repeatable trigger** is a schedule or an event, so the work starts without you. That's control over _when_ work happens. See [Routines and Schedules](routines-and-schedules.md).
 - **A reviewable output** is a file, a diff, a report, or an artifact: something a person or a script can inspect without replaying the session. See [Verification and Evidence](verification-and-evidence.md).
 
-That's seven places for five concerns, and they don't line up one-to-one. A skill mostly supplies context: how to do a task, including how to use a capability the agent already has. A hook is a control. A tracker is state. A reviewable output is evidence.
+That's seven places for five concerns, and they don't line up one-to-one. Context has three: the instruction file, a skill, and a subagent. A skill mostly supplies context: how to do a task, including how to use a capability the agent already has. A subagent protects the main conversation's context, by keeping a bounded task's reading and dead ends out of it. Control has two: a hook decides what's allowed, and a trigger decides when. A tracker is state. A reviewable output is evidence. Capability is the one concern with no place of its own on the list. It's whatever the harness can run: its built-in tools, the command-line programs on your machine, and the tools you connect to it, as we'll do with Linear.
 
 ![Two columns joined by lines. On the left are five concerns: context, capability, control, state and evidence. On the right are seven places in the system. The instruction file and the skill both connect to context. The hook and the schedule or event both connect to control. The goal, queue or tracker connects to state, and the reviewable output connects to evidence. Capability and subagent are dashed with no solid line. A dotted line from skill to capability marks a loose tie: a skill mostly supplies context, including how to use a capability.](assets/why-systems-five-concerns.svg)
 

@@ -118,7 +118,7 @@ concurrency:
   cancel-in-progress: true
 ```
 
-Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). From here, releases come from this workflow, not from a laptop. Create a Cloudflare API token for it the way [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes, limited to the one account. Store it and the account ID as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on a GitHub [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers. Only a job that names that environment can read them, and only after a reviewer approves.
+Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). After this workflow's first release, every release comes from it, not from a laptop. Create a Cloudflare API token for it the way [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes, limited to the one account. Store it and the account ID as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on a GitHub [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers. Only a job that names that environment can read them, and only after a reviewer approves.
 
 Hand the agent the requirements, and read what it writes before you merge it:
 
@@ -153,15 +153,15 @@ Here `<base>` is the branch the pull request merges into, and `<file>` is the ch
 
 To check it, open a practice pull request that removes one required check from the list, with every other check passing. The guard should still demand the removed check, because the base's list is the one in force. A change to the list needs its own review and takes effect only once it lands on the base. [Peanut Gallery](https://github.com/stevekinney/peanut-gallery)'s delivery skill has a merge guard built this way, worth reading once you've written your own.
 
-## Cache computation and keep evidence
+## Cache computation
 
 [GitHub's dependency cache](https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching) can save package downloads. A task cache saves the output of running a deterministic command. [Artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) preserve results for people or another job to inspect. If the task output varies with the toolchain, platform, environment configuration, fixtures, or native dependencies, account for those inputs before you share cache results. Keep job IDs, credentials, and mutable test databases out of shared caches.
+
+Use the checked-in pnpm version and `pnpm install --frozen-lockfile` on the runner. [Setup Node's pnpm cache](https://github.com/actions/setup-node#caching-global-packages-data) can restore the package store, but the install still links the dependencies for that checkout. A task cache can skip execution entirely. To see the difference, run CI twice with the same inputs, then change an input to one task and check which work re-executes.
 
 Keep untrusted pull request jobs from writing a cache that a privileged job consumes. Record whether results were fresh or restored, and keep reports, screenshots, and builds tied to the checked revision.
 
 ## Keep evidence you can open later
-
-Use the checked-in pnpm version and `pnpm install --frozen-lockfile` on the runner. [Setup Node's pnpm cache](https://github.com/actions/setup-node#caching-global-packages-data) can restore the package store, but the install still links the dependencies for that checkout. A task cache can skip execution entirely. To see the difference, run CI twice with the same inputs, then change an input to one task and check which work re-executes.
 
 Have browser tests retain a [trace on failure](https://playwright.dev/docs/trace-viewer) and upload it with the report and screenshots as [workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) using [`actions/upload-artifact`](https://github.com/actions/upload-artifact), whose `name` and `path` inputs you set. Run the upload step even when the test step fails, unless the run was cancelled: give it the condition `if: ${{ !cancelled() }}`. Give the artifact a name that distinguishes the run attempt and, if you shard, the shard. Use synthetic data so the report can be opened without leaking private captures or authentication state.
 

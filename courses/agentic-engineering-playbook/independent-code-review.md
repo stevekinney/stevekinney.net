@@ -104,7 +104,7 @@ Final revision: <full commit>
 
 If review never changes anything, either the work was perfect or the review was decoration. This record is how you tell. [Agent reviewers](verification-and-evidence.md#agent-reviewers) makes the longer case for a fresh context, and [the delivery loop](delivery-loop.md#close-out-with-evidence) reads this record at closeout.
 
-Then save the checkpoint [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it into `main`. Push `main`, tag the commit, and push the tag:
+Then save the checkpoint [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
 
 ```sh
 git push origin main

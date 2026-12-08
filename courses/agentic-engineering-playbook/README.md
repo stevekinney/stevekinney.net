@@ -72,7 +72,7 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 t
 23. Package and publish the workshop tool that has earned it, usually the grooming skill and its reviewer, with [Packaging and Publishing Plugins](packaging-plugins.md).
 24. Take a bonus lap and do something a little silly with [Higgsfield](https://higgsfield.ai/).
 
-The sections after those in the sidebar are reference: environments and isolation for stacks other than ours, exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
+The workshop ends at "Improve and Package the System" in the sidebar. The four sections after it are marked Reference: environments and isolation for stacks other than ours, exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.
