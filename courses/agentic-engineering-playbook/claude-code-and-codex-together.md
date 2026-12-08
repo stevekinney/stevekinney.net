@@ -5,7 +5,7 @@ description: 'Use a second agent for uncorrelated errors, not extra IQ. Both dir
 
 Pairing two agents sounds like a free upgrade. It isn't, unless you're clear about why you're doing it. Reach for the other agent because it's _different_, not because it's better. A model from another lab fails in other places, so you're buying uncorrelated errors, not extra IQ.
 
-The short version: almost every route shells out to the other agent's headless mode—`claude -p "…"` or `codex exec`, each of which runs one non-interactive session and exits. The community plugin for Codex wraps that call. There are two real exceptions: OpenAI's plugin for Claude Code talks to the Codex app server instead, and `claude mcp serve` is covered below. The hard part is containing the other agent's output, its sandbox, and its bill.
+The short version: almost every route shells out to the other agent's headless mode—`claude -p "…"` or `codex exec`, each of which runs one non-interactive session and exits. The community plugin that calls Claude Code from Codex is a wrapper around `claude -p`. There are two real exceptions: OpenAI's plugin for Claude Code talks to the Codex app server instead, and `claude mcp serve` is covered below. The hard part is containing the other agent's output, its sandbox, and its bill.
 
 ## Calling Codex from Claude Code
 

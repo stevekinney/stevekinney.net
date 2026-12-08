@@ -138,13 +138,14 @@ The trap is a coordinator that "reconnects" by picking the first issue again. Co
 
 A mod can read your files and secrets, see every prompt and tool call, approve tool calls on your behalf, and spend your usage. Before installing one, run `claude plugin validate` and actually read the `calls:` and `hooks:` lines: what the mod can reach and what it listens to.
 
-When the built-in guard (`sec-default`) loads, a user's mod by default _can't_ approve a call past a deny rule, an `ask` rule, or a `PreToolUse` hook's block (whichever settings file it comes from), not even with `tool.check`, and it can't rewrite managed instructions. ("Managed" means set by an administrator, in settings the user can't override.) `sec-default` loads outermost on a machine with managed settings or a `managed-mcp.json` file, or when the session runs on a Team or Enterprise `/login`, unless managed `prependPlugins` says otherwise. On a personal machine with neither, the documentation is explicit: a mod you install can approve a call that a `PreToolUse` hook blocked, and some calls that a deny rule refuses. No mod can change what the permission prompt shows.
+When the built-in guard (`sec-default`) loads, a user's mod by default _can't_ approve a call past a deny rule, an `ask` rule, or a `PreToolUse` hook's block (whichever settings file it comes from), not even with `tool.check`, and it can't rewrite managed instructions. ("Managed" means set by an administrator, in settings the user can't override.) `sec-default` loads outermost on a machine with managed settings or a `managed-mcp.json` file, or when the session runs on a Team or Enterprise `/login`, unless managed `prependPlugins` says otherwise. On a personal machine with none of those, the documentation is explicit: a mod you install can approve a call that a `PreToolUse` hook blocked, and some calls that a deny rule refuses. No mod can change what the permission prompt shows.
 
-Here's what a mod _can_ get past. The first three apply when a mod approves one of Claude's tool calls, and only where the guard isn't loaded. The last one holds everywhere:
+Here's what a mod _can_ get past. The first four apply when a mod approves one of Claude's tool calls, and only where the guard isn't loaded. The last one holds everywhere:
 
 - `ask` rules, the permission rules that make Claude Code prompt you.
 - `PreToolUse` [hooks](hooks.md) that don't come from managed settings.
 - The auto-mode classifier.
+- Some calls that a deny rule refuses. The documentation doesn't say which.
 - **Your deny rules, for the mod's own `$.fs` and `$.process` calls.**
 
 That last one surprises people. Deny rules restrict Claude, not a mod that reads files on its own: deny `Read(.env)` and a mod can still read that file with `$.fs.read`.

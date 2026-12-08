@@ -106,11 +106,11 @@ pnpm exec wrangler versions list
 
 Find the live version in the `deployments status` output, look it up in `versions list`, which shows a message for each version that has one, and read the commit. Wrangler's documentation doesn't list the fields `deployments status` prints, so check what yours shows. Then fill in the table.
 
-| Evidence                                           | Should say                                                             |
-| -------------------------------------------------- | ---------------------------------------------------------------------- |
-| The reviewed revision and its Alex and Sam receipt | Commit C                                                               |
-| The live version's message                         | Commit C                                                               |
-| The version it replaced at the same URL            | Nothing on a first deploy. After that, an older version, from commit B |
+| Evidence                                           | Should say                                                                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The reviewed revision and its Alex and Sam receipt | Commit C                                                                                                                                           |
+| The live version's message                         | Commit C                                                                                                                                           |
+| The version it replaced at the same URL            | On a first deploy, nothing that carries a commit: at most the placeholder Worker `secret put` created. After that, an older version, from commit B |
 
 Every row must agree before you open the URL. If you set a secret after this deploy, the live version is a newer one with no commit in its message. Run the chained command again and read the versions back.
 

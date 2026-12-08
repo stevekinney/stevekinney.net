@@ -102,7 +102,11 @@ Two plugins from the [plugin marketplace](https://github.com/stevekinney/agent-p
 ```sh
 claude plugin marketplace add 'stevekinney/agent-plugins#main'
 claude plugin install brain-jar@stevekinney --scope user
-# Later, from inside the Narrowleaf repository:
+```
+
+Later, from inside the Narrowleaf repository:
+
+```sh
 claude plugin install historian@stevekinney --scope project
 ```
 

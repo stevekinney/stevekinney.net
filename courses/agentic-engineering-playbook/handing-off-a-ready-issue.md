@@ -11,7 +11,7 @@ So we hand one Ready issue to a fresh session on purpose, with a packet that car
 
 ## Assemble the cold-start packet
 
-A **cold-start packet** is everything a worker needs to start, written so nobody has to ask a follow-up question. It has five parts: the ticket, the prototype, the relevant revision, the first check to run, and the finish condition. Put it in a file or the first message, never the groomer's head.
+A **cold-start packet** is everything a worker needs to start, written so nobody has to ask a follow-up question. It has six parts: the ticket, the prototype, the relevant revision, the anchor, the first check to run, and the finish condition. Put it in a file or the first message, never the groomer's head.
 
 ```text
 Issue: Open the local Inbox (paste the full ticket text)

@@ -80,21 +80,22 @@ with SimpleWebAuthn, and verify the challenge, the expected origin, and the
 relying party ID on the server. Read the allowed origins and relying party IDs
 from configuration: localhost for local runs, and the production hostname in the
 packet. An account's first passkey must present a secret read from the binding
-FIRST_ENROLLMENT_SECRET. A later passkey needs that account's session. List
-that name in .dev.vars.example with a placeholder value. Keep each session as a
-server record: an opaque cookie, and a stored hash with the owner, an expiry,
-and a revoked flag, checked on every request. Sign-out ends the record. Tell me
-where users, credentials, and sessions will live before you build it; it has to
-be strongly consistent storage that fits the task-store decision. Feed the
-verified owner into the one owner resolver and leave the task functions alone.
-Signed out, a page request redirects to the sign-in screen and a data request
-gets a 401. Keep the development identity for the default local mode, add a
-second local mode with it off, and make a deployed build refuse every request if
-it is ever switched on. Run one enrollment and one sign-in against the local
-Worker, and report the commands and what you saw.
+FIRST_ENROLLMENT_SECRET, which the enrollment form asks for. A later passkey
+needs that account's session. List that name in .dev.vars.example with a
+placeholder value. Keep each session as a server record: an opaque cookie, and a
+stored hash with the owner, an expiry, and a revoked flag, checked on every
+request. Sign-out ends the record. Tell me where users, credentials, and
+sessions will live before you build it; it has to be strongly consistent storage
+that fits the task-store decision. Feed the verified owner into the one owner
+resolver and leave the task functions alone. Signed out, a page request
+redirects to the sign-in screen and a data request gets a 401. Keep the
+development identity for the default local mode, add a second local mode with it
+off, and make a deployed build refuse every request if it is ever switched on.
+Run one enrollment and one sign-in against the local Worker, and report the
+commands and what you saw.
 ```
 
-When it comes back, add `FIRST_ENROLLMENT_SECRET` to your `.dev.vars` with a local value of your own, because the example file only carries a placeholder. Then run the second local mode yourself: enroll a passkey with that value, sign out, and sign back in. The first real passkey ceremony shouldn't be the one in production.
+When it comes back, add `FIRST_ENROLLMENT_SECRET`, with a local value of your own, to the ignored file that already holds the development-identity setting: `.dev.vars`, unless the agent chose another. The example file only carries a placeholder. Then run the second local mode yourself: enroll a passkey with that value, sign out, and sign back in. The first real passkey ceremony shouldn't be the one in production.
 
 ## Test with Alex and Sam
 
