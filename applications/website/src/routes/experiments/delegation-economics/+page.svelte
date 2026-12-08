@@ -154,8 +154,10 @@
   <section aria-labelledby="answer-heading" class="space-y-4" data-testid="answer">
     <h2 id="answer-heading" class="sr-only">The numbers</h2>
     <div class="max-w-3xl space-y-2">
+      <!-- The verdict above is the page's one headline. This line is the same result as numbers,
+           so it reads as the start of the detail, not as a second headline. -->
       <p
-        class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white"
+        class="text-base font-semibold text-slate-900 tabular-nums dark:text-white"
         data-testid="answer-line"
       >
         {answerText(evaluation)}
