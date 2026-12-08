@@ -1,0 +1,71 @@
+<figure id="pueue-runs-and-workers" width="800" height="490" bg="dots"
+        title="Two dials: runs and workers"
+        subtitle="Queues cap runs. Worker flags cap what each run spawns.">
+  <alt>Two panels. On the left, three Vitest runs with workers uncapped each start their own stack of workers, twenty-one red bars, each bar a worker, above a row of eight navy squares for eight cores: twenty-one workers on eight cores. An arrow leads to the right panel, which sets two dials: runs at once, with pueue parallel 2 or sem -j 2, and workers per run, with maxWorkers set to 2 for Vitest or workers set to 2 for Playwright. Runs times workers should stay near your core count.</alt>
+
+  <group x="40" y="112" w="344" h="336" label="Three Vitest runs, workers uncapped" color="red" fill="white">
+    <t cx="120" cy="170" class="small" anchor="middle">Run 1</t>
+    <rect x="84" y="182" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="84" y="202" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="84" y="222" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="84" y="242" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="84" y="262" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="84" y="282" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="84" y="302" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <t cx="216" cy="170" class="small" anchor="middle">Run 2</t>
+    <rect x="180" y="182" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="180" y="202" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="180" y="222" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="180" y="242" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="180" y="262" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="180" y="282" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="180" y="302" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <t cx="312" cy="170" class="small" anchor="middle">Run 3</t>
+    <rect x="276" y="182" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="276" y="202" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="276" y="222" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="276" y="242" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="276" y="262" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="276" y="282" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="276" y="302" width="72" height="14" rx="3" fill="$tint-red" stroke="$red" stroke-width="1.5"/>
+    <rect x="76" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="112" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="148" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="184" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="220" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="256" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="292" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <rect x="328" y="352" width="28" height="28" rx="4" fill="$navy"/>
+    <t cx="216" cy="400" class="small" anchor="middle" tone="muted">Eight cores</t>
+    <t cx="216" cy="338" class="small" anchor="middle" tone="muted">Each bar is a worker</t>
+    <t cx="216" cy="426" class="label" tone="red" anchor="middle">21 workers on 8 cores</t>
+  </group>
+
+  <arrow x1="388" y1="252" x2="420" y2="252"/>
+
+  <group x="424" y="112" w="336" h="336" label="Cap both dials" color="teal" fill="white">
+    <card x="440" y="152" w="304" h="92" accent="navy">
+      <t x="456" y="184" class="label">Dial one: runs at once</t>
+      <card x="456" y="200" w="152" h="24" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="4">
+        <t x="468" y="217" class="mono">pueue parallel 2</t>
+      </card>
+      <card x="616" y="200" w="92" h="24" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="4">
+        <t x="628" y="217" class="mono">sem -j 2</t>
+      </card>
+    </card>
+    <card x="440" y="260" w="304" h="108" accent="navy">
+      <t x="456" y="292" class="label">Dial two: workers per run</t>
+      <card x="456" y="308" w="152" h="24" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="4">
+        <t x="468" y="325" class="mono">--maxWorkers=2</t>
+      </card>
+      <card x="616" y="308" w="112" h="24" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="4">
+        <t x="628" y="325" class="mono">--workers=2</t>
+      </card>
+      <t x="456" y="353" class="small" tone="muted">Vitest</t>
+      <t x="616" y="353" class="small" tone="muted">Playwright</t>
+    </card>
+    <card x="440" y="384" w="304" h="48" accent="none" fill="deep-navy" stroke="deep-navy">
+      <t cx="592" cy="413" class="label" tone="white" anchor="middle">Runs × workers ≈ cores</t>
+    </card>
+  </group>
+</figure>

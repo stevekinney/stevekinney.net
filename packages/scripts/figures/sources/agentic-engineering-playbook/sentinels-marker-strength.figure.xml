@@ -1,0 +1,48 @@
+<figure id="sentinels-marker-strength" width="800" height="560" bg="dots"
+        title="Make the marker as hard as the work"
+        subtitle="Two separate rankings, each weakest at the bottom.">
+  <alt>Two separate ladders of six rungs, strongest at the top, with a grey arrow between them. Markers, from the top: one from an independently protected writer, CI job or human, a file check plus tests the agent cannot edit, a test suite exit code, a passes true field in JSON, a promise string, and touch done in red. Exit conditions run from a validated artifact down to a string in the output in red.</alt>
+
+  <t x="40" y="136" class="over">Markers</t>
+  <t x="456" y="136" class="over">Exit conditions</t>
+  <t x="400" y="136" class="over" anchor="middle" tone="navy">Stronger</t>
+  <arrow x1="400" y1="498" x2="400" y2="152" color="muted"/>
+  <t x="400" y="524" class="over" anchor="middle" tone="muted">Weaker</t>
+
+  <card x="40" y="148" w="304" h="52" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="56" y="171" class="label" w="272">Marker from an independently protected writer, CI job or human</t>
+  </card>
+  <card x="40" y="208" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="56" y="231" class="label" w="272">File check, plus tests the agent can't edit</t>
+  </card>
+  <card x="40" y="268" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="56" y="299" class="label" w="272">A test suite's exit code</t>
+  </card>
+  <card x="40" y="328" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="56" y="359" class="label" w="272">A <code>"passes": true</code> field in JSON</t>
+  </card>
+  <card x="40" y="388" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="56" y="419" class="label" w="272">A promise string</t>
+  </card>
+  <card x="40" y="448" w="304" h="52" accent="none" fill="tint-red" stroke="red" shadow="false">
+    <t x="56" y="479" class="label" w="272"><code>touch done</code></t>
+  </card>
+  <card x="456" y="148" w="304" h="52" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="472" y="171" class="label" w="272">A validated artifact: contract met, downstream checks pass</t>
+  </card>
+  <card x="456" y="208" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="472" y="239" class="label" w="272">A deterministic check</t>
+  </card>
+  <card x="456" y="268" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="472" y="291" class="label" w="272">An agent hook inspecting the repository</t>
+  </card>
+  <card x="456" y="328" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="472" y="351" class="label" w="272">A separate model judging the transcript</t>
+  </card>
+  <card x="456" y="388" w="304" h="52" accent="none" fill="white" shadow="false">
+    <t x="472" y="419" class="label" w="272">A tool call that declares completion</t>
+  </card>
+  <card x="456" y="448" w="304" h="52" accent="none" fill="tint-red" stroke="red" shadow="false">
+    <t x="472" y="479" class="label" w="272">A string in the output</t>
+  </card>
+</figure>

@@ -1,0 +1,23 @@
+<figure id="dynamic-workflows-script-and-context" width="800" height="480" bg="dots"
+        title="Claude only sees the final answer"
+        subtitle="Intermediate reports stay in script variables.">
+  <alt>Claude's context on the left sends a workflow script to the right, and gets back only the final answer along a red arrow. The script is a blue container holding script variables for loops, branches and intermediate results, above a row of three subagents. Each subagent has a fresh context and a written brief, is fanned out by the script, and returns its report to the variables, not to Claude.</alt>
+
+  <card x="40" y="206" w="160" h="112" accent="plum">
+    <t x="56" y="238" class="label" w="128">Claude's context</t>
+    <t x="56" y="286" class="small" w="128">Gets only the final answer</t>
+  </card>
+  <arrow x1="204" y1="250" x2="324" y2="250" label="writes the script" lx="264" ly="240"/>
+  <arrow x1="324" y1="294" x2="204" y2="294" color="red" label="final answer" lx="264" ly="284"/>
+
+  <group x="328" y="120" w="432" h="320" label="Workflow script" color="blue" fill="white">
+    <node x="348" y="152" w="392" h="72" accent="navy" title="Script variables" detail="Loops, branches, intermediate results"/>
+    <node x="348" y="288" w="120" h="104" accent="orange" title="Subagent" detail="Fresh context, written brief"/>
+    <node x="484" y="288" w="120" h="104" accent="orange" title="Subagent" detail="Fresh context, written brief"/>
+    <node x="620" y="288" w="120" h="104" accent="orange" title="Subagent" detail="Fresh context, written brief"/>
+    <arrow x1="408" y1="228" x2="408" y2="284" both="true"/>
+    <arrow x1="544" y1="228" x2="544" y2="284" both="true"/>
+    <arrow x1="680" y1="228" x2="680" y2="284" both="true"/>
+    <t cx="544" y="418" class="small" anchor="middle" w="300">Fan out, reports return</t>
+  </group>
+</figure>

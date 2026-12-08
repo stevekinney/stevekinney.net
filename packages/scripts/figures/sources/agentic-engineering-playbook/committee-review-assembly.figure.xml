@@ -1,0 +1,36 @@
+<figure id="committee-review-assembly" width="800" height="470" bg="dots"
+        title="From diff to tiebreaker"
+        subtitle="Codex is always seated. Conflicts go to the simpler option.">
+  <alt>Three stages left to right. A card lists what a round-one reviewer gets: the diff, a stat summary and the commit log, but not the conversation. It feeds a panel that runs in parallel: subagent reviewers picked from the diff, at least two, and Codex, which is never picked and always seated, in red. Their reports go into four piles, and conflicts go to a tiebreaker: the simpler option wins, and simplicity-engineer wins whenever it is a side.</alt>
+
+  <card x="40" y="188" w="168" h="168" accent="navy">
+    <t x="56" y="220" class="over">Round one gets</t>
+    <t x="56" y="248" class="label">The diff</t>
+    <t x="56" y="272" class="label">A <code>--stat</code> summary</t>
+    <t x="56" y="296" class="label">The commit log</t>
+    <t x="56" y="328" class="small" w="136">Not the conversation.</t>
+  </card>
+
+  <arrow x1="208" y1="272" x2="240" y2="272"/>
+
+  <group x="244" y="120" w="272" h="304" label="The panel, in parallel" color="blue" fill="white">
+    <node x="260" y="158" w="240" h="92" accent="navy" title="Subagent reviewers" detail="Picked from the diff, at least two. Project agents beat user agents."/>
+    <node x="260" y="266" w="240" h="92" accent="red" fill="tint-red" stroke="red" title="Codex" detail="Never picked. Always seated. Read-only, text only."/>
+    <t x="260" y="388" class="small" w="240">Each replies:<br/>must-fix, suggestion or APPROVED.</t>
+  </group>
+
+  <arrow d="M516 272H526V196H548"/>
+
+  <card x="552" y="120" w="208" h="152" accent="navy">
+    <t x="568" y="152" class="over">Reports go into</t>
+    <t x="568" y="180" class="label">Must-fix</t>
+    <t x="568" y="204" class="label">Suggestions</t>
+    <t x="568" y="228" class="label">Conflicts</t>
+    <t x="568" y="252" class="label">Approvals</t>
+  </card>
+
+  <arrow x1="656" y1="276" x2="656" y2="318"/>
+  <t x="670" y="302" class="small" tone="muted">conflicts</t>
+
+  <node x="552" y="322" w="208" h="102" accent="navy" title="Tiebreaker"><detail>Pick the simpler option. If <code>simplicity-engineer</code> is a side, it wins.</detail></node>
+</figure>

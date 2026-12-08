@@ -1,0 +1,30 @@
+<figure id="isolating-test-state-nested-levels" width="800" height="440" bg="dots"
+        title="Pick the cheapest level that works"
+        subtitle="Each level sits inside the last. The middle one is built here.">
+  <alt>Three nested boxes, outermost first. The worktree level stops two checkouts overwriting each other's development state. Inside it, the test run level, marked as built here, stops a run polluting your development server, or two runs in one checkout. Inside that, the test case level stops one test's rows leaking into the next. On the right, what each level costs: almost nothing, a server, a port and a state folder, and unique data per test.</alt>
+
+  <group x="40" y="112" w="440" h="276" label="Worktree" color="teal" fill="tint-teal">
+    <t x="56" y="162" class="small" w="400">Stops checkouts overwriting each other's development state.</t>
+    <group x="56" y="184" w="408" h="188" label="Test run" color="red" fill="white">
+      <t x="72" y="234" class="small" w="376">Stops a run polluting your development server,<br/>or two runs in one checkout.</t>
+      <group x="72" y="268" w="376" h="88" label="Test case" color="navy" fill="tint-navy">
+        <t x="88" y="324" class="small" w="344">Stops one test's rows leaking into the next.</t>
+      </group>
+    </group>
+  </group>
+  <pill x="362" y="190" color="red">built here</pill>
+
+  <t x="504" y="124" class="over" tone="muted">What each level costs</t>
+  <card x="504" y="132" w="256" h="80" accent="teal">
+    <t x="520" y="160" class="label">Worktree</t>
+    <t x="520" y="180" class="small" w="224">Almost nothing.<br/>State is already in each checkout.</t>
+  </card>
+  <card x="504" y="220" w="256" h="80" accent="red">
+    <t x="520" y="248" class="label">Test run</t>
+    <t x="520" y="268" class="small" w="224">A server, a port and a state<br/>folder, plus cleanup.</t>
+  </card>
+  <card x="504" y="308" w="256" h="80" accent="navy">
+    <t x="520" y="336" class="label">Test case</t>
+    <t x="520" y="356" class="small" w="224">Unique data per test,<br/>or a slower reset.</t>
+  </card>
+</figure>

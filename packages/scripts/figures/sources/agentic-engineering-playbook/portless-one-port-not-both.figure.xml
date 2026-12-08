@@ -1,0 +1,32 @@
+<figure id="portless-one-port-not-both" width="800" height="560" bg="dots"
+        title="Portless names one port, not both"
+        subtitle="Each checkout gets its own URL, but the inspector port still collides.">
+  <alt>Two checkouts side by side. The main checkout is served at https://narrowleaf.localhost and the linked worktree at https://inbox-capture.narrowleaf.localhost, each on its own assigned application port. Arrows from both converge on one box, inspector port 9229, the Cloudflare Vite plugin's default, which both ask for. Below it, in red, a debugger may attach to the other checkout. In teal, the fix is to set inspectorPort to a different number in each checkout.</alt>
+  <t x="40" y="130" class="over" tone="teal">Application port: handled</t>
+  <card x="40" y="146" w="352" h="104" accent="teal">
+    <t x="60" y="180" class="label">Main checkout</t>
+    <t x="60" y="204" class="mono" size="12">https://narrowleaf.localhost</t>
+    <t x="60" y="230" class="small">Its own assigned port</t>
+  </card>
+  <card x="408" y="146" w="352" h="104" accent="teal">
+    <t x="428" y="180" class="label">Linked worktree on inbox-capture</t>
+    <t x="428" y="204" class="mono" size="12">https://inbox-capture.narrowleaf.localhost</t>
+    <t x="428" y="230" class="small">Its own assigned port</t>
+  </card>
+
+  <t cx="400" cy="296" class="over" tone="red" anchor="middle">Inspector port: not handled</t>
+  <arrow d="M216 254V342H236"/>
+  <arrow d="M584 254V342H564"/>
+  <node x="240" y="306" w="320" h="72" align="center" accent="red" title="Inspector port 9229" detail="Cloudflare Vite plugin default. Both ask for it."/>
+
+  <arrow d="M340 382V404H216V424" color="red" label="problem" lx="276" ly="397"/>
+  <arrow d="M460 382V404H584V424" color="teal" label="fix" lx="522" ly="397"/>
+  <card x="40" y="428" w="352" h="80" accent="red" fill="tint-red">
+    <t x="60" y="458" class="label">Debugger may hit the other checkout</t>
+    <t x="60" y="484" class="small" w="312">Cloudflare Vite plugin 1.72 takes the next free port.</t>
+  </card>
+  <card x="408" y="428" w="352" h="80" accent="teal" fill="tint-teal">
+    <t x="428" y="458" class="label">Set inspectorPort per checkout</t>
+    <t x="428" y="484" class="small" w="312">A different number in each checkout.</t>
+  </card>
+</figure>

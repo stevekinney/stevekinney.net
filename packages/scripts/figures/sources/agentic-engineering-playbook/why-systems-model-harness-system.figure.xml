@@ -1,0 +1,24 @@
+<figure id="why-systems-model-harness-system" width="800" height="540" bg="dots"
+        title="The model, the harness, the system"
+        subtitle="You don't edit the harness's source. You configure everything around it.">
+  <alt>The model sits on its own at the top, outside the system, and proposes the next step. An arrow from it down to the harness says the harness carries it out. Below it, the system is a group holding two parts. On the left, the harness, such as Claude Code, marked as source not editable, holds four parts: tools, context, permissions and hooks. On the right, in a red group, is what you configure around the harness: the instructions it reads, what it is allowed to do, the checks it runs, and where it keeps notes.</alt>
+
+  <node x="64" y="112" w="400" h="56" accent="none" fill="deep-navy" stroke="deep-navy" tone="white" detail-tone="peach" align="center" title="The model" detail="Proposes the next step"/>
+
+  <group x="40" y="192" w="720" h="304" label="The system" color="blue" fill="white">
+    <group x="64" y="232" w="400" h="240" label="Harness: Claude Code" color="blue" fill="cream">
+      <node x="84" y="272" w="172" h="80" accent="navy" align="center" title="Tools" detail="Actions it can take"/>
+      <node x="272" y="272" w="172" h="80" accent="navy" align="center" title="Context" detail="What the model sees"/>
+      <node x="84" y="368" w="172" h="80" accent="navy" align="center" title="Permissions" detail="What it may do"/>
+      <node x="272" y="368" w="172" h="80" accent="navy" align="center" title="Hooks" detail="Scripts at set points"/>
+    </group>
+    <group x="488" y="232" w="248" h="240" label="What you configure" color="red" fill="white">
+      <node x="504" y="272" w="216" h="40" accent="none" fill="tint-red" stroke="red" align="center" title="Instructions it reads"/>
+      <node x="504" y="320" w="216" h="40" accent="none" fill="tint-red" stroke="red" align="center" title="What it's allowed to do"/>
+      <node x="504" y="368" w="216" h="40" accent="none" fill="tint-red" stroke="red" align="center" title="Checks it runs"/>
+      <node x="504" y="416" w="216" h="40" accent="none" fill="tint-red" stroke="red" align="center" title="Where it keeps notes"/>
+    </group>
+  </group>
+  <pill x="272" y="237" color="deep-navy">SOURCE NOT EDITABLE</pill>
+  <arrow x1="264" y1="170" x2="264" y2="229" label="the harness carries it out" lx="364" ly="186"/>
+</figure>

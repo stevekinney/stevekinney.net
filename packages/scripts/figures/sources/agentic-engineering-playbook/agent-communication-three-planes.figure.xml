@@ -1,0 +1,29 @@
+<figure id="agent-communication-three-planes" width="800" height="490" bg="dots"
+        title="The three live planes"
+        subtitle="Who can push a message to whom.">
+  <alt>Three rows, one per live plane, each with a sender, an arrow and a receiver. Delegation: a lead agent sends a bounded task to a worker. Coordination: teammates exchange dependencies and handoffs with each other in both directions. Channel, highlighted in red as the new one: an external system, which is not an agent, pushes a new event or steering into a live session. Below, a dashed card marks a tracker or queue as durable state across sessions that nothing pushes, so it is not a plane.</alt>
+
+  <t x="56" y="128" class="over" tone="muted">Live planes</t>
+
+  <t x="56" y="173" class="label">Delegation</t>
+  <card x="200" y="140" w="150" h="56" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="275" cy="168" class="label" anchor="middle">Lead agent</t></card>
+  <arrow x1="354" y1="168" x2="576" y2="168" label="Bounded task" lx="465" ly="160"/>
+  <card x="580" y="140" w="150" h="56" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="655" cy="168" class="label" anchor="middle">Worker</t></card>
+
+  <t x="56" y="245" class="label">Coordination</t>
+  <card x="200" y="212" w="150" h="56" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="275" cy="240" class="label" anchor="middle">Teammate</t></card>
+  <arrow x1="354" y1="240" x2="576" y2="240" both="true" label="Dependencies and handoffs" lx="465" ly="232"/>
+  <card x="580" y="212" w="150" h="56" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="655" cy="240" class="label" anchor="middle">Teammate</t></card>
+
+  <t x="56" y="317" class="label" tone="red">Channel</t>
+  <pill x="132" y="300" color="red">New</pill>
+  <card x="200" y="284" w="150" h="56" accent="none" fill="tint-red" stroke="red" shadow="false"><t cx="275" cy="312" class="label" anchor="middle" tone="red">External system</t></card>
+  <arrow x1="354" y1="312" x2="576" y2="312" color="red" label="New event or steering" lx="465" ly="304"/>
+  <card x="580" y="284" w="150" h="56" accent="none" fill="tint-red" stroke="red" shadow="false"><t cx="655" cy="312" class="label" anchor="middle" tone="red">Live session</t></card>
+
+  <card x="40" y="376" w="720" h="72" accent="none" fill="tint-peach" stroke="peach" dashed="true" shadow="false">
+    <t x="64" y="408" class="label">Tracker or queue</t>
+    <t x="64" y="430" class="small">Durable across sessions. Nothing is pushed: agents read it on their own schedule.</t>
+    <pill x="652" y="392" color="navy" outline="true">Not a plane</pill>
+  </card>
+</figure>

@@ -1,0 +1,42 @@
+<figure id="exemplar-skills-pull-request-shepherd-loop" width="800" height="680" bg="dots"
+        title="Check, fix, push, repeat"
+        subtitle="It keeps checking until nothing is left, then hands the merge to you.">
+  <alt>A loop with three rows. Each pass checks CI status, whether the branch merges cleanly into its base, and unresolved review threads. A failing check, a conflict, or an open thread leads to its own fix. All three fixes lead to pushing, waiting for CI, and checking again, shown by a dashed arrow back to the group of checks. When nothing is left, the skill stops and you merge. You also set a limit on passes, so it cannot loop forever.</alt>
+
+  <t x="56" y="132" class="over">Each pass checks</t>
+  <t x="280" y="132" class="over">Then the skill</t>
+
+  <node x="56" y="144" w="160" h="88" accent="navy" title="CI status"><detail><code>gh pr checks</code></detail></node>
+  <node x="56" y="248" w="160" h="88" accent="navy" title="Merges cleanly" detail="Into its base branch"/>
+  <node x="56" y="352" w="160" h="88" accent="navy" title="Review threads" detail="Any still unresolved"/>
+
+  <arrow x1="220" y1="188" x2="276" y2="188" label="fails" lx="248" ly="180"/>
+  <arrow x1="220" y1="292" x2="276" y2="292" label="conflict" lx="248" ly="284"/>
+  <arrow x1="220" y1="396" x2="276" y2="396" label="open" lx="248" ly="388"/>
+
+  <node x="280" y="144" w="224" h="88" accent="orange" title="Fixes the cause" detail="Doesn't skip the test or loosen the assertion"/>
+  <node x="280" y="248" w="224" h="88" accent="orange" title="Resolves the conflict" detail="Stops and asks if it's unsure"/>
+  <node x="280" y="352" w="224" h="88" accent="orange" title="Weighs each comment" detail="Fixes the right ones, replies to the rest"/>
+
+  <arrow d="M508 188H526V292" head="false"/>
+  <arrow d="M508 396H526V292" head="false"/>
+  <arrow x1="508" y1="292" x2="540" y2="292"/>
+
+  <node x="544" y="248" w="216" h="88" accent="orange" title="Push, wait for CI" detail="Then check again"/>
+
+  <path d="M50 144H44V440H50" fill="none" stroke="$muted" stroke-width="2"/>
+  <arrow d="M652 340V472H28V292H40" color="muted" dashed="true" label="next pass" lx="344" ly="464"/>
+
+  <t x="56" y="516" class="over">You also set</t>
+  <t x="288" y="516" class="over">The skill stops when</t>
+  <t x="544" y="516" class="over" tone="plum">The gate you keep</t>
+
+  <node x="56" y="528" w="216" h="88" accent="navy" dashed="true" title="A limit on passes" detail="A flaky check or new comments can loop forever"/>
+  <node x="288" y="528" w="216" h="88" accent="teal" title="Nothing is left" detail="Checks green, no conflicts, no unresolved threads"/>
+  <card x="544" y="528" w="216" h="88" accent="none" fill="plum" stroke="plum">
+    <t x="562" y="564" class="label" tone="white">You merge</t>
+    <t x="562" y="586" class="small" tone="white">The gate stays with you</t>
+  </card>
+
+  <arrow x1="508" y1="572" x2="540" y2="572" color="plum"/>
+</figure>

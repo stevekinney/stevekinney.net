@@ -1,0 +1,39 @@
+<figure id="resource-lifecycle-orphan-collector" width="800" height="492" bg="dots"
+        title="How the collector finds orphans"
+        subtitle="Two lists, one comparison, and a dry run first.">
+  <alt>Two sources, git worktree list --porcelain and database owner tags, feed one comparison that runs for each database. A tag owner missing from the live list marks that database as an orphan. A database with no owner tag, such as narrowleaf_template, is skipped. A dry run prints each orphan first, then after you review it, a second run with --apply runs dropdb. A red band below lists three stops, a failed git worktree list, a detached worktree, and psql unable to connect, and any of them removes nothing.</alt>
+
+  <node x="40" y="112" w="200" h="108" accent="navy" title="Live owners"><detail><code>git worktree list</code><br/><code>--porcelain</code></detail></node>
+  <node x="40" y="236" w="200" h="108" accent="navy" title="Database tags"><detail><code>owner=&lt;identifier&gt;</code></detail></node>
+
+  <arrow x1="240" y1="166" x2="284" y2="166"/>
+  <arrow x1="240" y1="290" x2="284" y2="290"/>
+
+  <card x="288" y="112" w="224" h="232" accent="navy">
+    <t x="304" y="146" w="192" class="label">For each database</t>
+    <card x="296" y="162" w="208" h="80" accent="none" fill="tint-red" shadow="false">
+      <t x="310" y="190" class="small"><b>Tag owner not in live list</b></t>
+      <t x="310" y="218" class="small">That database is an <em>orphan</em>.</t>
+    </card>
+    <card x="296" y="254" w="208" h="76" accent="none" dashed="true" fill="white" shadow="false">
+      <t x="310" y="280" class="small"><b>No owner tag: skipped</b></t>
+      <t x="310" y="308" class="small"><code>narrowleaf_template</code></t>
+    </card>
+  </card>
+
+  <arrow x1="512" y1="202" x2="540" y2="202"/>
+
+  <node x="544" y="158" w="216" h="88" accent="navy" title="Dry run first" detail="Prints each orphan and the reason."/>
+  <arrow x1="652" y1="250" x2="652" y2="282" color="teal"/>
+  <pill x="664" y="252" color="plum">you review</pill>
+  <node x="544" y="286" w="216" h="72" accent="teal" title="Second run" title-class="label"><detail><code>--apply</code> runs <code>dropdb</code></detail></node>
+
+  <group x="40" y="380" w="720" h="72" label="Stop and remove nothing if" color="red" dashed="true">
+    <mark kind="cross" cx="68" cy="432"/>
+    <t x="84" y="437" class="label">git worktree list fails</t>
+    <mark kind="cross" cx="324" cy="432"/>
+    <t x="340" y="437" class="label">A worktree is detached</t>
+    <mark kind="cross" cx="580" cy="432"/>
+    <t x="596" y="437" class="label">psql can't connect</t>
+  </group>
+</figure>

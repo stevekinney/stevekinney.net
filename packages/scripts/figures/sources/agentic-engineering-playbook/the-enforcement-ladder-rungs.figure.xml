@@ -1,0 +1,50 @@
+<figure id="the-enforcement-ladder-rungs" width="800" height="640" bg="dots"
+        title="The enforcement ladder"
+        subtitle="Everything above the line is a request. Everything below it is a refusal.">
+  <alt>A ladder of eight rungs, weakest at the top. The top four only ask: something you said in the chat, auto memory, CLAUDE.md or AGENTS.md, and a skill. A red line crosses the ladder. The four rungs below it refuse: a permission rule at the tool boundary, a hook at one lifecycle event, a required CI check for everyone at the integration boundary, and the OS, the sandbox, or the network no matter what the model thinks.</alt>
+
+  <t x="760" y="128" class="over" anchor="end" tone="muted">Weaker</t>
+  <arrow x1="748" y1="142" x2="748" y2="572" color="muted"/>
+  <t x="760" y="598" class="over" anchor="end" tone="navy">Stronger</t>
+
+  <path d="M124 142H114V338H124" fill="none" stroke="$orange" stroke-width="2"/>
+  <pill cx="68" y="227" color="peach">ASK</pill>
+  <path d="M124 378H114V574H124" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <pill cx="68" y="463" color="deep-navy">REFUSE</pill>
+
+  <card x="136" y="140" w="592" h="44" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="154" y="167" class="label">Something you said in the chat</t>
+    <t x="436" y="167" class="small">Ask, until the next compaction</t>
+  </card>
+  <card x="136" y="192" w="592" h="44" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="154" y="219" class="label">Auto memory</t>
+    <t x="436" y="219" class="small">Ask, on your machine only</t>
+  </card>
+  <card x="136" y="244" w="592" h="44" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="154" y="271" class="label"><code>CLAUDE.md</code> or <code>AGENTS.md</code></t>
+    <t x="436" y="271" class="small">Ask, every session, if it loads</t>
+  </card>
+  <card x="136" y="296" w="592" h="44" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="154" y="323" class="label">A skill</t>
+    <t x="436" y="323" class="small">Ask, if it activates</t>
+  </card>
+
+  <line x1="136" y1="358" x2="728" y2="358" stroke="$red" stroke-width="4" stroke-linecap="round"/>
+
+  <card x="136" y="376" w="592" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="154" y="403" class="label" tone="white">A permission rule</t>
+    <t x="436" y="403" class="small" tone="peach">Refuse at the tool boundary</t>
+  </card>
+  <card x="136" y="428" w="592" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="154" y="455" class="label" tone="white">A hook</t>
+    <t x="436" y="455" class="small" tone="peach">Refuse at one lifecycle event</t>
+  </card>
+  <card x="136" y="480" w="592" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="154" y="507" class="label" tone="white">A required CI check</t>
+    <t x="436" y="507" class="small" tone="peach">Refuse for everyone, at integration</t>
+  </card>
+  <card x="136" y="532" w="592" h="44" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="154" y="559" class="label" tone="white">The OS, the sandbox, or the network</t>
+    <t x="436" y="559" class="small" tone="peach">Refuse no matter what the model thinks</t>
+  </card>
+</figure>

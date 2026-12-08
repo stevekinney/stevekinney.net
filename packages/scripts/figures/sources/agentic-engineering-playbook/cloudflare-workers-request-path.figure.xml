@@ -1,0 +1,22 @@
+<figure id="cloudflare-workers-request-path" width="800" height="470" bg="dots"
+        title="One request, one handler"
+        subtitle="The handler reads and writes, then answers or hands the work on.">
+  <alt>A left to right path. An HTTP request enters a Worker handler running in an isolate. The handler holds three inputs: request, env and ctx. From the middle of the handler, three arrows fan out. One goes to a binding for reading or writing. One returns or streams a response. One enqueues or starts durable work in Queues, Workflows, Durable Objects or Containers.</alt>
+
+  <node x="40" y="238" w="112" h="80" accent="navy" align="center" title="HTTP request"/>
+  <arrow x1="152" y1="278" x2="180" y2="278"/>
+
+  <group x="184" y="130" w="240" h="296" label="Handler in an isolate" color="blue" fill="white">
+    <node x="200" y="162" w="208" h="80" accent="navy" title="request" detail="Method, URL, headers, body"/>
+    <node x="200" y="250" w="208" h="80" accent="navy" title="env" detail="Your declared resources"/>
+    <node x="200" y="338" w="208" h="80" accent="navy" title="ctx" detail="Extends the invocation"/>
+  </group>
+
+  <arrow d="M424 278H448V174H468"/>
+  <arrow x1="424" y1="278" x2="468" y2="278"/>
+  <arrow d="M424 278H448V382H468"/>
+
+  <node x="472" y="130" w="288" h="88" accent="navy" title="Read or write through a binding" detail="A named resource, no connection string"/>
+  <node x="472" y="234" w="288" h="88" accent="navy" title="Return or stream a response" detail="Stream large bodies in chunks"/>
+  <node x="472" y="338" w="288" h="88" accent="navy" title="Enqueue or start durable work"><detail>Queues, Workflows, Durable Objects, Containers</detail></node>
+</figure>

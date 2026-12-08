@@ -1,0 +1,44 @@
+<figure id="writing-good-hooks-open-or-closed" width="800" height="520" bg="dots"
+        title="When a hook fails: open or closed"
+        subtitle="What happens depends on how the hook is written.">
+  <alt>A failing hook can end two ways. By default an unhandled crash exits 1, fails open, and the action proceeds, which is fine for a notification. Two choices you make fail closed and end in a blocked action, usually right for a security guard: a guard that catches its own errors and exits 2 or returns a deny, or the onFailure block field. A note says onFailure does nothing on Stop or asynchronous hooks.</alt>
+
+  <card x="40" y="232" w="184" h="104" accent="navy">
+    <t x="56" y="264" class="label" w="152">A hook fails</t>
+    <t x="56" y="290" class="small" w="152">Crash, missing<br/>script, timeout</t>
+  </card>
+
+  <t x="272" y="136" class="over" tone="blue">Default: fails open</t>
+  <t x="272" y="252" class="over" tone="blue">Your choice: fails closed</t>
+
+  <card x="272" y="144" w="256" h="72" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="290" y="172" class="label" w="224">Unhandled crash</t>
+    <t x="290" y="196" class="small" w="224">Exits <code>1</code>, a non-blocking error</t>
+  </card>
+  <card x="272" y="264" w="256" h="72" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="290" y="292" class="label" tone="white" w="224">Guard catches its own errors</t>
+    <t x="290" y="316" class="small" tone="peach" w="224">Exits <code>2</code> or returns a deny</t>
+  </card>
+  <card x="272" y="352" w="256" h="72" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="290" y="376" class="label" tone="white" w="224"><code>"onFailure": "block"</code></t>
+    <t x="290" y="398" class="small" tone="peach" w="224">Crash, missing script, timeout, or any exit code but 0 or 2</t>
+  </card>
+
+  <card x="564" y="144" w="196" h="72" accent="orange">
+    <t x="580" y="176" class="label" w="164">Action proceeds</t>
+    <t x="580" y="200" class="small" w="164">Fine for a notification</t>
+  </card>
+  <card x="564" y="264" w="196" h="160" accent="teal">
+    <t x="580" y="296" class="label" w="164">Action blocked</t>
+    <t x="580" y="322" class="small" w="164">Probably right for<br/>a security guard</t>
+  </card>
+
+  <arrow d="M224 284H248V180H268"/>
+  <arrow d="M224 284H248V300H268"/>
+  <arrow d="M224 284H248V388H268"/>
+  <arrow x1="528" y1="180" x2="560" y2="180"/>
+  <arrow x1="528" y1="300" x2="560" y2="300"/>
+  <arrow x1="528" y1="388" x2="560" y2="388"/>
+
+  <t x="40" y="468" class="small" w="720"><code>onFailure</code> does nothing on <code>Stop</code> hooks or asynchronous hooks, so a stop gate still has to handle its own failures.</t>
+</figure>

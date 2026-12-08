@@ -1,0 +1,25 @@
+<figure id="seeded-development-user-owner-resolver" width="800" height="490" bg="dots"
+        title="One owner, one resolver"
+        subtitle="The client never says who it is.">
+  <alt>Two accepted sources, a local-only setting naming Alex and a verified session added later, both feed one single owner resolver in the center. Above it, a red dashed card lists what the client can edit: body, URL, header, a cookie the client can edit, and query. A crossed-out dashed arrow shows these are ignored. The resolver passes the owner to one card for the task operations: list, add, complete, and whatever a later slice adds, where the owner is required and every query filters on it.</alt>
+
+  <card x="220" y="112" w="360" h="88" accent="red" dashed="true" fill="tint-red">
+    <t cx="400" cy="148" w="328" class="label" anchor="middle">What the client can edit</t>
+    <t cx="400" cy="176" w="328" class="small" anchor="middle">Body, URL, header, an editable cookie, query. Ignored.</t>
+  </card>
+  <arrow x1="400" y1="204" x2="400" y2="256" color="red" dashed="true"/>
+  <mark kind="cross" cx="400" cy="230"/>
+
+  <t x="40" y="248" class="over">Accepted sources</t>
+  <node x="40" y="260" w="200" h="84" accent="navy" title="Local-only setting" detail="Names Alex. Only on a developer machine."/>
+  <node x="40" y="360" w="200" h="84" accent="navy" title="Verified session" detail="Hosted path, added later."/>
+
+  <node x="300" y="260" w="200" h="184" align="center" accent="navy" fill="deep-navy" stroke="deep-navy" tone="white" detail-tone="peach" title="Single owner resolver" detail="No setting: reports no owner, never Alex."/>
+
+  <t x="560" y="248" class="over">Task operations</t>
+  <node x="560" y="260" w="200" h="184" align="center" accent="navy" title="List, add, complete, and later operations" detail="Owner is required and every query filters on it."/>
+
+  <arrow d="M240 302H270V352H296"/>
+  <arrow d="M240 402H270V352H296"/>
+  <arrow x1="504" y1="352" x2="556" y2="352"/>
+</figure>

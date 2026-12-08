@@ -1,0 +1,20 @@
+<figure id="running-workflows-pause-versus-relaunch" width="800" height="390" bg="dots"
+        title="Pause versus relaunch"
+        subtitle="Pausing replays nothing. Relaunching replays until the first changed or failed call.">
+  <alt>Two tracks. The top track, pausing a live run in the workflows view and pressing p again, is one unbroken teal bar: it picks up where it paused and nothing replays. The bottom track, relaunching a stopped or edited run, is teal up to a red cut line, where saved results are returned, then orange after it, where everything runs live. The cut falls at the first changed or failed call.</alt>
+
+  <t x="40" y="146" class="label">Pause a live run in <code>/workflows</code></t>
+  <card x="40" y="162" w="720" h="44" accent="none" fill="teal" stroke="teal">
+    <t x="56" y="189" class="label" tone="white">Press <code>p</code> again: picks up where it paused. Nothing replays.</t>
+  </card>
+
+  <t x="40" y="258" class="label">Relaunch a stopped or edited run</t>
+  <card x="40" y="274" w="356" h="44" accent="none" fill="teal" stroke="teal">
+    <t x="56" y="301" class="label" tone="white">Saved results returned</t>
+  </card>
+  <card x="404" y="274" w="356" h="44" accent="none" fill="orange" stroke="orange">
+    <t x="420" y="301" class="label">Everything after runs live</t>
+  </card>
+  <line x1="400" y1="264" x2="400" y2="338" stroke="$red" stroke-width="4" stroke-linecap="round"/>
+  <t x="414" y="336" class="label" tone="red">First changed or failed call</t>
+</figure>

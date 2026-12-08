@@ -1,0 +1,47 @@
+<figure id="dynamic-workflows-pipeline-versus-parallel-timing" width="800" height="570" bg="dots"
+        title="Why the barrier costs time"
+        subtitle="Same three items, same two stages, with enough agents to run all at once.">
+  <alt>Two timelines on the same minute scale, each with three items A, B and C running two stages. With a barrier between stages, a red line at minute 10 makes A and B wait for C before stage 2, so the run takes 20 minutes when parallel is called once per stage. Without a barrier, each item moves on when ready and the run ends at 11 minutes, the slowest single path, assuming enough agents to run all three at once.</alt>
+
+<group x="40" y="112" w="720" h="200" label="With a barrier" color="blue" fill="white">
+<line x1="360" y1="152" x2="360" y2="272" stroke="$red" stroke-width="4" stroke-linecap="round"/>
+<t x="56" y="179" class="label">Item A</t>
+<t x="56" y="215" class="label">Item B</t>
+<t x="56" y="251" class="label">Item C</t>
+<rect x="120" y="160" width="24" height="28" rx="4" fill="$navy" stroke="$navy" data-box="card" data-surface="$navy"/><t cx="132.0" cy="174" class="label" tone="white" anchor="middle">1</t>
+<rect x="144" y="160" width="216" height="28" rx="4" fill="$tint-peach" stroke="$orange" stroke-width="1.5" stroke-dasharray="4 3" data-box="card" data-surface="$tint-peach"/><t cx="252.0" cy="174" class="small" anchor="middle">waiting</t>
+<rect x="360" y="160" width="240" height="28" rx="4" fill="$tint-blue" stroke="$blue" stroke-width="1.5" data-box="card" data-surface="$tint-blue"/><t cx="480.0" cy="174" class="label" tone="navy" anchor="middle">10</t>
+<rect x="120" y="196" width="24" height="28" rx="4" fill="$navy" stroke="$navy" data-box="card" data-surface="$navy"/><t cx="132.0" cy="210" class="label" tone="white" anchor="middle">1</t>
+<rect x="144" y="196" width="216" height="28" rx="4" fill="$tint-peach" stroke="$orange" stroke-width="1.5" stroke-dasharray="4 3" data-box="card" data-surface="$tint-peach"/><t cx="252.0" cy="210" class="small" anchor="middle">waiting</t>
+<rect x="360" y="196" width="24" height="28" rx="4" fill="$tint-blue" stroke="$blue" stroke-width="1.5" data-box="card" data-surface="$tint-blue"/><t cx="372.0" cy="210" class="label" tone="navy" anchor="middle">1</t>
+<rect x="120" y="232" width="240" height="28" rx="4" fill="$navy" stroke="$navy" data-box="card" data-surface="$navy"/><t cx="240.0" cy="246" class="label" tone="white" anchor="middle">10</t>
+<rect x="360" y="232" width="24" height="28" rx="4" fill="$tint-blue" stroke="$blue" stroke-width="1.5" data-box="card" data-surface="$tint-blue"/><t cx="372.0" cy="246" class="label" tone="navy" anchor="middle">1</t>
+<pill cx="360" y="122" color="red">A and B wait for C</pill>
+<line x1="600" y1="156" x2="600" y2="270" stroke="$muted" stroke-width="1.5" stroke-dasharray="4 3"/>
+<rect x="624" y="252" width="14" height="14" rx="3" fill="$navy"/><t x="646" y="264" class="small">Stage 1</t>
+<rect x="624" y="270" width="14" height="14" rx="3" fill="$tint-blue" stroke="$blue" stroke-width="1.5"/><t x="646" y="282" class="small">Stage 2</t>
+<line x1="120" y1="278" x2="600" y2="278" stroke="$muted" stroke-width="1.5"/>
+<line x1="120" y1="278" x2="120" y2="284" stroke="$muted" stroke-width="1.5"/><t cx="120" cy="296" class="small" anchor="middle">0</t>
+<line x1="360" y1="278" x2="360" y2="284" stroke="$muted" stroke-width="1.5"/><t cx="360" cy="296" class="small" anchor="middle">10</t>
+<line x1="600" y1="278" x2="600" y2="284" stroke="$muted" stroke-width="1.5"/><t cx="600" cy="296" class="small" anchor="middle">20</t>
+<t x="624" y="300" class="over" tone="muted">Minutes</t>
+<t x="624" y="206" class="h" tone="red">20 minutes</t><chip x="624" y="218">parallel()</chip><t x="624" y="186" class="over" tone="muted">Once per stage</t>
+</group>
+<group x="40" y="336" w="720" h="200" label="Without a barrier" color="blue" fill="white">
+<t x="56" y="403" class="label">Item A</t>
+<t x="56" y="439" class="label">Item B</t>
+<t x="56" y="475" class="label">Item C</t>
+<rect x="120" y="384" width="24" height="28" rx="4" fill="$navy" stroke="$navy" data-box="card" data-surface="$navy"/><t cx="132.0" cy="398" class="label" tone="white" anchor="middle">1</t>
+<rect x="144" y="384" width="240" height="28" rx="4" fill="$tint-blue" stroke="$blue" stroke-width="1.5" data-box="card" data-surface="$tint-blue"/><t cx="264.0" cy="398" class="label" tone="navy" anchor="middle">10</t>
+<rect x="120" y="420" width="24" height="28" rx="4" fill="$navy" stroke="$navy" data-box="card" data-surface="$navy"/><t cx="132.0" cy="434" class="label" tone="white" anchor="middle">1</t>
+<rect x="144" y="420" width="24" height="28" rx="4" fill="$tint-blue" stroke="$blue" stroke-width="1.5" data-box="card" data-surface="$tint-blue"/><t cx="156.0" cy="434" class="label" tone="navy" anchor="middle">1</t>
+<rect x="120" y="456" width="240" height="28" rx="4" fill="$navy" stroke="$navy" data-box="card" data-surface="$navy"/><t cx="240.0" cy="470" class="label" tone="white" anchor="middle">10</t>
+<rect x="360" y="456" width="24" height="28" rx="4" fill="$tint-blue" stroke="$blue" stroke-width="1.5" data-box="card" data-surface="$tint-blue"/><t cx="372.0" cy="470" class="label" tone="navy" anchor="middle">1</t>
+<line x1="384" y1="376" x2="384" y2="496" stroke="$teal" stroke-width="2" stroke-dasharray="4 3"/>
+<line x1="120" y1="502" x2="600" y2="502" stroke="$muted" stroke-width="1.5"/>
+<line x1="120" y1="502" x2="120" y2="508" stroke="$muted" stroke-width="1.5"/><t cx="120" cy="520" class="small" anchor="middle">0</t>
+<line x1="384" y1="502" x2="384" y2="508" stroke="$muted" stroke-width="1.5"/><t cx="384" cy="520" class="small" anchor="middle">11</t>
+<t x="624" y="524" class="over" tone="muted">Minutes</t>
+<t x="624" y="430" class="h" tone="teal">11 minutes</t><chip x="624" y="442">pipeline()</chip>
+</group>
+</figure>

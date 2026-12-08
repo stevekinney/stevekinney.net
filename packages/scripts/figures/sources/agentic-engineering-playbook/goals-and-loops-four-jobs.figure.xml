@@ -1,0 +1,24 @@
+<figure id="goals-and-loops-four-jobs" width="800" height="570" bg="dots"
+        title="The governor is on you"
+        subtitle="Four jobs of a loop that runs without you, and which command covers each.">
+  <alt>A grid with four jobs as rows and two commands as columns. Trigger is covered by /loop. Target is covered by /goal. Oracle is covered weakly by a separate evaluator model under /goal, weaker than a test suite's exit code. The Governor row is empty for both commands and highlighted in red: caps, stall detection, and a kill switch are on you, since neither command supplies caps. A footnote notes that per-run caps exist only in print mode.</alt>
+
+  <t x="40" y="137" class="over">Job</t>
+  <chip cx="415" y="120">/loop</chip>
+  <chip cx="650" y="120">/goal</chip>
+
+  <node x="40" y="160" w="250" h="72" accent="navy" title="Trigger" detail="What starts the next turn"/>
+  <node x="40" y="248" w="250" h="72" accent="navy" title="Target" detail="What should become true"/>
+  <node x="40" y="336" w="250" h="72" accent="navy" title="Oracle" detail="What decides if it's true"/>
+  <node x="40" y="424" w="250" h="72" accent="red" title="Governor" detail="Caps, stall detection, kill switch"/>
+
+  <card x="310" y="160" w="210" h="72" accent="teal"><mark kind="check" cx="342" cy="196"/><t x="366" y="202" class="label">Covered</t></card>
+  <card x="540" y="160" w="220" h="72" accent="none" fill="cream" dashed="true" shadow="false"/>
+  <card x="310" y="248" w="210" h="72" accent="none" fill="cream" dashed="true" shadow="false"/>
+  <card x="540" y="248" w="220" h="72" accent="teal"><mark kind="check" cx="572" cy="284"/><t x="596" y="290" class="label">Covered</t></card>
+  <card x="310" y="336" w="210" h="72" accent="none" fill="cream" dashed="true" shadow="false"/>
+  <node x="540" y="336" w="220" h="72" accent="peach" title="Covered, weakly" detail="Weaker than an exit code"/>
+
+  <card x="310" y="424" w="450" h="72" accent="red" fill="tint-red"><t cx="535" cy="466" class="h" anchor="middle" tone="red">On you: neither command covers it</t></card>
+  <t x="40" y="524" class="small">Per-run caps exist only in print mode.</t>
+</figure>

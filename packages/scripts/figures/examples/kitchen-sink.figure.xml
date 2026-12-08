@@ -1,0 +1,39 @@
+<figure id="kitchen-sink" width="800" height="620" bg="grid"
+        title="Two agents, one port"
+        subtitle="Both dev servers ask for the same port. Only one of them gets it.">
+  <alt>Test figure that exercises every macro.</alt>
+  <group x="40" y="118" w="470" h="250" label="Your laptop" color="blue">
+    <node x="60" y="156" w="200" h="96" accent="teal" title="Checkout A" detail="Runs the dev server and binds the port." n="1"/>
+    <node x="290" y="156" w="200" h="96" accent="red" title="Checkout B" n="2" badge-color="red">
+      <detail>Asks for <code>5173</code> too and <em>fails</em> to start.</detail>
+    </node>
+    <chip x="60" y="270">pnpm run dev</chip>
+    <chip x="290" y="270" dark="true">EADDRINUSE</chip>
+    <mark kind="check" cx="76" cy="328"/>
+    <t x="96" y="333" class="small">One server answers the browser.</t>
+    <mark kind="cross" cx="306" cy="328"/>
+    <t x="326" y="333" class="small" w="170">The other never starts.</t>
+  </group>
+  <arrow x1="260" y1="204" x2="287" y2="204" color="red"/>
+  <arrow d="M510 240H560V190H596" label="evidence" lx="553" ly="170"/>
+  <node x="600" y="140" w="160" h="100" align="center" accent="navy" title="Browser check" detail="Opens the wrong app and passes."/>
+  <card x="600" y="262" w="160" h="106" dashed="true" fill="cream">
+    <t cx="680" cy="300" w="130" class="label">Planned</t>
+    <t cx="680" cy="336" w="130" class="small">A dashed card for later work.</t>
+  </card>
+  <terminal x="40" y="392" w="360" h="150" title="zsh">
+    <l>$ pnpm run dev</l>
+    <l tone="peach"># second checkout</l>
+    <l tone="orange">Error: listen EADDRINUSE :5173</l>
+    <l tone="white">ok after the fix</l>
+  </terminal>
+  <t x="424" y="420" w="336" class="body">It doesn't <em>actually</em> work, and the check says <key>pass</key>. Give each checkout <b>its own</b> port with <code>inspectorPort</code> set per checkout.</t>
+  <pill x="424" y="500" color="red">blocked</pill>
+  <pill x="510" y="500" color="teal">verified</pill>
+  <pill x="600" y="500" color="peach">in progress</pill>
+  <pill x="424" y="534" color="navy" outline="true">outline</pill>
+  <badge cx="540" cy="547" n="3" color="orange"/>
+  <badge cx="576" cy="547" n="12" color="deep-teal"/>
+  <mark kind="warn" cx="612" cy="547"/>
+  <t x="640" y="552" class="over">Over label</t>
+</figure>

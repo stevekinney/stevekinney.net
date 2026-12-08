@@ -1,0 +1,33 @@
+<figure id="sign-in-and-authorization-passkey-enrollment" width="800" height="620" bg="dots"
+        title="Passkey enrollment, step by step"
+        subtitle="The server verifies the answer before it stores anything.">
+  <alt>Two lanes, the server on the left and the browser and device on the right. The server issues a one-time challenge and saves it. The browser asks the device for a credential and sends back the response. The server then verifies the response against three expected values: the challenge it issued, the origin it expects, and the relying party ID, which is the hostname. Only after that does it store the public key and counter.</alt>
+
+  <group x="40" y="112" w="380" h="460" label="Server" color="blue" fill="paper"/>
+  <group x="460" y="176" w="300" h="152" label="Browser and device" color="blue" fill="paper"/>
+
+  <node x="56" y="152" w="348" h="96" accent="navy" title="Issue a one-time challenge" n="1"><detail><code>generateRegistrationOptions()</code><br/>Then save the challenge.</detail></node>
+
+  <node x="476" y="216" w="268" h="96" accent="navy" title="Create a credential" n="2" detail="The browser asks the device, which returns a response."/>
+
+  <card x="56" y="280" w="348" h="188" accent="red" fill="white">
+    <badge cx="80" cy="312" n="3" color="red"/>
+    <t x="100" y="318" class="label">Verify the response</t>
+    <t x="72" y="344" class="small"><code>verifyRegistrationResponse()</code></t>
+    <rect data-box="chip" data-surface="$tint-navy" x="72" y="360" width="168" height="24" rx="5" fill="$tint-navy"/>
+    <t x="82" y="377" class="mono">expectedChallenge</t>
+    <t x="252" y="377" class="small" w="144">the one it issued</t>
+    <rect data-box="chip" data-surface="$tint-navy" x="72" y="392" width="168" height="24" rx="5" fill="$tint-navy"/>
+    <t x="82" y="409" class="mono">expectedOrigin</t>
+    <t x="252" y="409" class="small" w="144">the origin it expects</t>
+    <rect data-box="chip" data-surface="$tint-navy" x="72" y="424" width="168" height="24" rx="5" fill="$tint-navy"/>
+    <t x="82" y="441" class="mono">expectedRPID</t>
+    <t x="252" y="441" class="small" w="144">its relying party ID</t>
+  </card>
+
+  <node x="56" y="500" w="348" h="56" accent="teal" title="Store the public key and counter" n="4"/>
+
+  <arrow d="M404 200H436V264H472"/>
+  <arrow d="M610 312V374H408"/>
+  <arrow x1="230" y1="468" x2="230" y2="496" color="teal"/>
+</figure>

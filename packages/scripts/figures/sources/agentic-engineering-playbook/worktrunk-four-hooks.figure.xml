@@ -1,0 +1,35 @@
+<figure id="worktrunk-four-hooks" width="800" height="700" bg="dots"
+        title="Four hooks, four moments"
+        subtitle="Configured in .config/wt.toml: when each hook fires and where it runs.">
+  <alt>A vertical timeline. The command wt switch --create creates the worktree. Inside the worktree, pre-start runs once and blocks, then post-start runs in the background, then work happens. Running wt remove fires pre-remove, which stops this checkout's servers and aborts the removal if it fails. Then the worktree is deleted. Last, post-remove runs in the primary worktree and cleans up outside resources tied to the branch.</alt>
+  <line x1="64" y1="128" x2="64" y2="610" stroke="$muted" stroke-width="1.5"/>
+
+  <circle cx="64" cy="128" r="5" fill="$deep-navy"/>
+  <chip x="88" y="116">wt switch --create</chip>
+  <t x="270" y="133" class="small" tone="muted">Creates the worktree</t>
+
+  <group x="88" y="156" w="672" h="362" label="In the worktree" color="blue">
+    <node x="104" y="190" w="640" h="68" accent="navy" title="pre-start" detail="Runs once. Everything the app needs before it starts goes here, beginning with the install."/>
+    <pill cx="692" y="211" color="navy">blocks</pill>
+    <node x="104" y="270" w="640" h="68" accent="orange" title="post-start" detail="Per-checkout chores nobody waits on. Not for anything the app reads at startup."/>
+    <pill cx="676" y="291" color="peach">background</pill>
+    <card x="104" y="350" w="640" h="36" accent="none" fill="tint-orange" stroke="peach" shadow="false">
+      <t x="122" y="373" class="label">Work happens here</t>
+    </card>
+    <chip x="104" y="398">wt remove</chip>
+    <node x="104" y="434" w="640" h="68" accent="red" title="pre-remove" detail="Stop this checkout's servers. Succeed when nothing is running."/>
+    <pill cx="664" y="455" color="red">aborts on failure</pill>
+  </group>
+  <circle cx="64" cy="224" r="5" fill="$deep-navy"/>
+  <circle cx="64" cy="304" r="5" fill="$deep-navy"/>
+  <circle cx="64" cy="368" r="5" fill="$deep-navy"/>
+  <circle cx="64" cy="410" r="5" fill="$deep-navy"/>
+  <circle cx="64" cy="468" r="5" fill="$deep-navy"/>
+
+  <circle cx="64" cy="546" r="5" fill="$deep-navy"/>
+  <t x="88" y="551" class="label">Then it deletes the worktree</t>
+
+  <circle cx="64" cy="610" r="5" fill="$deep-navy"/>
+  <node x="88" y="568" w="672" h="84" accent="navy" title="post-remove"><detail>Cleans up outside resources tied to the branch.<br/>Pass the removed branch's name in.</detail></node>
+  <pill cx="656" y="586" color="blue">in the primary worktree</pill>
+</figure>

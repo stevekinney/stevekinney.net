@@ -1,0 +1,18 @@
+<figure id="jev-decision-points" width="800" height="440" bg="dots"
+        title="Where Jev decides in an agent"
+        subtitle="The LLM writes, Jev decides, and code acts.">
+  <alt>Six equal cards in two rows of three, numbered in loop order. One routes the request, two picks a skill and tools, three gates each tool call through the PreToolUse hook, four screens tool output, five decides when to compact, and six checks that work is verified before the agent stops. Step three carries a PreToolUse chip.</alt>
+
+  <node x="40" y="124" w="216" h="112" accent="navy" title="Route the request" detail="To a model or agent." n="1"/>
+  <node x="292" y="124" w="216" h="112" accent="navy" title="Pick a skill and tools" detail="A skill and a subset of the tools." n="2"/>
+  <node x="544" y="124" w="216" h="112" accent="navy" title="Gate each tool call" detail="Can block it." n="3" chip="PreToolUse"/>
+  <node x="40" y="272" w="216" h="112" accent="navy" title="Screen tool output" detail="First pass for injected instructions, not a boundary." n="4"/>
+  <node x="292" y="272" w="216" h="112" accent="navy" title="Decide to compact" detail="Summarize to free up context." n="5"/>
+  <node x="544" y="272" w="216" h="112" accent="navy" title="Check it is verified" detail="Before the agent stops." n="6"/>
+
+  <arrow x1="257" y1="180" x2="288" y2="180"/>
+  <arrow x1="509" y1="180" x2="540" y2="180"/>
+  <arrow d="M652 240V254H148V268"/>
+  <arrow x1="257" y1="328" x2="288" y2="328"/>
+  <arrow x1="509" y1="328" x2="540" y2="328"/>
+</figure>

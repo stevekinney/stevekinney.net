@@ -1,0 +1,22 @@
+<figure id="cloudflare-wrangler-state-by-server" width="800" height="510" bg="dots"
+        title="Each environment gets its own state"
+        subtitle="Same Worker code and binding names, three different places for the data.">
+  <alt>Three rows pair a server with its state. The development server keeps per-checkout state in .wrangler/state. The browser test server gets a fresh directory set with persist-to or persistState, and the Workers test pool isolates state per test file. The deployed Worker uses resources bound to its environment. A warning card under the test row says a reused Playwright server quietly tests the development state.</alt>
+
+  <node x="40" y="124" w="224" h="80" accent="navy" align="center" title="Development server"/>
+  <arrow x1="264" y1="164" x2="292" y2="164"/>
+  <node x="296" y="124" w="464" h="80" accent="orange" title="Per-checkout development state"><detail>In each checkout: <code>.wrangler/state</code></detail></node>
+
+  <node x="40" y="220" w="224" h="80" accent="navy" align="center" title="Test server or Workers test pool"/>
+  <arrow x1="264" y1="260" x2="292" y2="260"/>
+  <node x="296" y="220" w="464" h="80" accent="teal" pad="12" title="Disposable test state"><detail>Browser server: a fresh directory (<code>--persist-to</code> or <code>persistState</code>). Workers pool: isolated per test file</detail></node>
+
+  <card x="296" y="316" w="464" h="52" accent="none" fill="tint-red" stroke="red" shadow="false">
+    <mark kind="warn" cx="322" cy="342"/>
+    <t x="344" y="347" w="404" class="small"><b>Trap:</b> a reused Playwright server quietly tests development state.</t>
+  </card>
+
+  <node x="40" y="384" w="224" h="80" accent="navy" align="center" title="Deployed Worker"/>
+  <arrow x1="264" y1="424" x2="292" y2="424"/>
+  <node x="296" y="384" w="464" h="80" accent="navy" title="Resources bound to that environment"><detail>Compare resource IDs before you trust it</detail></node>
+</figure>

@@ -1,0 +1,41 @@
+<figure id="independent-code-review-pipeline" width="800" height="580" bg="dots"
+        title="Review against the contract"
+        subtitle="From a packet to a fresh reviewer to a record on the issue.">
+  <alt>A review pipeline in two bands. In the first, a packet for a fresh session holds the issue, base and candidate revision, diff and check results, and leaves out the author's summary. It feeds a verdict per criterion, which is one of met, not met, unverifiable or due later. The arrow from the verdicts leads to a second band that runs left to right: verify each finding, add reviewers when there is a pull request, triage bot comments, and record the outcome on the issue.</alt>
+
+  <group x="40" y="112" w="720" h="196" label="Review" color="blue">
+    <node x="56" y="148" w="244" h="140" accent="navy" title="Packet for a fresh session">
+      <detail>Issue, base and candidate revision, diff, check results.</detail>
+    </node>
+    <mark kind="cross" cx="76" cy="268"/>
+    <t x="94" y="273" class="small">Left out: the author's summary</t>
+    <arrow x1="304" y1="218" x2="332" y2="218"/>
+    <node x="336" y="148" w="160" h="140" accent="red" title="Verdict per criterion" detail="One verdict for each acceptance criterion."/>
+    <arrow x1="500" y1="218" x2="530" y2="218"/>
+    <path d="M546 152H538V286H546" fill="none" stroke="$deep-navy" stroke-width="2"/>
+    <pill x="558" y="152" color="teal">met</pill>
+    <pill x="558" y="188" color="red">not met</pill>
+    <pill x="558" y="224" color="peach">unverifiable</pill>
+    <pill x="558" y="260" color="navy" outline="true">due later</pill>
+  </group>
+
+  <arrow d="M650 312V322H130V336"/>
+
+  <group x="40" y="340" w="720" h="188" label="Verify, triage, record" color="blue">
+    <node x="56" y="376" w="148" h="136" accent="navy"/>
+    <t x="72" y="410" class="label">Verify each<br/>finding</t>
+    <t x="72" y="458" w="116" class="small">Drop what is not confirmed.</t>
+    <arrow x1="208" y1="444" x2="232" y2="444"/>
+    <node x="236" y="376" w="148" h="136" accent="navy"/>
+    <t x="252" y="410" class="label">Add<br/>reviewers</t>
+    <t x="252" y="458" w="116" class="small">On a pull request. A required one has no stand-in.</t>
+    <arrow x1="388" y1="444" x2="412" y2="444"/>
+    <node x="416" y="376" w="148" h="136" accent="navy"/>
+    <t x="432" y="410" class="label">Triage bot<br/>comments</t>
+    <t x="432" y="458" w="116" class="small">Reply to each, then resolve it.</t>
+    <arrow x1="568" y1="444" x2="592" y2="444"/>
+    <node x="596" y="376" w="148" h="136" accent="navy"/>
+    <t x="612" y="410" class="label">Record on<br/>the issue</t>
+    <t x="612" y="458" w="116" class="small">Verdicts, changes, dropped, final revision.</t>
+  </group>
+</figure>
