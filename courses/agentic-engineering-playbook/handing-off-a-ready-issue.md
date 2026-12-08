@@ -28,6 +28,8 @@ Finish condition: the acceptance criteria copied from the ticket and numbered,
   and the point where the worker stops
 ```
 
+Linear's Copy as prompt can fill the Issue line, but not the revision, the first check, or the charter's edit boundaries. [Copy one issue as a prompt](linear-prompt-template.md#copy-one-issue-as-a-prompt) shows what to check before you paste it.
+
 Then add the **worker charter**, one short block that says what the worker is for:
 
 ```text
