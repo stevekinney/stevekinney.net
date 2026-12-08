@@ -271,7 +271,7 @@ describe('collectContentRepository', () => {
     });
   });
 
-  test('preprocessor reads generated content and tracks artifact plus transitive dependencies', async () => {
+  test('preprocessor reads embedded notes from the artifact and reports only the artifact', async () => {
     const suffix = createTemporaryName('zz-obsidian-preprocessor');
     const hostPath = path.join(writingRoot, `${suffix}-host.md`);
     const targetPath = path.join(writingRoot, `${suffix}-target.md`);
@@ -329,13 +329,9 @@ describe('collectContentRepository', () => {
       );
       const preprocessor = obsidianPreprocessor({ artifactPath, repositoryRoot });
       const result = await preprocessor.markup!({ content: hostSource, filename: hostPath });
-      expect(result?.dependencies).toEqual(
-        expect.arrayContaining([
-          artifactPath,
-          path.resolve(repositoryRoot, targetSourcePath),
-          path.resolve(repositoryRoot, leafSourcePath),
-        ]),
-      );
+      // The embedded notes still shape the output, but they reach it through the artifact.
+      expect(hostNormalized.dependencies).toEqual([leafSourcePath, targetSourcePath]);
+      expect(result?.dependencies).toEqual([artifactPath]);
       expect(result?.code).toContain('Leaf body.');
 
       const changedHost = `${frontmatter('Host')}Changed host.\n`;
@@ -346,6 +342,71 @@ describe('collectContentRepository', () => {
       await rm(hostPath, { force: true });
       await rm(targetPath, { force: true });
       await rm(leafPath, { force: true });
+      await rm(artifactPath, { force: true });
+    }
+  });
+
+  test('preprocessor reports the artifact, never another document, as its dependency', async () => {
+    // vite-plugin-svelte emits a change for every file that depends on a changed one. When two
+    // notes each named the other, that walk went round until the dev server's stack overflowed.
+    const suffix = createTemporaryName('zz-obsidian-cycle');
+    const firstPath = path.join(writingRoot, `${suffix}-first.md`);
+    const secondPath = path.join(writingRoot, `${suffix}-second.md`);
+    const artifactPath = path.join(repositoryRoot, 'tmp', `${suffix}.json`);
+    const frontmatter = (title: string) =>
+      `---\ntitle: ${title}\ndescription: Temporary fixture.\ndate: 2025-01-01\n---\n\n`;
+    const sourcePath = (filename: string): string =>
+      path.relative(repositoryRoot, filename).split(path.sep).join('/');
+    const firstSourcePath = sourcePath(firstPath);
+    const secondSourcePath = sourcePath(secondPath);
+
+    // Each note names the other, and each names itself: the first through a link to its own
+    // heading, the second by embedding a note that links back to it.
+    const firstSource = `${frontmatter('First')}## Shared heading\n\nSee [the second note](${suffix}-second.md) and [[#Shared heading]].\n`;
+    const secondSource = `${frontmatter('Second')}See [[${suffix}-first]].\n\n![[${suffix}-first]]\n`;
+    const publicationIndex = {
+      documents: [
+        { sourcePath: firstSourcePath, route: `/writing/${suffix}-first`, source: firstSource },
+        { sourcePath: secondSourcePath, route: `/writing/${suffix}-second`, source: secondSource },
+      ],
+      attachments: [],
+    };
+    const firstNormalized = normalizeObsidianMarkdown(firstSource, {
+      sourcePath: firstSourcePath,
+      publicationIndex,
+    });
+    const secondNormalized = normalizeObsidianMarkdown(secondSource, {
+      sourcePath: secondSourcePath,
+      publicationIndex,
+    });
+    // Content hashes still follow the document graph, cycle and all.
+    expect(firstNormalized.dependencies).toEqual([firstSourcePath, secondSourcePath]);
+    expect(secondNormalized.dependencies).toEqual([firstSourcePath, secondSourcePath]);
+
+    try {
+      await writeTextFile(
+        artifactPath,
+        JSON.stringify({
+          publicationIndex,
+          documents: {
+            [firstSourcePath]: firstNormalized,
+            [secondSourcePath]: secondNormalized,
+          },
+        }),
+      );
+      const preprocessor = obsidianPreprocessor({ artifactPath, repositoryRoot });
+      // Neither note exists on disk. The transform resolves both from the artifact, which is
+      // why the artifact is the only file whose change can alter its output.
+      for (const [filename, source] of [
+        [firstPath, firstSource],
+        [secondPath, secondSource],
+      ] as const) {
+        const unchanged = await preprocessor.markup!({ content: source, filename });
+        const edited = await preprocessor.markup!({ content: `${source}\nEdited.\n`, filename });
+        expect(unchanged?.dependencies).toEqual([artifactPath]);
+        expect(edited?.dependencies).toEqual([artifactPath]);
+      }
+    } finally {
       await rm(artifactPath, { force: true });
     }
   });
