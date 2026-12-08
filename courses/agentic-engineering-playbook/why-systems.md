@@ -74,7 +74,7 @@ Nearly any agent problem is one of these going missing. The convention was never
 
 ## Where each concern lives
 
-Each concern has one or more natural homes in the system, each with its own lesson:
+What you add to the system goes in one of a handful of places, each with its own lesson:
 
 - **Standing rules** go in the instruction file: `CLAUDE.md` for Claude Code, `AGENTS.md` in Codex. It carries the context that's true for the whole project. In Claude Code, working-directory and ancestor instructions load at launch; descendant `CLAUDE.md` files load only once Claude reads, writes, or edits a file in that subdirectory. Put rules needed for initial planning in a launch-loaded file, and explicitly read subtree instructions before planning there. See [User and Project Instructions](user-and-project-instructions.md).
 - **A reusable procedure** goes in a [skill](skills.md): a folder of instructions the agent loads only when the task calls for it.
@@ -84,7 +84,7 @@ Each concern has one or more natural homes in the system, each with its own less
 - **A repeatable trigger** is a schedule or an event, so the work starts without you. That's control over _when_ work happens. See [Routines and Schedules](routines-and-schedules.md).
 - **A reviewable output** is a file, a diff, a report, or an artifact: something a person or a script can inspect without replaying the session. See [Verification and Evidence](verification-and-evidence.md).
 
-That's seven places for five concerns, and they don't line up one-to-one. A skill mostly supplies context: how to do a task, including how to use a capability the agent already has. A hook is a control. A tracker is state. A reviewable output is evidence.
+That's seven places for five concerns, and they don't line up one-to-one. Context has three: the instruction file, a skill, and a subagent. A skill mostly supplies context: how to do a task, including how to use a capability the agent already has. A subagent protects the main conversation's context, by keeping a bounded task's reading and dead ends out of it. Control has two: a hook decides what's allowed, and a trigger decides when. A tracker is state. A reviewable output is evidence. Capability is the one concern with no place of its own on the list. It's whatever the harness can run: its built-in tools, the command-line programs on your machine, and the tools you connect to it, as we'll do with Linear.
 
 ## Start with a blank canvas
 
@@ -102,7 +102,7 @@ That's the crux of this course. The tools keep changing (and, occasionally, regr
 
 The approach is _very_ simple:
 
-- **Start empty**: No plugins, no borrowed rules. Just the harness and your project.
+- **Start empty**: No borrowed rules, and no plugin until a lesson has a job for it. Just the harness and your project.
 - **Notice what you repeat**: The instructions you type over and over are your candidates. Standing rules go in the instruction file. Repeatable procedures go in a skill.
 
 A small system you understand and know how to tweak will almost always beat seven plugins full of conflicting skills and instructions and a hopeful shrug.
@@ -112,7 +112,7 @@ A small system you understand and know how to tweak will almost always beat seve
 Before this course, I had agents audit nearly 13,000 of my own sessions. A surprising amount of the failure had _nothing_ to do with the model. It was the environment the agent was standing on:
 
 - A broken `asdf` Python shim (a small launcher script that picks which Python version runs) broke 252 sessions until I pinned a version. Then it broke zero.
-- Bun's TypeScript type definitions (`@types/bun`) weren't being found, which broke type checking in 131 sessions. It vanished the moment I fixed the TypeScript configuration.
+- One runtime's TypeScript type definitions weren't being found, which broke type checking in 131 sessions. It vanished the moment I fixed the TypeScript configuration.
 - Agents kept guessing at `gh --json` fields that the installed GitHub command-line tool rejects.
 - macOS doesn't ship a `timeout` command, non-interactive zsh didn't have my `PATH`, and zsh's `nomatch` option aborted commands containing an unquoted route filename like `[slug]`.
 

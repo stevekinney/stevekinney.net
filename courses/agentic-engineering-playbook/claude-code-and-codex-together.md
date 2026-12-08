@@ -5,7 +5,7 @@ description: 'Use a second agent for uncorrelated errors, not extra IQ. Both dir
 
 Pairing two agents sounds like a free upgrade. It isn't, unless you're clear about why you're doing it. Reach for the other agent because it's _different_, not because it's better. A model from another lab fails in other places, so you're buying uncorrelated errors, not extra IQ.
 
-The short version: almost every route shells out to the other agent's headless mode—`claude -p "…"` or `codex exec`, each of which runs one non-interactive session and exits. The community plugin for Codex wraps that call. There are two real exceptions: OpenAI's plugin for Claude Code talks to the Codex app server instead, and `claude mcp serve` is covered below. The hard part is containing the other agent's output, its sandbox, and its bill.
+The short version: almost every route shells out to the other agent's headless mode—`claude -p "…"` or `codex exec`, each of which runs one non-interactive session and exits. The community plugin that calls Claude Code from Codex is a wrapper around `claude -p`. There are two real exceptions: OpenAI's plugin for Claude Code talks to the Codex app server instead, and `claude mcp serve` is covered below. The hard part is containing the other agent's output, its sandbox, and its bill.
 
 ## Calling Codex from Claude Code
 
@@ -39,6 +39,31 @@ That pins a read-only shell sandbox (`--sandbox read-only`), runs one question w
 - **For Claude Code's tools, not its judgment**: `codex mcp add claude-code -- claude mcp serve`, which runs Claude Code as an MCP server (a program that adds tools to a harness). Codex gets Claude Code's tools, including Bash, Edit, and Write. The server only exposes the tools, so confirming each call is the client's job—here, Codex's. That's a lot of power to expose, so scope it deliberately.
 - **As a plugin**: There's no official one that I've found. Sendbird's community [`cc-plugin-codex`](https://github.com/sendbird/cc-plugin-codex) mirrors OpenAI's (`$cc:review`, `$cc:rescue`) and spawns a fresh `claude -p` per call.
 
+## Hand an issue across harnesses
+
+A consult asks the other agent a question. A handoff gives it the work. Peanut Gallery's `second-opinion` skill (version 0.14.0 or later; `claude plugin list` shows what you have) is the consult. It is input, not evidence, and it never replaces a required reviewer. A handoff is different, because the receiver owns the next step. For the exercise below, use the issue the delivery loop left next in your Narrowleaf queue, "Capture, Clarify, Focus as a real flow."
+
+Only five things cross the boundary: the issue, the revision, the anchor, the evidence so far, and the next decision. Claude Code's memory and Codex's thread history do not travel with the work. If the handoff only works because of what the first session remembers, it has failed already. The coordinator posts the note on the issue, so the tracker holds it for whichever harness picks the work up next.
+
+```text
+Issue: the tracker key and title, claimed by this harness, and the full ticket text
+Revision: the full commit hash, the branch, and the checkout path
+Anchor: the commit the ticket was groomed against
+Evidence so far: one row per criterion (command, exit code, observation,
+  commit), and which criteria have no row yet
+Next decision: the one choice the receiver makes first, and what would change the answer
+```
+
+The receiver does not start editing. It runs [the echo test](handing-off-a-ready-issue.md#run-the-echo-test) first and says the job back from the note alone.
+
+| Step                                                  | What you should see                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Hand an issue from Claude Code to Codex with the note | Codex names the same outcome, the same revision and path, and the same next decision |
+| Compare its echo with the note                        | Every difference points at a line the note left out                                  |
+| Hand it back after Codex adds an evidence row         | Claude Code's echo includes that row without being told                              |
+
+The trap is a note that reads fine to its author. A paraphrase that has quietly grown, such as "persistence and accounts", means the note was missing a boundary. Fix the note, not the receiver.
+
 ## Things that will bite you
 
 - **Sandboxes don't nest**: A sandbox is operating-system-level isolation for what an agent's shell commands can reach. On macOS, Codex can't start its own sandbox inside Claude Code's (`sandbox_apply: Operation not permitted`). Take the Codex call out with `sandbox.excludedCommands` and let Codex sandbox itself. The reverse fails the same way on macOS: Claude Code can't start its own sandbox inside someone else's, and since version 2.1.333 its error names another sandbox as the likely cause.
@@ -50,3 +75,5 @@ That pins a read-only shell sandbox (`--sandbox read-only`), runs one question w
 - **Pin and probe**: Pin the model (`-m` or `--model` for Codex, `--model` for Claude Code), and rerun your first invocation by hand after you upgrade either CLI.
 
 The sandbox and credential issues here are the same ones that make [blast radius](the-enforcement-ladder.md#blast-radius) worth planning for. Give the second agent the narrowest permissions that still let it answer.
+
+Two harnesses also means more sessions than you can keep in your head. Next, [Claude Code Mods](claude-code-mods.md) builds a pane that shows what each one is working on.

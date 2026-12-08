@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -67,6 +67,9 @@ const compileStylesheet = async (inputPath: string, outputPath: string): Promise
 
 describe('Tailwind playground compiler isolation', () => {
   test('keeps embedded playground ownership and URL resolution tied to the embedded note', async () => {
+    // The fixture has to sit inside the repository, and `tmp/` is ignored scratch space that only
+    // exists once a build has written to it, so create it here.
+    await mkdir(path.join(repositoryRoot, 'tmp'), { recursive: true });
     const directory = await mkdtemp(path.join(repositoryRoot, 'tmp/playground-embed-source-'));
     temporaryDirectories.push(directory);
     const targetPath = path.join(directory, 'target.md');

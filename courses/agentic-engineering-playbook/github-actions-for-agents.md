@@ -1,26 +1,13 @@
 ---
 title: GitHub Actions for Agents
-description: 'Run the same checks locally and in GitHub Actions, verify the actual merge candidate, and keep cached work distinct from delivery evidence.'
+description: 'Run the same checks locally and in GitHub Actions, explain why each job ran, read a red run against its pinned base, and keep cached work apart from evidence.'
 ---
 
 Three agents push three changes in ten minutes. Each branch passes locally, two touch the same package, and one changes how the tests are selected. Which revision are you about to merge, and what did anyone actually test?
 
-I’d start with [GitHub Actions](https://docs.github.com/en/actions) when the repository lives on GitHub. It gives you events, runners, dependencies between jobs, and checks reported against commits. Keep the knowledge of how to build and test your application in the repository's normal commands. You want to be able to take a failing command out of a job log and run it in a [fresh worktree](worktrees.md).
+Here's what follows. A job goes red, nobody can say why that job ran for this change, so somebody presses rerun until it turns green. A setup you can't explain can't tell you what its green means. The goal is a CI setup where every job has a reason you can read, and every red result gets compared against something before anyone retries it.
 
-```mermaid
-flowchart TD
-  accTitle: GitHub Actions validation and delivery
-  accDescr: Worktrees and disposable runners invoke the same repository scripts. Pull requests and tested merge candidates receive revision-bound checks. Protected release jobs deploy and smoke-test the result.
-  Local["Local worktree"] --> LocalResult["Focused feedback from repository commands"]
-  LocalResult -. same commands .-> Commands["Repository lint, test, and build commands"]
-  PR["Pull request update"] --> Runner["Disposable GitHub Actions runner"]
-  Candidate["Locally tested merge candidate"] --> Runner
-  Runner --> Commands
-  Commands --> Evidence["Revision, check results, and artifacts"]
-  Evidence --> Gate["Required merge checks"]
-  Gate --> Release["Protected deployment after merge"]
-  Release --> Smoke["Smoke test the deployed revision"]
-```
+I'd start with [GitHub Actions](https://docs.github.com/en/actions) when the repository lives on GitHub. Keep the knowledge of how to build and test the application in the repository's normal commands, so you can take a failing command out of a job log and run it in a [fresh worktree](worktrees.md).
 
 ## Choose what to run at each boundary
 
@@ -31,30 +18,117 @@ flowchart TD
 | Scheduled    | Broad browser coverage, flaky-test detection, and an uncached run when cache correctness matters | Failure details and any regression missed by selection     |
 | Release      | Verified build, migration checks when applicable, and a deployed smoke test                      | Artifact or deployment identity and observed behavior      |
 
-Start with the whole fast suite if it is cheap. On an early-stage project, run heavy browser, cross-browser, and load suites on a disposable runner on a schedule. When the change relies on browser behavior, run the focused spec while you work. Promote checks into the merge path when they protect a specific user-facing risk. Keep release evidence tied to the artifact you actually shipped.
+Narrowleaf is pre-1.0, so the pull request lane stays fast: static checks, the unit and integration tests for what changed, and the build. The browser matrix runs on a schedule, on a disposable runner and off your laptop. That only works if somebody owns the scheduled result, so put a name next to reading it the next morning.
 
-[GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) give each job a fresh environment. Separate jobs can use the same port. Two services in one job still need separate addresses and state. Start with a standard runner. Consider a lightweight runner for a job that just computes the plan. A larger runner makes sense when you've measured memory or CPU pressure. Give untrusted changes disposable runners and read-only permissions, with deployment credentials reserved for protected jobs. GitHub's [secure use guide](https://docs.github.com/en/actions/reference/security/secure-use) covers pinning third-party actions to full commit SHAs and keeping untrusted pull request code out of privileged workflows.
+Give untrusted changes disposable [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and read-only permissions, and reserve deployment credentials for protected jobs. GitHub's [secure use guide](https://docs.github.com/en/actions/reference/security/secure-use) covers pinning third-party actions to commit SHAs.
 
 ## Use one selector
 
-Write the test-selection logic once and use it locally and in pull request CI wherever those lanes select a subset. Lanes can choose different scopes under the same rules. An import graph alone misses files that tests open by path or discover via a glob. Shared configuration, lockfiles, fixtures, and generated inputs can also affect a task. If the comparison base or dependency graph is uncertain, run the broader check.
+Write the test-selection logic once and use it locally and in pull request CI. An import graph alone misses files that tests open by path or discover via a glob, and shared configuration, lockfiles, fixtures, and generated inputs can also affect a task. If the comparison base or dependency graph is uncertain, run the broader check and say why.
 
-[Turborepo's `--affected` option](https://turborepo.dev/docs/reference/run#--affected) can start from the declared workspace graph. Give it sufficient Git history and explicit base and head revisions when the event's defaults differ from the comparison you need. Here's a repository that already has `lint`, `check`, `test:unit`, and `build` tasks:
+The selector takes a base revision and a candidate revision and prints the changed paths, the selected tasks, and the reason for each. Its first step is plain Git:
 
 ```sh
-TURBO_SCM_BASE="$BASE_SHA" TURBO_SCM_HEAD="$VALIDATED_SHA" \
-  pnpm exec turbo run lint check test:unit build --affected
+git diff --name-only "$BASE_SHA" "$CANDIDATE_SHA"
 ```
 
-Print the base, checked revision, selected tasks, and the reason for each expensive lane. Save a small summary with the run. Try changing a shared fixture and check whether its consumers appear in the plan. If a scheduled run discovers a failure the selector missed, replay the same revisions and correct the selector.
+Have the selector require both revisions to be non-empty and present in the checkout, which on a shallow clone means fetching more history first. If `git diff` exits non-zero, run the full set. Its empty output doesn't mean nothing changed.
+
+## What Narrowleaf selects
+
+Before anyone opens a workflow file, predict what the selector does for three changes. Make three disposable branches from one base: one edits a Markdown note, one edits the code that saves a task or the fixture it reads, and one edits shared configuration.
+
+| Change                                                                 | What it should select                                                                                                 | Distrust the plan if                                                      |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| A Markdown note                                                        | Whatever documentation checks the repository has, which may be none, and a stated reason the app checks were left out | It runs the whole app suite, or omits the checks without saying why       |
+| The save path or its fixture                                           | Types, unit and integration tests including the [persistence check](persistence-check.md), and the build              | The changed file is listed and the persistence check is absent            |
+| `pnpm-lock.yaml`, `package.json`, `vite.config.ts` or `wrangler.jsonc` | Everything the app consumes: types, tests, and the build                                                              | It considers only package directory names, so a root file selects nothing |
+
+> [!NOTE] Cloudflare-specific: wrangler.jsonc counts as shared configuration
+> A Worker's `wrangler.jsonc` decides which bindings and entry point the app runs with, so a change to it can break the app without touching a source file. On another platform the same role belongs to the deployment manifest, the server's environment configuration, or the container definition. List whichever file decides how your app runs as a shared input.
+
+The persistence row is the dangerous one. A plan that lists the changed file and leaves out the check that would catch its failure is a very convincing green. Hand the agent this prompt and read its output for all three branches before it proposes a workflow run:
+
+```text
+Inspect the repository's affected-check selector, or wire the smallest one
+needed for this demonstration. Use the same selection locally and in GitHub
+Actions. Its inputs are a comparison base and a candidate revision. Print the
+changed paths, the selected tasks, and why each was selected.
+
+A documentation change uses its own checks. A change to persistence, shared
+configuration, the lockfile, or a shared input widens selection wherever it
+affects the app. If the base is missing or unreliable, run the conservative set
+and report why. Show the selection for all three demo branches before proposing
+a workflow run, and use the repository's actual package scripts.
+```
+
+Read the save-path plan first. In four dry runs of that prompt, the agent left both browser specs out of every plan and said why: the prompt asks for the repository's actual package scripts, and no script runs a browser spec. That's the dangerous row. If your plan does the same, send this:
+
+```text
+The plan for the save-path branch leaves out the browser specs, because neither
+one has a package script. Give each a script of its own. Select the persistence
+check, the spec that captures a task and reloads, whenever the save path, a
+migration, or the test setup changes. Select the sign-in spec whenever sign-in,
+sessions, the owner resolver, a migration, or the test setup changes. Shared
+configuration and the lockfile select both. Show me the selection for the three
+branches again, and for a change to the session code.
+```
+
+Now the save-path branch should select the persistence check and leave the sign-in spec out, the shared-configuration branch should select both, and the session change should bring the sign-in spec in.
+
+Once the validation workflow below has run, compare the local plan with the hosted job's plan, writing down the base, tested revision, changed paths, and selected tasks on each side. A hosted pull request run may check out a merge commit rather than the branch head, so the tested revision is the likeliest difference. The checkout step's log says which: its `HEAD is now at` line names either the branch's own commit or a merge commit and the two commits it joined. If the lists differ, inspect the base and the task's input list before you change either side. The fix is usually to make both read the same input. If a scheduled run finds a failure the selector missed, replay those revisions and fix the selector.
+
+## Read a red run against its pinned base
+
+A red run says nothing about your change until you know whether the base would have produced it too. Pressing rerun doesn't answer that. It adds load and, sooner or later, a green you can't explain.
+
+So before anyone retries, run the same check on the candidate and on its exact base commit. Use the base SHA, not the branch name, because the branch may have moved or already contain a fix. Give both runs the same toolchain, fixture, and selection, and run them at the same time so they see the same load. In CI, a second job can check out the base with the [checkout action's `ref` input](https://github.com/actions/checkout). Locally, use a second worktree at that SHA.
+
+The red run to practice on comes from the next section, where one pull request fails on purpose, and `gh run list --workflow Validation` shows its ID. Both SHAs are already in that run's log, because the selector printed its base and its candidate. `gh run view "$RUN_ID" --log-failed` shows only the failed step, which is where the assertion is. The selector's lines are in the full log, from `gh run view "$RUN_ID" --log`.
+
+```text
+Identify the failing assertion or setup step, the command, the candidate
+revision, the pinned base, the toolchain, and the fixture. Run the same check on
+each revision with equivalent inputs and report both observed results with the
+output cited. If the environments differed or either result is unresolved, say
+so. Suggest one next action from the evidence.
+```
+
+Keep a receipt for each run so somebody who wasn't there can replay it:
+
+```text
+Candidate and base revisions
+Command, selection, and fixture
+Toolchain and execution environment
+Exit status and retained observation
+Evidence location and next decision
+```
+
+| Candidate | Base                        | Inputs | Decision                                                                                                                                                |
+| --------- | --------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fails     | Passes                      | Match  | The change owns it. Hand the worker the failing input, the expected and observed results, and a reproduction.                                           |
+| Fails     | Fails at the same assertion | Match  | A baseline problem. Record it, and keep the release gate's real state visible.                                                                          |
+| Either    | Either                      | Differ | Fix the comparison first. Nothing is decided.                                                                                                           |
+| Passes    | Passes                      | Match  | Compare fixture identity, the selected case, and the environment with the first receipt. Keep the issue open while the original failure is unexplained. |
+
+Inputs match when both replays use the same toolchain, fixture, and selection. Neither replay will be identical to the hosted runner, so the receipt says where each one differs from it.
+
+The trap is two green replays of a check that went red in CI. When I ran this, the local fixture already contained "Organize a meetup", so the persistence case asserted something that was already true. Both runs were green and neither proved anything. Restore the empty starting state, confirm the title is absent before capturing, and rerun both.
+
+Retries set a smaller trap. Playwright's starter configuration [retries a failed test twice in CI](https://playwright.dev/docs/test-configuration), and a retry gets a new browser, not a new database. In a dry run of this step, the test store lasted for the whole run. The first attempt failed at the assertion that was broken on purpose, and both retries failed earlier, at the check that the list starts empty. Read the first attempt.
+
+If the failure looks like load rather than a regression, [Regression or load](pueue.md#regression-or-load) covers telling them apart, and [Verification and Evidence](verification-and-evidence.md) covers what each receipt can claim.
 
 ## Prove the revision you will merge
 
-A passing branch can fail as soon as someone else's change lands. Before merging, update your branch against the target branch and rerun the required checks on that revision. If several pull requests are ready, integrate them one at a time and rerun checks after each merge. A pull request run on an older revision cannot vouch for the new combination. On the default [pull request checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request), record the proposed merge commit you tested as well as the pull request head. If you deliberately check out the head instead, report that SHA as the tested commit. Where your repository plan supports [protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), require the validation check and an up-to-date branch.
+A passing branch can fail as soon as someone else's change lands. Before merging, update your branch against the target branch and rerun the required checks on that revision, and integrate ready pull requests one at a time. A run on an older revision cannot vouch for the new combination. On the default [pull request checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request), record the proposed merge commit you tested as well as the pull request head. If you deliberately check out the head instead, report that SHA as the tested commit. Once the validation workflow below has reported at least once, require its check and an up-to-date branch with [protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches). Turn on **Do not allow bypassing the above settings** as well, because by default the rule doesn't apply to the repository's administrator, and that's you. With the rule on, GitHub refuses to merge a green pull request whose branch is behind, and `gh pr merge` says `the head branch is not up to date with the base branch`. `gh pr update-branch <number>` merges the base in, and the check runs again on the new revision.
 
-Keep the required check present for every relevant event. [GitHub leaves a required check pending](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) when a workflow is skipped by a path filter. Run the workflow and select work inside it. If you use a final required job that reports several jobs' results, make it run even if an upstream job fails or skips. It should distinguish a deliberate skip from a missing, cancelled, or failed required job. Exercise a code change, a docs-only change, and an intentional failure before relying on the gate.
+> [!WARNING] A private repository needs a paid plan for these gates
+> On GitHub Free, protected branches and [environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) work only in public repositories. A private repository gets both with GitHub Pro or Team, and [GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) lists what each one includes. The simplest fix is `gh repo edit --visibility public --accept-visibility-change-consequences`, and then everything on this page works on a free account. It publishes the whole history, issues and pull requests included, so look through them first. If you'd rather stay private on a free account, rely on the merge guard below, which only reads check results. Don't store the Cloudflare token in GitHub at all, and keep releasing by hand.
 
-Use [concurrency groups](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) to cancel superseded pull request runs. Scope the group so independent pull requests retain their own runs. Here's the top of a validation workflow: each pull request gets its own group.
+Keep the required check present for every relevant event. [GitHub leaves a required check pending](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) when a path filter skips the workflow, so run the workflow and select work inside it. If a final required job reports several jobs' results, make it run even when an upstream job fails or skips, and have it tell a deliberate skip from a missing, cancelled, or failed job. Exercise a code change, a docs-only change, and an intentional failure before relying on the gate. Leave the failing pull request open, because the red-run comparison and the merge guard both practice on it.
+
+Use [concurrency groups](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) to cancel superseded pull request runs. Scope the group so independent pull requests keep their own runs. Here's the top of a validation workflow, where each pull request gets its own group.
 
 ```yaml
 name: Validation
@@ -67,52 +141,115 @@ concurrency:
   cancel-in-progress: true
 ```
 
-Use a separate protected workflow for release. Serialize writes to the same production target and verify the candidate before deploying. A database migration has a much longer memory than a cancelled test job. Give previews their own credentials and mutable resources where practical, release them when the pull request closes, and set expiration on anything that can outlive a failed cleanup. See [Cloudflare Wrangler](cloudflare-wrangler.md#deploy-and-check-the-result) for the Worker example.
+The rest of the file is the agent's to write. Hand it the requirements:
 
-## Cache computation and keep evidence
-
-```mermaid
-flowchart LR
-  accTitle: Cache reuse and validation evidence
-  accDescr: Local and hosted runs can reuse deterministic outputs within their trust boundaries. The hosted check publishes the revision, task outcomes, and artifacts as evidence.
-  Local["Local task"] <--> DevCache["Development task cache"]
-  CI["Trusted CI task"] <--> CICache["Trusted CI task cache"]
-  CI --> Evidence["Revision, result, and fresh or cached status"]
-  Evidence --> Reports["Reports and release artifacts"]
+```text
+Make the workflow that runs the selector the validation workflow. Put this at
+the top of it: the name Validation, the pull_request trigger, read-only contents
+permission, and one concurrency group per pull request that cancels a superseded
+run. Keep one job that always runs and reports, so the required check is present
+even when nothing is selected. Install a browser only when a browser spec is
+selected. Record the pnpm and Node versions in the repository, and have the
+workflow read them from there.
 ```
+
+Expect a `packageManager` field in `package.json` and a `.node-version` file. [`pnpm/action-setup`](https://github.com/pnpm/action-setup) reads the first, and [`actions/setup-node`](https://github.com/actions/setup-node) reads the second through `node-version-file`. The job's name becomes the check's name, so that's the name branch protection requires. Open the pull request that adds the workflow and let it run once. That run is what gives branch protection a check to require.
+
+Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). After this workflow's first release, every release comes from it, not from a laptop. Create a Cloudflare API token for it the way [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes, limited to the one account.
+
+The token belongs on a GitHub [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) named `production`. Create it yourself, under **Settings**, **Environments**, **New environment**, before any workflow names it. A job that names an environment that doesn't exist creates it, with no rules at all. Give it a gate before it holds anything. On a public repository, add yourself as a required reviewer, and the job waits for your approval before it can read the secrets. A private repository can't have required reviewers below GitHub Enterprise, so limit the environment to `main` instead, under **Deployment branches and tags**. A job on any other branch then fails before its first step, so the token is reachable only from `main`, and branch protection decides what lands there. No one approves the release run itself, so reading the pull request before you merge it is the approval. Then store the token and the account ID on the environment as the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Only a job that names the environment can read them.
+
+Hand the agent the requirements, and read what it writes before you merge it:
+
+```text
+Write a release workflow for Narrowleaf, separate from the validation workflow.
+It runs when a commit lands on main. One job builds once and uploads the build
+output and the generated deployment configuration as an artifact, with a
+checksum. A second job names the production environment, the only place
+CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are stored. That job downloads
+the artifact, verifies the checksum, applies any pending data migration with
+the repository's own command, and then deploys those files with wrangler deploy
+--message set to the commit SHA. It ends by printing wrangler deployments
+status. Give the workflow its own concurrency group, and never cancel a run in
+progress. Leave the passkey smoke check to a person. Show me the file before
+you commit it.
+```
+
+Merging that file is itself a commit landing on `main`, so the workflow's first run starts with its own merge. With the secrets stored, that run is the first release from the workflow. Without them, the build job passes and the deploy job stops at its first Wrangler step, asking for `CLOUDFLARE_API_TOKEN`. If you aren't storing a token today, leave the workflow on its branch, or every merge to `main` ends in a red release run.
+
+The migration step runs before the deploy, so for a moment the Worker that's already live reads the new schema. Write each migration so that Worker keeps working. If the deploy fails after the migration applied, re-run the failed job. It picks up the artifact the build job already uploaded, and the migration isn't applied twice, because D1 [records the migrations it has applied](https://developers.cloudflare.com/d1/reference/migrations/) and Wrangler applies only the rest.
+
+Validation gets in front of a release through branch protection, not the trigger: nothing lands on `main` without the required check. The [live smoke check](cloudflare-wrangler.md#run-the-live-smoke-check) stays a walk you do by hand, because it needs the passkey. The token template Cloudflare's guide uses lists no D1 permission, so a workflow that applies D1 migrations needs D1 edit access added to its token. Until this workflow has released once, ship the way the first release went out: by hand, from a clean checkout of the reviewed commit.
+
+## Read merge policy from the base branch
+
+There's a quieter way for a pull request to pass. If the list of required checks lives in a file in the repository and the guard reads it from the pull request's own tree, the pull request can delete a check and be judged by the shorter list. The change loosens its own gate.
+
+Read the policy from the base instead. After fetching the base branch, print the file as it exists on the base commit, never from the working tree:
+
+```sh
+git fetch origin <base>
+git show origin/<base>:<file>
+```
+
+Here `<base>` is the branch the pull request merges into, and `<file>` is the checked-in file that lists your required checks. `git show <revision>:<path>` prints that path as it exists at that revision, so the pull request's edits can't change what the guard reads.
+
+Hand the agent the requirements:
+
+```text
+Write a merge guard for this repository. Keep the names of the required checks
+in a file in the repository. Given a pull request number, the guard reads that
+file from the pull request's base branch, never from the pull request's own
+tree, and refuses unless every check named there has passed on the pull
+request's current head commit. Have it print each required check and what it
+found.
+```
+
+The guard can't judge the pull request that adds the list, because the base has no list yet. Merge that pull request on branch protection alone. Then check the guard against the practice pull request whose check fails on purpose. Run `gh pr update-branch <number>` so its branch has the list, delete the check's name from the list on that branch, and let the check finish on the new commit. A guard that reads the pull request's own tree finds nothing required and lets it through. Yours should print the check, say it failed, and refuse, because the base's list is the one in force. A change to the list needs its own review and takes effect only once it lands on the base.
+
+Nothing runs the guard for you. Branch protection decides what GitHub's merge button allows, and the guard is for whoever merges from a terminal, and that's often an agent. It also has two limits. It reads results on the pull request's head commit, so it can't tell that the branch has fallen behind its base, and the up-to-date rule covers that. And reading the list from the base protects the list, not the check: a pull request run uses the workflow file, the selector, and the package scripts from the pull request itself, so a change to any of them can report a green check that ran nothing. When a diff touches those files, read it yourself before the green counts.
+
+[Peanut Gallery](https://github.com/stevekinney/peanut-gallery)'s delivery skill has a merge guard built this way, worth reading once you've written your own.
+
+## Cache computation
 
 [GitHub's dependency cache](https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching) can save package downloads. A task cache saves the output of running a deterministic command. [Artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) preserve results for people or another job to inspect. If the task output varies with the toolchain, platform, environment configuration, fixtures, or native dependencies, account for those inputs before you share cache results. Keep job IDs, credentials, and mutable test databases out of shared caches.
 
-Be picky about who can write a cache that a privileged job consumes. Keep development cache writes and untrusted pull request jobs outside that trust boundary. Record whether results were fresh or restored, and keep test reports, screenshots, and deployable builds associated with the checked revision. [Verification and Evidence](verification-and-evidence.md) covers which evidence is enough for each claim.
+Use the pnpm version recorded in `package.json` and `pnpm install --frozen-lockfile` on the runner. [Setup Node's pnpm cache](https://github.com/actions/setup-node#caching-global-packages-data) can restore the package store, but the install still links the dependencies for that checkout. A task cache can skip execution entirely. To see the difference, run CI twice with the same inputs, then change an input to one task and check which work re-executes.
+
+In the log, a cold run prints `pnpm cache is not found` and downloads every package. A restored one prints `Cache restored`, reuses every package, and still spends seconds linking them. A cache saved by a pull request's run [can be restored only by that pull request](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache), so a new pull request's first run is cold and its second restores. A pull request starts warm only once a workflow that runs on `main`, such as the release workflow, has saved a cache there.
+
+Keep untrusted pull request jobs from writing a cache that a privileged job consumes. Record whether results were fresh or restored, and keep reports, screenshots, and builds tied to the checked revision.
 
 ## Keep evidence you can open later
 
-Use the checked-in pnpm version and `pnpm install --frozen-lockfile` on the runner. [Setup Node's pnpm cache](https://github.com/actions/setup-node#caching-global-packages-data) can restore the package store. The install still links the dependencies for that checkout. A task cache can skip execution entirely. To see the difference, run CI twice with the same inputs, then change an input to one task and check which work re-executes.
-
-Have browser tests retain a [trace on failure](https://playwright.dev/docs/trace-viewer) and upload it with the report and screenshots as [workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data). Run the upload step even when the test step fails, unless the run was cancelled. Give the artifact a name that distinguishes the run attempt and, if you shard, the shard. Use synthetic data so the report can be opened without leaking private captures or authentication state.
+Have browser tests retain a [trace on failure](https://playwright.dev/docs/trace-viewer) and upload it with the report and screenshots as [workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) using [`actions/upload-artifact`](https://github.com/actions/upload-artifact), whose `name` and `path` inputs you set. Run the upload step even when the test step fails, unless the run was cancelled: give it the condition `if: ${{ !cancelled() }}`. Give the artifact a name that distinguishes the run attempt and, if you shard, the shard. Use synthetic data so the report can be opened without leaking private captures or authentication state.
 
 ```sh
 gh run view "$RUN_ID" --log-failed
 gh run download "$RUN_ID" --dir ./ci-evidence
 ```
 
-Break a harmless test on a practice branch. Give a fresh reviewer the run ID and ask it to locate the failing assertion and open the trace. It should be able to start diagnosing without rerunning the workflow.
+Check it by breaking a harmless test on a practice branch and handing a fresh reviewer only the run ID. It should find the failing assertion and open the trace without rerunning anything.
 
-For the release, preserve the Worker bundle, assets, and generated deployment configuration from the verified build. Record the source SHA and verify the artifact's checksum before deploying it from the privileged job. Keep the relative paths the generated configuration expects. Run a smoke test on the hosted app and record the deployed version next to the artifact identity. See [Wrangler's deployment walkthrough](cloudflare-wrangler.md#deploy-and-check-the-result) for the runtime checks.
+For each release from here on, preserve the build output and generated deployment configuration from the verified build, record the source SHA, and verify the artifact's checksum before deploying it from the privileged job. Smoke test the hosted app and record the deployed version next to the artifact identity. [Wrangler's deployment walkthrough](cloudflare-wrangler.md#deploy-and-check-the-result) covers the runtime checks.
 
-## Price the feedback loop
+> [!NOTE] Cloudflare-specific: what the release artifact contains
+> On Workers the verified build produces a Worker bundle, static assets, and a generated deployment configuration, and the privileged job deploys exactly those files. The general idea is to deploy the artifact you tested rather than rebuilding it. On a hosted Node.js server the equivalent is a container image or build directory, identified by digest or checksum. Make the artifact on the runner, never from a laptop's `build/` folder, because a local build copies `.dev.vars` into `build/server/`. And deploy that archive, not a second build: in a dry run of this workflow, two builds of the same commit produced archives with different checksums, so a rebuild can't be checked against the first.
 
-Job sharding trades runner time for shorter waits. Suppose a test suite takes 24 minutes on one runner, setup takes 3 minutes per job, and shards split evenly.
+## When Turborepo earns its place
 
-| Shards | Elapsed minutes | Total runner minutes | Runner minutes at 200 runs |
-| -----: | --------------: | -------------------: | -------------------------: |
-|      1 |              27 |                   27 |                      5,400 |
-|      2 |              15 |                   30 |                      6,000 |
-|      4 |               9 |                   36 |                      7,200 |
-|      8 |               6 |                   48 |                      9,600 |
+[Turborepo](https://turborepo.dev/) is a task runner that knows which packages changed and can skip work whose inputs haven't. Narrowleaf starts as one package with a handful of scripts. There, plain `pnpm run` scripts and your own selector are enough, and Turborepo would be machinery without a job.
 
-For `n` equally fast and balanced shards, elapsed time is roughly `setup + tests / n`. Runner time is roughly `n × setup + tests`. Multiply by the number of runs and your [runner rate](https://docs.github.com/en/billing/reference/actions-runner-pricing). Measure queue time, the slowest shard, report aggregation, and retries before you decide whether to spend it. With [Playwright sharding](https://playwright.dev/docs/test-sharding), give each shard its own server, test data, and output. Upload blob reports and merge them after the runs finish. If an expected report is missing, fail aggregation.
+Add it when you can name the repeated work it would remove: a second workspace package, or a task that runs again with unchanged inputs in CI, in each worktree, or both. Time the plain scripts first. If you notice the wait and the inputs really didn't change, it's earned. Otherwise, wait.
 
-The slowest shard sets the wall-clock time. Take six independent tests that run for 7, 5, 4, 3, 2, and 1 minutes. A static assignment that puts the 7- and 5-minute tests together takes 12 minutes. Put those two on their own runners, pair 4 with 3 and 2 with 1, and the same four runners finish in 7 minutes before setup. Historical timings can help with this once test durations are stable enough to predict.
+Once it's in, [`--affected`](https://turborepo.dev/docs/reference/run#--affected) starts from the declared workspace graph, at package granularity: if any file in a package changed, all of that package's selected tasks run. Give the runner full history, because on a shallow checkout every package counts as changed. Set the base and head explicitly when the event's defaults differ from the comparison you need. Here's a workspace that already has `lint`, `check`, `test:unit`, and `build` tasks:
 
-A remote cache also has a limit. Two runs that miss on the same task at the same time can both do the work before either publishes a result. An execution coordinator could share an in-flight result keyed by the same inputs and trust boundary. Measure how much duplicate work you actually have before adding that coordination. Cut unnecessary work first. Pay for parallelism when it shortens the time to an accepted result.
+```sh
+TURBO_SCM_BASE="$BASE_SHA" TURBO_SCM_HEAD="$VALIDATED_SHA" \
+  pnpm exec turbo run lint check test:unit build --affected
+```
+
+To see the plan without running it, add `--dry=json` and read the task list. Root files such as the lockfile still need to be declared as task inputs, or your shared-configuration branch will select nothing.
+
+Before you move on, close the practice pull requests and delete their branches: the three demo branches and the one that fails on purpose. If the release workflow is waiting for a token, leave its pull request open. Next, [The Delivery Loop](delivery-loop.md) queues the next slices. The first upgrade is the first change you'll push through this gate.

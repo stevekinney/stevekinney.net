@@ -36,7 +36,7 @@ Write one negative isolation test, and aim it at something Git doesn't isolate: 
 
 ## Make a fresh checkout runnable
 
-I start with two tasks that can safely run together. Each gets a branch, a base commit, and an owner for the files and interfaces it can change. Give the checkout a stable identifier scoped to the repository and the worktree. Use a separate run identifier for resources that should disappear after one test. A branch name alone can collide across repositories, and two test runs can overlap in the same checkout.
+I start with two tasks that can safely run together. Each gets a branch, a base commit, and an owner for the files and interfaces it can change. Give the checkout a stable identifier scoped to the repository and the worktree. Derive it from the repository name and the sanitized branch name: lowercase the branch, turn every character outside `a-z0-9` into a hyphen, and put the repository name in front, so `narrowleaf` on the branch `workshop-a` becomes `narrowleaf-workshop-a`. It then appears in a [hashed port](worktrunk.md#provision-what-git-ignores), the state folder, and the [database or Compose project name](isolating-databases-and-backing-services.md#pick-the-unit-of-isolation). The [URL](portless.md) is the exception. Portless builds its hostname from the branch, so this checkout's reads `workshop-a.narrowleaf.localhost`. Use a separate run identifier for resources that should disappear after one test. A branch name alone can collide across repositories, and two test runs can overlap in the same checkout.
 
 ```mermaid
 flowchart TD
@@ -54,48 +54,89 @@ flowchart TD
   B --> CI
 ```
 
-From the repository, fetch the base and create each checkout on its own branch. Here the two tasks own separate parts of an inbox. Use your harness's assigned worktree directory if it manages checkouts for you.
+From the repository, fetch the base and create each checkout on its own branch. These are [Worktrunk](worktrunk.md) commands, and the next lesson installs it. Here the two tasks own separate parts of an inbox. Use your harness's assigned worktree directory if it manages checkouts for you.
 
 ```sh
 git fetch origin main
-git worktree add -b inbox-empty-state ../inbox-empty-state origin/main
-git worktree add -b inbox-keyboard-navigation ../inbox-keyboard-navigation origin/main
-git worktree list --porcelain
+wt switch --create inbox-empty-state --base origin/main
+wt switch --create inbox-keyboard-navigation --base origin/main
+wt list
 ```
+
+If you run these to try them, remove both again with `wt remove inbox-empty-state inbox-keyboard-navigation`. The [walk](#walk-two-narrowleaf-worktrees) at the end of this page counts checkouts.
 
 Use a pinned runtime and package manager, a committed lockfile, and the same install command in each checkout. In a monorepo, declare package dependencies explicitly so both the task runner and a new agent can tell what imports what. Share the package download store and deterministic build outputs. Give every checkout its own installed workspace links and generated state.
 
-For one service, let the operating system allocate a port if the framework supports it. If you need a stable origin for cookies, OAuth callbacks, or a browser test, [Portless](portless.md) gives the server a named local URL. Portless can include the branch name automatically. Pass the resulting URL into the test runner and check that the server is ready. For multiple services, [Docker Compose](https://docs.docker.com/compose/) can group networks and volumes under a per-worktree project name. Host port mappings still need to be unique. Add [Worktrunk](worktrunk.md) when you routinely repeat checkout setup and teardown.
+For one service, let the operating system allocate a port if the framework supports it. If you need a stable origin for cookies, [a passkey](sign-in-and-authorization.md#enroll-a-passkey), an OAuth callback, or a browser test, [Portless](portless.md) gives the server a named local URL. Portless can include the branch name automatically. Pass the resulting URL into the test runner and check that the server is ready. For multiple services, [Docker Compose](https://docs.docker.com/compose/) can group networks and volumes under a per-worktree project name. Host port mappings still need to be unique. Worktrunk can run [setup and teardown as hooks](worktrunk.md#set-up-and-tear-down-with-hooks), so the install and the cleanup stop depending on anyone's memory.
 
-A fresh agent should be able to discover the checkout root, base revision, service URL, state directory, and validation command from the repository's normal setup output. Start both servers and write one synthetic record to the first. Query the second and verify it cannot see that record. Then run the first worktree's tests while its server is open and confirm the development record survives. Check readiness and the server identity if either probe surprises you.
+A fresh agent should be able to discover the checkout root, base revision, service URL, state directory, and validation command from the repository's normal setup output. [Walk two Narrowleaf worktrees](#walk-two-narrowleaf-worktrees) proves that, one resource at a time.
+
+## What each checkout installs, generates, and keeps
+
+A fresh checkout starts with tracked files and nothing else. Three kinds of file decide whether it runs.
+
+Installed files come from the package manager. pnpm keeps one [content-addressable store](https://pnpm.io/motivation) per machine, and every checkout's `node_modules` links into it with hard links rather than copying. A second `pnpm install` in a new worktree is fast because the packages are already there. Each checkout still has its own [`node_modules` layout](https://pnpm.io/symlinked-node-modules-structure), so two branches can hold different dependency versions without touching each other. `pnpm store path` prints where the store lives.
+
+Generated files come from the framework and the Cloudflare tooling. The scaffold's `.gitignore` lists them: `/.react-router/`, `/build/`, `*.tsbuildinfo`, `.mf`, `.wrangler`, and `worker-configuration.d.ts`. The trap is a stale type file after a branch switch: `worker-configuration.d.ts` comes from [`wrangler types`](https://developers.cloudflare.com/workers/wrangler/commands/general/), so a branch that adds a binding leaves the old types in place until you regenerate them. `pnpm run cf-typegen` does that, and `pnpm run typecheck` runs it first. Run `pnpm run typecheck` as your first command after switching branches, not your last.
+
+> [!NOTE] Cloudflare-specific: generated binding types
+> Types generated from configuration go stale when it changes. On a hosted Node.js server, the equivalent is any generated client or schema types.
+
+Settings are the files Git ignores on purpose: `.dev.vars` and `.env`. A new checkout starts without them, so it starts without any value that needs a secret. Provision them from a [hook](worktrunk.md#provision-what-git-ignores), copying from the primary worktree, from an example file you commit, or from your secret manager. The scaffold's `.gitignore` already lets `.dev.vars.example` and `.env.example` through, but the scaffold ships neither. The [sign-in build](sign-in-and-authorization.md#hand-the-build-to-a-worker) added `.dev.vars.example`, and any other example file is yours to write. Never commit the real ones.
+
+Logs and test output belong in the checkout's own `.scratch` folder, which you add to `.gitignore`. Two checkouts writing one shared log file overwrite each other's evidence.
 
 ## Choose the smallest isolation boundary that holds
 
-| What you need to isolate                  | A starting point                                                                                                                                   | When to go further                                                                                                     |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| One embedded database                     | A separate [SQLite](https://sqlite.org/) file per checkout and a throwaway file per test run                                                       | Test upgrade paths against an older fixture when the schema changes                                                    |
-| Bindings in a Workers application         | [Wrangler and Miniflare](cloudflare-wrangler.md#separate-development-state-from-test-state) with separate local development and test state         | Give remote previews independent resources when you need real platform behavior                                        |
-| PostgreSQL schemas, data, and connections | Separate databases on local [PostgreSQL](https://www.postgresql.org/) or isolated services with [Testcontainers](https://node.testcontainers.org/) | Use an isolated [Neon branch](https://neon.com/docs/introduction/branching) for a hosted preview that needs PostgreSQL |
-| Toolchain and system packages             | A toolchain pin, optionally managed by [mise](https://mise.jdx.dev/)                                                                               | Use [Development Containers](https://containers.dev/) when OS dependencies need consistency                            |
-| Host load or code that needs a sandbox    | Focused checks locally and disposable [CI runners](github-actions-for-agents.md#choose-what-to-run-at-each-boundary) for heavy work                | Add tighter process, credential, and network boundaries based on what the code may reach                               |
+| What you need to isolate                                                    | A starting point                                                                                                                           | When to go further                                                                          |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| [One embedded database](isolating-databases-and-backing-services.md)        | A separate [SQLite](https://sqlite.org/) file per checkout and a throwaway file per test run                                               | Test upgrade paths against an older fixture when the schema changes                         |
+| [Bindings in a Workers application](cloudflare-development-environments.md) | [Wrangler and Miniflare](cloudflare-wrangler.md#separate-development-state-from-test-state) with separate local development and test state | Give remote previews independent resources when you need real platform behavior             |
+| [Toolchain and system packages](containers-and-isolation-levels.md)         | A toolchain pin, optionally managed by [mise](https://mise.jdx.dev/)                                                                       | Use [Development Containers](https://containers.dev/) when OS dependencies need consistency |
+| Host load or code that needs a sandbox                                      | Focused checks locally and disposable [CI runners](github-actions-for-agents.md#choose-what-to-run-at-each-boundary) for heavy work        | Add tighter process, credential, and network boundaries based on what the code may reach    |
 
-A separate schema can be enough if your tests control search paths and migrations. Use a separate database or server if they touch shared extensions, roles, or database-wide behavior. A container that shares host credentials still has those credentials. Pick the boundary based on what the process must be unable to reach.
+A container that shares host credentials still has those credentials. Pick the boundary based on what the process must be unable to reach.
 
-In this course, [pnpm](https://pnpm.io/) manages the workspace and [Vite](https://vite.dev/) serves [React Router 8](https://reactrouter.com/). Give each checkout its own [URL](portless.md) and [local Worker state](cloudflare-wrangler.md#separate-development-state-from-test-state). Start a second checkout while the first one is still running and verify you can use both independently.
+In this course, [pnpm](https://pnpm.io/) manages the workspace and [Vite](https://vite.dev/) serves [React Router 8](https://reactrouter.com/). Give each checkout its own [URL](portless.md) and [local Worker state](cloudflare-wrangler.md#separate-development-state-from-test-state).
+
+## Walk two Narrowleaf worktrees
+
+Two agents, one machine, and a list nobody wrote down: an application port, a debugger port, a local state folder, a scratch directory, and a browser test that quietly attaches to the other checkout's server. Before you start both, name what each checkout has to own. Anything two checkouts share is a collision waiting for a busy afternoon.
+
+| Resource           | What makes it separate                                                             | Where it comes from                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Application URL    | A name that includes the branch, such as `https://workshop-a.narrowleaf.localhost` | [Portless](portless.md#run-the-app-through-portless)                                                                           |
+| Inspector port     | A different number in each checkout                                                | The `inspectorPort` option of the Cloudflare Vite plugin, set per checkout ([why](portless.md#the-inspector-port-is-separate)) |
+| Local storage      | A state folder inside the checkout                                                 | `.wrangler/state` by default; `persistState` moves it                                                                          |
+| Scratch paths      | A Git-ignored folder inside the checkout for test output and screenshots           | Created by the start hook                                                                                                      |
+| Browser test state | Its own server, its own port, its own state folder, deleted after the run          | The test configuration ([how](portless.md#give-browser-tests-their-own-state))                                                 |
+
+> [!NOTE] Cloudflare-specific: local binding state lives in the project
+> The Cloudflare tooling writes simulated binding data under `.wrangler/state` in the project directory, so each checkout gets its own copy without being asked. The general idea is that a local store's path should be relative to the checkout or derived from the branch. On a hosted Node.js server with a local database file or a Docker volume, a shared absolute path or a shared Compose project name is the collision.
+
+Now the walk. Its commands come from the next two lessons, [Worktrunk](worktrunk.md) and [Portless](portless.md), so read those before you run it. It needs the Inbox from the earlier steps, a committed lockfile, one focused browser spec that already passes, and the per-checkout inspector setting from [Portless](portless.md#the-inspector-port-is-separate). All of it has to be on the remote first, because `--base origin/main` builds a checkout from what `origin/main` has, not from your working tree. That includes what the two lessons add: `.config/wt.toml`, `.worktreeinclude`, the `.gitignore` line, the `dev` script and the lockfile, and the code that reads the inspector setting. Both checkouts run in the default mode, as the [seeded development user](seeded-development-user.md), so neither needs a passkey.
+
+| Step                                                                                                                   | What you should see                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Commit what Worktrunk and Portless added, then run `git push origin main`                                              | `git status --short` prints nothing, and `git rev-parse main origin/main` prints the same commit twice                          |
+| Create `workshop-a` and `workshop-b` with `wt switch --create <branch> --base origin/main`, then start the app in each | Two different URLs, and two different inspector ports (see the check in [Portless](portless.md#the-inspector-port-is-separate)) |
+| In A, add "Worktree A venue notes". In B, add "Worktree B attendee list". Reload both                                  | A shows only the venue notes. B shows only the attendee list                                                                    |
+| In A, run one focused browser spec while both servers stay up                                                          | The spec passes. A's list still has its task, and B has not changed                                                             |
+| Stop A's servers, then [remove A](worktrunk.md#remove-one-and-check-the-other)                                         | B still answers at its URL, still lists the attendee list after a reload, and A's URL and inspector port are gone               |
+
+If both lists show both tasks, something is shared. Compare the two URLs, the two launch commands, and the two state folders, in that order.
 
 ## Prove isolation and manage capacity
 
-Start the app from two worktrees. Write a distinct development record in each one and verify the other can't read it. Run a focused browser test with its own server and disposable state, then confirm both development records are still there. Stop one server and confirm the other is still reachable. [Worktrunk's lifecycle hooks](https://worktrunk.dev/hook/) can automate setup and cleanup once those steps are understood. Keep track of which resources each checkout owns so cleanup has an exact target.
+The walk above is the proof. Keep a note of which resources each checkout owns, so cleanup has an exact target. [Worktrunk's lifecycle hooks](worktrunk.md#set-up-and-tear-down-with-hooks) can automate setup and cleanup once those steps are understood.
 
 Port allocation and data isolation still leave both worktrees sharing the same machine. When two checks pass alone and fail together, first compare their toolchain, state, and host load. Use [Pueue](pueue.md) to let focused local checks take turns and use hosted CI or a [Sprite](https://fly.io/sprites/) for a full browser suite or expensive build. Retrying under the same load tells you much less than one controlled run.
 
 ## Reuse work across checkouts
 
-Start by timing your plain repository scripts. In a multi-package project, [Turborepo](https://turborepo.dev/docs/crafting-your-repository/caching) can order tasks from a dependency graph and reuse outputs from tasks with matching inputs. [Nx](https://nx.dev/) is an option if you need a richer project graph and generators. [Bazel](https://bazel.build/) is worth investigating when large, mixed-language builds justify stricter input declarations. Each step adds configuration the team has to keep correct.
+Start by timing your plain repository scripts. In a multi-package project, [Turborepo](https://turborepo.dev/docs/crafting-your-repository/caching) can order tasks from a dependency graph and reuse outputs from tasks with matching inputs. Each step adds configuration the team has to keep correct.
 
-Share immutable inputs and deterministic outputs. Give mutable state, temporary directories, test seeds, and background queue consumers their own identities. An initialized database snapshot can speed up setup when it is keyed by schema, seed data, and runtime. Clone it before a test writes to it. Measure cold and warm runs separately, and move heavy work off the workstation when parallel jobs run out of memory or CPU.
-
-The parallel-development research included a custom control plane that would provision environments, deduplicate in-flight tasks, and record validation. You can get a long way with Git, repository scripts, a task cache, and hosted CI. Add a persistent service only after you can point to a recurring failure that those tools leave open.
+Share immutable inputs and deterministic outputs. Give mutable state, temporary directories, test seeds, and background queue consumers their own identities. Measure cold and warm runs separately, and move heavy work off the workstation when parallel jobs run out of memory or CPU.
 
 ## Worktrees and parallel agents
 
@@ -131,4 +172,4 @@ flowchart LR
   Stop --> Remove["Remove checkout"]
 ```
 
-Once a fresh checkout can run your project, give the agent a fast way to tell when its edit broke a rule. Start with [Linting for Agents](linting-for-agents.md).
+Next, [Worktrunk](worktrunk.md) turns creating and removing these checkouts into one command each, and [Portless](portless.md) gives each one its own URL.

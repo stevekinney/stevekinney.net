@@ -91,7 +91,7 @@ Here's a minimal one, under the `hooks` key of `.claude/settings.json`, that run
 
 The absolute `${CLAUDE_PROJECT_DIR}` path keeps the hook anchored to the launch project when Claude changes directories or enters a worktree. The JSON input's `cwd` still says where the tool call will run. The empty `args` runs the script directly, with no shell in between to mangle the path. And `onFailure` covers what the script can't: if it's missing or it times out, the call is blocked.
 
-Here's a deliberately narrow script: it accepts only the exact command `bun run lint`. Everything else, including malformed event JSON or a missing `jq`, blocks with exit `2`.
+Here's a deliberately narrow script: it accepts only the exact command `pnpm run lint`. Everything else, including malformed event JSON or a missing `jq`, blocks with exit `2`.
 
 ```bash
 #!/bin/bash
@@ -99,15 +99,15 @@ if ! jq -e -s '
   length == 1 and
   (.[0] | type == "object" and
     .tool_name == "Bash" and
-    .tool_input.command == "bun run lint")
+    .tool_input.command == "pnpm run lint")
 ' >/dev/null; then
-  echo "Blocked: expected one Bash event for exactly bun run lint" >&2
+  echo "Blocked: expected one Bash event for exactly pnpm run lint" >&2
   exit 2
 fi
 exit 0
 ```
 
-This compares the whole command instead of parsing shell syntax, so `bun run lint && rm -rf x`, leading whitespace, and wrappers all fail. The lint script and the hook still have to be trusted: an exact command runs whatever that script contains. Before installing it, feed the hook valid and malformed events and verify both exits.
+This compares the whole command instead of parsing shell syntax, so `pnpm run lint && rm -rf x`, leading whitespace, and wrappers all fail. The lint script and the hook still have to be trusted: an exact command runs whatever that script contains. Before installing it, feed the hook valid and malformed events and verify both exits.
 
 For ordinary command restrictions, use Claude Code's documented [compound-command matching](https://code.claude.com/docs/en/permissions#compound-commands) instead of a homemade prefix test. A deny rule for `Bash(rm *)` catches `cd /tmp && rm -rf x`, but alternate invocations such as `/bin/rm` still need their own rules. Use sandbox filesystem controls when the boundary is what can be deleted, regardless of command spelling.
 

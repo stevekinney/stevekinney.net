@@ -3,7 +3,10 @@ title: How Cloudflare Workers Run Your Code
 description: 'Understand the Worker request lifecycle, CPU and elapsed time, and when to hand work to Queues, Workflows, Durable Objects, or Containers.'
 ---
 
-[Narrowleaf](narrowleaf-steel-thread.md) can save an inbox capture and return a response in one request. Now imagine it also needs to import a pile of old documents and run a native converter on each one. Both are backend work. They want very different runtimes.
+In [Narrowleaf's first release](narrowleaf-steel-thread.md), Alex adds "Organize a meetup", reloads, and completes it. Each of those is one request and one response, and Sam, the second user, must never see the result. Now imagine Narrowleaf also needs to import a pile of old documents and run a native converter on each one. Both are backend work. They want very different runtimes.
+
+> [!NOTE] Cloudflare-specific: this whole page describes the Workers runtime
+> The general idea is that a request handler is short-lived, may be reused or thrown away between requests, and keeps nothing the user cares about in memory. On a hosted Node.js server the same handler is a long-lived process, so the same rule holds for a different reason: a restart or a second instance loses module state. See [Cloudflare or a hosted Node server](narrowleaf-stack.md#cloudflare-or-a-hosted-node-server) for the comparison.
 
 A [Cloudflare Worker](https://developers.cloudflare.com/workers/) runs a handler in response to an event. For an HTTP request, Cloudflare selects an execution location and gives the handler a `Request`. Your code reads it, does some work, and returns a `Response`. The runtime can reuse a [V8 isolate](https://developers.cloudflare.com/workers/reference/how-workers-works/) across requests. A module variable might happen to be warm on the next request. Put anything the user expects to keep in durable storage.
 
@@ -22,7 +25,7 @@ flowchart TD
 
 An HTTP handler receives `request`, `env`, and `ctx`. The first contains the method, URL, headers, and body. The second gives your code access to the resources declared in your [Wrangler configuration](cloudflare-wrangler.md#put-the-runtime-in-the-repository). The last is the [execution context](https://developers.cloudflare.com/workers/runtime-apis/context/), which can extend the lifetime of an invocation for short background work.
 
-```typescript
+```ts
 export default {
   fetch(request: Request): Response {
     const { pathname } = new URL(request.url);
@@ -35,7 +38,9 @@ export default {
 };
 ```
 
-The health endpoint declares only `request` because it uses neither a binding nor the execution context. A real application can use the same event model for HTTP, [scheduled triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/), and [queue consumers](https://developers.cloudflare.com/queues/configuration/javascript-apis/). A framework or router can own how the HTTP requests get dispatched. Workers supports many [Node.js APIs](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) with the appropriate compatibility settings. Check the APIs your dependencies actually call before picking the runtime.
+The health endpoint declares only `request` because it uses neither a binding nor the execution context. A real application can use the same event model for HTTP, [scheduled triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/), and [queue consumers](https://developers.cloudflare.com/queues/configuration/javascript-apis/). A framework or router can own how the HTTP requests get dispatched. Narrowleaf's Worker entry point does exactly that: its `fetch` hands every request to React Router's request handler and does nothing else. Workers supports many [Node.js APIs](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) with the appropriate compatibility settings, so check the APIs your dependencies actually call before picking the runtime.
+
+Where you read a binding follows from that. React Router 8 no longer passes a load context to loaders, so a route imports `env` from `cloudflare:workers` and reads the binding there. Older guides, including some in Cloudflare's own framework documentation, show `context.cloudflare.env` and will not match this scaffold. The [stack page](narrowleaf-stack.md#bindings-and-the-local-simulator) shows the route and the local simulator that backs it.
 
 ## Measure CPU time and elapsed time separately
 
