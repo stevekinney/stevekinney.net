@@ -39,10 +39,25 @@
     children,
     class: className = '',
   }: Props = $props();
+
+  let group = $state<HTMLDivElement>();
+
+  /**
+   * Moves focus to the group of buttons, which is named and announces `message`. Call it when an
+   * extra button leaves the page as it runs, such as an undo that is only offered after a load,
+   * so focus has somewhere to go besides `<body>`.
+   */
+  export const focus = (): void => group?.focus();
 </script>
 
 <div class={merge('space-y-2', className)}>
-  <div role="group" aria-label={startingPointGroupLabel(noun)} class="flex flex-wrap gap-3">
+  <div
+    bind:this={group}
+    role="group"
+    aria-label={startingPointGroupLabel(noun)}
+    tabindex="-1"
+    class="flex flex-wrap gap-3"
+  >
     {#if onSample}
       <Button variant="secondary" icon={FlaskConical} {disabled} onclick={onSample}>
         {startingPointLabels.sample}

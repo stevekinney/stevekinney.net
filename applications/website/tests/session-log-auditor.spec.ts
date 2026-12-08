@@ -133,6 +133,36 @@ test.describe('your own sessions', () => {
     await expect(page.getByText('Loaded the sample audit.')).toBeVisible();
   });
 
+  test('announces “Load the sample” again when the sample is already showing', async ({ page }) => {
+    await openExperiment(page, path);
+    const startingPoint = page.getByRole('group', { name: 'Starting point for the audit' });
+    const status = startingPoint.locator('..').getByRole('status');
+    const loadSample = startingPoint.getByRole('button', { name: 'Load the sample' });
+
+    await loadSample.click();
+    await expect(status).toHaveText('Loaded the sample audit.');
+
+    // A screen reader speaks a live region when its text changes, and the DOM is all a spec can
+    // see of that, so count the changes to the region's text on the second press.
+    await status.evaluate((element) => {
+      const changes: string[] = [];
+      new MutationObserver((records) => {
+        for (const record of records) changes.push(record.type);
+      }).observe(element, { characterData: true, childList: true, subtree: true });
+      Object.assign(window, { liveRegionChanges: changes });
+    });
+
+    await loadSample.press('Enter');
+
+    await expect(status).toHaveText('Loaded the sample audit.');
+    const changes = await page.evaluate(
+      () => (window as unknown as { liveRegionChanges: string[] }).liveRegionChanges,
+    );
+    // The text is cleared, then set again: two changes. Setting the same text twice makes none.
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+    await expect(loadSample).toBeFocused();
+  });
+
   test('cancels a large read and keeps what was there', async ({ page }, testInfo) => {
     await openExperiment(page, path);
 

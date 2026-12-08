@@ -26,4 +26,29 @@ describe('createDraftStore', () => {
     expect(drafts.reset('claude', 'Stop', 'input')).toBe('sample:claude:Stop:input');
     expect(drafts.get('claude', 'Stop', 'input')).toBe('sample:claude:Stop:input');
   });
+
+  it('moves an edit to another event and gives the old event its sample back', () => {
+    const drafts = store();
+    drafts.edit('claude', 'PreToolUse', 'input', '{ "hook_event_name": "Stop" }');
+
+    drafts.move('claude', 'PreToolUse', 'Stop', 'input', '{ "hook_event_name": "Stop" }');
+
+    expect(drafts.get('claude', 'PreToolUse', 'input')).toBe('sample:claude:PreToolUse:input');
+    expect(drafts.get('claude', 'Stop', 'input')).toBe('{ "hook_event_name": "Stop" }');
+  });
+
+  it('moves only the one tool, event, and kind it is told to', () => {
+    const drafts = store();
+    drafts.edit('claude', 'PreToolUse', 'input', 'the paste, to be moved');
+    drafts.edit('claude', 'PreToolUse', 'output', 'kept output');
+    drafts.edit('codex', 'PreToolUse', 'input', 'kept codex');
+    drafts.edit('claude', 'Stop', 'output', 'kept stop output');
+
+    drafts.move('claude', 'PreToolUse', 'Stop', 'input', 'moved');
+
+    expect(drafts.get('claude', 'PreToolUse', 'output')).toBe('kept output');
+    expect(drafts.get('codex', 'PreToolUse', 'input')).toBe('kept codex');
+    expect(drafts.get('claude', 'Stop', 'output')).toBe('kept stop output');
+    expect(drafts.get('claude', 'Stop', 'input')).toBe('moved');
+  });
 });

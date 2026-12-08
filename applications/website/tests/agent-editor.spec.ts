@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,13 @@ const codexFixture = fileURLToPath(
 const verdict = (page: Page) => page.getByTestId('verdict');
 const preview = (page: Page) => page.getByTestId('export-preview');
 const fileInput = (page: Page) => page.locator('input[type="file"]:not([webkitdirectory])');
+
+/** The live region under the starting-point buttons, where the page says what the last choice did. */
+const startingStatus = (page: Page): Locator =>
+  page
+    .getByRole('group', { name: 'Starting point for the agent' })
+    .locator('..')
+    .getByRole('status');
 
 const chooseTarget = async (page: Page, label: 'Claude Code' | 'Codex'): Promise<void> => {
   await page
@@ -239,7 +246,37 @@ test('starts blank and flags what’s missing', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Load the sample' }).click();
   await expect(page.getByText('Loaded the sample agent.')).toBeVisible();
+  // Loading the sample is not an edit, so the page still says it is showing the sample.
+  await expect(page.getByTestId('sample-note')).toBeVisible();
   await expect(verdict(page)).toHaveText('Ready for Claude Code');
+});
+
+test('takes down the starting-point message once the reader edits or switches tool', async ({
+  page,
+}) => {
+  await openExperiment(page, editorPath);
+  const status = startingStatus(page);
+
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+  await expect(status).toHaveText('Loaded the sample agent.');
+  await expect(page.getByTestId('sample-note')).toBeVisible();
+
+  // Once a field changes the page no longer shows the sample, so neither note may claim it does.
+  await page.locator('#agent-name').fill('mine');
+  await expect(page.getByTestId('sample-note')).toHaveCount(0);
+  await expect(status).toHaveText('');
+
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+  await expect(status).toHaveText('Loaded the sample agent.');
+  await chooseTarget(page, 'Codex');
+  await expect(status).toHaveText('');
+
+  // The undo note goes the same way, but only after the next change, not before.
+  await page.locator('#agent-name').fill('first-name');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(status).toHaveText('Undid the last change.');
+  await page.locator('#agent-name').fill('second-name');
+  await expect(status).toHaveText('');
 });
 
 test('leads with the starting point and the tool choice, above the form', async ({ page }) => {

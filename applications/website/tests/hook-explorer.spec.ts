@@ -170,6 +170,10 @@ test('answers in plain words and says what to do next', async ({ page }) => {
 
   await page.locator('#payload').fill('{ "session_id": 42, "cwd": "/tmp" }');
   await expect(page.getByTestId('check-verdict')).toContainText('Not checked yet');
+  // The reader has just pasted their own payload, so the steps must not tell them to do that first.
+  await expect(page.getByTestId('check-verdict-steps')).toHaveText(
+    'Press Check it to test the payload in the box.',
+  );
   await page.getByRole('button', { name: 'Check it' }).click();
   await expect(page.getByTestId('check-verdict-tone')).toHaveText('Needs a fix');
   await expect(page.getByTestId('check-verdict-steps')).toContainText('Start with');
@@ -220,6 +224,31 @@ test('moves a pasted payload to the event it names', async ({ page }) => {
   await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('Stop');
   await expect(page.locator('#payload')).toHaveValue(pasted);
   await expect(page.getByTestId('detected-event')).toHaveCount(0);
+});
+
+test('gives the old event its sample back when a pasted payload moves to another event', async ({
+  page,
+}) => {
+  await openExperiment(page, explorerPath);
+  const payload = page.locator('#payload');
+  const heading = detail(page).getByRole('heading', { level: 2 });
+
+  const pasted = '{ "hook_event_name": "Stop", "session_id": "abc" }';
+  await payload.fill(pasted);
+  await page.getByRole('button', { name: 'Switch to Stop' }).click();
+  await expect(heading).toHaveText('Stop');
+  await expect(payload).toHaveValue(pasted);
+
+  // PreToolUse no longer holds the paste, so it shows its own sample and offers no switch.
+  await eventButton(page, 'PreToolUse').click();
+  await expect(heading).toHaveText('PreToolUse');
+  await expect(payload).toHaveValue(/"hook_event_name": "PreToolUse"/);
+  await expect(payload).not.toHaveValue(pasted);
+  await expect(page.getByTestId('detected-event')).toHaveCount(0);
+
+  // The paste went with the event it names.
+  await eventButton(page, 'Stop').click();
+  await expect(payload).toHaveValue(pasted);
 });
 
 test('reads a payload that was pasted inside a code fence', async ({ page }) => {

@@ -147,7 +147,7 @@ test.describe('undo and redo', () => {
     await openExperiment(page, path);
     await page.locator('#skill-name').fill('changelog-entry');
 
-    await page.getByRole('heading', { level: 1 }).click();
+    await page.getByRole('heading', { level: 1, name: 'Skill Editor' }).click();
     await page.keyboard.press('ControlOrMeta+z');
     await expect(page.locator('#skill-name')).toHaveValue('release-notes');
 
@@ -385,6 +385,50 @@ test.describe('loading from disk', () => {
     ).not.toBeChecked();
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
     await expect(page.getByTestId('verdict-issues')).toContainText('x-owner');
+  });
+
+  test('undoing a load that switched the tool switches it back, and redo switches it again', async ({
+    page,
+  }) => {
+    await openExperiment(page, path);
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    const redo = page.getByRole('button', { name: 'Redo', exact: true });
+    const claude = page.locator('input[name="skill-target"][value="claude"]');
+    const codex = page.locator('input[name="skill-target"][value="codex"]');
+
+    await chooseFolder(page, `${fixtures}pdf-forms`);
+    await expect(codex).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Codex');
+
+    // The sample comes back with the tool it was written for, not the one the load chose.
+    await undo.click();
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(claude).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Claude Code');
+    await expect(page.getByTestId('verdict-steps')).toContainText(
+      'save it as .claude/skills/release-notes/SKILL.md',
+    );
+    await expect(preview(page, 'release-notes/SKILL.md')).toBeVisible();
+
+    await redo.click();
+    await expect(page.locator('#skill-name')).toHaveValue('pdf-forms');
+    await expect(codex).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Codex');
+  });
+
+  test('undoing a load that moved from Codex to Claude Code goes back to Codex', async ({
+    page,
+  }) => {
+    await openExperiment(page, path);
+    await chooseTarget(page, 'codex');
+    await chooseFile(page, `${fixtures}format-sql/SKILL.md`);
+    await expect(page.locator('input[name="skill-target"][value="claude"]')).toBeChecked();
+    await expect(page.locator('#skill-name')).toHaveValue('format-sql');
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(page.locator('input[name="skill-target"][value="codex"]')).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Codex');
   });
 
   test('reports a SKILL.md that doesn’t parse and keeps the current skill', async ({ page }) => {

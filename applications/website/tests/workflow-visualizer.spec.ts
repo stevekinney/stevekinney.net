@@ -109,6 +109,37 @@ test('says it starts with a sample and offers the sample, a blank start, and a f
   await expect(agentNode(page, 'List changed files')).toBeVisible();
 });
 
+test('keeps focus in the starting-point controls after undoing a load', async ({ page }) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  const startingPoint = page.getByRole('group', { name: 'Starting point for the workflow' });
+  const undo = startingPoint.getByRole('button', { name: 'Undo the last load' });
+  await expect(undo).toHaveCount(0);
+
+  await startingPoint.getByRole('button', { name: 'Start blank' }).click();
+  await expect(undo).toBeVisible();
+
+  // Undo from the keyboard. The button leaves the page as it runs, and focus has to go somewhere.
+  await undo.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(agentNode(page, 'List changed files')).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await expect(startingPoint).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await expect(
+    startingPoint
+      .locator('..')
+      .getByRole('status')
+      .filter({ hasText: 'Restored your previous script.' }),
+  ).toBeVisible();
+
+  // The next Tab lands on the first starting-point button, not back at the top of the page.
+  await page.keyboard.press('Tab');
+  await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeFocused();
+});
+
 test('puts the answer first, with what to do next', async ({ page }) => {
   await openExperiment(page, path);
   await scriptEditor(page);

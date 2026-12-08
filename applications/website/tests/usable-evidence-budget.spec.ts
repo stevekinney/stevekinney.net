@@ -32,6 +32,13 @@ const pasteReadout = async (page: Page, contents: string): Promise<void> => {
 const answer = (page: Page): Locator =>
   page.getByRole('region', { name: 'What your setup leaves free' });
 
+/** The live region under the starting-point buttons, where the page says what the last choice did. */
+const startingStatus = (page: Page): Locator =>
+  page
+    .getByRole('group', { name: 'Starting point for the readout' })
+    .locator('..')
+    .getByRole('status');
+
 const presetFigures = [
   ['Lean CLI session', '810K'],
   ['MCP-heavy, tool search off', '603K'],
@@ -173,6 +180,29 @@ test('Load the sample fills the box and adds a Yours bar, and Start blank remove
   await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toBeFocused();
 });
 
+test('the starting-point message goes away once the box no longer holds what it described', async ({
+  page,
+}) => {
+  await openExperiment(page, budgetPath);
+  const group = page.getByRole('group', { name: 'Starting point for the readout' });
+  const box = page.getByRole('textbox', { name: /paste what it prints/ });
+  const status = startingStatus(page);
+
+  await group.getByRole('button', { name: 'Load the sample' }).click();
+  await expect(status).toHaveText('Loaded the sample readout.');
+
+  // Replacing the sample with the reader's own paste makes "Loaded the sample" untrue.
+  await box.fill(readFixture('context-interactive.txt'));
+  await expect(bar(page, 'Yours')).toHaveCount(1);
+  await expect(status).toHaveText('');
+
+  // Typing into a blank start does the same.
+  await group.getByRole('button', { name: 'Start blank' }).click();
+  await expect(status).toHaveText('Started a blank readout.');
+  await box.pressSequentially('x');
+  await expect(status).toHaveText('');
+});
+
 test('print mode leaves the deferred row out, and unknown rows are listed', async ({ page }) => {
   await openExperiment(page, budgetPath);
 
@@ -257,6 +287,26 @@ test.describe('as WebMCP tools', () => {
 
     await expect(bar(page, 'Yours')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
+  });
+
+  test('an agent that replaces the readout takes down the message about the old one', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+    const status = startingStatus(page);
+
+    await page
+      .getByRole('group', { name: 'Starting point for the readout' })
+      .getByRole('button', { name: 'Load the sample' })
+      .click();
+    await expect(status).toHaveText('Loaded the sample readout.');
+
+    await callTool(page, 'usable_evidence_budget_set_readout', {
+      text: readFixture('context-interactive.txt'),
+    });
+
+    await expect(bar(page, 'Yours')).toHaveCount(1);
+    await expect(status).toHaveText('');
   });
 
   test('an agent loads the sample and reads the same verdict the page shows', async ({ page }) => {

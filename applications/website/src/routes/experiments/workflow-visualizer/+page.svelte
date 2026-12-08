@@ -47,6 +47,7 @@
   let toolsFailed = $state(false);
 
   let editor = $state<ReturnType<typeof CodeEditor>>();
+  let startingPoint = $state<ReturnType<typeof StartingPoint>>();
   let selectedLine = $state<number | null>(null);
 
   let loading = $state(false);
@@ -221,6 +222,13 @@
     message = { where: 'start', text: 'Restored your previous script.' };
   };
 
+  // The button that runs this leaves the page with it, so focus goes to the controls it was among.
+  // An agent's `undoLoad` leaves the reader's focus where it was.
+  const undoLoadFromButton = (): void => {
+    undoLoad();
+    startingPoint?.focus();
+  };
+
   const chooseByPath = async (path: string): Promise<void> => {
     const choice = choices.find((candidate) => candidate.path === path);
     if (choice) await pick(choice);
@@ -282,6 +290,7 @@
       >.
     </p>
     <StartingPoint
+      bind:this={startingPoint}
       noun="workflow"
       onSample={useSample}
       onBlank={startBlank}
@@ -289,7 +298,7 @@
       message={startMessage}
     >
       {#if replacedScript !== null}
-        <Button variant="secondary" disabled={!mounted} onclick={undoLoad}>
+        <Button variant="secondary" disabled={!mounted} onclick={undoLoadFromButton}>
           Undo the last load
         </Button>
       {/if}

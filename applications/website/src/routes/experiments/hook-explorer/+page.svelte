@@ -215,7 +215,7 @@
     if (!name) return false;
 
     const text = draft;
-    draft = drafts.reset(tool, selected, kind);
+    drafts.move(tool, selected, name, kind, text);
     await selectEvent(name);
     setDraft(text);
 

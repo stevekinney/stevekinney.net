@@ -61,7 +61,10 @@
         describedBy,
         placeholder,
         onChange: (next) => {
-          value = next;
+          // The editor reports the text it was just given as well as the reader's typing. Only a
+          // change the page doesn't already hold is an edit, so loading a file or the sample
+          // doesn't run the page's edit handler.
+          if (next !== value) value = next;
         },
       });
     });
