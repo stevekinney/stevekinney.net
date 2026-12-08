@@ -7,15 +7,7 @@ An agent puts a database call in a button component. The build passes. The new b
 
 Start with the mistake you keep having to explain. Put the check in the repository's normal lint or type-check command so humans, agents, and [GitHub Actions](github-actions-for-agents.md) all see the same diagnostic. [The Enforcement Ladder](the-enforcement-ladder.md) covers when a convention needs that kind of enforcement.
 
-```mermaid
-flowchart LR
-  accTitle: The lint feedback loop
-  accDescr: A recurring mistake becomes a small executable rule. The agent uses the diagnostic to fix its edit, and CI reruns the same check.
-  Mistake["Repeated review finding"] --> Rule["Small executable rule"]
-  Rule --> Diagnostic["File, line, and next action"]
-  Diagnostic --> Repair["Agent fixes the edit"]
-  Repair --> CI["CI runs the same check"]
-```
+![A line of five steps. A repeated review finding becomes a small executable rule. The rule produces a diagnostic with a file, a line, and the next action, shown in red as the point of the lesson. The agent uses it to fix its edit, and CI runs the same check. A bracket under the rule and the diagnostic marks them as living in one normal lint or type-check command.](assets/linting-for-agents-feedback-loop.svg)
 
 ## Start with correctness
 
@@ -24,6 +16,8 @@ Let the formatter handle whitespace. Let the [TypeScript compiler](https://www.t
 Use [type-aware linting](https://typescript-eslint.io/getting-started/typed-linting/) for mistakes that need more context than syntax can provide. `no-floating-promises` catches an unhandled promise and `no-unsafe-assignment` catches `any` leaking into a typed value. Start with the recommended type-checked configuration, measure its runtime on your project, and use the stricter preset when the extra rules earn their keep.
 
 Types stop at the boundary. Parse request bodies, environment variables, webhook payloads, and third-party JSON before they reach business logic. A type assertion on a network response gives the compiler a story about the data. A runtime schema checks the data. Apply the same distinction to infrastructure. A Worker can compile against a Node.js API that its runtime cannot use under the current configuration. Use [Cloudflare's compatibility documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) and [generated binding types](cloudflare-wrangler.md#type-the-environment) when that's your target.
+
+![Four stacked rows pair a check with what it handles. The formatter handles whitespace. The TypeScript compiler handles relationships between types. Type-aware linting catches an unhandled promise or any leaking into a typed value. A red line labeled types stop at the boundary separates those three from the last row, the runtime schema, which checks whether the data really matches its type.](assets/linting-for-agents-which-layer.svg)
 
 ## Encode one architecture boundary
 

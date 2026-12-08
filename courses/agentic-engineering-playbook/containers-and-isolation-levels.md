@@ -14,6 +14,8 @@ Your app may not be so lucky. If it needs a database server, a cache, or a queue
 
 Isolation comes in three sizes. Start with the smallest that holds, and move up when you can name what leaked.
 
+![A ladder of three isolation levels, smallest at the top, each a card with what it isolates and what it costs. Separate data in a shared process is marked as usually enough. Below it, separate process, then separate container. Between the cards, arrows say when to move up: when two checkouts need different server versions or settings, and when you need the server's operating system dependencies pinned. A closing note says a container is not a security boundary by default.](assets/containers-and-isolation-levels-ladder.svg)
+
 | Level                             | What it isolates                                | What it costs                                      | Move up when                                               |
 | --------------------------------- | ----------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
 | Separate data in a shared process | Rows, a database, or a key prefix               | Almost nothing. One server, many names             | Two checkouts need different server versions or settings   |

@@ -81,6 +81,8 @@ Match how much you prescribe to how fragile the task is:
 
 Skills load in stages, and every stage has a price tag. (Costs here are measured in _tokens_, the chunks of text a model reads and writes. [Prompt Caching and Cost](caching-and-cost.md) explains why they matter.)
 
+![Four rows, from always to only when run. The name and description sit in the discovery listing whether or not the skill is used, about 100 tokens for a typical one; manual-only skills stay out. The body loads when invoked and stays across later turns; with context fork a worker runs it and the caller gets a summary. Reference files are free until read. Scripts cost their output, not their source.](assets/skills-cost-by-stage.svg)
+
 - **Name and description**: Every model-invocable skill sits in the discovery listing whether or not it ever gets used. That's roughly 100 tokens for a typical short description, closer to 250 at the open standard's 1,024-character limit. (Claude Code's own listing cuts each entry at 1,536 characters, counting `description` together with `when_to_use`, an optional field for extra trigger phrases.) Thirty typical skills is about 3,000 tokens before you've typed a word. In Claude Code, manual-only skills with `disable-model-invocation: true` stay out of the listing, so they cost nothing until invoked. The [invocation table](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) distinguishes these cases. The listing also has a budget, 1% of the model's context window, and when it overflows, Claude Code drops descriptions starting with the skills you invoke least. Use `/context` to measure the actual listing after that budget is applied (paste the readout into [this breakdown](/experiments/compact-or-clear#context-readout) to see what the rest of your window is spent on), and `/skill-doctor` to see what each skill costs and how often it gets used.
 - **Body**: An inline skill's body loads into the caller when invoked and stays there across later turns, subject to compaction. With `context: fork`, the body becomes a separate worker's task instead, and the caller gets the worker's summarized result, not a session-long copy. [Running skills in a subagent](https://code.claude.com/docs/en/skills#run-skills-in-a-subagent) explains the distinction. In Claude Code, that worker runs in the background by default; [Configuring Skills](skill-configuration.md) covers what that changes.
 - **Reference files**: Free until something actually reads them.
@@ -122,6 +124,8 @@ What happens when an agent "uses a tool" explains a bunch of behavior that other
 2. **Call**: The model doesn't run anything. It emits a structured request: this tool, with these arguments.
 3. **Execution**: The harness runs any [hooks](hooks.md) (scripts it runs automatically at set points) and checks permissions, then runs the tool.
 4. **Result**: The output is appended to the conversation as a tool result, and the model reads it when it decides its next step.
+
+![Four numbered steps in a row, left to right. One, the definition: name, description and JSON schema, sent up front with the system prompt, in the cached prefix, except deferred MCP tools. Two, the call, marked as the model's step and highlighted in red: a structured request that runs nothing. Three, execution by the harness: hooks, permission checks, then the tool. Four, the result: appended as text, untrusted, which the model reads to decide its next step.](assets/skills-tool-call.svg)
 
 A few implications fall out of that:
 

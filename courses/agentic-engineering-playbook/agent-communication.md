@@ -15,6 +15,8 @@ Recent versions of many harnesses (the programs wrapped around the model, like C
 
 Only the first two are live: a message reaches an agent that's already running. Split cross-agent communication into delegation and coordination, keep channels, and those two kinds become the three live **planes**, each with a different sender and receiver.
 
+![Three rows, one per live plane, each with a sender, an arrow and a receiver. Delegation: a lead agent sends a bounded task to a worker. Coordination: teammates exchange dependencies and handoffs with each other in both directions. Channel, highlighted in red as the new one: an external system, which is not an agent, pushes a new event or steering into a live session. Below, a dashed card marks a tracker or queue as durable state across sessions that nothing pushes, so it is not a plane.](assets/agent-communication-three-planes.svg)
+
 | Plane        | Sender          | Receiver     | Purpose                   |
 | ------------ | --------------- | ------------ | ------------------------- |
 | Delegation   | Lead agent      | Worker       | Bounded task              |

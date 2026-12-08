@@ -16,21 +16,15 @@ Two things usually get lumped together:
 
 You don't get to edit Claude Code's source. (Mods, near the end of the course, run your code inside it through the events it exposes. That's still not editing the source, and it's an advanced move.) You _can_ configure nearly everything around it: the instructions it reads, what it's allowed to do, the checks it runs, and where it keeps notes. When I say **the system**, I mean all of that together—the harness, its configuration, and the checks and state around it. I care more about the system than about any particular model.
 
+![The model sits on its own at the top, outside the system, and proposes the next step. An arrow from it down to the harness says the harness carries it out. Below it, the system is a group holding two parts. On the left, the harness, such as Claude Code, marked as source not editable, holds four parts: tools, context, permissions and hooks. On the right, in a red group, is what you configure around the harness: the instructions it reads, what it is allowed to do, the checks it runs, and where it keeps notes.](assets/why-systems-model-harness-system.svg)
+
 I'm not dogmatic about harnesses. My daily drivers are Claude Code, Codex, and [OpenClaw](https://openclaw.ai) (an open-source AI assistant), with [GitHub Copilot](https://github.com/features/copilot) and Cursor when I need them. Claude Code is the default here, and I'll point out where Codex differs. The ideas are converging anyway: [skills](skills.md) (packaged instructions the agent loads on demand) follow an [open standard](https://agentskills.io), Codex's hooks were modeled on Claude Code's and share the same basic contract, and the two tools' subagents (helper agents the main agent hands work to) are close cousins.
 
 ## The minimum closed loop
 
 Here's the smallest loop that can check its own work:
 
-```mermaid
-flowchart LR
-  A["Observe"] --> B["Choose"]
-  B --> C["Act"]
-  C --> D["Observe again"]
-  D --> E{"Did we do the thing?"}
-  E -- No --> B
-  E -- Yes --> F["Stop"]
-```
+![A loop of four steps in a row: observe, choose, act, observe again. The last step leads to a red diamond that asks, did we do the thing. A dashed arrow marked no runs back over the top to choose a new move. An arrow marked yes leads down to stop. A note beside that arrow says to make the check deterministic.](assets/why-systems-agent-loop.svg)
 
 The agent looks at the current state—the code, the test output—makes a move, then looks again. If it's not done, it picks a new move based on what it just saw.
 
@@ -85,6 +79,8 @@ What you add to the system goes in one of a handful of places, each with its own
 - **A reviewable output** is a file, a diff, a report, or an artifact: something a person or a script can inspect without replaying the session. See [Verification and Evidence](verification-and-evidence.md).
 
 That's seven places for five concerns, and they don't line up one-to-one. Context has three: the instruction file, a skill, and a subagent. A skill mostly supplies context: how to do a task, including how to use a capability the agent already has. A subagent protects the main conversation's context, by keeping a bounded task's reading and dead ends out of it. Control has two: a hook decides what's allowed, and a trigger decides when. A tracker is state. A reviewable output is evidence. Capability is the one concern with no place of its own on the list. It's whatever the harness can run: its built-in tools, the command-line programs on your machine, and the tools you connect to it, as we'll do with Linear.
+
+![Two columns joined by lines. On the left are five concerns: context, capability, control, state and evidence. On the right are seven places in the system. The instruction file, the skill and the subagent all connect to context. The hook and the schedule or event both connect to control. The goal, queue or tracker connects to state, and the reviewable output connects to evidence. Capability is dashed with no solid line, because it has no place of its own. A dotted line from skill to capability marks a loose tie: a skill mostly supplies context, including how to use a capability.](assets/why-systems-five-concerns.svg)
 
 ## Start with a blank canvas
 

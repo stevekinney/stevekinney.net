@@ -66,12 +66,11 @@ const matchDocument = (target: string, context: NormalizationContext): Publicati
     if (exact.length) return exact;
   }
   const targetWithoutSuffix = withoutMarkdownSuffix(normalizePath(target) ?? target);
-  const basename = targetWithoutSuffix.split('/').at(-1) ?? targetWithoutSuffix;
+  if (targetWithoutSuffix.includes('/')) return [];
   const basenameMatches = context.publicationIndex.documents.filter((document) => {
     const source = withoutMarkdownSuffix(normalizePath(document.sourcePath) ?? document.sourcePath);
-    return source.split('/').at(-1) === basename;
+    return source.split('/').at(-1) === targetWithoutSuffix;
   });
-  if (targetWithoutSuffix.includes('/')) return [];
   if (basenameMatches.length) return basenameMatches;
   return context.publicationIndex.documents.filter((document) =>
     document.aliases?.some((alias) => alias === target || alias === withoutMarkdownSuffix(target)),

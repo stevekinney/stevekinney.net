@@ -43,6 +43,8 @@ The ticket ends at a tag, and the tag is yours. You create it after you've walke
 
 The next two sections check the charter's last line. For the fields a full brief carries, see [Delegating well](subagents.md#delegating-well). The same idea, aimed at your own next session, is [the session handoff skill](exemplar-skills.md#session-handoff).
 
+![A group labeled Handed to a fresh session holds two cards. On the left, the cold-start packet lists six fields in order: Issue, Prototype, Revision, Anchor, First check and Finish condition. On the right, the worker charter has three lines: what you may edit, what you must not do, and, in red, what you hand back, which is a diff committed on the branch the packet names plus one evidence row per acceptance criterion.](assets/handing-off-a-ready-issue-cold-start-packet.svg)
+
 ## Run the echo test
 
 Before any code, make the worker say the job back. You are comparing its understanding with the ticket while a wrong reading is still free to fix.

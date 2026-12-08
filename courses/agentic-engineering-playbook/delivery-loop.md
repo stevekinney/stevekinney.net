@@ -54,6 +54,8 @@ Anything that pushes, merges, or changes a setting must not start on the agent's
 
 The next three sections are the skill's content, and [Write the skill](#write-the-skill) turns them into one prompt. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)).
 
+![A flow in two rows. The top row has four steps: an eligible issue, a claim that is read back, a recheck of the plan, and a fresh worker. A dashed arrow drops from the recheck to a card for going back to grooming. Below the fresh worker, the coordinator reruns every check. Then a frame holds four numbered gates in order: review, CI, deployment, and closeout. A worker's report is a claim, so the reruns come first, and the delivery boundary decides which gates apply.](assets/delivery-loop-one-pass.svg)
+
 ## Pick one unblocked Ready issue
 
 An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper, rewound to the day "Open the local Inbox" shipped, with the three issues that followed it. Two of them have shipped since, so this is practice, not the live queue. P is "A captured task survives reload," D is "Deploy a private task list," U is "Add Inbox state to existing tasks," with D blocked by P and U blocked by D.

@@ -59,6 +59,8 @@ The rest arrive when a step needs them: Playwright at step 9, Worktrunk and Port
 
 The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 to 12 take one journey to production. Steps 13 to 19 build the system for changing it safely and ship the first upgrade through it. Steps 20 to 23 extend that system. Each step names the lesson to keep open while we do it.
 
+![The 24 workshop steps as numbered tiles in three bands. Steps 1 to 12 are the steel thread, one journey to production, with tags local-list at step 8, persistent-list at step 10, and private-list, the release itself, at step 12. Steps 13 to 19 build the system for changing it safely and end with first-upgrade at step 19. Steps 20 to 23 extend the system. Step 24, a bonus lap, stands apart.](assets/workshop-at-a-glance.svg)
+
 1. Introduce Narrowleaf and pick the first thing to ship. Read [Narrowleaf Product Requirements](narrowleaf-product-requirements.md), then [Narrowleaf's First Release](narrowleaf-steel-thread.md). [Towards Systems Thinking](why-systems.md) explains why the course is about systems and not prompts.
 2. Start the second brain and give the agent a place to look. [Where State Lives](where-state-lives.md) covers the vault and decision records, and [User and Project Instructions](user-and-project-instructions.md) covers what goes in the repository.
 3. Settle the stack and get one route running with [The Stack and the First Route](narrowleaf-stack.md). [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.

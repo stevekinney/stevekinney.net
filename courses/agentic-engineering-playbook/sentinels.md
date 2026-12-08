@@ -46,6 +46,8 @@ File presence only tells you something was written. A ported module can exist wi
 
 Always know which rung of each list you're relying on.
 
+![Two separate ladders of six rungs, strongest at the top, with a grey arrow between them. Markers, from the top: one from an independently protected writer, CI job or human, a file check plus tests the agent cannot edit, a test suite exit code, a passes true field in JSON, a promise string, and touch done in red. Exit conditions run from a validated artifact down to a string in the output in red.](assets/sentinels-marker-strength.svg)
+
 ## How completion sentinels work
 
 Each harness wires this up a little differently:
@@ -109,6 +111,8 @@ If the agent can write its own approval, the gate is an honor system, and no cle
 Test every gate negatively: delete the marker, attempt the action, and assert the denial. Then try to modify the writer and its configuration through both file tools and a subprocess. Every attempt must fail. A passing run proves nothing, because a gate that allows everything passes too.
 
 ### Best practices
+
+![Two groups side by side. On the left, three layers added in order: an always-on cap of iterations, dollars, a stall detector and the same error repeating; a check of the world that actually decides; and a sentinel that may end the loop early only if the check agrees. On the right, four distinct endings: COMPLETE, cap reached, BLOCKED and needs a decision, each with its own exit code. A dashed note says Claude Code's hook block cap is not a substitute.](assets/sentinels-layered-exits.svg)
 
 - **Layer the exits**: Use a cap that's always on (iterations, dollars, a stall detector, the same error repeating). Don't count on Claude Code's hook block cap for this: it only trips after eight blocks in a row, and the count resets every time Claude calls a tool. Add a check of the world that actually decides. Then add a sentinel that may only end the loop early when that check agrees.
 - **Use distinct endings**: `COMPLETE`, cap reached, `BLOCKED`, needs a decision. Put the signal alone on the last line, give each one its own exit code, and make the loop report which one fired. Endings say _why the loop stopped_; the marker statuses in [How file sentinels work](#how-file-sentinels-work) say _what a check found_. Keep the two vocabularies separate. A Ralph loop's [typed exit codes](the-ralph-loop.md#the-oracle-is-load-bearing) are the same idea as endings, applied to the process.

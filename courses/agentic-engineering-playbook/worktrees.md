@@ -38,21 +38,7 @@ Write one negative isolation test, and aim it at something Git doesn't isolate: 
 
 I start with two tasks that can safely run together. Each gets a branch, a base commit, and an owner for the files and interfaces it can change. Give the checkout a stable identifier scoped to the repository and the worktree. Derive it from the repository name and the sanitized branch name: lowercase the branch, turn every character outside `a-z0-9` into a hyphen, and put the repository name in front, so `narrowleaf` on the branch `workshop-a` becomes `narrowleaf-workshop-a`. It then appears in a [hashed port](worktrunk.md#provision-what-git-ignores), the state folder, and the [database or Compose project name](isolating-databases-and-backing-services.md#pick-the-unit-of-isolation). The [URL](portless.md) is the exception. Portless builds its hostname from the branch, so this checkout's reads `workshop-a.narrowleaf.localhost`. Use a separate run identifier for resources that should disappear after one test. A branch name alone can collide across repositories, and two test runs can overlap in the same checkout.
 
-```mermaid
-flowchart TD
-  accTitle: Parallel worktree architecture
-  accDescr: Each task gets a checkout, a development server and data, and disposable test data. Both worktrees can reuse deterministic outputs. CI verifies a specific revision.
-  Start["Task and base commit"] --> A["Worktree A"]
-  Start --> B["Worktree B"]
-  A --> DevA["Server A and development data A"]
-  B --> DevB["Server B and development data B"]
-  A --> TestA["Disposable test run A"]
-  B --> TestB["Disposable test run B"]
-  A --> Cache["Shared deterministic task cache"]
-  B --> Cache
-  A --> CI["CI checks the candidate revision"]
-  B --> CI
-```
+![A task and base commit at the top splits into two parallel lanes, Worktree A and Worktree B. Each lane holds its own server with development data, and its own disposable test run. A bracket under both lanes joins them to one shared band holding the deterministic task cache and the CI check of the candidate revision. The cache holds immutable inputs and deterministic outputs; CI checks the revision you will actually merge.](assets/worktrees-parallel-lanes.svg)
 
 From the repository, fetch the base and create each checkout on its own branch. These are [Worktrunk](worktrunk.md) commands, and the next lesson installs it. Here the two tasks own separate parts of an inbox. Use your harness's assigned worktree directory if it manages checkouts for you.
 
@@ -102,6 +88,8 @@ In this course, [pnpm](https://pnpm.io/) manages the workspace and [Vite](https:
 ## Walk two Narrowleaf worktrees
 
 Two agents, one machine, and a list nobody wrote down: an application port, a debugger port, a local state folder, a scratch directory, and a browser test that quietly attaches to the other checkout's server. Before you start both, name what each checkout has to own. Anything two checkouts share is a collision waiting for a busy afternoon.
+
+![A grid with two columns, Agent A and Agent B, and four rows of things each agent owns. Files and branch come from Worktrunk, a browser address from Portless, local state in a dot wrangler state folder inside each project directory, and a test run with its own server, port and folder from the test configuration. Below the grid, one red bar spans both agents: same CPU, memory and disk. Pueue queues focused checks, and heavy suites go to CI or a Sprite.](assets/worktrees-two-agents-one-laptop.svg)
 
 | Resource           | What makes it separate                                                             | Where it comes from                                                                                                            |
 | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -161,15 +149,6 @@ The safe order: stop the task's processes and check status, including ignored fi
 
 When a checkout also owns external resources, have setup print their identifiers. Stop its processes, release its local route, and delete only the disposable databases, volumes, or previews that setup tied to that checkout. Make cleanup safe to retry. Use provider expiration for things a crashed process can leave behind, and verify a sibling checkout still responds after cleanup.
 
-```mermaid
-flowchart LR
-  accTitle: Worktree resource lifecycle
-  accDescr: Create, initialize, validate, and integrate a checkout. Then stop its processes and release only its owned resources before removing the checkout.
-  Create["Create checkout"] --> Setup["Initialize owned resources"]
-  Setup --> Run["Develop and validate"]
-  Run --> Preserve["Integrate or preserve work"]
-  Preserve --> Stop["Stop processes and release resources"]
-  Stop --> Remove["Remove checkout"]
-```
+![Six numbered steps in two rows. The top row, set up and work, creates the checkout, initializes its resources and runs the project's own check, then validates. The bottom row, clean up, stops the checkout's processes in teal, preserves the work, and only then, marked in red, deletes what setup tied to the checkout and removes it without force. A bent arrow carries the reader from step three to step four.](assets/worktrees-checkout-lifecycle.svg)
 
 Next, [Worktrunk](worktrunk.md) turns creating and removing these checkouts into one command each, and [Portless](portless.md) gives each one its own URL.

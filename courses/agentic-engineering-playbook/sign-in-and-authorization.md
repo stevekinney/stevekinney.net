@@ -47,6 +47,8 @@ What the server must verify is the part an agent skips: the response answers the
 
 [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) covers the server half. `generateRegistrationOptions()` builds the challenge and `verifyRegistrationResponse()` checks the answer against `expectedChallenge`, `expectedOrigin` and `expectedRPID`. Sign-in uses `generateAuthenticationOptions()` and `verifyAuthenticationResponse()` the same way. Save the challenge between the two calls, or there is nothing to verify against.
 
+![Two lanes, the server on the left and the browser and device on the right. The server issues a one-time challenge and saves it. The browser asks the device for a credential and sends back the response. The server then verifies the response against three expected values: the challenge it issued, the origin it expects, and the relying party ID, which is the hostname. Only after that does it store the public key and counter.](assets/sign-in-and-authorization-passkey-enrollment.svg)
+
 Passkeys need a secure context (HTTPS, or `localhost`) and are bound to a hostname, called the relying party ID. For local development that means three things:
 
 - `localhost` works over plain HTTP, and the documentation lists it as okay for local development. An IP address such as `127.0.0.1` can't be a relying party ID, because it has to be a name.
@@ -67,6 +69,8 @@ Where that record lives depends on the task store you picked in [The Stack and t
 ## Derive the owner from the session
 
 The owner comes from the verified session, on the server. Nothing in the request body, the URL or a header is trusted to say whose task it is. The browser may say which task it has selected; the server decides whether that task belongs to the person asking. If I know a task's ID, I can still send it to the server, and knowing the ID doesn't give me ownership of it.
+
+![Two columns. On the left, the browser holds a cookie with an opaque random identifier, may say which task it has selected, and is never trusted through the body, URL or a header to say whose task it is. On the right, the server looks up the session record, derives the verified owner from it, passes that owner and the selected task to the task handler, and accepts or refuses the request. Knowing an ID is not ownership.](assets/sign-in-and-authorization-session-to-owner-path.svg)
 
 This reuses the one resolver from the seeded user page. A hosted session now feeds it a verified owner instead of the configured Alex, and nothing downstream changes. To run this on your own machine, turn the development identity off, as [Exercise real sign-in locally](seeded-development-user.md#exercise-real-sign-in-locally) describes.
 

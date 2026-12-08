@@ -20,7 +20,7 @@ The planning notes behind this product run to tens of thousands of words, so thi
 
 Allen's five steps are capture, clarify, organize, reflect and engage. Folding them into three verbs and a review is this course's simplification, not his: Clarify covers clarify and organize, Focus is engage, and Review is reflect.
 
-![A four-step diagram in which a user types Call the dentist and adds it to the Inbox, confirms it as one next action, finds it in Focus, ticks it complete, and sees it still completed after a restart.](assets/narrowleaf-loop.png)
+![Four panels follow one item, Call the dentist. Capture, top left: type it in the Add to Inbox field and press Return. Clarify, top right: the original capture beside One next action, with a Confirm button. Focus, below Clarify: the item with an empty checkbox. Completed, below Capture: the box is ticked and it is still completed after a reload. A solid arrow runs straight from Capture to Completed for the first release. Clarify and Focus are dashed, added later.](assets/narrowleaf-loop.svg)
 
 The whole loop. The first release keeps only the ends: add, complete, still there.
 

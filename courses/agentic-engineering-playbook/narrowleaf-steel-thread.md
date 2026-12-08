@@ -17,7 +17,7 @@ Our thread is this. Alex adds "Organize a meetup" to the Inbox, reloads the page
 
 We carry that task through three checkpoints, each a Git tag. A fourth, `first-upgrade`, is the planned continuation.
 
-![A diagram of four checkpoints from top to bottom. Local list: open the Inbox, add a task, complete it by keyboard. Persistent list: start at zero, add one, reload, one row remains. Private list, marked Ship: prove owner isolation, sign in, add, reload, complete. First upgrade, drawn with a dashed border as a planned continuation: keep task IDs and completion, and migrate a copy twice.](assets/narrowleaf-checkpoints.svg)
+![Four rows from top to bottom, each pairing an issue with the Git tag where it ends. Open the local Inbox ends at local-list. A captured task survives reload ends at persistent-list. Deploy a private task list ends at private-list, marked Ship, the first release. Add Inbox state to existing tasks ends at first-upgrade, drawn dashed as planned.](assets/narrowleaf-steel-thread-checkpoints.svg)
 
 | Checkpoint        | What Alex does                                                       | What is real underneath                                            | What is still missing                                            |
 | ----------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -78,6 +78,8 @@ The wrong result is a row that shows up on capture and vanishes on reload becaus
 ## The first upgrade
 
 The planned continuation, saved as `first-upgrade`, changes data that already exists. Existing tasks gain an Inbox state, and this is where a capture first becomes different from an action.
+
+![A before and after on existing data. On the left, a copy of the data holds an open task and Check the signup form, already completed. Two stacked arrows, run 1 and run 2, both lead to one panel on the right, the migrated data, where open tasks land in the Inbox still open while Check the signup form stays completed. A teal bar says task IDs and completion survive. A red strip warns that copying every old task into the Inbox is the failure.](assets/narrowleaf-steel-thread-migration-rows.svg)
 
 It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
 

@@ -97,6 +97,8 @@ export default defineConfig({ test: { maxWorkers: 2 } });
 
 [Playwright](https://playwright.dev/docs/test-parallel) takes a `workers` option in `playwright.config.ts`. Multiply the runs you allow at once by the workers in each, and keep the product near your core count.
 
+![Two panels. On the left, three Vitest runs with workers uncapped each start their own stack of workers, twenty-one red bars, each bar a worker, above a row of eight navy squares for eight cores: twenty-one workers on eight cores. An arrow leads to the right panel, which sets two dials: runs at once, with pueue parallel 2 or sem -j 2, and workers per run, with maxWorkers set to 2 for Vitest or workers set to 2 for Playwright. Runs times workers should stay near your core count.](assets/pueue-runs-and-workers.svg)
+
 The cap exists to stop oversubscription, never to hide a slow test: lowering it to turn a flaky test green is raising a timeout by another name. A test that only passes with one worker shares state, which [Isolating Test State](isolating-test-state.md#write-tests-that-survive-a-busy-machine) covers.
 
 ## Cancel what you queued

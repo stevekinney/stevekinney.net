@@ -45,4 +45,6 @@ That last row matters more than it looks. After a compaction, "the tests passed"
 
 That 38% is the practical takeaway. A rule that has to survive belongs in a file that reloads or, better yet, in a permission rule (a setting that allows or denies specific tool calls) that doesn't depend on the model remembering anything. [User and Project Instructions](user-and-project-instructions.md) covers where rules live, and [The Enforcement Ladder](the-enforcement-ladder.md) covers which ones need more than a sentence.
 
+![A ladder of four rows, most fragile at the top. What you only said in the conversation is gone after a clear, and after a compact survives only if the summary keeps it. Nested CLAUDE.md files and path-scoped rules return only when a matching file is read again. The project-root CLAUDE.md and unscoped rules are re-read from disk. A permission rule never depends on the model remembering.](assets/managing-a-long-session-what-each-move-keeps.svg)
+
 The cheapest long session is the one where nothing important lives only in the conversation.
