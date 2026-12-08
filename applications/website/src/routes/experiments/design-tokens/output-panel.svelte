@@ -83,7 +83,7 @@
           checked={stylesheetOptions.overrideNeutral}
           onchange={(event) =>
             onoptions({ ...stylesheetOptions, overrideNeutral: event.currentTarget.checked })}
-          class="focus-visible:outline-primary-600 accent-primary-600 dark:accent-primary-400 mt-0.5 size-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="focus-visible:outline-primary-600 accent-primary-600 mt-0.5 size-4 flex-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
         />
         <span>Replace Tailwind’s neutral scale with the tinted one</span>
       </label>
@@ -95,7 +95,7 @@
           checked={stylesheetOptions.includeNamedPalette}
           onchange={(event) =>
             onoptions({ ...stylesheetOptions, includeNamedPalette: event.currentTarget.checked })}
-          class="focus-visible:outline-primary-600 accent-primary-600 dark:accent-primary-400 mt-0.5 size-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="focus-visible:outline-primary-600 accent-primary-600 mt-0.5 size-4 flex-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
         />
         <span>
           Include the semantic scales and the common colors. This changes every <code
