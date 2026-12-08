@@ -7,7 +7,7 @@ If one agent is working on quick capture and another is fixing review, both need
 
 ## Run the app through Portless
 
-From the app package, install Portless with [pnpm](https://pnpm.io/) and start the development server through it. React Router's `dev` command runs on [Vite](https://vite.dev/), and Portless passes `--port` to Vite. Its page does not list React Router by name, so confirm the URL it prints is the one the app answers on. Use the [Portless system requirements](https://portless.sh/#requirements) to check your runtime first.
+From the app package, install Portless with [pnpm](https://pnpm.io/) and start the development server through it. React Router's `dev` command runs on [Vite](https://vite.dev/), and Portless adds `--port`, `--strictPort`, and `--host` to it. Confirm the URL it prints is the one the app answers on. Use the [Portless system requirements](https://portless.sh/#requirements) to check your runtime first.
 
 ```sh
 pnpm add -D portless
@@ -20,7 +20,7 @@ Once it works, put `portless run --name narrowleaf react-router dev` in the app'
 
 ## Check which app you opened
 
-Leave the first server running and start the same command in a second [worktree](worktrunk.md). Open both printed URLs, make a visible edit in one checkout, and confirm that only its page updates. Pass the appropriate URL into [Playwright's base URL configuration](https://playwright.dev/docs/test-use-options) when you deliberately test a running checkout.
+Commit the `dev` script and the lockfile, and push them. A worktree made before that commit has no Portless in it, and `pnpm exec portless` there says the command isn't found. Then leave the first server running, create a second [worktree](worktrunk.md) from `origin/main`, and run `pnpm run dev` in it. Open both printed URLs, make a visible edit in one checkout, and confirm that only its page updates. Pass the appropriate URL into [Playwright's base URL configuration](https://playwright.dev/docs/test-use-options) when you deliberately test a running checkout.
 
 Portless isolates browser addresses. If both servers point to the same task store, writes still land in the same place, so keep [Worker development and test state](cloudflare-wrangler.md#separate-development-state-from-test-state) separate as well.
 
@@ -38,7 +38,7 @@ One service learns another's URL from Portless. When Portless starts several app
 
 ## Let an agent find the URL
 
-An agent shouldn't build a URL from the branch name or scrape a terminal. From inside the checkout, `pnpm exec portless get narrowleaf --json` prints the name, hostname, and URL as JSON, plus `port` when a matching route is active. Without `--running` it exits 0 whether or not anything is serving that name. With it, the exit code is 1 for nothing running and 3 for an unreadable route table. `portless list --json` prints every active route with `cwd`, `worktreeRoot`, and `branch` where recorded.
+An agent shouldn't build a URL from the branch name or scrape a terminal. From inside the checkout, `pnpm exec portless get narrowleaf --json` prints the name, hostname, and URL as JSON, plus `port` when a matching route is active. It exits 0 whether or not anything is serving that name, so a missing `port` is how a script learns the server isn't up. `portless list --json` prints every active route with its hostname, URL, port, and process ID.
 
 Print the URL in the setup output and write it to `services.web` in [the environment file a program can read](agent-ready-development-environments.md#describe-the-environment-in-a-file-a-program-can-read), so an agent without Portless still has an answer.
 
@@ -53,13 +53,17 @@ To see who holds a port, run `lsof -nP -iTCP:9229 -sTCP:LISTEN` while one server
 
 ```text
 Make the Cloudflare Vite plugin's inspectorPort come from a Git-ignored local
-file of its own, not .dev.vars, with a different value in each checkout, and
-fail with a clear message when it is missing. Have the post-start hook in
-.config/wt.toml write that file for a new checkout, using Worktrunk's hash_port
-filter on the branch name. That hook runs only when a worktree is created, so
-write the file for this checkout now too. Then start this checkout and another
-together and show me lsof output with exactly one listener per inspector port.
+file of its own, not .dev.vars, with a different value in each checkout. The
+development server fails with a clear message when the file is missing. A build
+must not need it. Have a pre-start step in .config/wt.toml write that file for a
+new checkout, using Worktrunk's hash_port filter on the branch name. That hook
+runs only when a worktree is created, so write the file for this checkout now
+too. Then create a throwaway checkout with wt switch --create, start it and this
+one together, and show me lsof output with exactly one listener per inspector
+port. Remove the throwaway checkout afterward.
 ```
+
+The file is written in `pre-start` for the same reason [the settings are copied there](worktrunk.md#provision-what-git-ignores): the server reads it when it starts. The throwaway checkout is made from your last commit, which doesn't have the agent's change yet. Expect the agent to commit first or to carry its change across by hand, and read which it did.
 
 ## When a port has to be exact
 
@@ -88,5 +92,7 @@ Report the row count before the test adds anything.
 | Look for the test's state folder                                         | It is gone                                                           |
 
 The trap is a green run that attached to your development server. A count of zero before the first capture is the evidence it started clean, as the [persistence check](persistence-check.md#start-from-zero) does.
+
+If the state folder is still there after a run, look at how the server was stopped. Playwright kills its `webServer` process outright unless the block sets `gracefulShutdown`, so cleanup written into the server's own exit never runs.
 
 That's everything [the two-worktree walk](worktrees.md#walk-two-narrowleaf-worktrees) needs, so go back and run it. When two checkouts start fighting over the machine itself, [Pueue, lockf, and Resource Contention](pueue.md) is next.

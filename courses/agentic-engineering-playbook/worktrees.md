@@ -54,7 +54,7 @@ flowchart TD
   B --> CI
 ```
 
-From the repository, fetch the base and create each checkout on its own branch with [Worktrunk](worktrunk.md). Here the two tasks own separate parts of an inbox. Use your harness's assigned worktree directory if it manages checkouts for you.
+From the repository, fetch the base and create each checkout on its own branch. These are [Worktrunk](worktrunk.md) commands, and the next lesson installs it. Here the two tasks own separate parts of an inbox. Use your harness's assigned worktree directory if it manages checkouts for you.
 
 ```sh
 git fetch origin main
@@ -62,6 +62,8 @@ wt switch --create inbox-empty-state --base origin/main
 wt switch --create inbox-keyboard-navigation --base origin/main
 wt list
 ```
+
+If you run these to try them, remove both again with `wt remove inbox-empty-state inbox-keyboard-navigation`. The [walk](#walk-two-narrowleaf-worktrees) at the end of this page counts checkouts.
 
 Use a pinned runtime and package manager, a committed lockfile, and the same install command in each checkout. In a monorepo, declare package dependencies explicitly so both the task runner and a new agent can tell what imports what. Share the package download store and deterministic build outputs. Give every checkout its own installed workspace links and generated state.
 
@@ -80,7 +82,7 @@ Generated files come from the framework and the Cloudflare tooling. The scaffold
 > [!NOTE] Cloudflare-specific: generated binding types
 > Types generated from configuration go stale when it changes. On a hosted Node.js server, the equivalent is any generated client or schema types.
 
-Settings are the files Git ignores on purpose: `.dev.vars` and `.env`. A new checkout starts without them, so it starts without any value that needs a secret. Provision them from a [hook](worktrunk.md#provision-what-git-ignores), copying from the primary worktree, from an example file you commit, or from your secret manager. The scaffold's `.gitignore` already lets `.dev.vars.example` and `.env.example` through, but the scaffold ships neither, so the example file is yours to write. Never commit the real ones.
+Settings are the files Git ignores on purpose: `.dev.vars` and `.env`. A new checkout starts without them, so it starts without any value that needs a secret. Provision them from a [hook](worktrunk.md#provision-what-git-ignores), copying from the primary worktree, from an example file you commit, or from your secret manager. The scaffold's `.gitignore` already lets `.dev.vars.example` and `.env.example` through, but the scaffold ships neither. The [sign-in build](sign-in-and-authorization.md#hand-the-build-to-a-worker) added `.dev.vars.example`, and any other example file is yours to write. Never commit the real ones.
 
 Logs and test output belong in the checkout's own `.scratch` folder, which you add to `.gitignore`. Two checkouts writing one shared log file overwrite each other's evidence.
 
@@ -112,14 +114,14 @@ Two agents, one machine, and a list nobody wrote down: an application port, a de
 > [!NOTE] Cloudflare-specific: local binding state lives in the project
 > The Cloudflare tooling writes simulated binding data under `.wrangler/state` in the project directory, so each checkout gets its own copy without being asked. The general idea is that a local store's path should be relative to the checkout or derived from the branch. On a hosted Node.js server with a local database file or a Docker volume, a shared absolute path or a shared Compose project name is the collision.
 
-Now the walk. Its commands come from the next two lessons, [Worktrunk](worktrunk.md) and [Portless](portless.md), so read those before you run it. It needs the Inbox from the earlier steps, a committed lockfile, one focused test that already passes, and the per-checkout inspector setting from [Portless](portless.md#the-inspector-port-is-separate). All of it has to be on the remote first, because `--base origin/main` builds a checkout from what `origin/main` has, not from your working tree. That includes what the two lessons add: `.config/wt.toml`, `.worktreeinclude`, the `.gitignore` line, the `dev` script and the lockfile, and the code that reads the inspector setting. Both checkouts run in the default mode, as the [seeded development user](seeded-development-user.md), so neither needs a passkey.
+Now the walk. Its commands come from the next two lessons, [Worktrunk](worktrunk.md) and [Portless](portless.md), so read those before you run it. It needs the Inbox from the earlier steps, a committed lockfile, one focused browser spec that already passes, and the per-checkout inspector setting from [Portless](portless.md#the-inspector-port-is-separate). All of it has to be on the remote first, because `--base origin/main` builds a checkout from what `origin/main` has, not from your working tree. That includes what the two lessons add: `.config/wt.toml`, `.worktreeinclude`, the `.gitignore` line, the `dev` script and the lockfile, and the code that reads the inspector setting. Both checkouts run in the default mode, as the [seeded development user](seeded-development-user.md), so neither needs a passkey.
 
 | Step                                                                                                                   | What you should see                                                                                                             |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Commit what Worktrunk and Portless added, then run `git push origin main`                                              | `git status --short` prints nothing, and `git rev-parse main origin/main` prints the same commit twice                          |
 | Create `workshop-a` and `workshop-b` with `wt switch --create <branch> --base origin/main`, then start the app in each | Two different URLs, and two different inspector ports (see the check in [Portless](portless.md#the-inspector-port-is-separate)) |
 | In A, add "Worktree A venue notes". In B, add "Worktree B attendee list". Reload both                                  | A shows only the venue notes. B shows only the attendee list                                                                    |
-| In A, run one focused test while both servers stay up                                                                  | The test passes. A's list still has its task, and B has not changed                                                             |
+| In A, run one focused browser spec while both servers stay up                                                          | The spec passes. A's list still has its task, and B has not changed                                                             |
 | Stop A's servers, then [remove A](worktrunk.md#remove-one-and-check-the-other)                                         | B still answers at its URL, still lists the attendee list after a reload, and A's URL and inspector port are gone               |
 
 If both lists show both tasks, something is shared. Compare the two URLs, the two launch commands, and the two state folders, in that order.
