@@ -85,6 +85,19 @@ describe('createSessionEstimator', () => {
     expect(result.outputTokens).toBe(4_000);
     expect(result.times.activeMinutes).toBeCloseTo(4);
   });
+
+  it('leaves a file that is not a session out of the minutes, even when its lines carry times', () => {
+    const stray = (minute: number): string => JSON.stringify({ timestamp: at(minute), note: 'x' });
+    const result = estimate({
+      'a.jsonl': [assistant('1', 0, 1_000), assistant('2', 4, 3_000)],
+      'export.jsonl': [stray(8), stray(12), stray(16), stray(20)],
+    });
+
+    expect(result.sessions).toBe(1);
+    expect(result.skipped).toBe(1);
+    expect(result.times.stamped).toBe(2);
+    expect(result.times.activeMinutes).toBeCloseTo(4);
+  });
 });
 
 describe('estimateFill', () => {

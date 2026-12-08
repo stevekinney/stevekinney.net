@@ -30,6 +30,36 @@ export type SessionTimes = {
   activeMinutes: number;
 };
 
+/** The time a line carries, in milliseconds, or `null` when it has none that can be read. */
+const lineTime = (line: string): number | null => {
+  const match = TIMESTAMP.exec(line);
+  if (!match) return null;
+
+  const time = Date.parse(match[1]);
+
+  return Number.isFinite(time) ? time : null;
+};
+
+/** One timeline from line times in any order, so files that overlap count once. */
+const summarizeTimes = (times: readonly number[]): SessionTimes => {
+  if (times.length === 0) return { stamped: 0, spanMinutes: 0, activeMinutes: 0 };
+
+  const sorted = [...times].sort((first, second) => first - second);
+  const idle = IDLE_GAP_MINUTES * MILLISECONDS_PER_MINUTE;
+  let active = 0;
+
+  for (let index = 1; index < sorted.length; index += 1) {
+    const gap = sorted[index] - sorted[index - 1];
+    if (gap <= idle) active += gap;
+  }
+
+  return {
+    stamped: sorted.length,
+    spanMinutes: (sorted[sorted.length - 1] - sorted[0]) / MILLISECONDS_PER_MINUTE,
+    activeMinutes: active / MILLISECONDS_PER_MINUTE,
+  };
+};
+
 /** Collects line times across files, so subagent files that overlap count once. */
 export const createTimeCollector = (): {
   addLine: (line: string) => void;
@@ -39,30 +69,10 @@ export const createTimeCollector = (): {
 
   return {
     addLine: (line) => {
-      const match = TIMESTAMP.exec(line);
-      if (!match) return;
-
-      const time = Date.parse(match[1]);
-      if (Number.isFinite(time)) times.push(time);
+      const time = lineTime(line);
+      if (time !== null) times.push(time);
     },
-    summarize: () => {
-      if (times.length === 0) return { stamped: 0, spanMinutes: 0, activeMinutes: 0 };
-
-      const sorted = [...times].sort((first, second) => first - second);
-      const idle = IDLE_GAP_MINUTES * MILLISECONDS_PER_MINUTE;
-      let active = 0;
-
-      for (let index = 1; index < sorted.length; index += 1) {
-        const gap = sorted[index] - sorted[index - 1];
-        if (gap <= idle) active += gap;
-      }
-
-      return {
-        stamped: sorted.length,
-        spanMinutes: (sorted[sorted.length - 1] - sorted[0]) / MILLISECONDS_PER_MINUTE,
-        activeMinutes: active / MILLISECONDS_PER_MINUTE,
-      };
-    },
+    summarize: () => summarizeTimes(times),
   };
 };
 
@@ -84,16 +94,23 @@ export const createSessionEstimator = (): {
   summarize: () => SessionEstimate;
 } => {
   const usage = createSessionUsageCollector();
-  const times = createTimeCollector();
+  // One list per file, in the order the files were read, which is the order the usage collector
+  // reports them in. Whether a file is a session is only known once it has been read, and a
+  // stray .jsonl file with timestamps of its own must not stretch the session's minutes.
+  const timesByFile: number[][] = [];
 
   return {
     readFile: (name) => {
       const reader = usage.readFile(name);
+      const times: number[] = [];
+      timesByFile.push(times);
 
       return {
         addLine: (line) => {
           reader.addLine(line);
-          times.addLine(line);
+
+          const time = lineTime(line);
+          if (time !== null) times.push(time);
         },
         finish: () => {
           reader.finish();
@@ -102,12 +119,15 @@ export const createSessionEstimator = (): {
     },
     summarize: () => {
       const summary = usage.summarize();
-      const sessions = summary.files.filter((file) => file.format !== null).length;
+      const recognized = summary.files.map((file) => file.format !== null);
+      const sessions = recognized.filter(Boolean).length;
 
       return {
         sessions,
         skipped: summary.files.length - sessions,
-        times: times.summarize(),
+        times: summarizeTimes(
+          timesByFile.flatMap((times, index) => (recognized[index] ? times : [])),
+        ),
         outputTokens: summary.total.output,
       };
     },
