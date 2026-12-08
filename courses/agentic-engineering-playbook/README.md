@@ -8,7 +8,7 @@ You ask an agent to build one screen. It comes back with three new abstractions,
 
 Narrowleaf is the app we'll build to find out. It's a personal task app: you get whatever has your attention out of your head and into an Inbox, decide later what each thing means, and work from a list of what you can do now.
 
-We're going to build it from an empty checkout to a private Inbox people can use. Alex adds "Organize a meetup," reloads, and completes it. We'll do that first with a seeded local user, then with real sign-in at the production URL. That one journey is the first release, and the course calls it the **steel thread**: the smallest journey that reaches the running system. Each stage is a Git tag: `local-list` at step 8, `persistent-list` at step 10, and `private-list`, the release itself, at step 12. Once that works, we'll build the system for changing it safely, queue the rest of the product in Linear, and take the first upgrade through that system. The upgrade gives existing tasks an Inbox state, so the app can tell a capture from an action without losing a task you already added. We tag it `first-upgrade` at step 19.
+We're going to build it from an empty checkout to a private Inbox people can use. Alex adds "Organize a meetup," reloads, and completes it. We'll do that first with a seeded local user, then with real sign-in at the production URL. That one journey is the first release, and we'll call it the **steel thread**: the smallest journey that reaches the running system. Each stage is a Git tag: `local-list` at step 8, `persistent-list` at step 10, and `private-list`, the release itself, at step 12. Once that works, we'll build the system for changing it safely, queue the rest of the product in Linear, and take the first upgrade through that system. The upgrade gives existing tasks an Inbox state, so the app can tell a capture from an action without losing a task you already added. We tag it `first-upgrade` at step 19.
 
 A to-do list is the demo every tool gets right. The trouble starts after it: state that has to survive a reload, a second user, a real deployment, two agents on one laptop, and a change to data that already exists. Each step of the workshop meets one of those early, while it's still cheap.
 
@@ -20,7 +20,7 @@ We'll use [Claude Code](https://code.claude.com/docs/en/overview) as the default
 
 We'll build Narrowleaf in TypeScript with [React Router 8 in Framework Mode](https://reactrouter.com/start/modes), style it with [Tailwind CSS](https://tailwindcss.com/) and [shadcn/ui](https://ui.shadcn.com/) components built on [Base UI](https://base-ui.com/), use [pnpm](https://pnpm.io/) for packages, and run the app on [Cloudflare Workers](https://developers.cloudflare.com/workers/).
 
-Cloudflare is where we deploy, not what the course is about. Wherever a step depends on it, the lesson says so in a callout and names the general idea, so you can follow along on another host.
+Cloudflare is where we deploy, not what the course is about. Wherever a step depends on it, I'll say so in a callout and name the general idea, so you can follow along on another host.
 
 - Use [Worktrunk](https://worktrunk.dev/) to give each agent a checkout, [Vite](https://vite.dev/) to run the app, and [Portless](https://portless.sh/) to give each checkout a browser URL.
 - Use [Pueue](https://github.com/Nukesor/pueue) to queue local checks, `lockf` to make one heavy command wait its turn, and [Fly.io Sprites](https://fly.io/sprites/) to run heavier checks in disposable environments. Add [Turborepo](https://turborepo.dev/) when the workspace has enough repeated work to justify it.
@@ -59,7 +59,7 @@ The rest arrive when a step needs them: Playwright at step 9, Worktrunk and Port
 
 ## Follow the workshop
 
-The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 to 12 take one journey to production. Steps 13 to 19 build the system for changing it safely and ship the first upgrade through it. Steps 20 to 23 extend that system. Each step names the lesson to keep open while we do it.
+We'll work through 24 steps, and the sidebar follows the same order. Steps 1 to 12 take one journey to production. Steps 13 to 19 build the system for changing it safely and ship the first upgrade through it. Steps 20 to 23 extend that system. Each step names the lesson to keep open while we do it.
 
 ![The 24 workshop steps as numbered tiles in three bands. Steps 1 to 12 are the steel thread, one journey to production, with tags local-list at step 8, persistent-list at step 10, and private-list, the release itself, at step 12. Steps 13 to 19 build the system for changing it safely and end with first-upgrade at step 19. Steps 20 to 23 extend the system. Step 24, a bonus lap, stands apart.](assets/workshop-at-a-glance.svg)
 
@@ -88,7 +88,7 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 t
 23. Package and publish the workshop tool that has earned it, usually the grooming skill and its reviewer, with [Packaging and Publishing Plugins](packaging-plugins.md).
 24. Take a bonus lap and do something a little silly with [Higgsfield](https://higgsfield.ai/).
 
-The workshop ends at "Improve and Package the System" in the sidebar. The four sections after it are marked Reference: environments and isolation for stacks other than ours, exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
+We finish at "Improve and Package the System" in the sidebar. The four sections after it are marked Reference: environments and isolation for stacks other than ours, exemplar skills and subagents, hooks, loops, long sessions, and cost. Dip in when a step sends you there.
 
 > [!NOTE] Prices, model names, and version numbers move quickly
 > Everything here reflects the tools as of December 2026. The principles have held steady for a while now. The specific numbers won't.

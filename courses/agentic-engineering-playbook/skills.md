@@ -107,7 +107,7 @@ Your harness comes with built-in **tools**: the actions the agent can take, like
 
 You can't _really_ add tools to the harness. That's only half-true, so bear with me. You can install a command-line program for the agent to call through `Bash`, or you can install an MCP server. A skill can even include a script that `Bash` calls.
 
-Honestly, this is mostly pedantic. When this course says "tool," it means any action the agent can take: the built-ins, a command-line program run through `Bash`, or a tool an MCP server provides.
+Honestly, this is mostly pedantic. When I say "tool," I mean any action the agent can take: the built-ins, a command-line program run through `Bash`, or a tool an MCP server provides.
 
 For our purposes, the distinction looks a little something like this:
 
@@ -137,7 +137,7 @@ Install the tool for the capability. Write the skill for the judgment.
 
 ## From a project skill to a plugin
 
-A project skill in `.claude/skills/` works for the repository it lives in, and that is all it promises. The Narrowleaf workshop builds three of them:
+A project skill in `.claude/skills/` works for the repository it lives in, and that is all it promises. We build three of them in the Narrowleaf workshop:
 
 - **Grooming**: [`groom-workshop-issue` and its reviewer](planning-and-task-contracts.md#build-a-grooming-skill-and-a-reviewer) check a ticket before it's Ready.
 - **Visual review**: [`capture-flows`](visual-review.md#build-the-capture-skill) captures named flows in known states and records what it saw.

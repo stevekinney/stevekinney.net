@@ -58,7 +58,7 @@ When a durable note changes, don't overwrite the old one. Mark it `status: super
 
 A **vault** is a folder on your computer where Obsidian keeps your notes as Markdown files.
 
-This course starts a new vault for Narrowleaf instead of reusing the one you already have. An agent searching your existing vault will find notes about everything else you do. In Obsidian, use _Create new vault_, give it a name, and pick a location with _Browse_ ([Obsidian's own instructions](https://obsidian.md/help/Getting+started/Create+a+vault)). Keep it outside the repository.
+We'll start a new vault for Narrowleaf instead of reusing the one you already have. An agent searching your existing vault will find notes about everything else you do. In Obsidian, use _Create new vault_, give it a name, and pick a location with _Browse_ ([Obsidian's own instructions](https://obsidian.md/help/Getting+started/Create+a+vault)). Keep it outside the repository.
 
 On day one it holds one folder for decision records and one note that says what Narrowleaf is. Add where the repository lives once [the scaffold](narrowleaf-stack.md#scaffold-the-app) exists, and the Linear project once you [set it up](planning-and-task-contracts.md#set-up-the-linear-project). It does not hold code, ticket status (that stays in Linear), or secrets.
 

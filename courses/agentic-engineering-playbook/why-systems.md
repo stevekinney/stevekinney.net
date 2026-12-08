@@ -56,7 +56,7 @@ Building the loop doesn't take you out of it. It moves you to the parts that nee
 
 ## Five concerns
 
-Out of the box, the model and harness are very capable, with generic defaults that know nothing about your project. A working system has to answer five questions, and most of this course is about answering them:
+Out of the box, the model and harness are very capable, with generic defaults that know nothing about your project. A working system has to answer five questions, and we'll spend most of the course answering them:
 
 - **Context**: What goes in front of the model? What does it know about the codebase, the deployment pipeline, and your team's conventions?
 - **Capability**: What can it do? Which tools and command-line programs can it run, and how does it use them?

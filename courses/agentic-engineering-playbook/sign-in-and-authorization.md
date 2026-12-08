@@ -5,7 +5,7 @@ description: Add passkey sign-in and revocable sessions, derive the owner from t
 
 An agent will happily write a list query that works perfectly for one user, and a "complete this task" that completes whatever ID you hand it. In a single-user demo both are correct, and nothing in the demo can tell you whether Sam can read or change Alex's tasks.
 
-So we don't find out by looking. We add real sign-in, make the server the only thing that decides whose task is whose, and write one test with two users that fails if we got it wrong. The [seeded development user](seeded-development-user.md) already gave us the rule: every task operation takes an owner. This page changes where that owner comes from.
+So we don't find out by looking. We add real sign-in, make the server the only thing that decides whose task is whose, and write one test with two users that fails if we got it wrong. The [seeded development user](seeded-development-user.md) already gave us the rule: every task operation takes an owner. Now we change where that owner comes from.
 
 ## Write the third ticket
 

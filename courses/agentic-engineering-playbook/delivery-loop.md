@@ -40,7 +40,7 @@ one before it. After I approve the write, read everything back and name the
 issues with no unresolved blocker.
 ```
 
-You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The four new issues are drafts, and they stay drafts until each one's turn comes. The workshop's main line ends with this queue and one shipped upgrade. What comes after extends the system.
+You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The four new issues are drafts, and they stay drafts until each one's turn comes. That's where our main line ends: this queue and one shipped upgrade. What comes after extends the system.
 
 ## Turn the loop into a skill
 

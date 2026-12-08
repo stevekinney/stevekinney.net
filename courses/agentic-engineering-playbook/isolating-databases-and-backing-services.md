@@ -5,7 +5,7 @@ description: 'Give each worktree and each test run its own data in SQLite, Postg
 
 Narrowleaf keeps its data in Cloudflare's stores, and [Cloudflare Development Environments](cloudflare-development-environments.md) covers how each checkout gets its own copy. This page is for the reader whose app talks to something else: a database server, a cache, a queue. Two worktrees will happily point at the same one.
 
-The fix is the same each time: put an identifier in the resource's name, and make removal a command that names exactly that resource. The course defines two identifiers, both conventions rather than standards. The _worktree identifier_ is the repository name plus the sanitized branch name, such as `narrowleaf-workshop-a`, and lives as long as the checkout. The _run identifier_ adds eight random hexadecimal characters, such as `narrowleaf-workshop-a-3f9c2ab1`, and lives as long as one test run. [Make a fresh checkout runnable](worktrees.md#make-a-fresh-checkout-runnable) introduces them.
+The fix is the same each time: put an identifier in the resource's name, and make removal a command that names exactly that resource. We use two identifiers in this course, both conventions rather than standards. The _worktree identifier_ is the repository name plus the sanitized branch name, such as `narrowleaf-workshop-a`, and lives as long as the checkout. The _run identifier_ adds eight random hexadecimal characters, such as `narrowleaf-workshop-a-3f9c2ab1`, and lives as long as one test run. [Make a fresh checkout runnable](worktrees.md#make-a-fresh-checkout-runnable) introduces them.
 
 ## Pick the unit of isolation
 
