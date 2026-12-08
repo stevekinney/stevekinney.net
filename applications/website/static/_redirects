@@ -9,3 +9,5 @@
 /generated/playgrounds/:file.html /generated/playgrounds/:file 200
 /experiments/mechanism-picker /experiments 301
 /experiments/review-capacity /experiments 301
+/experiments/mechanism-picker/* /experiments 301
+/experiments/review-capacity/* /experiments 301
