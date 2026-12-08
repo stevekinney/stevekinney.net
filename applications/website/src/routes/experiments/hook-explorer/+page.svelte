@@ -12,6 +12,7 @@
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import type { CheckResult, PayloadKind } from './check';
   import { buildCheckVerdict } from './check-verdict';
@@ -266,9 +267,9 @@
   const payloadKinds: readonly PayloadKind[] = ['input', 'output'];
   const tools: readonly Tool[] = ['claude', 'codex'];
 
-  const kindLabels: Record<PayloadKind, string> = {
-    input: 'stdin (what it receives)',
-    output: 'stdout (what it prints)',
+  const kindLabels: Record<PayloadKind, { name: string; gloss: string }> = {
+    input: { name: 'stdin', gloss: '(what it receives)' },
+    output: { name: 'stdout', gloss: '(what it prints)' },
   };
 
   const optionClasses = (chosen: boolean): string =>
@@ -461,11 +462,11 @@
           <fieldset class="min-w-0 space-y-1.5">
             <legend class="text-sm font-semibold text-slate-800 dark:text-slate-100">Check</legend>
             <div
-              class="inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-slate-300 dark:border-slate-600"
+              class="grid max-w-full grid-cols-2 overflow-hidden rounded-md border border-slate-300 sm:inline-grid dark:border-slate-600"
             >
               {#each payloadKinds as option (option)}
                 <label
-                  class="has-focus-visible:outline-primary-600 relative cursor-pointer px-3 py-1.5 text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-disabled:cursor-not-allowed {optionClasses(
+                  class="has-focus-visible:outline-primary-600 relative flex cursor-pointer flex-col items-center justify-center gap-x-1 px-3 py-1.5 text-center text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-disabled:cursor-not-allowed sm:flex-row {optionClasses(
                     kind === option,
                   )}"
                 >
@@ -478,7 +479,8 @@
                     onchange={() => changeKind(option)}
                     class="sr-only"
                   />
-                  {kindLabels[option]}
+                  <span>{kindLabels[option].name}</span>
+                  <span class="font-normal">{kindLabels[option].gloss}</span>
                 </label>
               {/each}
             </div>
@@ -607,19 +609,12 @@
           </h3>
           <FieldTree fields={event.input} {notes} testId="input-fields" />
           {#if shapes.commonInput.length > 0}
-            <details
-              class="rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700"
-              data-testid="common-input"
+            <Disclosure
+              summary="Fields every event gets ({shapes.commonInput.length})"
+              testId="common-input"
             >
-              <summary
-                class="focus-visible:outline-primary-600 cursor-pointer text-sm font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
-              >
-                Fields every event gets ({shapes.commonInput.length})
-              </summary>
-              <div class="mt-3">
-                <FieldTree fields={shapes.commonInput} {notes} />
-              </div>
-            </details>
+              <FieldTree fields={shapes.commonInput} {notes} />
+            </Disclosure>
           {/if}
           <SampleBlock
             label="Sample stdin"
@@ -645,19 +640,12 @@
             What it can print on stdout
           </h3>
           {#if shapes.commonOutput.length > 0}
-            <details
-              class="rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700"
-              data-testid="common-output"
+            <Disclosure
+              summary="Fields every event can print ({shapes.commonOutput.length})"
+              testId="common-output"
             >
-              <summary
-                class="focus-visible:outline-primary-600 cursor-pointer text-sm font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
-              >
-                Fields every event can print ({shapes.commonOutput.length})
-              </summary>
-              <div class="mt-3">
-                <FieldTree fields={shapes.commonOutput} />
-              </div>
-            </details>
+              <FieldTree fields={shapes.commonOutput} />
+            </Disclosure>
           {/if}
           {#if event.outputAny}
             <p class="text-slate-700 dark:text-slate-200">

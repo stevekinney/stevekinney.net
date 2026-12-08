@@ -347,3 +347,18 @@ test.describe('as WebMCP tools', () => {
     await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('PreToolUse');
   });
 });
+
+test('at phone width the stdin and stdout switch is two equal segments on one row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openExperiment(page, explorerPath);
+
+  const stdin = await page.locator('label', { hasText: 'stdin' }).first().boundingBox();
+  const stdout = await page.locator('label', { hasText: 'stdout' }).first().boundingBox();
+  if (!stdin || !stdout) throw new Error('The switch has no box.');
+
+  expect(Math.abs(stdin.y - stdout.y)).toBeLessThan(1);
+  expect(Math.abs(stdin.width - stdout.width)).toBeLessThan(2);
+  expect(Math.abs(stdin.height - stdout.height)).toBeLessThan(1);
+});
