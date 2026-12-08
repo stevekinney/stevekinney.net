@@ -360,6 +360,19 @@ test('undoes and redoes edits with the buttons', async ({ page }) => {
   await expect(page.locator('#agent-name')).toHaveValue('first-name');
 });
 
+test('a blank agent still shows structured text that does not parse', async ({ page }) => {
+  await openExperiment(page, editorPath);
+
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  await expect(verdict(page)).toHaveText('Nothing to check yet');
+
+  await page.locator('summary', { hasText: 'MCP servers and hooks' }).click();
+  await page.getByRole('textbox', { name: /^Hooks/ }).fill('PreToolUse: [');
+
+  await expect(page.getByText(/This isn’t valid YAML/).first()).toBeVisible();
+  await expect(verdict(page)).toHaveText('1 error to fix');
+});
+
 test('undoing another change keeps structured text that does not parse yet', async ({ page }) => {
   await openExperiment(page, editorPath);
 

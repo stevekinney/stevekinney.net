@@ -134,6 +134,7 @@ const answer = (page: AgentEditorPage): Record<string, unknown> => {
           notWritten: notWrittenFor(document, target),
           fileName: report.fileName,
           blank: isBlankAgent(document),
+          unparsed: Object.keys(page.draftErrors()).length,
         }),
       ),
       errors: report.issues.filter((issue) => issue.severity === 'error').length,

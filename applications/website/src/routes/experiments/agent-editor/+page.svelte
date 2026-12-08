@@ -225,19 +225,22 @@
   const own = $derived(ownChecks(agent, target, { codexModels: data.suggestions.codexModels }));
 
   const issuesFor = (field: FieldPath): FieldIssue[] => {
-    if (blank) return [];
-
     const draftError = draftErrors[field];
+    const unparsed: FieldIssue[] = draftError
+      ? [
+          {
+            severity: 'error',
+            message: `${draftError} The export keeps the last version that parsed.`,
+          },
+        ]
+      : [];
+
+    // A blank form lists no missing fields, but text the reader typed that does not parse is theirs
+    // to know about.
+    if (blank) return unparsed;
 
     return [
-      ...(draftError
-        ? [
-            {
-              severity: 'error' as const,
-              message: `${draftError} The export keeps the last version that parsed.`,
-            },
-          ]
-        : []),
+      ...unparsed,
       ...(report.target === target ? (report.fieldIssues[field] ?? []) : []),
       ...own
         .filter((issue) => issue.field === field)
@@ -578,6 +581,7 @@
       notWritten: report.target === target ? notWritten : [],
       fileName: report.fileName,
       blank,
+      unparsed: Object.keys(draftErrors).length,
     }),
   );
 

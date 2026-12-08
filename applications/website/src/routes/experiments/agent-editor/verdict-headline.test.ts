@@ -48,6 +48,18 @@ describe('agentVerdict', () => {
     ]);
   });
 
+  it('still reports text that does not parse on an otherwise blank agent', () => {
+    const verdict = agentVerdict('claude', [error, error], {
+      fileName: 'agent.md',
+      blank: true,
+      unparsed: 1,
+    });
+
+    expect(verdict.headline).toBe('1 error to fix');
+    expect(verdict.tone).toBe('problem');
+    expect(verdict.steps).toEqual(['Fix the text in the field marked below, or clear it.']);
+  });
+
   it('tells a clean file where to be saved', () => {
     const verdict = agentVerdict('claude', [], { fileName: 'code-reviewer.md' });
 

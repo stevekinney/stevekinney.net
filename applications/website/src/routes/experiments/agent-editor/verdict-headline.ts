@@ -37,6 +37,8 @@ type VerdictContext = {
   fileName: string;
   /** Nothing has been written yet, so there is nothing to call ready or broken. */
   blank?: boolean;
+  /** How many structured fields hold text that does not parse, which a blank agent can still have. */
+  unparsed?: number;
 };
 
 /** What the panel says about an agent with nothing in it, in the skill editor's words. */
@@ -49,10 +51,27 @@ export const BLANK_AGENT_HEADLINE = 'Nothing to check yet';
 export const agentVerdict = (
   target: Target,
   issues: readonly Counted[],
-  { checking = false, notWritten = [], fileName, blank = false }: VerdictContext,
+  { checking = false, notWritten = [], fileName, blank = false, unparsed = 0 }: VerdictContext,
 ): Verdict => {
   // A blank form fails every required field at once. Listing those in red before anything has
   // been typed reads as a broken page, so the panel waits for something to check.
+  // Text the reader typed into a structured field is something to check, even on an empty form.
+  if (blank && unparsed > 0) {
+    return {
+      headline: unparsed === 1 ? '1 error to fix' : `${unparsed} errors to fix`,
+      tone: 'problem',
+      detail:
+        unparsed === 1
+          ? 'One field holds text that doesn’t parse, so the export leaves it out.'
+          : 'Some fields hold text that doesn’t parse, so the export leaves them out.',
+      steps: [
+        unparsed === 1
+          ? 'Fix the text in the field marked below, or clear it.'
+          : 'Fix the text in the fields marked below, or clear it.',
+      ],
+    };
+  }
+
   if (blank) {
     return {
       headline: BLANK_AGENT_HEADLINE,
