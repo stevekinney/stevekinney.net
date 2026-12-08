@@ -215,7 +215,9 @@ test('leaves the document alone when a file doesn’t parse', async ({ page }) =
     mimeType: 'application/toml',
     buffer: Buffer.from('name = "unterminated'),
   });
-  await expect(page.getByRole('alert')).toContainText('isn’t valid TOML');
+  // A file that fails is reported under the drop zone, not down at the paste box.
+  await expect(page.getByTestId('drop-error')).toContainText('isn’t valid TOML');
+  await expect(page.getByTestId('paste-error')).toHaveCount(0);
   await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
 });
 
@@ -238,11 +240,16 @@ test('downloads the file for the chosen tool', async ({ page }) => {
   expect(await readFile(await toml.path(), 'utf8')).toContain("developer_instructions = '''");
 });
 
-test('starts blank and flags what’s missing', async ({ page }) => {
+test('starts blank, waits for something to check, then flags what’s missing', async ({ page }) => {
   await openExperiment(page, editorPath);
 
   await page.getByRole('button', { name: 'Start blank' }).click();
   await expect(page.locator('#agent-name')).toHaveValue('');
+  // An empty form has nothing wrong with it yet: no red count, no list of schema errors.
+  await expect(verdict(page)).toHaveText('Nothing to check yet');
+  await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
+
+  await page.locator('#agent-name').fill('reviewer');
   await expect(verdict(page)).toHaveText(/errors? to fix/);
 
   await page.getByRole('button', { name: 'Load the sample' }).click();
@@ -397,16 +404,22 @@ test('loads an agent file pasted as text', async ({ page }) => {
 
   // The button works on an empty box and says what is missing, rather than sitting greyed out.
   await load.click();
-  await expect(page.getByRole('alert')).toContainText('Paste the contents of an agent file first.');
+  // A paste that fails is reported under the paste box, not up at the drop zone.
+  await expect(page.getByTestId('paste-error')).toContainText(
+    'Paste the contents of an agent file first.',
+  );
+  await expect(page.getByTestId('drop-error')).toHaveCount(0);
 
   await paste.fill('You are a helpful reviewer.');
   await load.click();
-  await expect(page.getByRole('alert')).toContainText('doesn’t look like an agent file');
+  await expect(page.getByTestId('paste-error')).toContainText('doesn’t look like an agent file');
   await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
 
   await paste.fill(`\`\`\`markdown\n${await readFile(claudeFixture, 'utf8')}\`\`\``);
   await load.click();
-  await expect(page.getByText('Loaded the pasted text as a Claude Code agent.')).toBeVisible();
+  await expect(page.getByTestId('paste-message')).toContainText(
+    'Loaded the pasted text as a Claude Code agent.',
+  );
   await expect(page.locator('#agent-name')).toHaveValue('test-writer');
   await expect(paste).toHaveValue('');
   await expect(page.getByRole('alert')).toHaveCount(0);

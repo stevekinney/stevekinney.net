@@ -176,7 +176,11 @@ test.describe('pasting a SKILL.md', () => {
     await paste(page, `\`\`\`markdown\n${text}\n\`\`\``);
 
     await expect(page.locator('#skill-name')).toHaveValue('format-sql');
-    await expect(dropZone(page)).toContainText('Loaded SKILL.md for Claude Code.');
+    // What a paste did is said under the paste box, not up in the drop zone.
+    await expect(page.getByTestId('paste-message')).toContainText(
+      'Loaded SKILL.md for Claude Code.',
+    );
+    await expect(dropZone(page)).not.toContainText('Loaded SKILL.md');
     await expect(page.getByText('Removed the code fence around what you pasted.')).toBeVisible();
     await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
     await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('');
@@ -187,7 +191,8 @@ test.describe('pasting a SKILL.md', () => {
 
     await paste(page, '---\nname: broken\n');
 
-    await expect(page.getByRole('alert')).toContainText('never closes');
+    await expect(page.getByTestId('paste-error')).toContainText('never closes');
+    await expect(page.getByTestId('drop-error')).toHaveCount(0);
     await expect(page.locator('#skill-name')).toHaveValue('release-notes');
     await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('---\nname: broken\n');
   });
@@ -197,7 +202,7 @@ test.describe('pasting a SKILL.md', () => {
 
     await page.getByRole('button', { name: 'Load pasted text' }).click();
 
-    await expect(page.getByRole('alert')).toHaveText('Paste a SKILL.md first.');
+    await expect(page.getByTestId('paste-error')).toHaveText('Paste a SKILL.md first.');
   });
 });
 
@@ -438,8 +443,9 @@ test.describe('loading from disk', () => {
     await openExperiment(page, path);
     await chooseFile(page, `${fixtures}broken/SKILL.md`);
 
-    await expect(page.getByRole('alert')).toContainText('valid YAML');
-    await expect(page.getByRole('alert')).toContainText('Nothing was changed.');
+    await expect(page.getByTestId('drop-error')).toContainText('valid YAML');
+    await expect(page.getByTestId('drop-error')).toContainText('Nothing was changed.');
+    await expect(page.getByTestId('paste-error')).toHaveCount(0);
     await expect(page.locator('#skill-name')).toHaveValue('release-notes');
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
   });

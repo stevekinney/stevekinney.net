@@ -35,15 +35,20 @@
 
   const verdict = $derived(skillVerdict(target, issues, blank, directory, fileCount));
 
+  // "Nothing to check yet" over a list of warnings about the empty form would say two things.
+  const listed = $derived(
+    blank && !issues.some((issue) => issue.severity === 'error') ? [] : issues,
+  );
+
   /** Keys and file names as code: `a`, `b`, and `c`. */
   const asCode = (items: readonly string[]): string =>
     items.map((item) => `\`${item}\``).join(', ');
 </script>
 
 <VerdictPanel {verdict} label="Verdict" busy={checking}>
-  {#if issues.length > 0}
+  {#if listed.length > 0}
     <ul class="space-y-1.5 text-sm" data-testid="verdict-issues">
-      {#each issues as issue, index (index)}
+      {#each listed as issue, index (index)}
         <li
           class={[
             '[overflow-wrap:anywhere]',

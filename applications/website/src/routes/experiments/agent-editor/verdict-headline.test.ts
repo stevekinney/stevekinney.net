@@ -31,7 +31,21 @@ describe('agentVerdict', () => {
     const verdict = agentVerdict('claude', [error], { fileName: 'a.md' });
 
     expect(verdict.tone).toBe('problem');
-    expect(verdict.steps?.[0]).toBe('Fix the error listed below, starting at the top.');
+    // One error has no top to start at.
+    expect(verdict.steps?.[0]).toBe('Fix the error listed below.');
+    expect(agentVerdict('claude', [error, error], { fileName: 'a.md' }).steps?.[0]).toBe(
+      'Fix the errors listed below, starting at the top.',
+    );
+  });
+
+  it('waits for something to check before calling a blank agent broken', () => {
+    const verdict = agentVerdict('claude', [error, error], { fileName: 'agent.md', blank: true });
+
+    expect(verdict.headline).toBe('Nothing to check yet');
+    expect(verdict.tone).toBeUndefined();
+    expect(verdict.steps).toEqual([
+      'Load the sample, paste an agent file, or fill in a name and a description.',
+    ]);
   });
 
   it('tells a clean file where to be saved', () => {

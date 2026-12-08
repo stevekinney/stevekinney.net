@@ -85,6 +85,14 @@ export const verdictSummary = (
   return warnings > 0 ? `${checked}, with ${plural(warnings, 'warning')} worth a look.` : null;
 };
 
+/** The step that points at the warnings, worded for one or for several. */
+const readWarnings = (warnings: number): string =>
+  warnings === 1
+    ? 'read the warning listed below. It says what it affects.'
+    : 'read the warnings listed below. Each says what it affects.';
+
+const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Where each tool looks for a skill, for the verdict's save-it step. */
 const skillsFolder: Record<Target, string> = {
   claude: '.claude/skills',
@@ -114,10 +122,10 @@ export const skillVerdict = (
       tone: 'problem',
       detail,
       steps: [
-        `Fix ${errors === 1 ? 'the error' : 'the errors'} listed below, starting with the first.`,
-        ...(warnings > 0
-          ? ['Then read the warnings listed below. Each says what it affects.']
-          : []),
+        errors === 1
+          ? 'Fix the error listed below.'
+          : 'Fix the errors listed below, starting with the first.',
+        ...(warnings > 0 ? [`Then ${readWarnings(warnings)}`] : []),
       ],
     };
   }
@@ -141,7 +149,7 @@ export const skillVerdict = (
         headline,
         tone: 'caution',
         detail,
-        steps: ['Read the warnings listed below. Each says what it affects.', save],
+        steps: [sentenceCase(readWarnings(warnings)), save],
       }
     : { headline, tone: 'good', steps: [save] };
 };

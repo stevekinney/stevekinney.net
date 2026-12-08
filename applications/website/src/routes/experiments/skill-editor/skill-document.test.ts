@@ -10,9 +10,25 @@ describe('skillVerdict', () => {
     const verdict = skillVerdict('claude', [error, warning], false, 'notes');
 
     expect(verdict).toMatchObject({ headline: '1 error to fix', tone: 'problem' });
-    expect(verdict.steps?.[0]).toContain('the error');
-    expect(verdict.steps?.[1]).toBe(
+    // One error and one warning: no "starting with the first", no "the warnings".
+    expect(verdict.steps).toEqual([
+      'Fix the error listed below.',
+      'Then read the warning listed below. It says what it affects.',
+    ]);
+  });
+
+  it('words its steps for several errors and several warnings', () => {
+    const verdict = skillVerdict('claude', [error, error, warning, warning], false, 'notes');
+
+    expect(verdict.steps).toEqual([
+      'Fix the errors listed below, starting with the first.',
       'Then read the warnings listed below. Each says what it affects.',
+    ]);
+    expect(skillVerdict('codex', [warning], false, 'notes').steps?.[0]).toBe(
+      'Read the warning listed below. It says what it affects.',
+    );
+    expect(skillVerdict('codex', [warning, warning], false, 'notes').steps?.[0]).toBe(
+      'Read the warnings listed below. Each says what it affects.',
     );
   });
 

@@ -35,7 +35,12 @@ type VerdictContext = {
   notWritten?: readonly string[];
   /** The file name the export would be saved as, such as `code-reviewer.md`. */
   fileName: string;
+  /** Nothing has been written yet, so there is nothing to call ready or broken. */
+  blank?: boolean;
 };
+
+/** What the panel says about an agent with nothing in it, in the skill editor's words. */
+export const BLANK_AGENT_HEADLINE = 'Nothing to check yet';
 
 /**
  * The answer and the next step, in words: whether the file is ready, what to fix first, and where
@@ -44,8 +49,18 @@ type VerdictContext = {
 export const agentVerdict = (
   target: Target,
   issues: readonly Counted[],
-  { checking = false, notWritten = [], fileName }: VerdictContext,
+  { checking = false, notWritten = [], fileName, blank = false }: VerdictContext,
 ): Verdict => {
+  // A blank form fails every required field at once. Listing those in red before anything has
+  // been typed reads as a broken page, so the panel waits for something to check.
+  if (blank) {
+    return {
+      headline: BLANK_AGENT_HEADLINE,
+      detail: 'Add a name, a description, or a system prompt to see what needs fixing.',
+      steps: ['Load the sample, paste an agent file, or fill in a name and a description.'],
+    };
+  }
+
   const errors = issues.filter((issue) => issue.severity === 'error').length;
   const warnings = issues.length - errors;
   const dropped =
@@ -65,7 +80,9 @@ export const agentVerdict = (
         ? 'Checking your changes…'
         : `${targetLabels[target]} may reject or skip this file. You can still export it.`,
       steps: [
-        `Fix the ${errors === 1 ? 'error' : 'errors'} listed below, starting at the top.`,
+        errors === 1
+          ? 'Fix the error listed below.'
+          : 'Fix the errors listed below, starting at the top.',
         ...(droppedStep ? [droppedStep] : []),
       ],
     };

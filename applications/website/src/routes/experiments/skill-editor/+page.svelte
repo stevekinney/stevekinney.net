@@ -81,6 +81,8 @@
   /** What the last sample, blank, undo, or redo did. File loads report through `loadStatus`. */
   let startMessage = $state<string | null>(null);
   let loadError = $state<string | null>(null);
+  // Which control the last load came from, so its message sits under that control and not the other.
+  let loadFrom = $state<'drop' | 'paste'>('drop');
   let loadNotes = $state<string[]>([]);
 
   const loadWorkbench = (): Promise<Workbench> => import('./workbench');
@@ -247,10 +249,12 @@
   const loadFiles = async (
     source: Promise<SourceFile[]>,
     extraNotes: string[] = [],
+    from: 'drop' | 'paste' = 'drop',
   ): Promise<void> => {
     if (loading) return;
 
     loading = true;
+    loadFrom = from;
     loadError = null;
     loadStatus = null;
     startMessage = null;
@@ -352,6 +356,7 @@
 
     const pasted = normalizePastedSkill(text);
     if (pasted.error) {
+      loadFrom = 'paste';
       loadStatus = null;
       startMessage = null;
       loadNotes = [];
@@ -363,6 +368,7 @@
     await loadFiles(
       Promise.resolve([{ path: 'SKILL.md', file: new File([pasted.text], 'SKILL.md') }]),
       pasted.notes,
+      'paste',
     );
 
     return loadError === null;
@@ -457,7 +463,9 @@
 
 <div class="max-w-3xl space-y-10">
   <header class="space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Skill Editor</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
+      Skill Editor
+    </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       Set every frontmatter option a skill can have, with checks for the mistakes that quietly break
       one, then export the files for Claude Code or Codex. Start from the sample or a blank skill,
@@ -587,7 +595,9 @@
           aria-hidden="true"
           class="size-4 flex-none text-slate-500 transition-transform group-open:rotate-90"
         />
-        <h2 id="body-heading" class="text-xl font-bold text-slate-900 dark:text-white">Body</h2>
+        <h2 id="body-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+          Body
+        </h2>
       </span>
       <span class="text-sm text-slate-500 tabular-nums dark:text-slate-400"
         >{bodyLineCount.toLocaleString('en-US')} {bodyLineCount === 1 ? 'line' : 'lines'}</span
@@ -630,7 +640,7 @@
 
   <section aria-labelledby="export-heading" class="space-y-4">
     <div class="space-y-1">
-      <h2 id="export-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2 id="export-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Export for {targetNames[target]}
       </h2>
       <p class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
@@ -655,14 +665,17 @@
   </section>
 
   <section aria-labelledby="load-heading" class="space-y-4">
-    <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">Load a skill</h2>
+    <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Load a skill
+    </h2>
     <FileDropZone
       title="Drop a skill file or folder here"
       draggingTitle="Drop to load this skill"
       onFiles={loadFiles}
       busy={loading}
       progress="Reading the skill…"
-      status={loadStatus}
+      status={loadFrom === 'drop' ? loadStatus : null}
+      error={loadFrom === 'drop' ? loadError : null}
       accept=".md,.markdown,.yaml,.yml"
       folders
       fileButtonLabel="Choose a file"
@@ -680,6 +693,8 @@
       rows={8}
       placeholder={pastePlaceholder}
       onSubmit={loadPasted}
+      message={loadFrom === 'paste' ? loadStatus : null}
+      error={loadFrom === 'paste' ? loadError : null}
       disabled={!mounted || loading}
     >
       {#snippet help()}
@@ -687,24 +702,27 @@
       {/snippet}
     </PasteBox>
 
-    {#if loadError}
-      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-        <CodeText text={loadError} />
-      </p>
-    {/if}
     {#if loadNotes.length > 0}
-      <ul
-        class="list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      >
-        {#each loadNotes as note (note)}
-          <li><CodeText text={note} /></li>
-        {/each}
-      </ul>
+      <div class="space-y-1.5">
+        <p id="load-notes-heading" class="text-sm font-semibold text-slate-900 dark:text-white">
+          About what was loaded
+        </p>
+        <ul
+          aria-labelledby="load-notes-heading"
+          class="list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+        >
+          {#each loadNotes as note (note)}
+            <li><CodeText text={note} /></li>
+          {/each}
+        </ul>
+      </div>
     {/if}
   </section>
 
   <section aria-labelledby="notes-heading" class="space-y-2">
-    <h2 id="notes-heading" class="text-xl font-bold text-slate-900 dark:text-white">Notes</h2>
+    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Notes
+    </h2>
     <ul class="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         The verdict checks the file the export would write: the frontmatter schema for the target,

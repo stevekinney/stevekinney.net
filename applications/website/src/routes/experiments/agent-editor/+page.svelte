@@ -41,6 +41,7 @@
     codexCheckedVersion,
     fieldPath,
     hasValue,
+    isBlankAgent,
     keptAsIs,
     notWrittenFor,
     readValue,
@@ -107,6 +108,8 @@
   let startMessage = $state<string | null>(null);
   let loadMessage = $state<string | null>(null);
   let loadError = $state<string | null>(null);
+  // Which control the last load came from, so its message sits under that control and not the other.
+  let loadFrom = $state<'drop' | 'paste'>('drop');
   let choices = $state.raw<SourceFile[]>([]);
 
   const snapshot = (): EditorSnapshot => ({
@@ -222,6 +225,8 @@
   const own = $derived(ownChecks(agent, target, { codexModels: data.suggestions.codexModels }));
 
   const issuesFor = (field: FieldPath): FieldIssue[] => {
+    if (blank) return [];
+
     const draftError = draftErrors[field];
 
     return [
@@ -447,6 +452,7 @@
   const loadPasted = async (pasted: string): Promise<boolean> => {
     if (loading) return false;
 
+    loadFrom = 'paste';
     loadError = null;
     loadMessage = null;
     startMessage = null;
@@ -489,6 +495,7 @@
     if (loading) return;
 
     loading = true;
+    loadFrom = 'drop';
     loadError = null;
     loadMessage = null;
     startMessage = null;
@@ -514,6 +521,7 @@
 
   const pick = async (file: SourceFile): Promise<void> => {
     loading = true;
+    loadFrom = 'drop';
     loadError = null;
     try {
       await loadOne(file);
@@ -561,12 +569,15 @@
 
   const pastePlaceholder = '---\nname: code-reviewer\n---';
 
-  const orderedIssues = $derived(orderIssues(report.issues));
+  // Nothing is listed, in the panel or under a field, until something has been written.
+  const blank = $derived(isBlankAgent(agent));
+  const orderedIssues = $derived(blank ? [] : orderIssues(report.issues));
   const verdict = $derived(
     agentVerdict(report.target, report.issues, {
       checking,
       notWritten: report.target === target ? notWritten : [],
       fileName: report.fileName,
+      blank,
     }),
   );
 
@@ -613,7 +624,9 @@
 
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Agent Editor</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
+      Agent Editor
+    </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       Build a subagent definition with every option in reach and best-practice checks as you type,
       then export it for Claude Code or Codex. Start from the sample code reviewer, a blank agent,
@@ -852,7 +865,7 @@
           aria-hidden="true"
           class="size-4 flex-none text-slate-500 transition-transform group-open:rotate-90"
         />
-        <h2 id="body-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2 id="body-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
           {target === 'claude' ? 'System prompt' : 'Developer instructions'}
         </h2>
       </span>
@@ -902,7 +915,7 @@
 
   <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
-      <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Load an agent
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -922,7 +935,8 @@
       captureWindowDrops
       busy={loading}
       progress={loading ? 'Reading…' : null}
-      status={loadMessage}
+      status={loadFrom === 'drop' ? loadMessage : null}
+      error={loadFrom === 'drop' ? loadError : null}
       onFiles={loadFiles}
     >
       <ul class="space-y-1">
@@ -939,11 +953,6 @@
       </ul>
     </FileDropZone>
 
-    {#if loadError}
-      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-        <CodeText text={loadError} />
-      </p>
-    {/if}
     {#if workbenchFailed}
       <p role="alert" class="text-sm text-red-700 dark:text-red-400">
         The checks couldn’t load. Reload the page to try again.
@@ -979,6 +988,8 @@
       rows={8}
       placeholder={pastePlaceholder}
       onSubmit={loadPasted}
+      message={loadFrom === 'paste' ? loadMessage : null}
+      error={loadFrom === 'paste' ? loadError : null}
       disabled={!interactive || loading}
     >
       {#snippet help()}
@@ -989,14 +1000,16 @@
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">
-    <h2 id="notes-heading" class="text-xl font-bold text-slate-900 dark:text-white">Notes</h2>
+    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Notes
+    </h2>
     <ul class="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         For Claude Code, the verdict checks the subagent schema, the naming rules, MCP server items
         Claude Code would drop, hook fields, unknown keys, and anti-patterns such as
         <code>bypassPermissions</code>. For Codex, it checks the agent file schema, plus this page’s
         checks for names, empty fields, skill rules that name nothing, and
-        <code>danger-full-access</code>.
+        <code class="whitespace-nowrap">danger-full-access</code>.
       </li>
       <li>
         Tips under a field are advice, such as listing tools explicitly. They never change the

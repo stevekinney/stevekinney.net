@@ -18,6 +18,7 @@ import {
 import {
   fileExtension,
   installFolders,
+  isBlankAgent,
   keptAsIs,
   notWrittenFor,
   readValue,
@@ -132,6 +133,7 @@ const answer = (page: AgentEditorPage): Record<string, unknown> => {
         agentVerdict(target, report.issues, {
           notWritten: notWrittenFor(document, target),
           fileName: report.fileName,
+          blank: isBlankAgent(document),
         }),
       ),
       errors: report.issues.filter((issue) => issue.severity === 'error').length,
