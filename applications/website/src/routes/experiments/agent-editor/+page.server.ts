@@ -25,6 +25,7 @@ const options: Record<OptionsKey, string[]> = {
   isolation: [...claude.isolation.unwrap().options],
   color: [...claude.color.unwrap().options],
   cacheTtl: [...claude.experimental.unwrap().shape.cacheTtl.unwrap().options],
+  modelReasoningSummary: [...codex.model_reasoning_summary.unwrap().options],
   modelVerbosity: [...codex.model_verbosity.unwrap().options],
   sandboxMode: [...codex.sandbox_mode.unwrap().options],
 };

@@ -21,6 +21,7 @@ export type ModelPricing = PricingRates & {
   variant?: string;
   provider: string;
   maximumPromptTokens?: number;
+  longPrompt?: PricingRates & { above: number };
   identifiers: string[];
 };
 

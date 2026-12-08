@@ -10,15 +10,15 @@
     /** The color the theme uses now, as lowercase six-digit hex. */
     value: string;
     description?: string;
+    error?: string | null;
     /** Applies a valid color. Returns a sentence when the theme refused it, or null. */
     onchange: (hex: string) => string | null;
   };
 
-  const { id, label, value, description, onchange }: Props = $props();
+  let { id, label, value, description, onchange, error = $bindable(null) }: Props = $props();
 
   let text = $state(untrack(() => value));
   let editing = $state(false);
-  let error = $state<string | null>(null);
 
   // The color can change from outside, such as a reset or a shared link. Show it, unless the
   // person is in the middle of typing in this field.
@@ -82,7 +82,7 @@
       {value}
       oninput={handlePicker}
       aria-label="{label} picker"
-      class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 h-10 w-12 shrink-0 cursor-pointer rounded-md border border-slate-300 bg-white p-1 outline-none focus-visible:ring-2 dark:border-slate-600 dark:bg-slate-800"
+      class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 h-10 w-12 shrink-0 cursor-pointer rounded-md border border-slate-500 bg-white p-1 outline-none focus-visible:ring-2 dark:border-slate-500 dark:bg-slate-800"
     />
     <input
       {id}

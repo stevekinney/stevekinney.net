@@ -244,16 +244,14 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
+<div class="space-y-8 sm:space-y-12">
   <header class="max-w-3xl space-y-3">
     <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Design Token Generator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Pick a brand color and get a starter set of design tokens: color scales, light and dark roles
-      checked for contrast, radius, type, and spacing. You get a live preview, a stylesheet that
-      drops into any Tailwind CSS 4 and shadcn/ui project, and token files in the Design Tokens
-      Community Group format for everything else.
+      Pick a brand color to generate light and dark themes. Preview Nova components, check their
+      contrast, and export a Tailwind CSS 4 stylesheet or design token files.
     </p>
     <p class="text-base">
       <a
@@ -265,19 +263,38 @@
     </p>
   </header>
 
-  <VerdictPanel {verdict} label="Contrast verdict" testId="verdict" />
-
   {#if linkNotice}
     <p
       role="status"
       data-testid="link-notice"
-      class="max-w-3xl text-sm text-slate-700 dark:text-slate-200"
+      class="max-w-3xl text-base text-slate-700 dark:text-slate-200"
     >
       {linkNotice}
     </p>
   {/if}
 
   <ControlsPanel {configuration} {theme} {actions}>
+    {#snippet answer(brandInvalid)}
+      <VerdictPanel
+        verdict={brandInvalid
+          ? {
+              headline: `The preview still uses ${theme.brand.hex}.`,
+              detail: verdict.headline,
+              steps: ['Enter a valid brand color to update the theme.'],
+            }
+          : verdict}
+        label="Contrast verdict"
+        testId="verdict"
+      >
+        {#if verdict.tone === 'problem'}
+          <a
+            href="#contrast-heading"
+            class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
+            >Open the contrast report</a
+          >
+        {/if}
+      </VerdictPanel>
+    {/snippet}
     {#snippet preview()}
       <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
     {/snippet}
@@ -289,7 +306,7 @@
           label="A :root block or a list of hex colors"
           action="Apply to the theme"
           rows={4}
-          placeholder={':root {\n  --primary: oklch(0.205 0 0);\n  --radius: 0.5rem;\n}'}
+          placeholder={':root {\n  --primary: #4338ca;\n  --radius: 0.5rem;\n}'}
           disabled={!ready}
           onSubmit={usePaste}
           message={pasteMessage}

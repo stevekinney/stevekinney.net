@@ -12,7 +12,7 @@ type StrategyStyle = {
 };
 
 /**
- * Each strategy's name and colors. Blue, orange, and green hold their
+ * Each strategy's name and colors. Blue, orange, and slate hold their
  * contrast against both the light and the dark background. The names carry
  * the meaning, so color is never the only signal: lines are labeled at their
  * ends and the verdict names the best strategy in words.
@@ -39,10 +39,10 @@ export const strategyStyles: Record<StrategyId, StrategyStyle> = {
   switch: {
     name: 'Switch model',
     shortName: 'Switch',
-    stroke: 'stroke-green-600 dark:stroke-green-400',
-    fill: 'fill-green-600 dark:fill-green-400',
-    text: 'fill-green-700 dark:fill-green-300',
-    swatch: 'bg-green-600 dark:bg-green-400',
+    stroke: 'stroke-slate-600 dark:stroke-slate-400',
+    fill: 'fill-slate-600 dark:fill-slate-400',
+    text: 'fill-slate-700 dark:fill-slate-300',
+    swatch: 'bg-slate-600 dark:bg-slate-400',
     dash: '7 4',
   },
 };

@@ -61,7 +61,7 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Agent Editor' })).toBeVisible();
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
     await expect(preview(page)).toContainText('name: code-reviewer');
-    await expect(preview(page)).toContainText('model: sonnet');
+    await expect(preview(page)).toContainText('tools:');
     await expect(page.locator('#agent-name')).toBeDisabled();
   });
 });
@@ -81,10 +81,10 @@ test('passes the sample cleanly for both tools', async ({ page }) => {
 test('updates the verdict and preview as a field changes', async ({ page }) => {
   await openExperiment(page, editorPath);
 
-  await page.locator('#agent-name').fill('Code Reviewer');
+  await page.locator('#agent-name').fill('reviewer:plugin');
   await expect(verdict(page)).toHaveText('1 error to fix');
-  await expect(page.getByTestId('verdict-issues')).toContainText('must be lowercase');
-  await expect(preview(page)).toContainText('name: Code Reviewer');
+  await expect(page.getByTestId('verdict-issues')).toContainText('leave out colons');
+  await expect(preview(page)).toContainText('name: reviewer:plugin');
 
   await page.locator('#agent-name').fill('code-reviewer');
   await expect(verdict(page)).toHaveText('Ready for Claude Code');
@@ -159,7 +159,7 @@ test('adds a Codex skill rule that turns a skill off', async ({ page }) => {
   await chooseTarget(page, 'Codex');
 
   const tools = page.getByTestId('group-codex-tools');
-  await expect(tools).toContainText('A Codex agent file can’t limit which tools the agent has.');
+  await expect(tools).toContainText('Codex inherits the parent session’s sandbox.');
   await expect(tools.getByTestId('no-effect').first()).toBeVisible();
 
   await tools.getByRole('button', { name: 'Add a rule' }).click();
@@ -323,7 +323,7 @@ test('says what to do next, and what a Codex file leaves behind', async ({ page 
   await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
   await expect(page.getByTestId('verdict-steps')).toContainText('.claude/agents/code-reviewer.md');
 
-  await page.locator('#agent-name').fill('Code Reviewer');
+  await page.locator('#agent-name').fill('reviewer:plugin');
   await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
   await expect(page.getByTestId('verdict-steps')).toContainText('Fix the error');
 
@@ -434,7 +434,7 @@ test('loads an agent file pasted as text', async ({ page }) => {
     'Loaded the pasted text as a Claude Code agent.',
   );
   await expect(page.locator('#agent-name')).toHaveValue('test-writer');
-  await expect(paste).toHaveValue('');
+  await expect(paste).toHaveValue(/test-writer/);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -479,13 +479,13 @@ test.describe('as WebMCP tools', () => {
     await openWithTools(page);
 
     const result = await callTool<Answer>(page, 'agent_editor_set_basics', {
-      name: 'Code Reviewer',
+      name: 'reviewer:plugin',
     });
 
     expect(result.verdict.headline).toMatch(/\d+ errors? to fix$/);
-    await expect(page.locator('#agent-name')).toHaveValue('Code Reviewer');
+    await expect(page.locator('#agent-name')).toHaveValue('reviewer:plugin');
     await expect(verdict(page)).toHaveText(result.verdict.headline);
-    await expect(preview(page)).toContainText('name: Code Reviewer');
+    await expect(preview(page)).toContainText('name: reviewer:plugin');
   });
 
   test('an agent loads an agent file given as text', async ({ page }) => {
@@ -504,7 +504,7 @@ test.describe('as WebMCP tools', () => {
   test('an agent undoes a change and gets the page’s verdict words', async ({ page }) => {
     await openWithTools(page);
 
-    await callTool<Answer>(page, 'agent_editor_set_basics', { name: 'Code Reviewer' });
+    await callTool<Answer>(page, 'agent_editor_set_basics', { name: 'reviewer:plugin' });
     const undone = await callTool<Answer & { verdict: { tone: string; steps: string[] } }>(
       page,
       'agent_editor_undo',

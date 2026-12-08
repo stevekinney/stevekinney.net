@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Copy, Download } from '@lucide/svelte';
   import { onMount } from 'svelte';
 
-  import Button from '$lib/components/button';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
+  import ExportBlock from '$lib/experiments/export-block.svelte';
   import { closeSentence } from '$lib/experiments/sentence';
 
   import {
@@ -45,7 +44,6 @@
   let loadFailed = $state(false);
   let result = $state.raw<CodexExportResult | null>(null);
   let rows = $state.raw<ModelRow[]>([]);
-  let copyStatus = $state<string | null>(null);
 
   const ready = $derived(exporter !== null && !disabled);
   const file = $derived(result?.ok ? result : null);
@@ -110,13 +108,6 @@
   const download = (): void => {
     if (file) downloadText(file.fileName, file.text, 'text/javascript');
   };
-
-  const copy = async (): Promise<void> => {
-    if (!file) return;
-    copyStatus = (await copyText(file.text))
-      ? `Copied ${file.fileName}.`
-      : 'Couldn’t reach the clipboard. Select the text below and copy it instead.';
-  };
 </script>
 
 {#snippet message(text: string)}
@@ -156,19 +147,19 @@
 <!-- The page renders the section and its heading, so they're in the HTML before this loads. -->
 <div class="min-w-0 space-y-6">
   {#if loadFailed}
-    <p role="alert" class="text-sm text-red-700 dark:text-red-400">
+    <p role="alert" class="text-base text-red-700 dark:text-red-400">
       Couldn’t load the converter. Reload the page to try again.
     </p>
   {:else if !exporter}
-    <p class="text-sm text-slate-600 dark:text-slate-300">Loading the converter…</p>
+    <p class="text-base text-slate-600 dark:text-slate-300">Loading the converter…</p>
   {/if}
 
   <div class="grid min-w-0 gap-6 lg:grid-cols-2">
     <fieldset class="min-w-0 space-y-3">
       <legend class="text-base font-semibold text-slate-900 dark:text-white">Models</legend>
-      <p id="codex-models-hint" class="text-sm text-slate-600 dark:text-slate-300">
+      <p id="codex-models-hint" class="text-base text-slate-600 dark:text-slate-300">
         Pick the Codex model for each Claude model the script names. Leave one blank to use Codex’s
-        default model, the <code>model</code> in <code>~/.codex/config.toml</code>.
+        default model from your local Codex configuration, if you set one.
       </p>
       {#if rows.length > 0}
         <table class="w-full table-fixed text-sm">
@@ -221,7 +212,7 @@
           {/each}
         </datalist>
       {:else if exporter}
-        <p class="text-sm text-slate-600 dark:text-slate-300">
+        <p class="text-base text-slate-600 dark:text-slate-300">
           The script doesn’t call <code>agent()</code> yet.
         </p>
       {/if}
@@ -248,7 +239,7 @@
             <option value={mode}>{mode}</option>
           {/each}
         </select>
-        <p id="codex-sandbox-hint" class="text-sm text-slate-600 dark:text-slate-300">
+        <p id="codex-sandbox-hint" class="text-base text-slate-600 dark:text-slate-300">
           {@render message(sandboxHints[options.sandboxMode])}
         </p>
       </div>
@@ -270,7 +261,7 @@
           >
             Let agents’ commands reach the network
           </label>
-          <p id="codex-network-hint" class="text-sm text-slate-600 dark:text-slate-300">
+          <p id="codex-network-hint" class="text-base text-slate-600 dark:text-slate-300">
             Sets <code>networkAccessEnabled</code>, which only applies in the
             <code>workspace-write</code> sandbox. Agents never stop to ask for approval:
             <code>approvalPolicy</code> is <code>'never'</code>.
@@ -282,7 +273,7 @@
 
   {#if result && !result.ok}
     <p
-      class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
+      class="text-base [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
       aria-live="polite"
       data-testid="codex-export-error"
     >
@@ -309,35 +300,12 @@
     </div>
   {/if}
 
-  <div class="space-y-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <Button icon={Download} class="max-w-full" disabled={!ready || !file} onclick={download}>
-        <span class="[overflow-wrap:anywhere]">Download {file?.fileName ?? 'the Codex script'}</span
-        >
-      </Button>
-      <Button variant="secondary" icon={Copy} disabled={!ready || !file} onclick={copy}>
-        Copy
-      </Button>
-      <p
-        class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-        aria-live="polite"
-      >
-        {copyStatus ?? ''}
-      </p>
-    </div>
-
-    {#if file}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div
-        role="region"
-        tabindex="0"
-        aria-label="Preview of {file.fileName}"
-        class="focus-visible:outline-primary-600 relative max-h-[36rem] overflow-y-auto rounded-md border border-slate-300 bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-slate-600 dark:bg-slate-900"
-      >
-        <pre
-          data-testid="codex-export-preview"
-          class="p-4 font-mono text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-slate-800 dark:text-slate-100">{file.text}</pre>
-      </div>
-    {/if}
-  </div>
+  <ExportBlock
+    fileName={file?.fileName ?? 'the Codex script'}
+    text={file?.text ?? null}
+    disabled={!ready || !file}
+    previewTestId="codex-export-preview"
+    onDownload={download}
+    onCopy={() => (file ? copyText(file.text) : Promise.resolve(false))}
+  />
 </div>

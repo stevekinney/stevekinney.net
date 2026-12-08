@@ -97,7 +97,9 @@ export const agentVerdict = (
       tone: 'problem',
       detail: checking
         ? 'Checking your changes…'
-        : `${targetLabels[target]} may reject or skip this file. You can still export it.`,
+        : unparsed > 0
+          ? 'The export keeps the last version of any field that doesn’t parse.'
+          : `${targetLabels[target]} may reject or skip this file. You can still export it.`,
       steps: [
         errors === 1
           ? 'Fix the error listed below.'

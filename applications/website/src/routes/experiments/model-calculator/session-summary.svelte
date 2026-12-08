@@ -1,9 +1,11 @@
 <script lang="ts">
+  import SessionSummaryHeading from '$lib/experiments/session-summary-heading.svelte';
+  import ScrollTable from '$lib/experiments/scroll-table.svelte';
   import { TriangleAlert } from '@lucide/svelte';
 
   import Button from '$lib/components/button';
 
-  import { calculateCost } from './calculate-cost';
+  import { calculateModelCost } from './calculate-cost';
   import { formatCompactTokenCount, formatCost, formatTokenCount } from '$lib/experiments/format';
   import { findModelPricing } from '$lib/experiments/model-pricing';
   import type { ModelPricing } from '$lib/experiments/model-pricing';
@@ -31,7 +33,7 @@
     session.models.map((entry) => {
       const pricing = findModelPricing(entry.model, models);
 
-      return { ...entry, cost: pricing ? calculateCost(entry.usage, pricing) : null };
+      return { ...entry, cost: pricing ? calculateModelCost(entry.usage, pricing, [entry]) : null };
     }),
   );
 
@@ -39,6 +41,15 @@
     usageRows.filter((row) => row.cost === null).map((row) => row.model),
   );
   const pricedCost = $derived(usageRows.reduce((sum, row) => sum + (row.cost ?? 0), 0));
+  const subagentLogsMayBeMissing = $derived(
+    session.reportedCost !== null &&
+      pricedCost > 0 &&
+      pricedCost <= session.reportedCost * 0.75 &&
+      unpricedModels.length === 0 &&
+      session.files.every(
+        (file) => file.format === 'claude-code' && !/(^|\/)subagents\//.test(file.name),
+      ),
+  );
   const unrecognizedFiles = $derived(session.files.filter((file) => file.format === null));
   const unreadableLines = $derived(
     session.files.reduce((sum, file) => sum + file.unreadableLines, 0),
@@ -61,20 +72,15 @@
   aria-labelledby="session-summary-heading"
   class="space-y-5 border-t border-slate-200 pt-6 dark:border-slate-700"
 >
-  <div class="flex flex-wrap items-start justify-between gap-3">
-    <div>
-      <h2
-        id="session-summary-heading"
-        class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-      >
-        Session usage
-      </h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300">
-        {session.files.length === 1 ? '1 file' : `${session.files.length} files`} read in your browser.
-      </p>
-    </div>
-    <Button variant="secondary" size="small" onclick={onClear}>Clear session</Button>
-  </div>
+  <SessionSummaryHeading
+    id="session-summary-heading"
+    title="Session usage"
+    action={{ label: 'Clear session', run: onClear }}
+  >
+    {#snippet description()}
+      {session.files.length === 1 ? '1 file' : `${session.files.length} files`} read in your browser.
+    {/snippet}
+  </SessionSummaryHeading>
 
   <dl class="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
     {#each statistics as statistic (statistic.label)}
@@ -89,7 +95,7 @@
 
   {#if !totalsApplied}
     <p
-      class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-700 dark:text-slate-200"
+      class="flex flex-wrap items-center gap-x-3 gap-y-2 text-base text-slate-700 dark:text-slate-200"
     >
       You've changed the token counts since loading this session, so the comparison no longer
       matches it.
@@ -97,13 +103,7 @@
     </p>
   {/if}
 
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div
-    class="focus-visible:outline-primary-600 relative overflow-x-auto focus-visible:outline-2"
-    tabindex="0"
-    role="region"
-    aria-label="Session usage by model"
-  >
+  <ScrollTable label="Session usage by model">
     <table class="w-full min-w-[44rem] border-collapse text-sm">
       <caption class="sr-only">Tokens and cost for each model the session used</caption>
       <thead>
@@ -143,15 +143,19 @@
         {/each}
       </tbody>
     </table>
-  </div>
+  </ScrollTable>
 
   <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-300">
     {#if session.reportedCost !== null}
       <li>
         Claude Code recorded its own total of <span class="font-semibold"
           >{formatCost(session.reportedCost)}</span
-        >. That figure also counts requests the transcript doesn't record, such as session titles
-        and web searches, so the two won't match exactly.
+        >.
+        {#if subagentLogsMayBeMissing}
+          The files you loaded account for substantially less. If the session used subagents, drop
+          the folder named after the session ID alongside the main JSONL file to include their
+          usage.
+        {/if}
       </li>
     {/if}
     {#if unpricedModels.length > 0}

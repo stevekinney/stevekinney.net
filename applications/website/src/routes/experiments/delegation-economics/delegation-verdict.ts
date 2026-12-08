@@ -4,9 +4,6 @@ import type { Verdict } from '$lib/experiments/verdict';
 import { formatMinuteCount, formatMinutes, formatMultiplier, formatWorkerList } from './display';
 import type { Evaluation } from './economics';
 
-/** Less than this speedup is not worth the extra moving parts, whatever it costs. */
-export const MINIMUM_WORTHWHILE_SPEEDUP = 1.25;
-
 /** Share of the extra input tokens that has to be shared context before it is named as the cause. */
 const SHARED_CONTEXT_SHARE = 0.5;
 
@@ -57,18 +54,19 @@ const ceilingStep = (evaluation: Evaluation): string | null => {
   return `You are close to the ${formatMultiplier(ceiling)} ceiling the serial share sets, so shrinking the serial part helps more than adding workers.`;
 };
 
-/**
- * The plain answer for the scenario on the page: whether fanning out is worth it, in one
- * sentence, and what to change. It is worth it when the speedup is at least the cost multiplier
- * and at least 1.25×; the page says so in the sentence rather than leaving the reader to compare.
- */
+const promptEstimate = (evaluation: Evaluation): string =>
+  evaluation.usesPromptEstimate
+    ? ' The estimate uses one prompt in the solo session, or one per worker plus one for the coordinator to read the reports.'
+    : '';
+
+/** Describe the modeled trade without assigning a value to the reader's time. */
 export const delegationVerdict = (evaluation: Evaluation, sharedTokens: number): Verdict => {
-  const { workers, speedup, costMultiplier, slower } = evaluation;
+  const { workers, soloMinutes, fanMinutes, soloCost, fanCost, speedup, slower } = evaluation;
 
   if (workers === 1) {
     return {
       headline: 'One worker is just the solo session.',
-      detail: `It takes ${formatMinutes(evaluation.soloMinutes)} and costs ${formatCost(evaluation.soloCost)} at uncached list prices.`,
+      detail: `It takes ${formatMinutes(soloMinutes)} and costs ${formatCost(soloCost)} at uncached list prices.${promptEstimate(evaluation)}`,
       steps: ['Raise Workers to see what fanning out changes.'],
     };
   }
@@ -80,52 +78,37 @@ export const delegationVerdict = (evaluation: Evaluation, sharedTokens: number):
     };
   }
 
-  if (slower) {
-    return {
-      headline: 'Fanning out is slower than doing it in one session.',
-      detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}`,
-      steps: [
-        workerStep(evaluation),
-        'Cut the integration minutes per worker, or give each worker a bigger piece.',
-      ].filter((step): step is string => step !== null),
-    };
-  }
-
-  const faster = speedup ?? 1;
-  const worthIt =
-    faster >= MINIMUM_WORTHWHILE_SPEEDUP && (costMultiplier === null || faster >= costMultiplier);
-  const priced =
-    costMultiplier === null
-      ? `${formatMultiplier(faster)} faster`
-      : `${formatMultiplier(faster)} faster for ${formatMultiplier(costMultiplier)} the cost`;
+  const savedMinutes = soloMinutes - fanMinutes;
+  const extraCost = fanCost - soloCost;
+  const time =
+    Math.abs(savedMinutes) < 0.00001
+      ? 'takes the same time'
+      : `${slower ? 'adds' : 'saves'} ${formatMinutes(Math.abs(savedMinutes))}`;
+  const cost =
+    Math.abs(extraCost) < 0.00001
+      ? 'costs the same'
+      : `costs ${formatCost(Math.abs(extraCost))} ${extraCost > 0 ? 'more' : 'less'}`;
+  const breakEven =
+    savedMinutes > 0.00001 && extraCost > 0.00001
+      ? ` Break-even is ${formatCost((extraCost * 60) / savedMinutes)} per hour saved.`
+      : savedMinutes < -0.00001 && extraCost < -0.00001
+        ? ` Break-even is ${formatCost((extraCost * 60) / savedMinutes)} per additional hour spent.`
+        : '';
   const steps = [
     workerStep(evaluation),
     sharedContextStep(evaluation, sharedTokens),
-    ceilingStep(evaluation),
+    slower
+      ? 'Cut the integration minutes per worker, or give each worker a bigger piece.'
+      : ceilingStep(evaluation),
   ]
     .filter((step): step is string => step !== null)
     .slice(0, MAXIMUM_STEPS);
 
-  if (worthIt) {
-    return {
-      headline: `Worth fanning out: ${priced}.`,
-      detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}`,
-      steps:
-        steps.length > 0
-          ? steps
-          : ['Check the serial share and integration minutes against your own task.'],
-    };
-  }
-
   return {
-    headline:
-      faster < MINIMUM_WORTHWHILE_SPEEDUP
-        ? `Barely faster: ${priced}.`
-        : `Faster, but not worth the cost: ${priced}.`,
-    detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}`,
-    steps:
-      steps.length > 0
-        ? steps
-        : ['Fewer workers or a smaller shared context would bring the cost down.'],
+    headline: `Fanning out ${time} and ${cost}.`,
+    detail: `${timeDetail(evaluation)} ${costDetail(evaluation)}${breakEven}${promptEstimate(evaluation)}`,
+    steps: steps.length
+      ? steps
+      : ['Check the serial share and integration minutes against your own task.'],
   };
 };

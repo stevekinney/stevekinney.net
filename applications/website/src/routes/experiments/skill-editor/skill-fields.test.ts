@@ -184,18 +184,20 @@ describe('field checks', () => {
   it('flags XML tags in a Claude description but not comparisons', () => {
     const xmlIssues = (description: string): number =>
       (checkFields(skill({ name: 'format-sql', description }), 'claude').description ?? []).filter(
-        (issue) => issue.message.includes('XML'),
+        (issue) => issue.message.includes('angle brackets'),
       ).length;
     expect(xmlIssues('Use when latency is < 200ms and errors are > 1%.')).toBe(0);
     expect(xmlIssues('Use when asked. <example>tidy</example>')).toBe(1);
   });
 
   it('flags a bad, vague, or mismatched name', () => {
-    expect(checkFields(skill({ name: 'Format_SQL' }), 'claude').name?.[0]?.severity).toBe('error');
+    expect(checkFields(skill({ name: 'Format_SQL' }), 'claude').name?.[0]?.severity).toBe(
+      'warning',
+    );
     expect(checkFields(skill({ name: 'helper' }), 'claude').name?.[0]?.severity).toBe('warning');
     expect(
       checkFields({ ...skill({ name: 'a' }), directoryName: 'b' }, 'claude').name?.[0]?.message,
-    ).toBe('It has to match the folder name, `b`.');
+    ).toBe('The name differs from the folder `b`. Matching names make this skill portable.');
   });
 
   it('flags a first-person description and suggests saying when to use it', () => {

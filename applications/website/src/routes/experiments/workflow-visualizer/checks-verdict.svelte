@@ -21,7 +21,7 @@
 
 <VerdictPanel {verdict} label="Checks" busy={checking}>
   {#if checks.length > 0}
-    <ul data-testid="checks" class="space-y-1.5 text-sm">
+    <ul data-testid="checks" class="space-y-1.5 text-base">
       {#each checks as check, index (index)}
         <li
           class={[
@@ -48,5 +48,12 @@
         </li>
       {/each}
     </ul>
+  {/if}
+  {#if hasSteps && !checking && !checks.some(({ severity }) => severity === 'error')}
+    <a
+      href="#codex-export-heading"
+      class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
+      >Open the Codex converter</a
+    >
   {/if}
 </VerdictPanel>

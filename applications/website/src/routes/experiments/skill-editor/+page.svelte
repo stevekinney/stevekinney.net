@@ -17,6 +17,7 @@
     undo,
   } from '$lib/experiments/edit-history';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
+  import { readEditorFile } from '$lib/experiments/frontmatter-file';
   import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
   import PasteBox from '$lib/experiments/paste-box.svelte';
@@ -133,6 +134,12 @@
     computed && computed.target === target ? computed : data.initial[target],
   );
 
+  const verdictIssues = $derived([
+    ...results.issues,
+    ...Object.values(draftErrors).flatMap((message) =>
+      message ? [{ severity: 'error' as const, message }] : [],
+    ),
+  ]);
   const ownIssues = $derived(checkFields(skill, target));
   const issuesFor = (key: string): FieldIssue[] => [
     ...(results.fieldIssues[key] ?? []),
@@ -244,7 +251,7 @@
   const readFile = async (
     file: SourceFile | null,
   ): Promise<{ path: string; text: string } | null> =>
-    file ? { path: file.path, text: await file.file.text() } : null;
+    file ? { path: file.path, text: await readEditorFile(file.file) } : null;
 
   const loadFiles = async (
     source: Promise<SourceFile[]>,
@@ -304,7 +311,9 @@
       const loadedNames = [picked.skill?.path, picked.openai?.path].filter(Boolean).join(' and ');
       const notes: string[] = [...extraNotes];
       if (result.foldedAlias) {
-        notes.push('Folded `disallowedTools`, an undocumented alias, into `disallowed-tools`.');
+        notes.push(
+          'The editor shows `disallowedTools` as `disallowed-tools`. The original file can still be exported unchanged.',
+        );
       }
       if (picked.otherSkills > 0) {
         notes.push(
@@ -461,15 +470,13 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="max-w-3xl space-y-10">
+<div class="max-w-3xl space-y-6 sm:space-y-10">
   <header class="space-y-3">
     <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Skill Editor
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Set every frontmatter option a skill can have, with checks for the mistakes that quietly break
-      one, then export the files for Claude Code or Codex. Start from the sample or a blank skill,
-      or bring your own <code>SKILL.md</code>.
+      Edit a <code>SKILL.md</code> and export the files for Claude Code or Codex.
     </p>
   </header>
 
@@ -489,7 +496,7 @@
         disabled={!mounted || loading}
       />
     </StartingPoint>
-    <p class="text-sm text-slate-600 dark:text-slate-300">
+    <p class="text-base text-slate-600 dark:text-slate-300">
       To work on a skill you already have,
       <a
         href="#load-heading"
@@ -506,26 +513,7 @@
     disabled={!mounted}
   />
 
-  <SkillVerdict
-    {target}
-    issues={results.issues}
-    {notWritten}
-    {kept}
-    blank={isBlankSkill(skill)}
-    {directory}
-    {checking}
-    fileCount={results.files.length}
-  />
-
   <section aria-label="Skill settings" class="space-y-5">
-    {#if target === 'codex'}
-      <p class="text-sm text-slate-600 dark:text-slate-300">
-        Codex reads <code>name</code>, <code>description</code>, and
-        <code>metadata.short-description</code> from <code>SKILL.md</code>, and the rest from
-        <code>agents/openai.yaml</code>.
-      </p>
-    {/if}
-
     {#each groupOrder[target] as group (group)}
       {#if group === 'essentials'}
         <div class="space-y-5">
@@ -540,17 +528,29 @@
                   update({ ...skill, directoryName: value === '' ? null : value })}
                 placeholder={readText(skill.frontmatter.name) || 'release-notes'}
                 monospace
-                hint="The folder `SKILL.md` goes in. The name has to match it. Leave it blank to use the name."
+                hint={target === 'codex'
+                  ? 'Use the same name as the skill. Leave this blank to use that name.'
+                  : 'Matching the skill name keeps both portable. Leave this blank to use that name.'}
                 issues={issuesFor('directory')}
               />
             {/if}
           {/each}
         </div>
+        <SkillVerdict
+          {target}
+          issues={verdictIssues}
+          {notWritten}
+          {kept}
+          blank={isBlankSkill(skill)}
+          {directory}
+          {checking}
+          fileCount={results.files.length}
+        />
       {:else}
         {@const summary = groupSummary(group)}
         {@const description = groupDescription(group)}
         <details
-          class="group rounded-lg border border-slate-200 dark:border-slate-700"
+          class="group/skill-section rounded-lg border border-slate-200 dark:border-slate-700"
           data-group={group}
           open={groups[group].open}
         >
@@ -560,7 +560,7 @@
             <span class="flex items-center gap-1.5">
               <ChevronRight
                 aria-hidden="true"
-                class="size-4 flex-none transition-transform group-open:rotate-90"
+                class="size-4 flex-none transition-transform group-open/skill-section:rotate-90"
               />
               {groups[group].title}
             </span>
@@ -570,7 +570,7 @@
           </summary>
           <div class="space-y-5 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
             {#if description}
-              <p class="text-sm text-slate-600 dark:text-slate-300">
+              <p class="text-base text-slate-600 dark:text-slate-300">
                 <CodeText text={description} />
               </p>
             {/if}
@@ -585,7 +585,7 @@
 
   <details
     data-testid="body-section"
-    class="group rounded-lg border border-slate-200 dark:border-slate-700"
+    class="group/skill-section rounded-lg border border-slate-200 dark:border-slate-700"
   >
     <summary
       class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 hover:bg-slate-50 focus-visible:outline-2 dark:hover:bg-slate-800/60"
@@ -593,9 +593,12 @@
       <span class="flex items-center gap-1.5">
         <ChevronRight
           aria-hidden="true"
-          class="size-4 flex-none text-slate-500 transition-transform group-open:rotate-90"
+          class="size-4 flex-none text-slate-500 transition-transform group-open/skill-section:rotate-90"
         />
-        <h2 id="body-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+        <h2
+          id="body-heading"
+          class="text-base font-semibold text-balance text-slate-900 dark:text-white"
+        >
           Body
         </h2>
       </span>
@@ -604,7 +607,7 @@
       >
     </summary>
     <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
-      <p id="body-hint" class="text-sm text-slate-600 dark:text-slate-300">
+      <p id="body-hint" class="text-base text-slate-600 dark:text-slate-300">
         The procedure the agent follows once the skill loads: the steps and decisions, what it must
         not touch, and how to show the work is done. Every line should change a decision. Move long
         detail into reference files and say when to read each one.
@@ -643,7 +646,7 @@
       <h2 id="export-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Export for {targetNames[target]}
       </h2>
-      <p class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
+      <p class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
         {#if target === 'claude'}
           Save it as <code>.claude/skills/{directory || 'your-skill'}/SKILL.md</code> in a project,
           or in <code>~/.claude/skills/</code> for yourself. Claude Code doesn’t read
@@ -659,6 +662,11 @@
         {/if}
       </p>
     </div>
+    {#if verdictIssues.some((issue) => issue.severity === 'error')}
+      <p class="text-base text-red-700 dark:text-red-300">
+        Review the errors above before using this export.
+      </p>
+    {/if}
     {#each results.files as file (file.path)}
       <ExportFileCard {file} disabled={!mounted} />
     {/each}
@@ -704,7 +712,7 @@
 
     {#if loadNotes.length > 0}
       <div class="space-y-1.5">
-        <p id="load-notes-heading" class="text-sm font-semibold text-slate-900 dark:text-white">
+        <p id="load-notes-heading" class="text-base font-semibold text-slate-900 dark:text-white">
           About what was loaded
         </p>
         <ul

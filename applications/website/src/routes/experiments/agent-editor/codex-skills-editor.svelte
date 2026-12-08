@@ -150,7 +150,7 @@
     </label>
 
     {#if others.length > 0}
-      <p class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
+      <p class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
         <CodeText text={`Also kept as-is: ${others.map((key) => `\`${key}\``).join(', ')}.`} />
         <NoEffect />
       </p>

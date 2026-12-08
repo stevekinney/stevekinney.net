@@ -1,5 +1,6 @@
 <script lang="ts">
   import Disclosure from '$lib/experiments/disclosure.svelte';
+  import ScrollTable from '$lib/experiments/scroll-table.svelte';
 
   import { colorToHex, formatOklch } from './color-math';
   import { semanticColorNames } from './configuration';
@@ -78,7 +79,7 @@
   >
     {#if commonOpen}
       <div class="space-y-6">
-        <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+        <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300">
           The named Tailwind colors, each leaning a few degrees toward the brand, on the same
           lightness steps. They ship in the token files. The stylesheet includes them only when you
           ask it to, under Files.
@@ -94,13 +95,7 @@
     {#if tableOpen}
       <div class="space-y-6">
         {#each theme.scaleList as scale (scale.name)}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <div
-            role="region"
-            tabindex="0"
-            aria-label="{scale.name} values"
-            class="focus-visible:outline-primary-600 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
+          <ScrollTable label="{scale.name} values">
             <table class="w-full min-w-96 text-left text-sm">
               <caption
                 class="pb-2 text-left font-mono font-semibold text-slate-900 dark:text-white"
@@ -124,7 +119,7 @@
                 {/each}
               </tbody>
             </table>
-          </div>
+          </ScrollTable>
         {/each}
       </div>
     {/if}

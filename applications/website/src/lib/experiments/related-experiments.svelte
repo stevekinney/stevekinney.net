@@ -42,7 +42,7 @@
           >
             {link.title}
           </a>
-          <p class="text-sm text-slate-700 dark:text-slate-300">{link.reason}</p>
+          <p class="text-base text-slate-700 dark:text-slate-300">{link.reason}</p>
         </li>
       {/each}
     </ul>

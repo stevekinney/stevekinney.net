@@ -107,7 +107,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="text-sm text-slate-600 dark:text-slate-300">
+    <p class="text-base text-slate-600 dark:text-slate-300">
       Nothing is pre-approved, so every tool that normally asks still asks.
     </p>
   {/if}
@@ -199,7 +199,7 @@
           />
         </div>
       {:else}
-        <p class="self-end text-sm text-slate-600 dark:text-slate-300">
+        <p class="self-end text-base text-slate-600 dark:text-slate-300">
           <CodeText text={`\`${tool}\` takes no scope; it's pre-approved whole.`} />
         </p>
       {/if}
@@ -207,7 +207,7 @@
 
     {#if guide && tool !== MCP && tool !== OTHER}
       <div class="space-y-1">
-        <p id="{id}-specifier-hint" class="text-sm text-slate-600 dark:text-slate-300">
+        <p id="{id}-specifier-hint" class="text-base text-slate-600 dark:text-slate-300">
           <CodeText text={guide.hint} />
         </p>
         {#if guide.examples.length > 0}
@@ -222,7 +222,7 @@
                   type="button"
                   {disabled}
                   onclick={() => (specifier = example)}
-                  class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 min-h-6 cursor-pointer font-mono text-xs underline underline-offset-2 focus-visible:outline-2 disabled:cursor-not-allowed"
+                  class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 min-h-11 cursor-pointer rounded-md px-2 font-mono text-sm underline underline-offset-2 focus-visible:outline-2 disabled:cursor-not-allowed"
                   >{example}</button
                 >
               </li>

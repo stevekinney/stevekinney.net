@@ -30,7 +30,6 @@ describe('checkPayload', () => {
   it.each([
     ['claude', 'PreToolUse', 'input'],
     ['claude', 'PermissionRequest', 'output'],
-    ['claude', 'SessionEnd', 'output'],
     ['codex', 'PreToolUse', 'input'],
     ['codex', 'Interrupt', 'output'],
   ] as const)('accepts the %s %s %s sample', (tool, event, kind) => {
@@ -94,19 +93,37 @@ describe('checkPayload', () => {
     }
   });
 
-  it('rejects hookSpecificOutput on a Claude Code event that has none', () => {
-    const text = JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionEnd' } });
-    const result = checkPayload('claude', 'SessionEnd', 'output', text);
+  it.each([
+    ['claude', 'SessionEnd'],
+    ['codex', 'PreModelRequest'],
+  ] as const)('explains that %s %s ignores command stdout for decisions', (tool, event) => {
+    const text = JSON.stringify({ hookSpecificOutput: { hookEventName: event } });
+    expect(checkPayload(tool, event, 'output', text)).toMatchObject({
+      ok: true,
+      notices: [expect.stringContaining('ignores command stdout')],
+    });
+  });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.issues).toEqual([
+  it('explains when Codex parses a stop signal but still starts the subagent', () => {
+    expect(checkPayload('codex', 'SubagentStart', 'output', '{"continue":false}')).toMatchObject({
+      ok: true,
+      notices: [expect.stringContaining('still starts the subagent')],
+    });
+  });
+
+  it('reports when a pass would require supplying replacement tool arguments', () => {
+    const text = JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' },
+    });
+    expect(checkPayload('codex', 'PreToolUse', 'output', text)).toMatchObject({
+      ok: false,
+      issues: [
         {
-          path: 'hookSpecificOutput',
-          message: 'SessionEnd has no hookSpecificOutput, so leave it out.',
+          path: 'hookSpecificOutput.updatedInput',
+          message: expect.stringContaining('replacement input'),
         },
-      ]);
-    }
+      ],
+    });
   });
 
   it('rejects an unknown key in a Codex output', () => {

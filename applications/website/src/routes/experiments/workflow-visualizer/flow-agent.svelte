@@ -62,7 +62,7 @@
         >
       </span>
       {#if step.hasLabel && step.prompt}
-        <span class="block text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
+        <span class="block text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
           <FlowText text={step.prompt} />
         </span>
       {/if}
@@ -94,7 +94,7 @@
         </span>
       {/if}
       {#if step.unreadOptions}
-        <span class="block text-xs text-amber-800 dark:text-amber-300">
+        <span class="block text-base text-amber-800 dark:text-amber-300">
           Some options are set only when it runs.
         </span>
       {/if}

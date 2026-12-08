@@ -73,13 +73,13 @@
         </p>
       </div>
       {#if verdict.detail}
-        <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{verdict.detail}</p>
+        <p class="text-base leading-relaxed text-slate-700 dark:text-slate-300">{verdict.detail}</p>
       {/if}
     </div>
 
     {#if steps.length > 0}
       <div class="space-y-1.5">
-        <p id="{id}-steps" class="text-sm font-semibold text-slate-900 dark:text-white">
+        <p id="{id}-steps" class="text-base font-semibold text-slate-900 dark:text-white">
           {VERDICT_STEPS_LABEL}
         </p>
         <!-- One step reads as a sentence. Several are a list whose markers hang in the icon's
@@ -88,7 +88,7 @@
           aria-labelledby="{id}-steps"
           data-testid="{testId}-steps"
           class={merge(
-            'space-y-1 text-sm leading-relaxed text-slate-800 dark:text-slate-200',
+            'space-y-1 text-base leading-relaxed text-slate-800 dark:text-slate-200',
             steps.length > 1 ? 'list-outside list-disc' : 'list-none',
           )}
         >

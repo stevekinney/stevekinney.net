@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ScrollTable from '$lib/experiments/scroll-table.svelte';
   import { formatTokenCount } from '$lib/experiments/format';
   import Disclosure from '$lib/experiments/disclosure.svelte';
 
@@ -53,13 +54,7 @@
       formatValue={(value) => formatTokenCount(Math.round(value))}
     />
     <Disclosure summary="Failures per day as a table" flush>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div
-        class="focus-visible:outline-primary-600 relative max-h-96 overflow-auto rounded-b-lg focus-visible:outline-2"
-        role="region"
-        aria-label="Failures per day table"
-        tabindex="0"
-      >
+      <ScrollTable label="Failures per day table" class="max-h-96 rounded-b-lg">
         <table class={tableClasses}>
           <thead>
             <tr>
@@ -82,7 +77,7 @@
             {/each}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
     </Disclosure>
   </div>
 {/if}

@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
@@ -44,7 +43,7 @@ test.describe('on load', () => {
     );
     await expect(page.getByTestId('sample-label')).toHaveText('Sample data');
     await expect(page.getByTestId('verdict')).toHaveText(
-      '55% of failed tool calls came from your environment, not the model.',
+      '55% of failed tool calls matched a known environment problem.',
     );
     // The sample's sessions are made up, so its answer is not dressed as the visitor's fault.
     await expect(page.getByRole('region', { name: 'Answer' })).toHaveAttribute(
@@ -77,7 +76,7 @@ test.describe('on load', () => {
 
     await expect(clusterRows(page)).toHaveCount(9);
     await expect(page.getByTestId('timeline-chart')).toBeVisible();
-    await expect(page.getByTestId('rules-list').getByRole('listitem')).toHaveCount(7);
+    await expect(page.getByTestId('rules-list').getByRole('listitem')).toHaveCount(9);
     await expect(page.locator('[aria-label="Top clusters table"]')).toHaveAttribute(
       'tabindex',
       '0',
@@ -92,7 +91,7 @@ test.describe('on load', () => {
     await expect(timeout).toContainText('A command the agent expected isn’t there');
     await expect(
       clusterRow(page, 'FAIL src/cart.test.ts > applies the discount').getByTestId('verdict-badge'),
-    ).toHaveText('task');
+    ).toHaveText('unclassified');
 
     await timeout.getByRole('button', { name: 'zsh: command not found: timeout' }).click();
     await expect(page.getByTestId('floor-explainer')).toContainText(
@@ -102,7 +101,7 @@ test.describe('on load', () => {
       'Why this might be the floor',
     );
     await expect(timeout).toContainText('missing tool');
-    await expect(clusterRows(page).filter({ hasText: /\(ask\)|unclassified/ })).toHaveCount(0);
+    await expect(clusterRows(page).filter({ hasText: /\(ask\)|unclassified/ })).toHaveCount(1);
   });
 });
 
@@ -176,29 +175,32 @@ test.describe('your own sessions', () => {
     await expect(loadSample).toBeFocused();
   });
 
-  test('cancels a large read and keeps what was there', async ({ page }, testInfo) => {
-    await openExperiment(page, path);
+  test('cancels a pending read and keeps what was there', async ({ page }) => {
+    await page.addInitScript(() => {
+      const stream = File.prototype.stream;
+      let finish = (): void => {};
+      const pending = new Promise<void>((resolve) => (finish = resolve));
+      Object.assign(window, { finishPendingSessionRead: finish });
 
-    // Each line is a response the reader has to parse and keep, so reading takes a while.
-    const lines = Array.from({ length: 160_000 }, (_, index) =>
-      JSON.stringify({
-        type: 'assistant',
-        sessionId: 'big',
-        timestamp: '2026-09-01T00:00:00.000Z',
-        message: {
-          id: `msg_${index}`,
-          model: 'claude-opus-5-5',
-          content: [{ type: 'text', text: 'x'.repeat(120) }],
-          usage: { input_tokens: 1, output_tokens: 1 },
-        },
-      }),
-    );
-    const big = testInfo.outputPath('big.jsonl');
-    writeFileSync(big, `${lines.join('\n')}\n`);
-    await chooseFile(page, big);
+      File.prototype.stream = function (this: File): ReturnType<File['stream']> {
+        if (this.name !== 'pending.jsonl') return stream.call(this);
+
+        return new ReadableStream({
+          async pull(controller) {
+            await pending;
+            controller.close();
+          },
+        });
+      };
+    });
+    await openExperiment(page, path);
+    await chooseFile(page, { name: 'pending.jsonl', buffer: Buffer.from('{}\n') });
 
     await expect(page.getByTestId('read-progress')).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.evaluate(() => {
+      (window as Window & { finishPendingSessionRead: () => void }).finishPendingSessionRead();
+    });
     await expect(dropZone(page)).toContainText('Cancelled. Nothing new was loaded.');
     await expect(page.getByTestId('sample-label')).toBeVisible();
   });
@@ -299,26 +301,15 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openExperiment(page, path);
-    await expect.poll(async () => (await listTools(page)).length).toBe(5);
+    await expect.poll(async () => (await listTools(page)).length).toBe(4);
   };
 
-  test('an agent reads the transcripts it is given and the page shows them', async ({ page }) => {
+  test('an agent reads an audit after the visitor imports their files', async ({ page }) => {
     await openWithTools(page);
 
-    const result = await callTool<Audit & { ok: boolean }>(
-      page,
-      'session_log_auditor_load_transcripts',
-      {
-        files: readdirSync(fixtures, { recursive: true, withFileTypes: true })
-          .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
-          .map((entry) => ({
-            name: `${entry.parentPath}/${entry.name}`.slice(fixtures.length),
-            text: readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8'),
-          })),
-      },
-    );
-
-    expect(result.ok).toBe(true);
+    await chooseFolder(page);
+    await expect(page.getByTestId('sample-label')).toHaveCount(0);
+    const result = await callTool<Audit>(page, 'session_log_auditor_get_audit');
     expect(result.sessions).toBe(2);
     await expect(dropZone(page)).toContainText(
       'Read 3 files, 2 sessions, skipped 1 malformed line.',
@@ -349,10 +340,9 @@ test.describe('as WebMCP tools', () => {
     expect(cluster.verdict).toBe('floor');
   });
 
-  test('an agent cancels a read it started and the page keeps the sample', async ({ page }) => {
+  test('an agent cancels a visitor’s read and the page keeps the sample', async ({ page }) => {
     await openWithTools(page);
 
-    // Start the read from inside the page without waiting for it, then cancel from a second call.
     await page.evaluate(() => {
       const line = JSON.stringify({
         type: 'assistant',
@@ -365,17 +355,9 @@ test.describe('as WebMCP tools', () => {
           usage: { input_tokens: 1, output_tokens: 1 },
         },
       });
-      const text = `${Array.from({ length: 160_000 }, () => line).join('\n')}\n`;
-      const context = (
-        document as unknown as {
-          modelContext: { callTool: (name: string, input: object) => Promise<string> };
-        }
-      ).modelContext;
-
-      (window as unknown as { reading: Promise<string> }).reading = context.callTool(
-        'session_log_auditor_load_transcripts',
-        { files: [{ name: 'big.jsonl', text }] },
-      );
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([`${line}\n`.repeat(160_000)], 'big.jsonl'));
+      window.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true }));
     });
     await expect(page.getByTestId('read-progress')).toBeVisible();
 
@@ -386,30 +368,7 @@ test.describe('as WebMCP tools', () => {
     expect(cancelled.cancelled).toBe(true);
     expect(cancelled.status).toBe('Cancelled. Nothing new was loaded.');
 
-    const reading = await page.evaluate(async () =>
-      JSON.parse(await (window as unknown as { reading: Promise<string> }).reading),
-    );
-    expect(reading.ok).toBe(false);
     await expect(dropZone(page)).toContainText('Cancelled. Nothing new was loaded.');
-    await expect(page.getByTestId('sample-label')).toBeVisible();
-  });
-
-  test('an agent that sends text with no sessions is told why, and nothing changes', async ({
-    page,
-  }) => {
-    await openWithTools(page);
-
-    const answer = await callTool<{ ok: boolean; error: string }>(
-      page,
-      'session_log_auditor_load_transcripts',
-      { files: [{ name: 'notes.jsonl', text: 'not json' }] },
-    );
-
-    expect(answer.ok).toBe(false);
-    // One file was sent, so the sentence says "that file", and says what happened to the results.
-    expect(answer.error).toBe(
-      'Nothing in that file looked like a Claude Code session, so the results below are unchanged.',
-    );
     await expect(page.getByTestId('sample-label')).toBeVisible();
   });
 });

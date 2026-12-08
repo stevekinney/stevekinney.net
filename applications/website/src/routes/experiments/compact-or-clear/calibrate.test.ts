@@ -248,13 +248,13 @@ describe('calibrate', () => {
     expect(calibration.sessions).toBe(2);
   });
 
-  it('turns a compaction of 312,693 into 12,969 tokens into about 4.1%', () => {
+  it('does not infer a summary smaller than the estimated persistent baseline', () => {
     const calibration = calibrateLines([
       ...lines,
       boundary('2026-10-04T10:05:00.000Z', 312_693, 12_969),
     ]);
 
-    expect(calibration.summaryPercent).toBe(4.1);
+    expect(calibration.summaryPercent).toBeNull();
     expect(calibration.compactions).toHaveLength(1);
     expect(calibration.compactions[0].label).toBe('manual · 313K → 13K (4.1%)');
   });
@@ -267,15 +267,16 @@ describe('calibrate', () => {
       boundary('2026-10-04T10:07:00.000Z', 500_000, 50_000, 'manual'),
     ]);
 
-    // 10%, 2%, and 10%.
-    expect(calibration.summaryPercent).toBe(10);
+    // The two events above the 30K baseline yield 0% and 4%; only the 4% is usable.
+    expect(calibration.summaryPercent).toBe(4);
+    expect(calibration.autoCompactAt).toBe(350_000);
     expect(calibration.compactions.map((row) => row.trigger)).toEqual(['auto', 'auto', 'manual']);
   });
 
   it('keeps a ratio that is below what the summary box accepts at the lowest it accepts', () => {
     const calibration = calibrateLines([
       ...lines,
-      boundary('2026-10-04T10:05:00.000Z', 2_000_000, 10_000, 'auto'),
+      boundary('2026-10-04T10:05:00.000Z', 2_000_000, 40_000, 'auto'),
     ]);
 
     expect(calibration.summaryPercent).toBe(1);

@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
+import rawCatalog from './model-pricing.toml';
+import { parseModelPricingCatalog } from './model-pricing-schema';
 import { blendedPrice, findModelPricing, normalizeModelIdentifier } from './model-pricing';
-import type { ModelPricing } from './model-pricing';
+import type { ModelPricing, PricingRates } from './model-pricing';
 
 const modelPricing = (id: string, identifiers: string[]): ModelPricing => ({
   id,
@@ -49,4 +53,42 @@ describe('blendedPrice', () => {
   it('adds one million input tokens to one million output tokens', () => {
     expect(blendedPrice({ input: 1.65, cachedInput: 0.206, output: 4.951 })).toBeCloseTo(6.601);
   });
+});
+
+// Catch a stale, missing, or mislabeled row in the course's price table.
+// Review on 2027-03-07 alongside the other experiment-wide checks.
+it('keeps the caching and cost lesson’s price table in sync with the catalog', () => {
+  const lesson = readFileSync(
+    new URL(
+      '../../../../../courses/agentic-engineering-playbook/caching-and-cost.md',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const section = lesson.split('## Model costs')[1]?.split('### Choosing the right model')[0];
+  const actual = (section ?? '')
+    .split('\n')
+    .filter((row) => row.startsWith('| **'))
+    .map((row) => {
+      const [name, ...amounts] = row.split('|').slice(1, -1);
+      return [
+        name.replaceAll('**', '').trim(),
+        amounts.map((amount) => Number(amount.replace(/[^0-9.]/g, ''))),
+      ];
+    });
+  const expected = parseModelPricingCatalog(rawCatalog).models.flatMap((model) => {
+    const rates = (name: string, prices: PricingRates) => [
+      name,
+      [prices.input, prices.cachedInput, prices.output, Number(blendedPrice(prices).toFixed(4))],
+    ];
+    const tier = model.longPrompt;
+    if (!tier) return [rates([model.name, model.variant].filter(Boolean).join(' '), model)];
+    const threshold = `${tier.above / 1000}K`;
+    return [
+      rates(`${model.name} ≤${threshold}`, model),
+      rates(`${model.name} >${threshold}`, tier),
+    ];
+  });
+
+  expect(actual).toEqual(expected);
 });

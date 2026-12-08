@@ -7,9 +7,9 @@ import type { Verdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
-import { calculateCost } from './calculate-cost';
-import { readPastedText } from './read-pasted-text';
-import { readSessionFiles } from './session-files';
+import { calculateModelCost, mayNeedLongPromptRates } from './calculate-cost';
+import { tokenUsageEquals } from './token-usage';
+import { containsTranscriptRecords, parsePastedUsage } from './parse-pasted-usage';
 import type { SessionUsage } from './session-usage';
 import type { TokenUsage } from './token-usage';
 
@@ -24,8 +24,6 @@ export type ModelCalculatorPage = {
   session: () => SessionUsage | null;
   /** Replaces the token counts in the form. */
   setUsage: (usage: TokenUsage) => void;
-  /** Shows a session's usage and fills the form with its totals, as dropping its files does. */
-  showSession: (session: SessionUsage) => void;
   /** Shows counts that have no session behind them, and drops any loaded session. */
   showUsage: (usage: TokenUsage) => void;
   /** Loads the sample session, as the "Load the sample" button does. */
@@ -46,6 +44,7 @@ const roundCost = (cost: number): number => Math.round(cost * 1e6) / 1e6;
 const comparison = (page: ModelCalculatorPage): object => {
   const usage = page.usage();
   const session = page.session();
+  const matched = session !== null && tokenUsageEquals(usage, session.total);
   const usedIds = new Set(
     (session?.models ?? []).flatMap((entry) => {
       const pricing = findModelPricing(entry.model, [...page.models]);
@@ -64,7 +63,11 @@ const comparison = (page: ModelCalculatorPage): object => {
         id: model.id,
         name: model.variant ? `${model.name} ${model.variant}` : model.name,
         provider: model.provider,
-        cost: roundCost(calculateCost(usage, model)),
+        cost: roundCost(calculateModelCost(usage, model, matched ? session.models : undefined)),
+        ...(model.longPrompt && {
+          longPromptRates: model.longPrompt,
+          shortPromptEstimate: !matched && mayNeedLongPromptRates(usage, model),
+        }),
         pricePerMillionInputAndOutput: blendedPrice(model),
         usedInSession: usedIds.has(model.id),
       }))
@@ -124,57 +127,36 @@ export const createWebMcpTools = (page: ModelCalculatorPage): ExperimentTool[] =
     },
   }),
   defineTool({
-    name: 'price_session',
-    title: 'Price a session transcript',
-    description:
-      'Reads Claude Code or Codex session transcripts given as text (the contents of their .jsonl files), shows their usage on the page, and returns what that usage costs on every model. Use it in place of dropping files on the page. The text is read in the browser and is not uploaded.',
-    input: z.object({
-      files: z
-        .array(
-          z.object({
-            name: z.string().min(1).describe('The file name, such as session.jsonl.'),
-            text: z.string().describe('The whole contents of the .jsonl file.'),
-          }),
-        )
-        .min(1)
-        .max(50)
-        .describe('The transcripts to read. Usage that appears in more than one is counted once.'),
-    }),
-    untrustedContent: true,
-    run: async ({ files }) => {
-      const session = await readSessionFiles(
-        files.map(({ name, text }) => ({ file: new File([text], name), path: name })),
-      );
-
-      if (session.requests === 0) {
-        return { ok: false, error: 'No model usage was found in those transcripts.' };
-      }
-
-      page.showSession(session);
-      await page.settled();
-
-      return comparison(page);
-    },
-  }),
-  defineTool({
     name: 'price_pasted_text',
     title: 'Price pasted usage',
     description:
-      'Reads text a person would paste into the page: a Claude Code or Codex transcript, or the usage object of an Anthropic, OpenAI or Gemini API response (several are added together). Shows the counts on the page and returns what they cost on every model. The text is read in the browser and is not uploaded.',
+      'Reads usage objects from Anthropic, OpenAI or Gemini API responses. Send token counts only. Import session transcripts through the page’s file picker instead.',
     input: z.object({
       text: z
         .string()
         .min(1)
+        .max(32_768)
         .describe('The pasted text, such as {"input_tokens": 1200, "output_tokens": 300}.'),
     }),
     untrustedContent: true,
     run: async ({ text }) => {
-      const reading = await readPastedText(text);
+      if (containsTranscriptRecords(text)) {
+        return {
+          ok: false,
+          error: 'Use the page’s file picker for session transcripts. Send API usage counts here.',
+        };
+      }
 
-      if (reading.kind === 'unreadable') return { ok: false, error: reading.message };
+      const reading = parsePastedUsage(text);
 
-      if (reading.kind === 'session') page.showSession(reading.session);
-      else page.showUsage(reading.usage);
+      if (!reading)
+        return {
+          ok: false,
+          error:
+            'Couldn’t find token usage in that text. Send the usage object from an API response.',
+        };
+
+      page.showUsage(reading.usage);
       await page.settled();
 
       return comparison(page);

@@ -7,15 +7,20 @@ const PriceSchema = z.number().finite().nonnegative();
 
 // Strict objects reject unknown keys, so a misspelled field such as
 // `cachedinput` fails the build instead of silently pricing at zero.
-const ModelPricingSchema = z.strictObject({
-  name: z.string().trim().min(1),
-  variant: z.string().trim().min(1).optional(),
-  provider: z.string().trim().min(1),
+const rateFields = {
   input: PriceSchema,
   cachedInput: PriceSchema,
   output: PriceSchema,
   cacheWrite5m: PriceSchema.optional(),
   cacheWrite1h: PriceSchema.optional(),
+};
+
+const ModelPricingSchema = z.strictObject({
+  name: z.string().trim().min(1),
+  variant: z.string().trim().min(1).optional(),
+  provider: z.string().trim().min(1),
+  ...rateFields,
+  longPrompt: z.strictObject({ above: z.number().int().positive(), ...rateFields }).optional(),
   maximumPromptTokens: z.number().int().positive().optional(),
   identifiers: z.array(z.string().trim().min(1)).default([]),
 });
@@ -102,7 +107,12 @@ export const parseModelPricingCatalog = (raw: unknown): ModelPricingCatalog => {
     ...findDuplicates(models.flatMap((model) => model.identifiers)).map(
       (identifier) => `The identifier "${identifier}" is listed on more than one model.`,
     ),
-    ...models.flatMap(findPriceProblems),
+    ...models.flatMap((model) => [
+      ...findPriceProblems(model),
+      ...(model.longPrompt
+        ? findPriceProblems({ ...model, ...model.longPrompt, variant: 'long prompt' })
+        : []),
+    ]),
   ];
 
   if (problems.length > 0) {

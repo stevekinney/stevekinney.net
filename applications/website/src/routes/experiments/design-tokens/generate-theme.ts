@@ -96,7 +96,7 @@ export const generateTheme = (input: Configuration): Theme => {
     `shadcn's secondary, accent and muted stay quiet neutral surfaces tinted toward the brand. The brand scales and the success, warning and info colors are the only places brand hues appear.`,
     `The named colors are bundled with the token files but are left out of the stylesheet by default, because \`--color-red-500\` and its siblings are Tailwind's own names and overriding them would change every \`bg-red-500\` in the app. The tinted neutral scale does override \`--color-neutral-*\`, so neutral utilities follow the brand; delete that block to keep Tailwind's gray.`,
     `The stylesheet's type scale replaces the size and line height of every Tailwind \`text-*\` utility, so \`text-xs\` and \`text-sm\` come out smaller than Tailwind's own at the defaults. Delete the type scale block to keep Tailwind's sizes.`,
-    `shadcn has no \`destructive-foreground\` variable (its components hard-code white), so the stylesheet leaves it out and the token files and preview record it.`,
+    `Nova uses the destructive color as text on a tinted background. The token files also include destructive-foreground for custom components with a solid destructive fill.`,
     ...(brandColor.c < 0.01
       ? [
           'The brand color has no hue, so the neutral scale stays gray, derived brand colors are gray, and the common colors are not nudged toward it. Pick the second and third colors by hand for color.',

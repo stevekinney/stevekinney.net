@@ -32,12 +32,11 @@ describe('delegationVerdict', () => {
     expect(verdict.headline).toBe('There’s no work to speed up.');
   });
 
-  it('says a faster but pricier default is not worth it, with the dollars and the shared context', () => {
+  it('shows the default’s time, extra cost, and break-even rate', () => {
     const verdict = verdictFor(base);
 
-    expect(verdict.headline).toBe(
-      'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
-    );
+    expect(verdict.headline).toBe('Fanning out saves 15 min and costs $0.48 more.');
+    expect(verdict.detail).toContain('$1.90 per hour saved');
     expect(verdict.detail).toMatch(/\$\d+\.\d{2}.*\$\d+\.\d{2}.*uncached/);
     expect(verdict.steps?.join(' ')).toContain('50K of shared context, read 4 times');
   });
@@ -51,14 +50,14 @@ describe('delegationVerdict', () => {
   it('names the shared context as the cause when four reviewers read the same code', () => {
     const verdict = verdictFor(preset('four-reviewers'));
 
-    expect(verdict.headline).toMatch(/not worth the cost|Barely faster/);
+    expect(verdict.headline).toMatch(/saves 20\.5 min and costs .* more/);
     expect(verdict.steps?.join(' ')).toContain('shared context');
   });
 
-  it('calls independent work worth it, and differs from the reviewers preset', () => {
+  it('shows how much time independent work saves', () => {
     const files = verdictFor(preset('ten-files'));
 
-    expect(files.headline).toMatch(/^Worth fanning out/);
+    expect(files.headline).toMatch(/saves 28\.2 min/);
     expect(files.headline).not.toBe(verdictFor(preset('four-reviewers')).headline);
     expect(files.steps?.length).toBeGreaterThan(0);
   });
@@ -66,14 +65,14 @@ describe('delegationVerdict', () => {
   it('says so when a fan-out finishes later than the solo session', () => {
     const verdict = verdictFor({ ...base, soloMinutes: 5, integrationMinutes: 4 });
 
-    expect(verdict.headline).toBe('Fanning out is slower than doing it in one session.');
+    expect(verdict.headline).toBe('Fanning out adds 13.8 min and costs $0.48 more.');
     expect(verdict.steps?.join(' ')).toContain('Keep it in one session');
   });
 
-  it('calls a tiny speedup barely faster', () => {
+  it('reports a small time saving directly', () => {
     const verdict = verdictFor({ ...base, serialFraction: 0.9, integrationMinutes: 0 });
 
-    expect(verdict.headline).toMatch(/^Barely faster/);
+    expect(verdict.headline).toMatch(/saves 4\.5 min/);
   });
 
   it('always gives at least one step, and no more than three', () => {

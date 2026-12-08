@@ -26,7 +26,7 @@ const chooseFolder = (page: Page, folder: string): Promise<void> =>
 const verdict = (page: Page): Locator => page.getByTestId('verdict');
 
 const preview = (page: Page, filePath: string): Locator =>
-  page.getByRole('region', { name: `${filePath} preview` });
+  page.getByRole('region', { name: `Preview of ${filePath}` });
 
 const chooseTarget = async (page: Page, target: 'claude' | 'codex'): Promise<void> => {
   await page.locator(`label:has(input[name="skill-target"][value="${target}"])`).click();
@@ -81,15 +81,17 @@ test('says how it went and what to do next, in words as well as color', async ({
   );
 
   await page.locator('#skill-name').fill('Release Notes');
-  await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
-  await expect(page.getByTestId('verdict-steps')).toContainText('Fix the error listed below');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Read the warning');
 
   await page.getByRole('button', { name: 'Start blank' }).click();
   await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
   await expect(page.getByTestId('verdict-steps')).toContainText('paste a SKILL.md');
 });
 
-test('puts the starting point, the target and the verdict above the settings', async ({ page }) => {
+test('puts the starting point and the target before the first setting and the verdict', async ({
+  page,
+}) => {
   await openExperiment(page, path);
 
   const startingPoint = page.getByRole('group', { name: 'Starting point for the skill' });
@@ -104,7 +106,7 @@ test('puts the starting point, the target and the verdict above the settings', a
   const order = await page.evaluate(() => {
     const position = (element: Element | null): number =>
       element ? [...document.querySelectorAll('*')].indexOf(element) : Number.POSITIVE_INFINITY;
-    const settings = document.querySelector('section[aria-label="Skill settings"]');
+    const settings = document.querySelector('#skill-name');
     return {
       starting: position(document.querySelector('[aria-label="Starting point for the skill"]')),
       target: position(document.querySelector('input[name="skill-target"]')),
@@ -114,7 +116,7 @@ test('puts the starting point, the target and the verdict above the settings', a
   });
   expect(order.starting).toBeLessThan(order.settings);
   expect(order.target).toBeLessThan(order.settings);
-  expect(order.verdict).toBeLessThan(order.settings);
+  expect(order.settings).toBeLessThan(order.verdict);
 });
 
 test.describe('undo and redo', () => {
@@ -185,7 +187,7 @@ test.describe('pasting a SKILL.md', () => {
     await expect(dropZone(page)).not.toContainText('Loaded SKILL.md');
     await expect(page.getByText('Removed the code fence around what you pasted.')).toBeVisible();
     await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
-    await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('');
+    await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue(/format-sql/);
   });
 
   test('reports frontmatter that never closes and keeps the current skill', async ({ page }) => {
@@ -213,8 +215,8 @@ test('updates the preview, the verdict, and the field as a field changes', async
 
   await page.locator('#skill-name').fill('Release Notes');
 
-  await expect(verdict(page)).toHaveText('1 error to fix');
-  await expect(page.getByTestId('verdict-issues')).toContainText('must be lowercase alphanumeric');
+  await expect(verdict(page)).toHaveText('Ready for Claude Code');
+  await expect(page.getByTestId('verdict-issues')).toContainText('Use lowercase letters');
   await expect(page.locator('#skill-name-issues')).toContainText('Use lowercase letters');
   await expect(preview(page, 'Release Notes/SKILL.md')).toContainText('name: Release Notes');
 
@@ -383,11 +385,12 @@ test.describe('loading from disk', () => {
     await expect(dropZone(page)).toContainText('Loaded SKILL.md for Claude Code.');
     await expect(page.locator('input[name="skill-target"][value="claude"]')).toBeChecked();
     await expect(page.locator('#skill-name')).toHaveValue('format-sql');
-    await expect(page.getByText('Folded disallowedTools, an undocumented alias')).toBeVisible();
+    await expect(
+      page.getByText('The editor shows disallowedTools as disallowed-tools.'),
+    ).toBeVisible();
     await expect(page.getByTestId('kept-keys')).toContainText('x-owner');
     await expect(preview(page, 'format-sql/SKILL.md')).toContainText('x-owner: data-platform');
-    await expect(preview(page, 'format-sql/SKILL.md')).toContainText('disallowed-tools: WebFetch');
-    await expect(preview(page, 'format-sql/SKILL.md')).not.toContainText('disallowedTools');
+    await expect(preview(page, 'format-sql/SKILL.md')).toContainText('disallowedTools: WebFetch');
     await expect(
       page
         .getByRole('group', { name: 'Checked tools stay available while the skill runs.' })
@@ -499,7 +502,7 @@ test.describe('at phone width', () => {
     await page.locator('#skill-name').fill(`release-${long}`);
     await page.locator('#skill-directory').fill(`folder-${long}`);
 
-    await expect(verdict(page)).toContainText('to fix');
+    await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
     await expect(page.getByTestId('verdict-issues')).toContainText(`folder-${long}`);
     await expect(preview(page, `folder-${long}/SKILL.md`)).toContainText(`name: release-${long}`);
 
@@ -529,9 +532,9 @@ test.describe('as WebMCP tools', () => {
       value: 'Release Notes',
     });
 
-    expect(result.verdict.headline).toBe('1 error to fix');
+    expect(result.verdict.headline).toBe('Ready for Claude Code');
     await expect(page.locator('#skill-name')).toHaveValue('Release Notes');
-    await expect(verdict(page)).toHaveText('1 error to fix');
+    await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
     await expect(preview(page, 'Release Notes/SKILL.md')).toContainText('name: Release Notes');
   });
 

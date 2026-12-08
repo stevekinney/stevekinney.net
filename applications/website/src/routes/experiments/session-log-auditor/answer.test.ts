@@ -14,9 +14,7 @@ describe('buildAnswer with the fixtures', () => {
   it('says who owns the failures and what to fix first', () => {
     const answer = buildAnswer(analysis);
 
-    expect(answer.headline).toBe(
-      '60% of failed tool calls came from your environment, not the model.',
-    );
+    expect(answer.headline).toBe('60% of failed tool calls matched a known environment problem.');
     expect(answer.tone).toBe('problem');
     expect(answer.detail).toContain('3 failed tool calls out of 5, in 2 of 2 sessions');
     expect(answer.steps?.[0]).toMatch(
@@ -71,7 +69,7 @@ describe('buildAnswer without floor failures', () => {
     expect(answer.steps ?? []).toEqual([]);
   });
 
-  it('says none came from the environment when every failure is classified as the harness or the task', () => {
+  it('reports the matched rules when every failure is classified as the harness or the task', () => {
     const data = readFixtures();
     const taskOnly: AuditData = {
       ...data,
@@ -86,7 +84,7 @@ describe('buildAnswer without floor failures', () => {
     const answer = buildAnswer(analyze(taskOnly));
 
     expect(answer.headline).toMatch(
-      /^None of the \d+ failed tool calls? came from your environment\.$/,
+      /^Rules matched \d+ failed tool calls? to the tool harness or the task\.$/,
     );
     expect(answer.tone).toBe('good');
   });

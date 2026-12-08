@@ -64,10 +64,6 @@ const setUp = (): {
     setUsage: (usage) => {
       state.usage = usage;
     },
-    showSession: (session) => {
-      state.session = session;
-      state.usage = { ...session.total };
-    },
     showUsage: (usage) => {
       state.session = null;
       state.usage = usage;
@@ -150,12 +146,13 @@ describe('model calculator WebMCP tools', () => {
     expect(state.usage).toEqual(example);
   });
 
-  it('prices a transcript given as text, then clears it', async () => {
+  it('prices a locally loaded session, then clears it', async () => {
     const { call, state } = setUp();
 
-    const priced = (await call('price_session', {
-      files: [{ name: 'session.jsonl', text: `${claudeCodeLine}\n` }],
-    })) as Comparison;
+    const file = new File([claudeCodeLine], 'session.jsonl');
+    state.session = await readSessionFiles([{ file, path: file.name }]);
+    state.usage = state.session.total;
+    const priced = (await call('get_cost_comparison')) as Comparison;
 
     expect(priced.session).toMatchObject({ requests: 1 });
     expect(state.usage).toMatchObject({ uncachedInput: 1200, cacheRead: 5000, output: 300 });
@@ -167,21 +164,24 @@ describe('model calculator WebMCP tools', () => {
     expect(state.usage).toEqual(example);
   });
 
-  it('says so, and changes nothing, when a transcript holds no usage', async () => {
-    const { call, state } = setUp();
+  it('refuses a transcript record in the API usage tool', async () => {
+    const { call } = setUp();
+    const text = JSON.stringify({
+      sessionId: 'fixture',
+      type: 'assistant',
+      message: { usage: { input_tokens: 1200, output_tokens: 300 } },
+    });
 
-    await expect(
-      call('price_session', { files: [{ name: 'notes.jsonl', text: '{"hello":"world"}\n' }] }),
-    ).resolves.toMatchObject({ ok: false });
-    expect(state.session).toBeNull();
+    await expect(call('price_pasted_text', { text })).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining('file picker'),
+    });
   });
 
   it('prices usage pasted from an API response and drops a loaded session', async () => {
     const { call, state } = setUp();
 
-    await call('price_session', {
-      files: [{ name: 'session.jsonl', text: `${claudeCodeLine}\n` }],
-    });
+    await call('load_sample_session');
 
     const result = (await call('price_pasted_text', {
       text: '{"usage":{"input_tokens":2000,"output_tokens":500}}',

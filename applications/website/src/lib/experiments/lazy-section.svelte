@@ -29,9 +29,9 @@
 {#if Section}
   <Section {...props} />
 {:else if failed}
-  <p role="alert" class="text-sm text-red-700 dark:text-red-400">
+  <p role="alert" class="text-base text-red-700 dark:text-red-400">
     Couldn’t load {name}. Reload the page to try again.
   </p>
 {:else}
-  <p class="text-sm text-slate-600 dark:text-slate-300">Loading {name}…</p>
+  <p class="text-base text-slate-600 dark:text-slate-300">Loading {name}…</p>
 {/if}

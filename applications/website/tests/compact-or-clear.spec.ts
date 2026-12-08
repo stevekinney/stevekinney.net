@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
@@ -14,9 +13,9 @@ const fixture = (name: string): string =>
 
 const path = '/experiments/compact-or-clear';
 
-const DEFAULT_VERDICT = 'Compact now.';
+const DEFAULT_VERDICT = 'Switch to Claude Sonnet 5.5.';
 const DEFAULT_COMPARISON =
-  'Over the next 30 turns, compact now: it comes to $4.46, against $5.89 to keep going and $6.05 to switch to Claude Sonnet 5.5.';
+  'Over the next 30 requests, switch to Claude Sonnet 5.5: it comes to $3.83, against $4.46 to keep going and $4.46 to compact now. Keeping going includes 1 automatic compaction.';
 
 const calibrationZone = (page: Page): Locator =>
   page.getByRole('group', { name: 'Calibrate from my session' });
@@ -82,7 +81,7 @@ test.describe('the answer', () => {
       .getByTestId('rule-of-thumb')
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: '400K', exact: true }) });
-    await expect(row.getByRole('cell')).toHaveText(['11 turns', 'Right away', '34 turns']);
+    await expect(row.getByRole('cell')).toHaveText(['Right away', 'Right away', '21 requests']);
 
     await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
     await expect(answerPanel(page)).toContainText(DEFAULT_COMPARISON);
@@ -93,14 +92,14 @@ test.describe('the answer', () => {
     await expect(answerPanel(page)).toHaveAttribute('data-verdict-tone', 'neutral');
     await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
     await expect(page.getByTestId('paybacks')).toHaveText(
-      'Compacting costs $0.76 up front and pays for itself after 11 turns. Switching to Claude Sonnet 5.5 costs $1.60 up front and pays for itself after 34 turns, more than the 30 you have left.',
+      'Compacting costs $0.76 up front and pays for itself after 1 request. Switching to Claude Sonnet 5.5 costs $1.60 up front and pays for itself after 21 requests.',
     );
   });
 
   test('says what to do next and that the first answer is an example', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByTestId('verdict-steps')).toContainText('Run /compact');
+    await expect(page.getByTestId('verdict-steps')).toContainText('Run /model');
     await expect(page.getByTestId('example-note')).toContainText('example session');
 
     await field(page, 'turns-ahead').fill('31');
@@ -119,7 +118,7 @@ test.describe('the answer', () => {
       page.getByRole('slider', { name: 'Context now slider', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('slider', { name: 'Turns ahead slider', exact: true }),
+      page.getByRole('slider', { name: 'Requests ahead slider', exact: true }),
     ).toBeVisible();
     await expect(page.locator('#cache-warm')).toBeVisible();
     await expect(modelNow(page)).toHaveValue('claude-opus-5-5');
@@ -153,9 +152,9 @@ test.describe('the scenario', () => {
     await expect(page.getByText('Keep going', { exact: true })).toBeVisible();
     await expect(page.getByText('Compact now', { exact: true })).toBeVisible();
     await expect(page.getByText('Switch model (dashed)', { exact: true })).toBeVisible();
-    await expect(chart(page).locator('svg text', { hasText: /^turn 11$/ })).toHaveCount(1);
-    await expect(chart(page).locator('svg text', { hasText: /^turn 34$/ })).toHaveCount(1);
-    await expect(answerPanel(page)).toContainText('Over the next 60 turns');
+    await expect(chart(page).locator('svg text', { hasText: /^request 1$/ })).toHaveCount(1);
+    await expect(chart(page).locator('svg text', { hasText: /^request 21$/ })).toHaveCount(1);
+    await expect(answerPanel(page)).toContainText('Over the next 60 requests');
   });
 
   test('pays back both moves on the first turn once the cache has expired', async ({ page }) => {
@@ -163,10 +162,10 @@ test.describe('the scenario', () => {
     await page.locator('#cache-cold').click();
 
     await expect(page.getByTestId('paybacks')).toContainText(
-      'Compacting costs $2.28 up front and pays for itself after 1 turn.',
+      'Compacting costs $2.28 up front and pays for itself after 1 request.',
     );
     await expect(page.getByTestId('paybacks')).toContainText(
-      'costs $1.60 up front and pays for itself after 1 turn.',
+      'costs $1.60 up front and pays for itself after 1 request.',
     );
   });
 
@@ -175,22 +174,22 @@ test.describe('the scenario', () => {
     await modelNow(page).selectOption('claude-sonnet-5-5');
 
     await expect(switchTo(page).locator('option[value="claude-sonnet-5-5"]')).toHaveCount(0);
-    await expect(switchTo(page)).toHaveValue('claude-haiku-4-5');
-    await expect(answerPanel(page)).toContainText('Claude Haiku 4.5');
+    await expect(switchTo(page)).toHaveValue('claude-haiku-5-5');
+    await expect(answerPanel(page)).toContainText('Claude Haiku 5.5');
   });
 
   test('reads a turn from the chart with the keyboard', async ({ page }) => {
     await open(page);
 
     await chart(page).focus();
-    await expect(page.getByTestId('chart-tooltip')).toContainText('Turn 0 (up front only)');
+    await expect(page.getByTestId('chart-tooltip')).toContainText('Request 0 (up front only)');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
 
     const tooltip = page.getByTestId('chart-tooltip');
-    await expect(tooltip).toContainText('Turn 2');
+    await expect(tooltip).toContainText('Request 2');
     await expect(tooltip).toContainText('Switch model');
-    await expect(chart(page)).toHaveAttribute('aria-valuetext', /^Turn 2: Keep going \$0\.\d\d/);
+    await expect(chart(page)).toHaveAttribute('aria-valuetext', /^Request 2: Keep going \$0\.\d\d/);
   });
 });
 
@@ -232,7 +231,7 @@ test.describe('starting from a session', () => {
     await modelNow(page).selectOption('claude-haiku-4-5');
     await chooseSession(page, 'session.jsonl');
 
-    await expect(summary(page)).toContainText('1 file, 4 turns across 1 session');
+    await expect(summary(page)).toContainText('1 file, 4 requests across 1 session');
     await expect(summary(page)).toContainText('is Claude Opus 5.5');
     await expect(field(page, 'context-now')).toHaveValue('17.4K');
     await expect(modelNow(page)).toHaveValue('claude-opus-5-5');
@@ -240,7 +239,8 @@ test.describe('starting from a session', () => {
     await expect(page.locator('label[for="model"]')).toContainText('from your session');
 
     await openAssumptions(page);
-    await expect(field(page, 'summary-size')).toHaveValue('713 (4.1%)');
+    await expect(field(page, 'baseline-prefix')).toHaveValue('30K');
+    await expect(field(page, 'summary-size')).toHaveValue('870 (5%)');
   });
 
   test('calls an old session expired, then lets the person override it', async ({ page }) => {
@@ -355,7 +355,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await open(page);
-    await expect.poll(async () => (await listTools(page)).length).toBe(9);
+    await expect.poll(async () => (await listTools(page)).length).toBe(8);
   };
 
   test('an agent changes the scenario and the page shows the new answer', async ({ page }) => {
@@ -369,22 +369,20 @@ test.describe('as WebMCP tools', () => {
     expect(answer.scenario).toMatchObject({ turns: 60, cacheWarm: false });
     await expect(field(page, 'turns-ahead')).toHaveValue('60');
     await expect(page.locator('#cache-cold')).toHaveAttribute('aria-pressed', 'true');
-    await expect(answerPanel(page)).toContainText('Over the next 60 turns');
+    await expect(answerPanel(page)).toContainText('Over the next 60 requests');
     await expect(verdict(page)).toHaveText(answer.verdict.headline);
     await expect(page.getByTestId('verdict-steps')).toContainText(answer.verdict.steps[0]);
   });
 
-  test('an agent calibrates from a transcript given as text, then discards it', async ({
-    page,
-  }) => {
+  test('an agent reads a locally loaded calibration, then discards it', async ({ page }) => {
     await openWithTools(page);
 
-    const answer = await callTool<Answer>(page, 'compact_or_clear_load_session', {
-      files: [{ name: 'session.jsonl', text: readFileSync(fixture('session.jsonl'), 'utf8') }],
-    });
+    await chooseSession(page, 'session.jsonl');
+    await expect(summary(page)).toBeVisible();
+    const answer = await callTool<Answer>(page, 'compact_or_clear_get_answer');
 
     expect(answer.calibration?.turns).toBe(4);
-    await expect(summary(page)).toContainText('1 file, 4 turns across 1 session');
+    await expect(summary(page)).toContainText('1 file, 4 requests across 1 session');
     await expect(field(page, 'context-now')).toHaveValue('17.4K');
 
     await callTool(page, 'compact_or_clear_discard_import');

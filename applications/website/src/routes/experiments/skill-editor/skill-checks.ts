@@ -45,13 +45,16 @@ const nameIssues = (name: string, label: string, target: Target): FieldIssue[] =
 
   if (!NAME_PATTERN.test(name)) {
     issues.push({
-      severity: 'error',
+      severity: target === 'claude' ? 'warning' : 'error',
       message:
         'Use lowercase letters, numbers, and single hyphens between words, such as `release-notes`.',
     });
   }
   if (name.length > 64) {
-    issues.push({ severity: 'error', message: `The ${label} is over 64 characters.` });
+    issues.push({
+      severity: target === 'claude' ? 'warning' : 'error',
+      message: `The ${label} is over the 64-character Agent Skills specification limit.`,
+    });
   }
   if (WINDOWS_RESERVED_NAME.test(name)) {
     issues.push({
@@ -96,8 +99,8 @@ export const checkFields = (skill: SkillDocument, target: Target): Record<string
   }
   if (name && directory && name !== directory) {
     add('name', {
-      severity: 'error',
-      message: `It has to match the folder name, \`${directory}\`.`,
+      severity: target === 'claude' ? 'warning' : 'error',
+      message: `The name differs from the folder \`${directory}\`. Matching names make this skill portable.`,
     });
   }
   if (!name) {
@@ -113,7 +116,7 @@ export const checkFields = (skill: SkillDocument, target: Target): Record<string
   }
   if (description.length > DESCRIPTION_LIMIT) {
     add('description', {
-      severity: 'error',
+      severity: target === 'claude' ? 'warning' : 'error',
       message: `Over the ${DESCRIPTION_LIMIT.toLocaleString('en-US')}-character limit.`,
     });
   }
@@ -126,8 +129,9 @@ export const checkFields = (skill: SkillDocument, target: Target): Record<string
   }
   if (target === 'claude' && hasXmlTag(description)) {
     add('description', {
-      severity: 'error',
-      message: 'Claude’s platform doesn’t allow XML tags in the description.',
+      severity: 'warning',
+      message:
+        'Claude Code escapes angle brackets in descriptions. Use plain words to keep the listing readable.',
     });
   }
   if (description.trim() !== '' && !SAYS_WHEN.test(description) && whenToUse.trim() === '') {

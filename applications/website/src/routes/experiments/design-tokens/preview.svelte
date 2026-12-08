@@ -15,7 +15,6 @@
   import type { FontFallback } from './font-availability';
   import type { Theme } from './generate-theme';
   import ModeToggle from './mode-toggle.svelte';
-  import PaleBrandWarning from './pale-brand-warning.svelte';
   import type { ThemeMode } from './roles';
 
   type Props = {
@@ -89,17 +88,13 @@
       <ModeToggle label="Preview mode" {mode} onchange={onmodechange} />
     </div>
   </div>
-  <p class={bodyClasses}>
-    A sample app drawn with these tokens, the way shadcn/ui draws its components.
-  </p>
+  <p class={bodyClasses}>A sample app with your tokens and shadcn/ui’s Nova style.</p>
   {#each fallbacks as fallback (`${fallback.family}\n${fallback.shown}`)}
     <p class={hintClasses} data-testid="font-fallback">
       <strong class="font-semibold text-slate-800 dark:text-slate-100">{fallback.family}</strong>
-      isn’t installed on this device, so the preview shows {fallback.shown} in its place.
+      is unavailable. Using {fallback.shown}.
     </p>
   {/each}
-
-  <PaleBrandWarning {theme} {mode} />
 
   <div
     class="stage"
@@ -294,8 +289,8 @@
     /* Tailwind's shadow-xs and shadow-sm, which shadcn puts on inputs, outline buttons and cards. */
     --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-xl);
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -363,16 +358,16 @@
     line-height: var(--text-xs--line-height);
   }
 
-  /* Button: h-9 px-4 rounded-md text-sm font-medium. */
+  /* Nova default button */
   .button {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    min-height: calc(var(--spacing) * 9);
-    padding: 0 calc(var(--spacing) * 4);
+    min-height: calc(var(--spacing) * 8);
+    padding: 0 calc(var(--spacing) * 2.5);
     border: 1px solid transparent;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     font-weight: 500;
@@ -392,7 +387,6 @@
     border-color: var(--border);
     background: var(--background);
     color: var(--foreground);
-    box-shadow: var(--shadow-xs);
   }
   .stage[data-mode='dark'] .button.outlined {
     border-color: var(--input);
@@ -402,9 +396,12 @@
     color: var(--foreground);
     background: transparent;
   }
-  .destructive {
-    background: var(--destructive);
-    color: var(--destructive-foreground);
+  .button.destructive {
+    background: color-mix(in oklab, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+  }
+  .stage[data-mode='dark'] .button.destructive {
+    background: color-mix(in oklab, var(--destructive) 20%, transparent);
   }
 
   /* Field: label, control and message 12px apart. Label: text-sm, leading-none, font-medium. */
@@ -423,16 +420,15 @@
     line-height: 1;
     font-weight: 500;
   }
-  /* Input: h-9 px-3 rounded-md border-input, transparent with shadow-xs. */
+  /* Nova input */
   .input {
     display: flex;
     align-items: center;
-    min-height: calc(var(--spacing) * 9);
-    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
+    min-height: calc(var(--spacing) * 8);
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2.5);
     border: 1px solid var(--input);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: transparent;
-    box-shadow: var(--shadow-xs);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
   }
@@ -460,47 +456,51 @@
     line-height: var(--text-sm--line-height);
   }
 
-  /* Card: rounded-xl border shadow-sm, 24px of padding and 24px between its parts. */
+  /* Nova card */
   .card {
     display: flex;
     flex-direction: column;
-    gap: calc(var(--spacing) * 6);
-    padding: calc(var(--spacing) * 6) 0;
-    border: 1px solid var(--border);
+    gap: calc(var(--spacing) * 4);
+    padding-block: calc(var(--spacing) * 4);
     border-radius: var(--radius-xl);
     background: var(--card);
     color: var(--card-foreground);
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+    overflow: hidden;
+  }
+  .card:has(.card-footer) {
+    padding-bottom: 0;
   }
   .card-header {
     display: flex;
     flex-direction: column;
-    gap: calc(var(--spacing) * 2);
-    padding: 0 calc(var(--spacing) * 6);
+    gap: var(--spacing);
+    padding: 0 calc(var(--spacing) * 4);
   }
   .card-title {
     font-family: var(--font-heading);
-    line-height: 1;
-    font-weight: 600;
+    font-size: var(--text-base);
+    line-height: 1.375;
+    font-weight: 500;
   }
   .card-content {
-    padding: 0 calc(var(--spacing) * 6);
+    padding: 0 calc(var(--spacing) * 4);
   }
-  /* Two cards in a row stretch to one height. The footer takes the slack above it, so a shorter
-     card ends on its footer and not on a blank band. */
   .card-footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: calc(var(--spacing) * 2);
     margin-top: auto;
-    padding: 0 calc(var(--spacing) * 6);
+    padding: calc(var(--spacing) * 4);
+    border-top: 1px solid var(--border);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
   }
   .trailing {
     margin-left: auto;
   }
 
-  /* Badge: a pill at any radius setting, px-2 py-0.5 text-xs font-medium. */
+  /* Nova badge */
   .badge {
     display: inline-flex;
     align-items: center;
@@ -509,9 +509,10 @@
        until its one word splits. A badge keeps its width and its label on one line. */
     flex: none;
     white-space: nowrap;
+    min-height: calc(var(--spacing) * 5);
     padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2);
     border: 1px solid transparent;
-    border-radius: 9999px;
+    border-radius: var(--radius-4xl);
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);
     font-weight: 500;
@@ -545,16 +546,14 @@
     color: var(--destructive-foreground);
   }
 
-  /* Alert: rounded-lg border px-4 py-3 text-sm on the card color, with a 16px icon, a medium
-     title and a muted description. shadcn ships a default and a destructive alert; success,
-     warning and info here are the default one with the icon in their color. */
+  /* Nova alerts, with semantic icons on the default variant. */
   .alert {
     display: grid;
     grid-template-columns: calc(var(--spacing) * 4) minmax(0, 1fr);
-    column-gap: calc(var(--spacing) * 3);
+    column-gap: calc(var(--spacing) * 2.5);
     row-gap: calc(var(--spacing) * 0.5);
     align-items: start;
-    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2.5);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--card);
@@ -641,37 +640,37 @@
     border-color: var(--primary);
   }
 
-  /* Empty: a dashed rounded-lg box, centered, with its icon on a muted tile. */
+  /* Nova empty state */
   .empty {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: calc(var(--spacing) * 2);
-    padding: calc(var(--spacing) * 8) calc(var(--spacing) * 6);
+    padding: calc(var(--spacing) * 6);
     border: 1px dashed var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     text-align: center;
   }
   .empty-media {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: calc(var(--spacing) * 10);
-    height: calc(var(--spacing) * 10);
+    width: calc(var(--spacing) * 8);
+    height: calc(var(--spacing) * 8);
     margin-bottom: calc(var(--spacing) * 2);
     border-radius: var(--radius-lg);
     background: var(--muted);
     color: var(--foreground);
   }
   .empty-media :global(svg) {
-    width: calc(var(--spacing) * 6);
-    height: calc(var(--spacing) * 6);
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
   }
   .empty-title {
     font-family: var(--font-heading);
-    font-size: var(--text-lg);
-    line-height: var(--text-lg--line-height);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
     font-weight: 500;
     letter-spacing: -0.025em;
   }
@@ -750,25 +749,27 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Dropdown menu: bg-popover rounded-md border p-1 shadow-md. Items are rounded-sm px-2 py-1.5
-     text-sm, and the one under the pointer sits on accent. */
+  /* Nova dropdown menu */
   .menu {
     align-self: start;
     display: flex;
     flex-direction: column;
     padding: calc(var(--spacing) * 1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--popover);
     color: var(--popover-foreground);
     box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
       0 4px 6px -1px rgb(0 0 0 / 0.1),
       0 2px 4px -2px rgb(0 0 0 / 0.1);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
   }
   .menu-label {
-    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+    padding: var(--spacing) calc(var(--spacing) * 1.5);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
     font-weight: 500;
   }
   .menu-item {
@@ -776,8 +777,8 @@
     align-items: center;
     justify-content: space-between;
     gap: calc(var(--spacing) * 2);
-    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
-    border-radius: var(--radius-sm);
+    padding: var(--spacing) calc(var(--spacing) * 1.5);
+    border-radius: var(--radius-md);
   }
   .menu-item.highlighted {
     background: var(--accent);

@@ -24,12 +24,44 @@
 #   maximumPromptTokens  The listed prices only apply to requests whose prompt is
 #                        at most this many tokens. The page flags sessions that
 #                        sent larger prompts.
+#   longPrompt            Rates for a whole request above the given input-token threshold.
 #   identifiers          Model IDs as Claude Code and Codex record them in session
 #                        files, so a dropped session can find its row. A dated
 #                        snapshot such as claude-haiku-4-5-20251001 matches the
 #                        undated identifier.
 
-updated = "2026-11-28"
+updated = "2026-12-08"
+
+# https://developers.openai.com/api/docs/models/gpt-6.2-astra
+[[models]]
+name = "GPT-6.2 Astra"
+provider = "OpenAI"
+input = 8.00
+cachedInput = 0.40
+output = 40.00
+identifiers = ["gpt-6.2-astra"]
+longPrompt = { above = 272_000, input = 16.00, cachedInput = 0.80, output = 60.00 }
+
+# https://developers.openai.com/api/docs/models/gpt-6.2-sol
+[[models]]
+name = "GPT-6.2 Sol"
+provider = "OpenAI"
+input = 2.00
+cachedInput = 0.10
+output = 10.00
+identifiers = ["gpt-6.2-sol"]
+longPrompt = { above = 272_000, input = 4.00, cachedInput = 0.20, output = 15.00 }
+
+# https://platform.claude.com/docs/en/about-claude/pricing
+[[models]]
+name = "Claude Fable 5.2"
+provider = "Anthropic"
+input = 8.00
+cachedInput = 0.20
+cacheWrite5m = 10.00
+cacheWrite1h = 16.00
+output = 40.00
+identifiers = ["claude-fable-5-2"]
 
 [[models]]
 name = "GPT-6 Astra"
@@ -87,7 +119,7 @@ identifiers = ["gpt-6.1-sol"]
 name = "Claude Sonnet 5.5"
 provider = "Anthropic"
 input = 2.00
-cachedInput = 0.20
+cachedInput = 0.10
 cacheWrite5m = 2.50
 cacheWrite1h = 4.00
 output = 10.00
@@ -108,6 +140,17 @@ provider = "Alibaba Cloud"
 input = 1.65
 cachedInput = 0.206
 output = 4.951
+
+[[models]]
+name = "Claude Haiku 5.5"
+provider = "Anthropic"
+input = 0.10
+cachedInput = 0.01
+cacheWrite5m = 0.125
+cacheWrite1h = 0.20
+output = 0.50
+identifiers = ["claude-haiku-5-5"]
+longPrompt = { above = 100_000, input = 0.50, cachedInput = 0.05, cacheWrite5m = 0.625, cacheWrite1h = 1.00, output = 2.50 }
 
 [[models]]
 name = "Claude Haiku 4.5"

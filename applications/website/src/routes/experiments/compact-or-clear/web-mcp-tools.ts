@@ -12,7 +12,6 @@ import type { ImportedFields } from './import-state';
 import { modelLabel } from './pricing';
 import type { SessionPricing } from './pricing';
 import { paybacks, PAYBACK_HORIZON, project } from './projection';
-import { isTranscript, NO_TRANSCRIPTS_MESSAGE, readSessionFiles } from './read-session';
 import { ruleOfThumbRows, turnsLabel } from './rule-of-thumb';
 import { findModel, ranges, summaryNote, switchModel, toProjectionInputs } from './scenario';
 import type { Scenario } from './scenario';
@@ -32,7 +31,6 @@ export type CompactOrClearPage = {
   /** Numbers read from a pasted `/context` readout. */
   applyReadout: (readout: ContextReadout) => void;
   /** Fills the scenario in from a session, as dropping its files does. */
-  applyCalibration: (calibration: Calibration) => void;
   /** "Discard import". */
   discardImport: () => void;
   /** Resolves once the page shows the latest state. */
@@ -107,6 +105,7 @@ const report = (page: CompactOrClearPage): object => {
     },
     paybackTurns: { compact: payback.compact, switch: payback.switch },
     compactCannotPay: projection.compactCannotPay,
+    automaticCompactions: projection.automaticCompactions,
     summaryTokens: projection.summaryTokens,
     summaryNote: summaryNote(scenario.contextNow, scenario.summaryPercent),
     scenario: {
@@ -122,6 +121,7 @@ const report = (page: CompactOrClearPage): object => {
       inputPerTurn: scenario.inputPerTurn,
       outputPerTurn: scenario.outputPerTurn,
       baseline: scenario.baseline,
+      autoCompactAt: scenario.autoCompactAt ?? 0,
     },
     calibration: calibrationSummary(page),
     pricesUpdated: page.pricing.updated,
@@ -130,7 +130,7 @@ const report = (page: CompactOrClearPage): object => {
 
 const notCalibrated = {
   ok: false,
-  error: 'No session is loaded. Call load_session with the contents of a .jsonl transcript first.',
+  error: 'No session is loaded. Ask the visitor to choose a session file on the page.',
 } as const;
 
 export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] => {
@@ -142,7 +142,7 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
       name: 'get_answer',
       title: 'Read the answer',
       description:
-        'Returns what the page shows now: the verdict (its headline, tone, detail, and next steps: keep going, compact, or switch), what each costs after the turns ahead, the up-front cost and payback turn of compacting and switching, every input in the scenario, and the summary of the loaded session if there is one. Costs are US dollars.',
+        'Returns what the page shows now: the verdict (its headline, tone, detail, and next steps: keep going, compact, or switch), what each costs after the requests ahead, the up-front cost and payback turn of compacting and switching, every input in the scenario, and the summary of the loaded session if there is one. Costs are US dollars.',
       input: z.object({}),
       readOnly: true,
       untrustedContent: true,
@@ -174,12 +174,12 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
       name: 'get_rule_of_thumb',
       title: 'Read the rule-of-thumb table',
       description:
-        'Returns the table under "The short version": for five context sizes, how many turns until compacting (cache warm or expired) or switching to the default cheaper model pays for itself, using the calculator default assumptions. It does not depend on the current scenario.',
+        'Returns the table under "The short version": for five context sizes, how many requests until compacting (cache warm or expired) or switching models pays for itself, using the current scenario assumptions.',
       input: z.object({}),
       readOnly: true,
       run: () => ({
         horizonTurns: PAYBACK_HORIZON,
-        rows: ruleOfThumbRows(page.pricing).map((row) => ({
+        rows: ruleOfThumbRows(page.pricing, page.scenario()).map((row) => ({
           contextNow: row.contextNow,
           context: formatTokens(row.contextNow),
           compactWarm: turnsLabel(row.warm),
@@ -242,7 +242,7 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
           .min(ranges.turns.typedMin)
           .max(ranges.turns.typedMax)
           .optional()
-          .describe('How many turns of work are left, from 1 to 500.'),
+          .describe('How many requests of work are left, from 1 to 500.'),
         cacheWarm: z
           .boolean()
           .optional()
@@ -283,6 +283,13 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
           .max(ranges.outputPerTurn.typedMax)
           .optional()
           .describe('Output tokens the model writes each turn, from 0 to 10,000,000.'),
+        autoCompactAt: z
+          .number()
+          .int()
+          .min(ranges.autoCompactAt.typedMin)
+          .max(ranges.autoCompactAt.typedMax)
+          .optional()
+          .describe('The context size at which automatic compaction runs. Use zero to disable it.'),
         baseline: z
           .number()
           .int()
@@ -307,7 +314,7 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
           return {
             ok: false,
             error:
-              'Nothing to change. Send at least one of contextNow, turns, cacheWarm, modelId, switchModelId, cacheLifetime, summaryPercent, inputPerTurn, outputPerTurn, or baseline.',
+              'Nothing to change. Send at least one of contextNow, turns, cacheWarm, modelId, switchModelId, cacheLifetime, summaryPercent, inputPerTurn, outputPerTurn, baseline, or autoCompactAt.',
           };
         }
 
@@ -324,49 +331,6 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
         await page.settled();
 
         return report(page);
-      },
-    }),
-    defineTool({
-      name: 'load_session',
-      title: 'Calibrate from a session',
-      description:
-        "Reads Claude Code session transcripts given as text (the contents of their .jsonl files) and fills the scenario in with the session's real context size, turn sizes, model, cache state, and compaction size, as dropping the files on the page does. Returns the new answer and a summary of what was read. The text is read in the browser and is not uploaded.",
-      input: z.object({
-        files: z
-          .array(
-            z.object({
-              name: z.string().min(1).describe('The file name, such as session.jsonl.'),
-              text: z.string().describe('The whole contents of the .jsonl file.'),
-            }),
-          )
-          .min(1)
-          .max(50)
-          .describe('The transcripts to read. Files not ending in .jsonl are ignored.'),
-      }),
-      untrustedContent: true,
-      run: async ({ files }) => {
-        const transcripts = files
-          .filter(({ name }) => isTranscript(name))
-          .map(({ name, text }) => ({ file: new File([text], name), path: name }));
-
-        if (transcripts.length === 0) return { ok: false, error: NO_TRANSCRIPTS_MESSAGE };
-
-        const result = await readSessionFiles(transcripts, page.pricing.models, Date.now()).catch(
-          () => null,
-        );
-
-        if (!result) {
-          return { ok: false, error: 'Those files couldn’t be read. Check that they are text.' };
-        }
-        if (!result.calibration) return { ok: false, error: result.message };
-
-        page.applyCalibration(result.calibration);
-        await page.settled();
-
-        return {
-          status: `Read ${transcripts.length === 1 ? '1 file' : `${transcripts.length} files`}.`,
-          ...report(page),
-        };
       },
     }),
     defineTool({
@@ -390,9 +354,9 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
     }),
     defineTool({
       name: 'use_baseline_estimate',
-      title: 'Use the first turn as the baseline',
+      title: 'Use the first request as the baseline',
       description:
-        'Sets the baseline prefix to the first turn\'s context from the loaded session, as the "Use it as the baseline" link does, and returns the new answer. It needs a session loaded with load_session.',
+        'Sets the baseline prefix to the first request\'s context from the loaded session, as the "Use it as the baseline" link does, and returns the new answer. It needs a session the visitor loaded on the page.',
       input: z.object({}),
       untrustedContent: true,
       run: async () => {
@@ -409,7 +373,7 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
       name: 'discard_import',
       title: 'Discard the loaded session',
       description:
-        'Puts back the values the loaded session filled in, except any the visitor changed since, removes the session summary, and returns the new answer. It needs a session loaded with load_session.',
+        'Puts back the values the loaded session filled in, except any the visitor changed since, removes the session summary, and returns the new answer. It needs a session the visitor loaded on the page.',
       input: z.object({}),
       run: async () => {
         if (!page.calibration()) return notCalibrated;

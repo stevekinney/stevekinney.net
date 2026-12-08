@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { ChevronRight } from '@lucide/svelte';
-
+  import Disclosure from '../disclosure.svelte';
   import CodeText from '../editor-fields/code-text.svelte';
   import type { FieldIssue } from '../editor-fields/field-issue';
   import ListField from '../editor-fields/list-field.svelte';
@@ -156,7 +155,7 @@
 <div class="space-y-4" role="group" aria-labelledby="{id}-heading">
   {#if allowList}
     <div class="space-y-2">
-      <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Start from</p>
+      <p class="text-base font-semibold text-slate-800 dark:text-slate-100">Start from</p>
       <div class="flex flex-wrap gap-2">
         {#each accessPresets as preset (preset.id)}
           <button
@@ -227,7 +226,7 @@
   {/if}
 
   <div class="space-y-3">
-    <p id="{id}-heading" class="text-sm text-slate-600 dark:text-slate-300">
+    <p id="{id}-heading" class="text-base text-slate-600 dark:text-slate-300">
       {checkedMeaning}
     </p>
     {#each commonGroups as group (group.title)}
@@ -243,27 +242,13 @@
       </div>
     {/each}
 
-    <details class="group rounded-md border border-slate-200 dark:border-slate-700">
-      <summary
-        class="focus-visible:outline-primary-600 flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
-      >
-        <ChevronRight
-          aria-hidden="true"
-          class="size-4 flex-none transition-transform group-open:rotate-90"
-        />
-        More tools
-        <span class="font-normal text-slate-500 dark:text-slate-400">
-          {moreInUse} of {moreTools.length} on
-        </span>
-      </summary>
-      <div
-        class="grid gap-1 border-t border-slate-200 p-2 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700"
-      >
+    <Disclosure summary="More tools" detail={`${moreInUse} of ${moreTools.length} on`} flush>
+      <div class="grid gap-1 px-3 py-2 sm:grid-cols-2 lg:grid-cols-3">
         {#each moreTools as tool (tool.name)}
           {@render toolToggle(tool)}
         {/each}
       </div>
-    </details>
+    </Disclosure>
   </div>
 
   {#if canStartAgents}
@@ -315,7 +300,7 @@
     </ul>
   {/if}
 
-  <div class="rounded-md bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">
+  <div class="space-y-1 text-base">
     <p class="font-semibold text-slate-800 dark:text-slate-100">Written as</p>
     {#if written.length > 0}
       {#each written as line (line)}

@@ -11,11 +11,12 @@ export const codexScalarOrder = [
   'model',
   'model_reasoning_effort',
   'model_verbosity',
+  'model_reasoning_summary',
   'sandbox_mode',
 ] as const;
 
 /** Codex's own per-agent tables, written in this order after the instructions. */
-export const codexTableOrder = ['mcp_servers', 'hooks', 'skills', 'tools'] as const;
+export const codexTableOrder = ['mcp_servers', 'hooks', 'skills', 'tools', 'features'] as const;
 
 const INSTRUCTIONS_KEY = 'developer_instructions';
 

@@ -46,7 +46,7 @@ A workflow script is JavaScript, not TypeScript, and it runs in a restricted env
 - `import()`.
 - Variables, calls, spreads, or interpolation inside `meta`.
 
-To catch these before a run does, paste your script into the [workflow visualizer](/experiments/workflow-visualizer). It flags them and draws what the script will fan out.
+Paste your script into the [workflow visualizer](/experiments/workflow-visualizer) to check its metadata and common script mistakes and see a diagram of the agent calls it can read.
 
 ## Kicking one off
 
@@ -60,6 +60,8 @@ Four ways to start one:
 On a Pro plan, turn workflows on in `/config` first.
 
 The keyword only counts when a _person_ typed it. It's ignored in `claude -p` (print mode, one non-interactive run), in [desktop and cloud scheduled tasks](routines-and-schedules.md) (the cloud kind used to be called routines), and in webhooks. And `workflowSizeGuideline`, a setting that tells Claude roughly how many agents to aim for, is only advice.
+
+In the CLI approval prompt, choose **View raw script** or press `Ctrl+G` to open the script in your editor and copy it before approving the run.
 
 The `/workflows` view lists your runs. Press `s` on one to save its script as a `/<name>` command, in `.claude/workflows/` for the project or `~/.claude/workflows/` for you personally.
 

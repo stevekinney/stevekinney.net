@@ -14,8 +14,8 @@ export const summarizeChecks = (
     errors > 0
       ? `${plural(errors, 'error')} to fix`
       : warnings > 0
-        ? `Ready to run, with ${plural(warnings, 'warning')}`
-        : 'Ready to run';
+        ? `No errors found, with ${plural(warnings, 'warning')}`
+        : 'No errors found';
 
   return { errors, warnings, headline };
 };
@@ -38,7 +38,7 @@ const errorStep = (errors: number, warnings: number, line: number | null): strin
 };
 
 /**
- * The plain answer for a list of checks: whether Claude Code would run the script, and what to do
+ * The plain answer for a list of checks: what the script checks found, and what to do
  * about it. `checking` is true while an edit hasn't been checked yet, when the old answer would mislead.
  */
 export const checksVerdict = (
@@ -56,7 +56,7 @@ export const checksVerdict = (
       tone: 'problem',
       detail: checking
         ? 'Checking your changes…'
-        : 'Claude Code would refuse this script or stop partway through it.',
+        : 'The script check found errors that can stop a run.',
       steps: checking ? [] : [errorStep(errors, warnings, line), 'The checks update as you edit.'],
     };
   }
@@ -69,7 +69,7 @@ export const checksVerdict = (
         ? 'Read the warnings listed below before you run it.'
         : `Read the warning on line ${warningLine} first, then the others listed below.`;
 
-  // A script with only its `meta` block passes every check, and "Ready to run" in green would
+  // A script with only its `meta` block passes every check, and "No errors found" in green would
   // tell someone who has just started that they are finished.
   if (!hasSteps) {
     return {
@@ -86,9 +86,7 @@ export const checksVerdict = (
     return {
       headline,
       tone: 'caution',
-      detail: checking
-        ? 'Checking your changes…'
-        : `Claude Code will run it, but ${warnings === 1 ? 'this is' : 'these are'} worth a look first.`,
+      ...(checking ? { detail: 'Checking your changes…' } : {}),
       steps: checking ? [] : [warningStep],
     };
   }
@@ -96,8 +94,7 @@ export const checksVerdict = (
   return {
     headline,
     tone: 'good',
-    // "Ready to run" already says there is nothing to fix, so the detail has nothing to add.
-    ...(checking ? { detail: 'Checking your changes…' } : {}),
+    detail: checking ? 'Checking your changes…' : 'The checks read the script without running it.',
     steps: checking
       ? []
       : [

@@ -2,6 +2,7 @@ import { Document, isMap, parseDocument, stringify } from 'yaml';
 
 import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
 import { readFrontmatterFile, writeFrontmatterFile } from '$lib/experiments/frontmatter-file';
+import { ruleIssues } from '$lib/experiments/tool-rules/tool-rules';
 import { firstSentence } from '$lib/experiments/sentence';
 import {
   claudeSkillFrontmatterSchema,
@@ -27,7 +28,7 @@ import type {
   SkillResults,
   Target,
 } from './skill-document';
-import { hasXmlTag } from './skill-checks';
+import { checkFields } from './skill-checks';
 import { fields, getIn, readList, skillKeyOrder } from './skill-fields';
 
 /**
@@ -55,16 +56,16 @@ const sameValue = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second);
 
 // Parsing the loaded SKILL.md for every export would be wasteful, so the last one is kept.
-let cachedSource: { text: string; document: Document | null } | null = null;
+let cachedSource: { text: string; result: ReturnType<typeof readFrontmatterFile> } | null = null;
 
-const sourceDocument = (text: string | null): Document | null => {
+const sourceDocument = (text: string | null): ReturnType<typeof readFrontmatterFile> | null => {
   if (text === null) return null;
   if (cachedSource?.text !== text) {
     const result = readFrontmatterFile(text);
-    cachedSource = { text, document: result.ok ? result.document : null };
+    cachedSource = { text, result };
   }
 
-  return cachedSource.document;
+  return cachedSource.result;
 };
 
 /** Writes a value as the YAML text a structured field edits. Empty values give blank text. */
@@ -302,26 +303,41 @@ export const exportSkill = (skill: SkillDocument, target: Target): ExportFile[] 
   const directory = effectiveDirectory(skill);
   const inFolder = (path: string): string => (directory ? `${directory}/${path}` : path);
 
+  const original = sourceDocument(skill.source.skill);
+  const values = valuesFor(skill, target);
+  const unchanged =
+    original?.ok &&
+    sameValue(values, inKeyOrder(foldAlias(original.values))) &&
+    skill.body === original.body;
   const files: ExportFile[] = [
     {
       path: inFolder('SKILL.md'),
       fileName: 'SKILL.md',
       mediaType: 'text/markdown',
-      text: writeFrontmatterFile({
-        document: sourceDocument(skill.source.skill),
-        values: valuesFor(skill, target),
-        body: skill.body,
-      }),
+      text:
+        unchanged && skill.source.skill !== null
+          ? skill.source.skill
+          : writeFrontmatterFile({
+              document: original?.ok ? original.document : null,
+              values,
+              body: skill.body,
+            }),
     },
   ];
 
   const openai = pruneEmpty(skill.openai);
-  if (target === 'codex' && isMapping(openai)) {
+  if (target === 'codex' && (isMapping(openai) || skill.source.openai !== null)) {
+    const originalOpenai = skill.source.openai === null ? null : parseDocument(skill.source.openai);
     files.push({
       path: inFolder('agents/openai.yaml'),
       fileName: 'openai.yaml',
       mediaType: 'text/yaml',
-      text: writeYamlFile(skill.source.openai, inOpenaiOrder(openai)),
+      text:
+        originalOpenai &&
+        skill.source.openai !== null &&
+        sameValue(originalOpenai.toJS() ?? {}, skill.openai)
+          ? skill.source.openai
+          : writeYamlFile(skill.source.openai, isMapping(openai) ? inOpenaiOrder(openai) : {}),
     });
   }
 
@@ -391,8 +407,6 @@ const addIssue = (issues: Record<string, FieldIssue[]>, key: string, issue: Fiel
 
 const capitalize = (message: string): string => message.charAt(0).toUpperCase() + message.slice(1);
 
-const SKILLSET_XML_MESSAGE = 'description must not contain XML tags';
-
 /**
  * Exports and checks a skill for a target. skillset's validator judges the
  * file that would be written; the target's schema puts problems on the field
@@ -401,29 +415,44 @@ const SKILLSET_XML_MESSAGE = 'description must not contain XML tags';
 export const analyzeSkill = (skill: SkillDocument, target: Target): SkillResults => {
   const files = exportSkill(skill, target);
   const directoryName = effectiveDirectory(skill) || undefined;
-  const validation = validateSkillMetadata(files[0]?.text ?? '', { target, directoryName });
+  const validation = validateSkillMetadata(
+    writeFrontmatterFile({ values: valuesFor(skill, target), body: skill.body }),
+    { target, directoryName },
+  );
 
-  const description = skill.frontmatter.description;
-  const comparisonOnly = typeof description !== 'string' || !hasXmlTag(description);
+  const local = checkFields(skill, target);
   const issues: SkillIssue[] = validation.issues
-    // skillset treats any `<...>` as a tag, so “< 200ms and > 1%” reads as one.
-    .filter((issue) => !(comparisonOnly && issue.message === SKILLSET_XML_MESSAGE))
-    .map((issue) => ({
-      severity: issue.severity,
-      message: capitalize(issue.message),
-    }));
+    .filter(
+      ({ message }) =>
+        !/must match its directory|exceeds 1024|must not contain XML tags|must be lowercase|exceeds 64 characters|reserved word|is vague|over the.*characters|written in the third person|should be a string|only applies with|leaves nothing able|description and when_to_use together|description is missing|is reserved on Windows/i.test(
+          message,
+        ),
+    )
+    .map((issue) => ({ severity: issue.severity, message: capitalize(issue.message) }));
+  issues.push(...Object.values(local).flat());
+  if (target === 'claude') {
+    for (const rule of readList(skill.frontmatter['allowed-tools'], 'tools')) {
+      issues.push(...ruleIssues(rule, 'pre-approve'));
+    }
+    for (const rule of readList(skill.frontmatter['disallowed-tools'], 'tools')) {
+      issues.push(...ruleIssues(rule, 'remove'));
+    }
+  }
   const fieldIssues: Record<string, FieldIssue[]> = {};
 
   const schema = target === 'codex' ? codexSkillFrontmatterSchema : claudeSkillFrontmatterSchema;
   const parsed = schema.safeParse(skill.frontmatter);
   if (!parsed.success) {
+    const aggregate = issues.findIndex(({ message }) =>
+      message.startsWith('Invalid frontmatter — '),
+    );
+    if (aggregate >= 0) issues.splice(aggregate, 1);
     for (const issue of parsed.error.issues) {
       const key = skillFieldKey(issue.path);
       const depth = key === 'metadata.short-description' ? 2 : 1;
-      addIssue(fieldIssues, key, {
-        severity: 'error',
-        message: describeSchemaIssue(issue, skill.frontmatter, depth, target),
-      });
+      const message = describeSchemaIssue(issue, skill.frontmatter, depth, target);
+      addIssue(fieldIssues, key, { severity: 'error', message });
+      issues.push({ severity: 'error', message: key ? `\`${key}\` · ${message}` : message });
     }
   }
 
@@ -433,13 +462,11 @@ export const analyzeSkill = (skill: SkillDocument, target: Target): SkillResults
     if (!result.success) {
       for (const issue of result.error.issues) {
         const key = openaiFieldKey(issue.path);
-        addIssue(fieldIssues, key, {
-          severity: 'error',
-          message: describeSchemaIssue(issue, openai, key.split('.').length, target),
-        });
+        const message = describeSchemaIssue(issue, openai, key.split('.').length, target);
+        addIssue(fieldIssues, key, { severity: 'error', message });
         issues.push({
           severity: 'error',
-          message: `\`agents/openai.yaml\`: \`${formatPath(issue.path)}\`: ${issue.message}`,
+          message: `\`${key || 'agents/openai.yaml'}\` · ${message}`,
         });
       }
     }
@@ -449,7 +476,7 @@ export const analyzeSkill = (skill: SkillDocument, target: Target): SkillResults
     target,
     files,
     valid: !issues.some((issue) => issue.severity === 'error'),
-    issues,
+    issues: [...new Map(issues.map((issue) => [issue.message, issue])).values()],
     fieldIssues,
   };
 };

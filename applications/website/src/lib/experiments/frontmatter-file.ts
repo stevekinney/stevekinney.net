@@ -59,6 +59,9 @@ export const readFrontmatterFile = (text: string): FrontmatterReadResult => {
   }
 
   const { frontmatter, body } = splitFrontmatter(normalized);
+  if (frontmatter === null && FENCE.test(normalized.split(/\r\n?|\n/, 1)[0] ?? '')) {
+    return { ok: false, message: 'The frontmatter has no closing --- line.', body };
+  }
   const document = parseDocument(frontmatter ?? '');
 
   if (document.errors.length > 0) {
@@ -124,4 +127,15 @@ export const writeFrontmatterFile = ({
   const content = body.replace(/^\n+/, '');
 
   return `---\n${yaml}---\n${content ? `\n${content}` : ''}${content.endsWith('\n') || !content ? '' : '\n'}`;
+};
+
+/** File.text() removes a UTF-8 BOM. Keep it when a file can be downloaded unchanged. */
+export const readEditorFile = async (file: File): Promise<string> => {
+  try {
+    return new TextDecoder('utf-8', { ignoreBOM: true, fatal: true }).decode(
+      await file.arrayBuffer(),
+    );
+  } catch {
+    throw new Error(`Could not read ${file.name} as UTF-8 text.`);
+  }
 };

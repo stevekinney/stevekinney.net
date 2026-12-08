@@ -12,9 +12,9 @@ const warning = (line: number | null): WorkflowCheck => ({
 
 describe('summarizeChecks', () => {
   it('counts errors and warnings and words the headline', () => {
-    expect(summarizeChecks([]).headline).toBe('Ready to run');
+    expect(summarizeChecks([]).headline).toBe('No errors found');
     expect(summarizeChecks([warning(1), warning(2)]).headline).toBe(
-      'Ready to run, with 2 warnings',
+      'No errors found, with 2 warnings',
     );
     expect(summarizeChecks([error(1), warning(2)])).toEqual({
       errors: 1,
@@ -65,7 +65,6 @@ describe('checksVerdict', () => {
     const oneWarning = checksVerdict([warning(4)], false, true);
 
     expect(oneWarning.steps?.[0]).toBe('Read the warning on line 4 before you run it.');
-    expect(oneWarning.detail).toBe('Claude Code will run it, but this is worth a look first.');
     expect(checksVerdict([warning(null)], false, true).steps?.[0]).toBe(
       'Read the warning listed below before you run it.',
     );

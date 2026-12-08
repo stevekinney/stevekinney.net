@@ -40,7 +40,7 @@ export type SkillDocument = {
 };
 
 /** A finding from skillset about the whole file. */
-export type SkillIssue = { severity: 'error' | 'warning'; message: string };
+export type SkillIssue = { severity: 'error' | 'warning' | 'tip'; message: string };
 
 /** The largest `SKILL.md` or `agents/openai.yaml` the page will read, in bytes. */
 export const MAXIMUM_FILE_SIZE = 1_000_000;
@@ -73,16 +73,21 @@ export const verdictSummary = (
   blank: boolean,
 ): string | null => {
   const errors = issues.filter((issue) => issue.severity === 'error').length;
-  const warnings = issues.length - errors;
+  const warnings = issues.filter((issue) => issue.severity === 'warning').length;
   const checked = `Checked against ${targetNames[target]}’s rules`;
 
   if (blank && errors === 0)
     return 'Add a name, a description, or a body to see what needs fixing.';
+  const tips = issues.filter((issue) => issue.severity === 'tip').length;
+  const notes = [
+    ...(warnings > 0 ? [plural(warnings, 'warning')] : []),
+    ...(tips > 0 ? [plural(tips, 'tip')] : []),
+  ].join(' and ');
   if (errors > 0) {
-    return `${checked}${warnings > 0 ? `, with ${plural(warnings, 'warning')} too` : ''}. You can still export it.`;
+    return `${checked}${notes ? `, with ${notes} also listed below` : ''}. Export is available.`;
   }
 
-  return warnings > 0 ? `${checked}, with ${plural(warnings, 'warning')} worth a look.` : null;
+  return notes ? `${checked}, with ${notes} below.` : null;
 };
 
 /** The step that points at the warnings, worded for one or for several. */
@@ -112,7 +117,7 @@ export const skillVerdict = (
   fileCount = 1,
 ): Verdict => {
   const errors = issues.filter((issue) => issue.severity === 'error').length;
-  const warnings = issues.length - errors;
+  const warnings = issues.filter((issue) => issue.severity === 'warning').length;
   const headline = verdictHeadline(target, issues, blank);
   const detail = verdictSummary(target, issues, blank) ?? undefined;
 
@@ -151,7 +156,7 @@ export const skillVerdict = (
         detail,
         steps: [sentenceCase(readWarnings(warnings)), save],
       }
-    : { headline, tone: 'good', steps: [save] };
+    : { headline, tone: 'good', detail, steps: [save] };
 };
 
 /** What the page says when the paste box is empty. */

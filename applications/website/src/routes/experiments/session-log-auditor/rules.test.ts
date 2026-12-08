@@ -31,10 +31,15 @@ describe('classify with the default rules', () => {
       'floor: missing tool',
     );
 
-    const reordered = [defaultRules[6], ...defaultRules.slice(0, 6)];
+    const reordered = [defaultRules.find(({ id }) => id === 'harness')!, ...defaultRules];
     expect(
       classify(['<tool_use_error>command not found</tool_use_error>'], reordered).category,
     ).toBe('harness');
+  });
+
+  it('places explicit hook blocks and shell syntax diagnostics', () => {
+    expect(categoryOf('Blocked by PreToolUse hook: command not found')).toBe('hook block');
+    expect(categoryOf('bash: line 1: syntax error near unexpected token')).toBe('shell syntax');
   });
 
   it('follows an edited category and skips a rule with none', () => {
@@ -63,12 +68,14 @@ describe('isFloorCategory', () => {
 describe('categoriesOf', () => {
   it('lists each category once, in rule order, with unclassified last', () => {
     expect(categoriesOf(defaultRules)).toEqual([
+      'hook block',
       'floor: missing tool',
       'floor: shell option',
       'floor: environment',
       'floor: CLI mismatch',
       'floor or task (ask)',
       'floor: permissions',
+      'shell syntax',
       'harness',
       UNCLASSIFIED,
     ]);

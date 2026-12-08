@@ -1,7 +1,7 @@
 <script lang="ts">
+  import SessionSummaryHeading from '$lib/experiments/session-summary-heading.svelte';
   import { TriangleAlert } from '@lucide/svelte';
 
-  import Button from '$lib/components/button';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
 
@@ -119,20 +119,17 @@
       class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700"
       data-testid="calibration-summary"
     >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 id="calibration-heading" class="text-lg font-bold text-slate-900 dark:text-white">
-            Calibrated from your session
-          </h3>
-          <p class={bodyClasses}>
-            {plural(calibration.files, 'file')}, {plural(calibration.turns, 'turn')} across {plural(
-              calibration.sessions,
-              'session',
-            )}. Fields it filled in say “from your session” until you change them.
-          </p>
-        </div>
-        <Button variant="secondary" size="small" onclick={onDiscard}>Discard import</Button>
-      </div>
+      <SessionSummaryHeading
+        id="calibration-heading"
+        title="Calibrated from your session"
+        action={{ label: 'Discard import', run: onDiscard }}
+      >
+        {#snippet description()}
+          {plural(calibration.files, 'file')}, {plural(calibration.turns, 'request')} across
+          {plural(calibration.sessions, 'session')}. Fields it filled in say “from your session”
+          until you change them.
+        {/snippet}
+      </SessionSummaryHeading>
 
       <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
@@ -151,7 +148,7 @@
           <dt class="font-semibold text-slate-700 dark:text-slate-200">Input per turn</dt>
           <dd class="text-slate-900 tabular-nums dark:text-white">
             {calibration.inputPerTurn === null
-              ? 'Not enough turns to measure'
+              ? 'Not enough requests to measure'
               : `${formatTokens(calibration.inputPerTurn)} median of ${calibration.inputPairs}`}
           </dd>
         </div>
@@ -221,8 +218,8 @@
           {/if}
         </li>
         <li>
-          The first turn’s context was {formatTokens(calibration.baselineEstimate)} tokens, a rough estimate
-          of your baseline prefix.
+          The first request’s context was {formatTokens(calibration.baselineEstimate)} tokens, a rough
+          estimate of your baseline prefix.
           {#if calibration.baselineEstimate === baseline}
             It’s already the baseline.
           {:else}

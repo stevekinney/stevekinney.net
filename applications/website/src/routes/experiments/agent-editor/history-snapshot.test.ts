@@ -13,7 +13,7 @@ import type { EditorSnapshot } from './history-snapshot';
 const snapshot = (overrides: Partial<EditorSnapshot> = {}): EditorSnapshot => ({
   agent: sampleDocument(),
   target: 'claude',
-  claudeSource: null,
+  agentSource: null,
   emptyAllowlist: false,
   pristine: true,
   unfinished: {},

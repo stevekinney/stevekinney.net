@@ -71,14 +71,12 @@
     }),
   );
 
-  // Label at most about eight bars along the axis, always the first and last.
-  const labelEvery = $derived(
-    Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotWidth / 80)))),
-  );
+  const axisLabelGap = 96;
+  const labelEvery = $derived(Math.max(1, Math.ceil(axisLabelGap / slot)));
   const showLabel = (index: number): boolean =>
-    index === 0 || index === bars.length - 1
-      ? true
-      : index % labelEvery === 0 && bars.length - 1 - index >= labelEvery;
+    index === 0 ||
+    index === bars.length - 1 ||
+    (index % labelEvery === 0 && bars.length - 1 - index >= labelEvery);
 
   const activeBar = $derived(active === null ? null : bars[active]);
 
@@ -186,7 +184,11 @@
       {/each}
       {#if showLabel(index)}
         <text
-          x={x(index) + barWidth / 2}
+          x={index === 0
+            ? MARGIN.left
+            : index === bars.length - 1
+              ? width - MARGIN.right
+              : x(index) + barWidth / 2}
           y={height - 8}
           text-anchor={index === 0 ? 'start' : index === bars.length - 1 ? 'end' : 'middle'}
           class="fill-slate-600 text-[11px] tabular-nums dark:fill-slate-300"

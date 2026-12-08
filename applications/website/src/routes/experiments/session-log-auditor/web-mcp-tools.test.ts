@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SourceFile } from '$lib/experiments/dropped-files';
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
 
 import { analyze } from './analysis';
 import { buildAnswer } from './answer';
 import type { AuditData } from './audit-data';
-import { fixtureLines, fixturePaths, readFixtures } from './fixture-reader';
-import { readSessionFiles } from './read-sessions';
+import { readFixtures } from './fixture-reader';
 import { readSample } from './sample';
 import { createWebMcpTools } from './web-mcp-tools';
 import type { SessionLogAuditorPage } from './web-mcp-tools';
@@ -44,17 +42,6 @@ const setUp = (): {
     busy: () => state.reading,
     status: () => state.status,
     error: () => state.error,
-    loadFiles: async (files: SourceFile[]) => {
-      const result = await readSessionFiles(files);
-
-      if (result.sessions.length === 0) {
-        state.error = 'Nothing in those files looked like a Claude Code session.';
-      } else {
-        state.error = null;
-        state.records = result;
-        state.status = `Read ${result.files.length} files, ${result.sessions.length} sessions.`;
-      }
-    },
     showSample: () => {
       state.records = sample;
       state.status = null;
@@ -87,9 +74,6 @@ const setUp = (): {
   };
 };
 
-const fixtureFiles = (): { name: string; text: string }[] =>
-  fixturePaths().map((path) => ({ name: path, text: fixtureLines(path).join('\n') }));
-
 describe('session log auditor WebMCP tools', () => {
   it('reads the sample the page opens on', async () => {
     const { call } = setUp();
@@ -104,7 +88,7 @@ describe('session log auditor WebMCP tools', () => {
   });
 
   it('returns the same answer and next steps the page shows, for the sample and for files', async () => {
-    const { call } = setUp();
+    const { call, state } = setUp();
 
     const sampleAudit = (await call('get_audit')) as Audit;
     // The sample's sessions are made up, so its answer carries no tone on the page or here.
@@ -116,7 +100,8 @@ describe('session log auditor WebMCP tools', () => {
     expect(sampleAudit.answer.steps.length).toBeGreaterThan(0);
     expect(sampleAudit.answer.steps).toEqual(buildAnswer(analyze(sample)).steps);
 
-    const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit;
+    state.records = readFixtures();
+    const loaded = (await call('get_audit')) as Audit;
     const words = JSON.stringify(loaded.answer);
     expect(loaded.answer.headline).toBe(loaded.headline);
     for (const cluster of analyze(readFixtures()).clusters) {
@@ -153,38 +138,6 @@ describe('session log auditor WebMCP tools', () => {
     }
   });
 
-  it('reads transcripts given as text, subagents included', async () => {
-    const { call, state } = setUp();
-
-    const result = (await call('load_transcripts', { files: fixtureFiles() })) as Audit & {
-      ok: boolean;
-    };
-
-    expect(result.ok).toBe(true);
-    expect(result.showing).toBe('your files');
-    expect(result.sessions).toBe(2);
-    expect(result.failedToolCalls).toBe(5);
-    expect(result.headline).toContain('60%');
-    expect(state.records).not.toBe(sample);
-  });
-
-  it('refuses text with no sessions in it and keeps what the page showed', async () => {
-    const { call, state } = setUp();
-
-    const result = await call('load_transcripts', {
-      files: [{ name: 'notes.jsonl', text: 'not json\n' }],
-    });
-
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('Nothing in those') });
-    expect(state.records).toBe(sample);
-  });
-
-  it('refuses an empty list of files', async () => {
-    const { call } = setUp();
-
-    await expect(call('load_transcripts', { files: [] })).resolves.toMatchObject({ ok: false });
-  });
-
   it('opens a cluster, with its examples and why it might be the floor', async () => {
     const { call } = setUp();
 
@@ -198,7 +151,7 @@ describe('session log auditor WebMCP tools', () => {
   });
 
   it('quotes the sample, and keeps signatures, quotes and commands from the visitor’s own files on the page', async () => {
-    const { call } = setUp();
+    const { call, state } = setUp();
     type ClusterDetail = {
       rank: number;
       signature: string | null;
@@ -217,7 +170,8 @@ describe('session log auditor WebMCP tools', () => {
     expect(fromSample).toHaveProperty('firstCommand');
     await expect(call('get_cluster', { rank: fromSample.rank })).resolves.toEqual(fromSample);
 
-    const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit;
+    state.records = readFixtures();
+    const loaded = (await call('get_audit')) as Audit;
 
     expect(loaded.clusters.length).toBeGreaterThan(0);
     expect(loaded.signaturesWithheld).toContain('shown on the page only');
@@ -236,7 +190,7 @@ describe('session log auditor WebMCP tools', () => {
   it('hands an agent no text from the visitor’s own transcripts, and will not match a guess', async () => {
     const { call, state } = setUp();
 
-    await call('load_transcripts', { files: fixtureFiles() });
+    state.records = readFixtures();
     const signatures = analyze(state.records).clusters.map(({ signature }) => signature);
     const audit = JSON.stringify(await call('get_audit', { limit: 500 }));
     const detail = JSON.stringify(await call('get_cluster', { rank: 1 }));
@@ -276,7 +230,7 @@ describe('session log auditor WebMCP tools', () => {
 
   it('goes back to the sample, and reports a cancel with nothing to cancel', async () => {
     const { call, state } = setUp();
-    await call('load_transcripts', { files: fixtureFiles() });
+    state.records = readFixtures();
 
     const result = (await call('show_sample')) as Audit;
 

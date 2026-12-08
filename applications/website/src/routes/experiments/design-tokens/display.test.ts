@@ -90,13 +90,13 @@ describe('contrast wording', () => {
     expect(detailFor('chart-1')).toBeNull();
     expect(detailFor('border')).toBeNull();
     expect(detailFor('ring')).toBe('focus ring on the background');
-    expect(detailFor('input')).toBe('input border on the background');
+    expect(detailFor('input')).toBe('input border on background');
   });
 
   it('leads with the pairs that fall short and keeps every pair', () => {
     const { shortfalls, passing } = groupContrast(entries);
 
-    expect(shortfalls.map((entry) => entry.foreground)).toEqual(['border', 'input']);
+    expect(shortfalls.map((entry) => entry.foreground)).toEqual(['border']);
     expect(shortfalls.length + passing.length).toBe(entries.length);
     expect(passing.every((entry) => entry.passes)).toBe(true);
   });
@@ -135,9 +135,7 @@ describe('keys the page renders by', () => {
     const generated = generateTheme(input as Configuration);
 
     for (const mode of ['light', 'dark'] as const) {
-      const pairs = generated.contrast[mode].map(
-        (entry) => `${entry.foreground}-${entry.background}`,
-      );
+      const pairs = generated.contrast[mode].map((entry) => entry.description);
 
       expect(new Set(pairs).size).toBe(pairs.length);
     }

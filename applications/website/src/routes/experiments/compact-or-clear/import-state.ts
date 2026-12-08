@@ -11,8 +11,7 @@ export type CalibrationPatch = {
 };
 
 /**
- * What a calibration fills in. The baseline prefix isn't here: the first
- * turn's context is only an estimate, and it's offered rather than applied.
+ * Apply estimates from the transcript, with the first request as the baseline.
  * A model that isn't in the price table leaves the selection alone.
  */
 export const calibrationPatch = (
@@ -21,6 +20,7 @@ export const calibrationPatch = (
 ): CalibrationPatch => {
   const patch: Partial<Scenario> = {
     contextNow: clampTo(ranges.contextNow, calibration.contextNow),
+    baseline: clampTo(ranges.baseline, calibration.baselineEstimate),
     outputPerTurn: clampTo(ranges.outputPerTurn, calibration.outputPerTurn),
   };
 
@@ -33,6 +33,9 @@ export const calibrationPatch = (
       ranges.summaryPercent.typedMin,
       ranges.summaryPercent.typedMax,
     );
+  }
+  if (calibration.autoCompactAt !== undefined) {
+    patch.autoCompactAt = clampTo(ranges.autoCompactAt, calibration.autoCompactAt);
   }
   if (calibration.ttl !== null) patch.ttl = calibration.ttl;
   if (calibration.modelMatch) patch.modelId = calibration.modelMatch.id;

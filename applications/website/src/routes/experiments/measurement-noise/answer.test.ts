@@ -20,7 +20,7 @@ describe('the plain answer', () => {
     expect(result.headline).toBe('Can’t tell yet whether B is faster.');
     expect(result.tone).toBeUndefined();
     expect(result.detail).toContain('B being 13.6 minutes slower to 27.6 minutes faster');
-    expect(result.steps?.[0]).toContain('65 tasks per condition');
+    expect(result.steps?.[0]).toContain('5 timings for A and 5 for B');
     expect(result.steps?.[1]).toContain('both ways');
   });
 
@@ -28,7 +28,7 @@ describe('the plain answer', () => {
     const result = answer([11, 12, 13], [10, 10, 10], true);
 
     expect(result.steps).toHaveLength(1);
-    expect(result.steps?.[0]).toContain('each done both ways');
+    expect(result.steps?.[0]).toContain('3 paired tasks');
   });
 
   it('names B slower when B is clearly slower', () => {

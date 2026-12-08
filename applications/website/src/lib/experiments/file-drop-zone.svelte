@@ -240,7 +240,7 @@
           {/if}
         </div>
         <p
-          class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+          class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
           aria-live="polite"
         >
           {#if busy && progress}
@@ -303,7 +303,7 @@
     <p
       role="alert"
       data-testid="drop-error"
-      class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
+      class="text-base [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
     >
       <CodeText text={error} />
     </p>

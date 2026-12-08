@@ -22,6 +22,9 @@ export const buildCheckVerdict = (subject: Subject, result: CheckResult | null):
   }
 
   if (result.ok) {
+    if (result.notices?.length) {
+      return { headline: `Review ${where}`, tone: 'caution', detail: result.notices.join(' ') };
+    }
     return {
       headline: `Valid ${where}`,
       tone: 'good',
@@ -49,6 +52,11 @@ export const buildCheckVerdict = (subject: Subject, result: CheckResult | null):
     // Worded as the editors and the workflow page word theirs, so one count reads one way.
     headline: count === 1 ? '1 error to fix' : `${count} errors to fix`,
     tone: 'problem',
+    ...(tool === 'codex' &&
+      kind === 'output' &&
+      ['PreToolUse', 'PostToolUse'].includes(event) && {
+        detail: 'Codex can report this hook error and continue handling the tool call.',
+      }),
     // The problems are listed under the steps, so a step names where to start and does not repeat one.
     steps:
       count === 1

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SessionSummaryHeading from '$lib/experiments/session-summary-heading.svelte';
   import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
@@ -23,8 +24,7 @@
   import PresetPicker from './preset-picker.svelte';
   import { applyPreset, findPreset } from './presets';
   import type { PresetId } from './presets';
-  import { findModel } from './pricing';
-  import { defaultScenario, toInputs } from './scenario';
+  import { defaultScenario, scenarioModels, toInputs } from './scenario';
   import type { Scenario } from './scenario';
   import ScenarioControls from './scenario-controls.svelte';
   import { estimateFill, readSessionEstimate } from './session-estimate';
@@ -51,7 +51,8 @@
   // A drop that changed nothing is a failure, so it is said in red under the zone.
   let sessionError = $state<string | null>(null);
 
-  const inputs = $derived(toInputs(scenario, findModel(pricing.models, scenario.modelId)));
+  const models = $derived(scenarioModels(scenario, pricing.models));
+  const inputs = $derived(toInputs(scenario, models.worker, models.solo));
   const evaluation = $derived(evaluate(inputs));
   const curve = $derived(speedupCurve(inputs));
   const verdict = $derived(delegationVerdict(evaluation, scenario.sharedTokens));
@@ -67,7 +68,7 @@
   };
 
   const loadSample = (): void => {
-    scenario = defaultScenario(scenario.modelId);
+    scenario = { ...defaultScenario(scenario.modelId), soloModelId: scenario.soloModelId };
     presetId = null;
     handoff = 'barrier';
     sessionMessage = null;
@@ -92,7 +93,7 @@
       const estimate = await readSessionEstimate(files, (index) => {
         sessionProgress = { current: index + 1, total: files.length };
       });
-      const fill = estimateFill(estimate, scenario.workers);
+      const fill = estimateFill(estimate);
 
       if (Object.keys(fill.patch).length > 0) {
         change(fill.patch, true);
@@ -160,20 +161,6 @@
     </p>
   </header>
 
-  <!-- The panel is the page's one answer. The chart under it is the same answer for every worker
-       count, so it needs no heading of its own. -->
-  <section aria-labelledby="answer-heading" class="space-y-6">
-    <h2 id="answer-heading" class="sr-only">The answer</h2>
-    <VerdictPanel {verdict} label="Should you fan out?" testId="verdict" />
-    <SpeedupChart
-      {curve}
-      workers={evaluation.workers}
-      bestWorkers={evaluation.best.workers}
-      ceiling={evaluation.ceiling}
-      onSelect={(workers: number) => change({ workers })}
-    />
-  </section>
-
   <section aria-labelledby="scenario-heading" class="space-y-4">
     <div class="max-w-3xl space-y-1">
       <h2 id="scenario-heading" class={headingClasses}>Your task</h2>
@@ -183,6 +170,10 @@
       </p>
     </div>
     <StartingPoint noun="scenario" onSample={loadSample} disabled={!ready} message={startMessage} />
+    <div class={panelClasses}>
+      <ScenarioControls {scenario} models={pricing.models} onChange={(patch) => change(patch)} />
+      <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
+    </div>
     <FileDropZone
       class="max-w-3xl"
       title="Drop a Claude Code or Codex session here"
@@ -195,7 +186,6 @@
         : sessionBusy
           ? 'Collecting files…'
           : null}
-      status={sessionMessage}
       error={sessionError}
       onFiles={loadSessionFiles}
     >
@@ -206,10 +196,25 @@
         in <code>~/.codex/sessions</code>.
       </p>
     </FileDropZone>
-    <div class={panelClasses}>
-      <PresetPicker selected={presetId} {ready} onSelect={selectPreset} />
-      <ScenarioControls {scenario} models={pricing.models} onChange={(patch) => change(patch)} />
-    </div>
+    {#if sessionMessage}
+      <SessionSummaryHeading title="Session estimate">
+        {#snippet description()}{sessionMessage}{/snippet}
+      </SessionSummaryHeading>
+    {/if}
+  </section>
+
+  <!-- The panel is the page's one answer. The chart under it is the same answer for every worker
+       count, so it needs no heading of its own. -->
+  <section aria-labelledby="answer-heading" class="space-y-6">
+    <h2 id="answer-heading" class="sr-only">The answer</h2>
+    <VerdictPanel {verdict} label="Should you fan out?" testId="verdict" />
+    <SpeedupChart
+      {curve}
+      workers={evaluation.workers}
+      bestWorkers={evaluation.best.workers}
+      ceiling={evaluation.ceiling}
+      onSelect={(workers: number) => change({ workers })}
+    />
   </section>
 
   <section aria-labelledby="handoff-heading" class="space-y-4">

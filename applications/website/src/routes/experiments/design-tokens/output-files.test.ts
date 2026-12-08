@@ -9,7 +9,7 @@ const theme = generateTheme(defaultConfiguration);
 describe('buildOutputFiles', () => {
   const files = buildOutputFiles(theme, {});
 
-  it('lists the stylesheet and the five token files in picker order', () => {
+  it('lists the stylesheet and the token files and agent brief in picker order', () => {
     expect(files.map((file) => file.id)).toEqual([...outputFileIds]);
     expect(files.map((file) => file.fileName)).toEqual([
       'app.css',
@@ -17,7 +17,7 @@ describe('buildOutputFiles', () => {
       'light.tokens.json',
       'dark.tokens.json',
       'theme.resolver.json',
-      'theme.tokens.json',
+      'theme-brief.md',
     ]);
   });
 
@@ -35,6 +35,16 @@ describe('buildOutputFiles', () => {
     expect(byId.primitives.mimeType).toBe('application/design-tokens+json');
     expect(byId.resolver.mimeType).toBe('application/json');
     expect(byId.stylesheet.mimeType).toBe('text/css');
+  });
+
+  it('keeps the agent brief short and names a contrast problem when it finds one', () => {
+    const problematic = generateTheme({ ...defaultConfiguration, brand: '#4f46e5' });
+    const brief = buildOutputFiles(problematic, {}).find(({ id }) => id === 'brief');
+
+    expect(brief?.content.length).toBeLessThan(5000);
+    expect(brief?.content).toContain('shadcn/ui Nova');
+    expect(brief?.content).toContain('Nova primary button on hover');
+    expect(brief?.content).toContain('4.01:1');
   });
 
   it('passes the stylesheet options through', () => {

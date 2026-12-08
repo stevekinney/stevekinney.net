@@ -23,24 +23,23 @@
 </script>
 
 <div class="space-y-4">
-  <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+  <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300">
     In <a
       class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
       href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/"
       >METR’s randomized trial</a
-    >, published in July 2025, 16 experienced open-source maintainers worked 246 real issues. Before
-    starting, they forecast that AI tools would speed them up by 24%. Measured, they took 19%
-    longer. Afterward, they still estimated they’d been 20% faster.
+    >, published in July 2025, 16 experienced open-source developers worked on 246 tasks in
+    repositories they knew well. Before starting, they expected AI tools to cut completion time by
+    24%. The timed tasks took 19% longer with AI. Afterward, participants still estimated that AI
+    had cut their time by 20%.
   </p>
-  <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+  <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300">
     METR has since <a
       class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
-      href="https://metr.org/blog/2026-02-24-uplift-update/"
-      >revised its numbers and changed its study design</a
-    > (February 2026): developers had started refusing to work without AI, which skewed who and what got
-    measured, and METR now calls its newer data only very weak evidence either way. So don’t read this
-    as “AI makes you slower.” The lesson that survives is narrower: the perception error kept its sign
-    even after the work was done.
+      href="https://metr.org/blog/2026-02-24-uplift-update/">changed its study design</a
+    > after a follow-up with late-2025 tools. The follow-up suggested some speedup. Developers who most
+    wanted AI could opt out of the study or skip particular tasks, and work across simultaneous agents
+    was hard to time. METR called the follow-up very weak evidence of how large the speedup was.
   </p>
 
   <div bind:clientWidth={measuredWidth} data-testid="perception-chart">

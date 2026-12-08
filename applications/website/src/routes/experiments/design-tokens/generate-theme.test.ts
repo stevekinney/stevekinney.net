@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { colorToHex, contrastRatio, isOklchInGamut } from './color-math';
+import { colorToHex, contrastRatio, isOklchInGamut, minimumContrastRatio } from './color-math';
 import { defaultConfiguration } from './configuration';
 import type { Configuration } from './configuration';
 import { generateTheme, safeGenerateTheme } from './generate-theme';
@@ -67,31 +67,35 @@ describe('generateTheme', () => {
 
   it('puts the exact brand color at its nearest step and says so', () => {
     const theme = generateTheme(defaultConfiguration);
-    expect(theme.brand.hex).toBe('#4f46e5');
-    expect(colorToHex(theme.scales.brand.steps[theme.brand.step])).toBe('#4f46e5');
+    expect(theme.brand.hex).toBe('#4338ca');
+    expect(colorToHex(theme.scales.brand.steps[theme.brand.step])).toBe('#4338ca');
     expect(theme.notes[0]).toContain(`brand-${theme.brand.step}, exactly as typed`);
     expect(theme.roles.light.primary.color).toBe(theme.scales.brand.steps[theme.brand.step]);
   });
 
-  it.each(variedBrands)('reports only true passes and no failing required pair for %s', (brand) => {
-    const theme = generateTheme(withBrand(brand));
-    for (const mode of modes) {
-      for (const entry of theme.contrast[mode]) {
-        expect(entry.passes, `${mode} ${entry.description} ${entry.ratio}`).toBe(
-          entry.ratio >= entry.threshold,
-        );
-        if (entry.required) {
-          expect(entry.passes, `${brand} ${mode} ${entry.description} ${entry.ratio}`).toBe(true);
+  it.each(variedBrands)(
+    'reports only true passes and keeps the generated static pairs readable for %s',
+    (brand) => {
+      const theme = generateTheme(withBrand(brand));
+      for (const mode of modes) {
+        for (const entry of theme.contrast[mode]) {
+          expect(entry.passes, `${mode} ${entry.description} ${entry.ratio}`).toBe(
+            entry.ratio >= entry.threshold,
+          );
+          if (entry.required && !entry.description.startsWith('Nova')) {
+            expect(entry.passes, `${brand} ${mode} ${entry.description} ${entry.ratio}`).toBe(true);
+          }
         }
       }
-    }
-  });
+    },
+  );
 
-  it('recomputes each reported ratio from the role colors', () => {
+  it('recomputes each static ratio from the role colors', () => {
     const theme = generateTheme(defaultConfiguration);
     for (const mode of modes) {
       for (const entry of theme.contrast[mode]) {
-        const measured = contrastRatio(
+        if (entry.backgroundCss) continue;
+        const measured = minimumContrastRatio(
           theme.roles[mode][entry.foreground].color,
           theme.roles[mode][entry.background].color,
         );
@@ -100,7 +104,7 @@ describe('generateTheme', () => {
     }
   });
 
-  it('holds the same under every extra color, harmony, and override', () => {
+  it('keeps exact overrides and reports a destructive hover shortfall', () => {
     const configuration = withBrand('#fde047', {
       harmony: 'triadic',
       secondary: { mode: 'derived' },
@@ -114,16 +118,38 @@ describe('generateTheme', () => {
       neutralTint: 1,
     });
     const theme = generateTheme(configuration);
-    for (const mode of modes) {
-      for (const entry of theme.contrast[mode].filter((candidate) => candidate.required)) {
-        expect(entry.passes, `${mode} ${entry.description} ${entry.ratio}`).toBe(true);
-      }
-    }
+    expect(colorToHex(theme.roles.light.destructive.color)).toBe('#7f1d1d');
+    const failures = theme.contrast.dark.filter((entry) => entry.required && !entry.passes);
+    expect(failures.map(({ description }) => description)).toEqual([
+      'Nova destructive button on hover',
+    ]);
     expect(theme.scaleList.map((scale) => scale.name).slice(0, 3)).toEqual([
       'brand',
       'brand-secondary',
       'brand-tertiary',
     ]);
+  });
+
+  it('catches the former sample’s primary hover shortfall without changing its brand', () => {
+    const theme = generateTheme(withBrand('#4f46e5'));
+    const checks = theme.contrast.light;
+    expect(
+      checks.find((entry) => entry.description === 'primary-foreground on primary')?.passes,
+    ).toBe(true);
+    expect(
+      checks.find((entry) => entry.description === 'Nova primary button on hover over background'),
+    ).toMatchObject({ passes: false, ratio: 4.01, threshold: 4.5 });
+    expect(colorToHex(theme.roles.light.primary.color)).toBe('#4f46e5');
+  });
+
+  it('chooses a foreground that passes at full precision and after export', () => {
+    const theme = generateTheme(withBrand('#752735'));
+    const fill = theme.roles.light.success.color;
+    const formerForeground = theme.scales.neutral.steps['50'];
+    expect(contrastRatio(formerForeground, fill)).toBeGreaterThan(4.5);
+    expect(minimumContrastRatio(formerForeground, fill)).toBeCloseTo(4.489, 3);
+    const foreground = theme.roles.light['success-foreground'].color;
+    expect(minimumContrastRatio(foreground, fill)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('uses pure white or black when the tinted neutrals cannot read on a fill, and says so', () => {
