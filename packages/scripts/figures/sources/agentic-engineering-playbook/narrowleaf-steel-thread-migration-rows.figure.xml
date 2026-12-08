@@ -1,0 +1,42 @@
+<figure id="narrowleaf-steel-thread-migration-rows" width="800" height="490" bg="dots"
+        title="Judge a migration by existing rows"
+        subtitle="Run it twice on a copy of the data. The results have to match.">
+  <alt>A before and after on existing data. On the left, a copy of the data holds an open task and Check the signup form, already completed. Two stacked arrows, run 1 and run 2, both lead to one panel on the right, the migrated data, where open tasks land in the Inbox still open while Check the signup form stays completed. A teal bar says task IDs and completion survive. A red strip warns that copying every old task into the Inbox is the failure.</alt>
+
+  <group x="40" y="112" w="296" h="176" label="Before: a copy of the data" color="blue" fill="white">
+    <card x="56" y="148" w="264" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="72" y="171" class="label">An open task</t>
+      <t x="72" y="192" class="small">Open before the upgrade</t>
+    </card>
+    <card x="56" y="216" w="264" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="72" y="239" class="label">Check the signup form</t>
+      <t x="72" y="260" class="small">Already completed</t>
+    </card>
+  </group>
+
+  <group x="464" y="112" w="296" h="176" label="After: the migrated data" color="blue" fill="white">
+    <card x="480" y="148" w="264" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="496" y="171" class="label">Open tasks land in the Inbox</t>
+      <t x="496" y="192" class="small">Still open</t>
+    </card>
+    <card x="480" y="216" w="264" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+      <t x="496" y="239" class="label">Check the signup form</t>
+      <t x="496" y="260" class="small">Still completed</t>
+    </card>
+  </group>
+
+  <arrow x1="344" y1="176" x2="456" y2="196"/>
+  <t cx="400" y="160" class="small" anchor="middle" tone="navy">run 1</t>
+  <arrow x1="344" y1="224" x2="456" y2="204"/>
+  <t cx="400" y="250" class="small" anchor="middle" tone="navy">run 2</t>
+
+  <card x="40" y="312" w="720" h="48" accent="none" fill="teal" stroke="teal" shadow="false">
+    <t cx="400" y="342" class="label" anchor="middle" tone="white">Task IDs and completion survive</t>
+  </card>
+
+  <card x="40" y="376" w="720" h="64" accent="red" fill="tint-red" stroke="red" shadow="false">
+    <mark kind="cross" cx="76" cy="414"/>
+    <t x="104" y="403" class="h" tone="red">Every old task copied into the Inbox</t>
+    <t x="104" y="427" class="body">Looks fine on screen. Row counts and IDs expose it.</t>
+  </card>
+</figure>

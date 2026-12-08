@@ -1,0 +1,25 @@
+<figure id="persistence-check-three-stores" width="800" height="520" bg="dots"
+        title="One check, three stores"
+        subtitle="One variant survives a reload. The check can't tell it from the real thing.">
+  <alt>A grid compares one check across three stores at two moments. The real task store holds one row after capture and one after reload. The page-state variant holds one row after capture and zero after reload, marked in red as the evidence to save. The server-variable variant also holds one row after reload because the server stayed up, so the check cannot tell it from the real store. Only a restart fails it.</alt>
+
+  <t x="40" y="237" class="label">After capture</t>
+  <t x="40" y="305" class="label">After reload</t>
+
+  <node x="192" y="120" w="176" h="64" align="center" accent="navy" title="Real task store"/>
+  <node x="388" y="120" w="176" h="64" align="center" accent="navy" title="Page-state variant"/>
+  <node x="584" y="120" w="176" h="64" align="center" accent="navy" title="Server-variable variant"/>
+
+  <card x="192" y="204" w="176" h="56" accent="none"><t cx="280" cy="232" class="body" anchor="middle">1 row</t></card>
+  <card x="388" y="204" w="176" h="56" accent="none"><t cx="476" cy="232" class="body" anchor="middle">1 row</t></card>
+  <card x="584" y="204" w="176" h="56" accent="none"><t cx="672" cy="232" class="body" anchor="middle">1 row</t></card>
+
+  <card x="192" y="272" w="176" h="56" accent="none"><mark kind="check" cx="226" cy="300"/><t x="248" y="305" class="body">1 row</t></card>
+  <card x="388" y="272" w="176" h="56" accent="none" fill="tint-red" stroke="red"><mark kind="cross" cx="422" cy="300"/><t x="444" y="305" class="body">0 rows</t></card>
+  <card x="584" y="272" w="176" h="56" accent="none" fill="tint-peach" stroke="orange"><mark kind="warn" cx="618" cy="300"/><t x="640" y="305" class="body">1 row</t></card>
+
+  <arrow x1="476" y1="332" x2="476" y2="368" color="red" dashed="true"/>
+  <arrow x1="672" y1="332" x2="672" y2="368" color="orange" dashed="true"/>
+  <node x="388" y="372" w="176" h="104" accent="red" title="That red is the evidence" detail="Save the failing run."/>
+  <node x="584" y="372" w="176" h="104" accent="orange" title="The check cannot tell it apart" detail="Only a restart fails it."/>
+</figure>

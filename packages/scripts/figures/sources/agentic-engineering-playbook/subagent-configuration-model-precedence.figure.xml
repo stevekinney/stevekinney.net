@@ -1,0 +1,39 @@
+<figure id="subagent-configuration-model-precedence" width="800" height="510" bg="dots"
+        title="The first model source that's set wins"
+        subtitle="For a custom agent on Claude Code 2.1.251 and later, checked top to bottom.">
+  <alt>A ladder of four model sources, checked from top to bottom, with a not set arrow between each pair. First the model passed at spawn time, then the definition's model line, highlighted in red as only the second source. Third is the CLAUDE_CODE_SUBAGENT_MODEL environment variable, and last is the parent's model. A separate card on the right shows forks always running on the parent's model.</alt>
+
+  <badge cx="80" cy="150" n="1" color="navy"/>
+  <badge cx="80" cy="242" n="2" color="red"/>
+  <badge cx="80" cy="334" n="3" color="navy"/>
+  <badge cx="80" cy="426" n="4" color="navy"/>
+
+  <card x="120" y="120" w="452" h="60" accent="navy">
+    <t x="140" y="158" class="label">The model passed at spawn time</t>
+  </card>
+  <arrow x1="346" y1="184" x2="346" y2="208" label="not set" lx="396" ly="201"/>
+
+  <card x="120" y="212" w="452" h="60" accent="red" fill="tint-red" stroke="red">
+    <t x="140" y="240" class="label">The definition's <code>model:</code></t>
+    <pill x="455" y="228" color="red">only second</pill>
+    <t x="140" y="260" class="small"><code>inherit</code> means the parent's model</t>
+  </card>
+  <arrow x1="346" y1="276" x2="346" y2="300" label="not set" lx="396" ly="293"/>
+
+  <card x="120" y="304" w="452" h="60" accent="navy">
+    <t x="140" y="332" class="label"><code>CLAUDE_CODE_SUBAGENT_MODEL</code></t>
+    <t x="140" y="352" class="small"><code>inherit</code> is the same as unset</t>
+  </card>
+  <arrow x1="346" y1="368" x2="346" y2="392" label="not set" lx="396" ly="385"/>
+
+  <card x="120" y="396" w="452" h="60" accent="navy">
+    <t x="140" y="424" class="label">The parent's model</t>
+    <t x="140" y="444" class="small">The main conversation's, or the spawning subagent's if nested</t>
+  </card>
+
+  <card x="612" y="388" w="148" h="76" accent="orange" fill="tint-peach" stroke="peach">
+    <t x="628" y="416" class="label">Forks</t>
+    <t x="628" y="436" class="small" w="116">Always run on the parent's model</t>
+  </card>
+  <arrow x1="608" y1="426" x2="576" y2="426"/>
+</figure>

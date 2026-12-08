@@ -78,6 +78,8 @@ The pre-commit hook does this for you. Image files are never staged, so on every
 
 The manifest stores no URLs. The image host is one constant, `IMAGE_HOST` in `packages/utilities/image-manifest.ts`, and every published URL is derived from it. `bun run images:check` verifies the manifest without touching the network, and `bun images:verify` downloads every source and checks its hash.
 
+The drawn figures in the courses are SVG files built from small XML sources in `packages/scripts/figures/`. To change one, edit its source and rebuild it instead of editing the SVG; `packages/scripts/figures/README.md` has the commands. The tools run only on macOS and need [uv](https://docs.astral.sh/uv/).
+
 ## Deploying
 
 The site is fully static: `@sveltejs/adapter-static` prerenders every route into `applications/website/build`, and Cloudflare serves that directory as Workers static assets. There is no server code in production. `applications/website/wrangler.jsonc` is the whole host configuration.

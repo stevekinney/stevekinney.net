@@ -1,0 +1,24 @@
+<figure id="skill-configuration-context-fork" width="800" height="570" bg="dots"
+        title="Your conversation stays behind"
+        subtitle="A forked skill starts in an empty context and returns a summary.">
+  <alt>Two groups side by side. On the left, your conversation holds the skill body and arguments, CLAUDE.md, and your conversation history. On the right, a fresh subagent has an empty context and a final message. Solid arrows carry the skill body across, a dashed arrow carries CLAUDE.md except for Explore and Plan, and the history arrow is crossed out as not seen. A return arrow carries a summarized result back, with a note to write the deliverable to a file.</alt>
+
+  <group x="40" y="120" w="260" h="290" label="Your conversation" color="blue" fill="white">
+    <node x="56" y="156" w="228" h="72" accent="teal" title="Skill body and arguments" detail="Becomes the task prompt"/>
+    <node x="56" y="244" w="228" h="72" accent="teal" title="CLAUDE.md" detail="Your instruction file"/>
+    <node x="56" y="332" w="228" h="64" accent="red" fill="tint-red" title="Conversation history" detail="Stays behind"/>
+  </group>
+  <group x="500" y="120" w="260" h="290" label="Fresh subagent" color="blue" fill="white">
+    <node x="516" y="156" w="228" h="160" accent="navy" align="center" title="Empty context"><detail>Sees the task prompt, plus <code>CLAUDE.md</code> for most agent types.</detail></node>
+    <node x="516" y="332" w="228" h="64" accent="navy" title="Final message" detail="Comes back as a summary"/>
+  </group>
+  <arrow x1="284" y1="192" x2="496" y2="192" color="teal"/>
+  <arrow x1="284" y1="280" x2="496" y2="280" color="teal" dashed="true" label="not for Explore or Plan" lx="390" ly="270"/>
+  <arrow x1="284" y1="364" x2="364" y2="364" color="red" dashed="true" head="false"/>
+  <mark kind="cross" cx="378" cy="364"/>
+  <t x="396" y="369" class="label" tone="red">Not seen</t>
+
+  <arrow d="M630 414V452H170V414" dashed="true"/>
+  <t cx="400" cy="440" class="label" anchor="middle">Summarized result</t>
+  <card x="200" y="472" w="400" h="44" accent="none" fill="cream" dashed="true" shadow="false"><t cx="400" cy="499" class="label" anchor="middle" tone="teal">Have the fork write its deliverable to a file</t></card>
+</figure>

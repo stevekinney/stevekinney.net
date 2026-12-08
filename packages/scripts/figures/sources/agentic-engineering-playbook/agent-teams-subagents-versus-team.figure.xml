@@ -1,0 +1,35 @@
+<figure id="agent-teams-subagents-versus-team" width="800" height="630" bg="dots"
+        title="Teams let workers talk to each other"
+        subtitle="By default, subagents talk only to the main agent, for about half the tokens.">
+  <alt>Two stacked panels. In the first, a main agent exchanges messages with each of three subagents, which by default talk only to it; this costs about half the tokens of a team, enough when you only need final answers. In the second, a lead spawns three teammates who message each other directly, shown with red arrows, and claim work from a shared task list, with arrows running from the teammates to the list; this costs three to four times the tokens of one session.</alt>
+
+  <group x="40" y="112" w="720" h="232" label="Subagents" color="blue" fill="white">
+    <pill x="520" y="124" color="navy">About half a team's tokens</pill>
+    <node x="56" y="214" w="134" h="60" align="center" accent="navy" title="Main agent" detail="Starts subagents"/>
+    <arrow d="M194 244H230V176H266" both="true"/>
+    <arrow x1="194" y1="244" x2="266" y2="244" both="true"/>
+    <arrow d="M194 244H230V312H266" both="true"/>
+    <card x="270" y="160" w="160" h="32" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="350" cy="176" class="label" anchor="middle">Subagent</t></card>
+    <card x="270" y="228" w="160" h="32" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="350" cy="244" class="label" anchor="middle">Subagent</t></card>
+    <card x="270" y="296" w="160" h="32" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="350" cy="312" class="label" anchor="middle">Subagent</t></card>
+    <t x="520" y="184" class="body" w="216">By default, each one talks only to the main agent that started it. Enough when you only need final answers.</t>
+  </group>
+
+  <group x="40" y="368" w="720" h="232" label="Agent team" color="blue" fill="white">
+    <pill x="520" y="380" color="navy">3–4× one sequential session</pill>
+    <node x="56" y="470" w="134" h="60" align="center" accent="navy" title="Lead" detail="Spawns the team"/>
+    <arrow d="M194 500H230V432H266"/>
+    <arrow x1="194" y1="500" x2="266" y2="500"/>
+    <arrow d="M194 500H230V568H266"/>
+    <card x="270" y="416" w="160" h="32" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="350" cy="432" class="label" anchor="middle">Teammate</t></card>
+    <card x="270" y="484" w="160" h="32" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="350" cy="500" class="label" anchor="middle">Teammate</t></card>
+    <card x="270" y="552" w="160" h="32" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t cx="350" cy="568" class="label" anchor="middle">Teammate</t></card>
+    <arrow x1="350" y1="452" x2="350" y2="480" color="red" both="true"/>
+    <arrow x1="350" y1="520" x2="350" y2="548" color="red" both="true"/>
+    <t x="366" y="471" class="small" tone="red">message directly</t>
+    <arrow d="M434 432H500V480H536"/>
+    <arrow x1="434" y1="500" x2="536" y2="500"/>
+    <arrow d="M434 568H500V520H536"/>
+    <node x="540" y="448" w="204" h="104" align="center" accent="teal" title="Shared task list" detail="Teammates claim work"/>
+  </group>
+</figure>

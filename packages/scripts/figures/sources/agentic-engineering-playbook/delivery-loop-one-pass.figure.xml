@@ -1,0 +1,30 @@
+<figure id="delivery-loop-one-pass" width="800" height="600" bg="dots"
+        title="A worker's report is only a claim"
+        subtitle="Pick, claim, hand off, rerun every check, then four gates in order.">
+  <alt>A flow in two rows. The top row has four steps: an eligible issue, a claim that is read back, a recheck of the plan, and a fresh worker. A dashed arrow drops from the recheck to a card for going back to grooming. Below the fresh worker, the coordinator reruns every check. Then a frame holds four numbered gates in order: review, CI, deployment, and closeout. A worker's report is a claim, so the reruns come first, and the delivery boundary decides which gates apply.</alt>
+
+  <node x="40" y="120" w="156" h="104" accent="navy" title="Eligible issue" detail="Ready, blockers done, no claim"/>
+  <node x="228" y="120" w="156" h="104" accent="navy" title="Claim" detail="Assign, set status, comment, read back"/>
+  <node x="416" y="120" w="156" h="104" accent="navy" title="Recheck" detail="The plan against the anchor commit"/>
+  <node x="604" y="120" w="156" h="104" accent="orange" title="Fresh worker" detail="Own checkout, returns a diff"/>
+  <arrow x1="196" y1="172" x2="224" y2="172"/>
+  <arrow x1="384" y1="172" x2="412" y2="172"/>
+  <arrow x1="572" y1="172" x2="600" y2="172"/>
+
+  <node x="399" y="272" w="190" h="80" accent="none" fill="cream" dashed="true" shadow="false" title="Back to grooming" detail="If any part needs revisiting"/>
+  <arrow x1="494" y1="228" x2="494" y2="268" dashed="true"/>
+
+  <group x="40" y="380" w="720" h="152" label="Then four gates, in order" color="blue" fill="white">
+    <node x="56" y="420" w="148" h="104" accent="deep-navy" n="1" title="Review" detail="Independent, verdict per criterion"/>
+    <node x="236" y="420" w="148" h="104" accent="deep-navy" n="2" title="CI" detail="Exact commit you will merge"/>
+    <node x="416" y="420" w="148" h="104" accent="deep-navy" n="3" title="Deployment" detail="Same revision, live smoke passes"/>
+    <node x="596" y="420" w="148" h="104" accent="teal" n="4" title="Closeout" detail="Evidence recorded, issue Done"/>
+    <arrow x1="204" y1="472" x2="232" y2="472"/>
+    <arrow x1="384" y1="472" x2="412" y2="472"/>
+    <arrow x1="564" y1="472" x2="592" y2="472"/>
+  </group>
+  <node x="604" y="272" w="156" h="72" accent="deep-teal" title="Coordinator" detail="Reruns every check"/>
+  <arrow x1="682" y1="228" x2="682" y2="268"/>
+  <arrow x1="682" y1="344" x2="682" y2="376"/>
+  <t x="40" y="560" class="small">The delivery boundary decides which gates apply.</t>
+</figure>

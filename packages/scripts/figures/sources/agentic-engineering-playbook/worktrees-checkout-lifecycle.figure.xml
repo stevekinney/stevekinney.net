@@ -1,0 +1,20 @@
+<figure id="worktrees-checkout-lifecycle" width="800" height="540" bg="dots"
+        title="Stop, save, then remove"
+        subtitle="Stop its processes first, then save the work, then remove the checkout.">
+  <alt>Six numbered steps in two rows. The top row, set up and work, creates the checkout, initializes its resources and runs the project's own check, then validates. The bottom row, clean up, stops the checkout's processes in teal, preserves the work, and only then, marked in red, deletes what setup tied to the checkout and removes it without force. A bent arrow carries the reader from step three to step four.</alt>
+  <group x="40" y="112" w="720" h="160" label="Set up and work" color="blue">
+    <node x="56" y="150" w="208" h="108" accent="navy" n="1" title="Create checkout" detail="Own branch, cut from a base commit."/>
+    <node x="296" y="150" w="208" h="108" accent="navy" n="2" title="Initialize resources" detail="Install, then run the project's own check."/>
+    <node x="536" y="150" w="208" h="108" accent="navy" n="3" title="Develop, validate" detail="Edit, then validate in this checkout."/>
+    <arrow x1="264" y1="204" x2="292" y2="204"/>
+    <arrow x1="504" y1="204" x2="532" y2="204"/>
+  </group>
+  <arrow d="M640 276V288H160V300"/>
+  <group x="40" y="304" w="720" h="192" label="Clean up" color="blue">
+    <node x="56" y="342" w="208" h="140" accent="teal" n="4" badge-color="teal" title="Stop processes" detail="Stop what the checkout started, then check status, including ignored files."/>
+    <node x="296" y="342" w="208" h="140" accent="navy" n="5" title="Preserve work" detail="Confirm it landed, or push or bundle it."/>
+    <node x="536" y="342" w="208" h="140" accent="red" n="6" badge-color="red" title="Remove checkout" ><detail>Delete only what setup tied to it. Then <code>git worktree remove</code>, no <code>--force</code>. Never <code>rm -rf</code>.</detail></node>
+    <arrow x1="264" y1="412" x2="292" y2="412"/>
+    <arrow x1="504" y1="412" x2="532" y2="412"/>
+  </group>
+</figure>

@@ -1,0 +1,32 @@
+<figure id="containers-and-isolation-levels-ladder" width="800" height="560" bg="dots"
+        title="Start with the smallest isolation that holds"
+        subtitle="Three levels. Climb when you can name what leaked.">
+  <alt>A ladder of three isolation levels, smallest at the top, each a card with what it isolates and what it costs. Separate data in a shared process is marked as usually enough. Below it, separate process, then separate container. Between the cards, arrows say when to move up: when two checkouts need different server versions or settings, and when you need the server's operating system dependencies pinned. A closing note says a container is not a security boundary by default.</alt>
+
+  <t x="58" y="128" class="over">Isolates</t>
+  <t x="470" y="128" class="over">Costs</t>
+
+  <card x="40" y="140" w="720" h="80" accent="teal">
+    <t x="58" y="172" class="label">Separate data in a shared process</t>
+    <pill x="316" y="154" color="teal">usually enough</pill>
+    <t x="58" y="196" class="small" w="390">Rows, a database, or a key prefix</t>
+    <t x="470" y="172" class="small" w="270">Almost nothing. One server, many names.</t>
+  </card>
+  <arrow x1="100" y1="223" x2="100" y2="273"/>
+  <t x="120" y="253" class="small" w="620"><b>Move up when</b> two checkouts need different server versions or settings</t>
+
+  <card x="40" y="276" w="720" h="80" accent="navy">
+    <t x="58" y="308" class="label">Separate process</t>
+    <t x="58" y="332" class="small" w="390">A server per checkout, each with its own files</t>
+    <t x="470" y="308" class="small" w="270">A process and a port per checkout.</t>
+  </card>
+  <arrow x1="100" y1="359" x2="100" y2="409"/>
+  <t x="120" y="389" class="small" w="620"><b>Move up when</b> you need the server's operating system dependencies pinned</t>
+
+  <card x="40" y="412" w="720" h="80" accent="navy">
+    <t x="58" y="444" class="label">Separate container</t>
+    <t x="58" y="468" class="small" w="390">Filesystem, network namespace, and process tree</t>
+    <t x="470" y="444" class="small" w="220">A container runtime, image pulls, and slower start</t>
+  </card>
+  <t x="58" y="520" class="small" w="690">Not a security boundary by default: count the mounts, environment variables, and network.</t>
+</figure>

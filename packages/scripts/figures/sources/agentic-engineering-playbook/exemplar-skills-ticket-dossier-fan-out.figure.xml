@@ -1,0 +1,27 @@
+<figure id="exemplar-skills-ticket-dossier-fan-out" width="800" height="620" bg="dots"
+        title="Subagents search, the main session assembles"
+        subtitle="Each source gets its own subagent. The assembly stays in the main session.">
+  <alt>A top-to-bottom flow. A ticket, with its names, features, files, and dates pulled out, goes in parallel to subagents, one per source, for example tracker, chat, meeting notes, and git history. An arrow carries their facts, each with a link and a date, down into the main session. There the skill merges the results, writes dossier.md, and then you settle what is left, the one highlighted step.</alt>
+
+  <node x="240" y="124" w="320" h="64" accent="navy" align="center" title="Ticket" detail="Names, features, files, dates pulled out"/>
+  <arrow x1="400" y1="192" x2="400" y2="228"/>
+  <t x="416" y="216" class="label">In parallel</t>
+
+  <group x="40" y="236" w="720" h="144" label="One subagent per source, for example" color="blue" fill="white">
+    <node x="56" y="268" w="160" h="96" accent="blue" title="Tracker" detail="Linear or Jira: linked tickets, comments"/>
+    <node x="232" y="268" w="160" h="96" accent="blue" title="Chat" detail="Slack: the threads where it came up"/>
+    <node x="408" y="268" w="160" h="96" accent="blue" title="Meeting notes" detail="Granola: what got decided out loud"/>
+    <node x="584" y="268" w="160" h="96" accent="blue" title="Git history"><detail><code>git log</code>, <code>git blame</code>, past pull requests</detail></node>
+  </group>
+
+  <arrow x1="400" y1="384" x2="400" y2="428"/>
+  <t x="416" y="412" class="label">Facts, each with a link and a date</t>
+
+  <group x="40" y="436" w="720" h="136" label="Main session" color="deep-navy" fill="white">
+    <node x="56" y="468" w="208" h="88" accent="orange" title="Merge the results" detail="Flags contradictions, leans toward the newer source"/>
+    <node x="296" y="468" w="208" h="88" accent="teal" title="dossier.md" detail="What was decided, by whom, when, and what is open"/>
+    <node x="536" y="468" w="208" h="88" accent="plum" fill="plum" stroke="plum" tone="white" detail-tone="white" title="You settle what's left" detail="Which decision still stands? Often only you know"/>
+    <arrow x1="268" y1="512" x2="292" y2="512"/>
+    <arrow x1="508" y1="512" x2="532" y2="512"/>
+  </group>
+</figure>

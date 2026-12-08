@@ -1,0 +1,47 @@
+<figure id="deploying-an-mcp-server-with-oauth-authorization-flow" width="800" height="880" bg="dots"
+        title="How a client earns a token"
+        subtitle="Discover the issuer, get consent, swap a code, then call the tool.">
+  <alt>A sequence across four lifelines: MCP server, MCP client, Authorization server and the user's browser, in four phases. Discover: the client requests the endpoint, gets a 401 with a metadata URL, fetches the resource and issuer, then gets issuer metadata and a client ID. Consent: the client opens the authorization request in the browser, the user approves with their session, and the code returns through the browser callback. Exchange code: the client trades the code, PKCE verifier and resource for a token. Call tool, in teal: the bearer token call returns authorized data.</alt>
+
+  <rect x="40" y="172" width="720" height="214" rx="12" fill="$white" stroke="$rule" stroke-width="1.5"/>
+  <rect x="40" y="394" width="720" height="208" rx="12" fill="$white" stroke="$rule" stroke-width="1.5"/>
+  <rect x="40" y="610" width="720" height="120" rx="12" fill="$white" stroke="$rule" stroke-width="1.5"/>
+  <rect x="40" y="738" width="720" height="102" rx="12" fill="$white" stroke="$rule" stroke-width="1.5"/>
+  <line x1="210" y1="160" x2="210" y2="840" stroke="$muted" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="366" y1="160" x2="366" y2="840" stroke="$muted" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="522" y1="160" x2="522" y2="840" stroke="$muted" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="678" y1="160" x2="678" y2="840" stroke="$muted" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <card x="142" y="112" w="136" h="48" accent="none" fill="white" shadow="false"><t cx="210" cy="136" w="116" class="label" anchor="middle">MCP server</t></card>
+  <card x="298" y="112" w="136" h="48" accent="none" fill="white" shadow="false"><t cx="366" cy="136" w="116" class="label" anchor="middle">MCP client</t></card>
+  <card x="454" y="112" w="136" h="48" accent="none" fill="white" shadow="false"><t cx="522" cy="136" w="116" class="label" anchor="middle">Authorization server</t></card>
+  <card x="610" y="112" w="136" h="48" accent="none" fill="white" shadow="false"><t cx="678" cy="136" w="116" class="label" anchor="middle">User's browser</t></card>
+  <badge cx="62" cy="194" n="1" color="navy"/>
+  <t x="82" y="199" class="label">Discover</t>
+  <badge cx="62" cy="416" n="2" color="navy"/>
+  <t x="82" y="421" class="label">Consent</t>
+  <badge cx="62" cy="632" n="3" color="navy"/>
+  <t x="82" y="637" class="label">Exchange code</t>
+  <badge cx="62" cy="760" n="4" color="navy"/>
+  <t x="82" y="765" class="label">Call tool</t>
+  <arrow x1="370" y1="206" x2="214" y2="206" color="deep-navy" label="Request" lx="290" ly="198"/>
+  <arrow x1="214" y1="246" x2="362" y2="246" color="deep-navy" dashed="true" label="401, metadata URL" lx="288" ly="238"/>
+  <arrow x1="370" y1="286" x2="214" y2="286" color="deep-navy" label="Get resource metadata" lx="290" ly="278"/>
+  <arrow x1="214" y1="326" x2="362" y2="326" color="deep-navy" dashed="true" label="Resource, issuer" lx="288" ly="318"/>
+  <arrow x1="370" y1="366" x2="518" y2="366" color="deep-navy"/>
+  <t cx="444" y="342" class="label" size="13" tone="deep-navy" anchor="middle">Issuer metadata,</t>
+  <t cx="444" y="357" class="label" size="13" tone="deep-navy" anchor="middle">client ID</t>
+  <arrow x1="370" y1="446" x2="674" y2="446" color="deep-navy"/>
+  <t cx="444" y="422" class="label" size="13" tone="deep-navy" anchor="middle">Open authorization</t>
+  <t cx="444" y="437" class="label" size="13" tone="deep-navy" anchor="middle">request</t>
+  <arrow x1="674" y1="502" x2="526" y2="502" color="plum"/>
+  <t cx="600" y="478" class="label" size="13" tone="plum" anchor="middle">User approves,</t>
+  <t cx="600" y="493" class="label" size="13" tone="plum" anchor="middle">using session</t>
+  <arrow x1="518" y1="542" x2="674" y2="542" color="deep-navy" dashed="true" label="Redirect with code" lx="600" ly="534"/>
+  <arrow x1="674" y1="582" x2="370" y2="582" color="deep-navy" dashed="true" label="Back to callback" lx="600" ly="574"/>
+  <arrow x1="370" y1="662" x2="518" y2="662" color="deep-navy"/>
+  <t cx="444" y="638" class="label" size="13" tone="deep-navy" anchor="middle">Code, PKCE verifier,</t>
+  <t cx="444" y="653" class="label" size="13" tone="deep-navy" anchor="middle">resource</t>
+  <arrow x1="518" y1="710" x2="370" y2="710" color="deep-navy" dashed="true" label="Access token" lx="444" ly="702"/>
+  <arrow x1="370" y1="780" x2="214" y2="780" color="teal" label="Call with bearer token" lx="290" ly="772"/>
+  <arrow x1="214" y1="820" x2="362" y2="820" color="teal" dashed="true" label="Authorized data" lx="288" ly="812"/>
+</figure>

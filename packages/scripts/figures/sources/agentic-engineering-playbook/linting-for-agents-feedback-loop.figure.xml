@@ -1,0 +1,32 @@
+<figure id="linting-for-agents-feedback-loop" width="800" height="350" bg="dots"
+        title="A repeated mistake becomes a rule"
+        subtitle="One check, one diagnostic, for the agent and for CI.">
+  <alt>A line of five steps. A repeated review finding becomes a small executable rule. The rule produces a diagnostic with a file, a line, and the next action, shown in red as the point of the lesson. The agent uses it to fix its edit, and CI runs the same check. A bracket under the rule and the diagnostic marks them as living in one normal lint or type-check command.</alt>
+
+  <card x="40" y="124" w="120" h="128" accent="plum" fill="white">
+    <badge cx="68" cy="160" n="1" color="plum"/>
+    <t x="56" y="198" w="92" class="label">Repeated review finding</t>
+  </card>
+  <arrow x1="160" y1="194" x2="187" y2="194"/>
+  <card x="190" y="124" w="120" h="128" accent="navy" fill="white">
+    <badge cx="218" cy="160" n="2" color="navy"/>
+    <t x="206" y="198" w="92" class="label">Small executable rule</t>
+  </card>
+  <arrow x1="310" y1="194" x2="337" y2="194"/>
+  <card x="340" y="124" w="120" h="128" accent="red" fill="tint-red">
+    <badge cx="368" cy="160" n="3" color="red"/>
+    <t x="356" y="198" w="92" class="label">File, line, and next action</t>
+  </card>
+  <arrow x1="460" y1="194" x2="487" y2="194"/>
+  <card x="490" y="124" w="120" h="128" accent="orange" fill="white">
+    <badge cx="518" cy="160" n="4" color="orange"/>
+    <t x="506" y="198" w="92" class="label">Agent fixes the edit</t>
+  </card>
+  <arrow x1="610" y1="194" x2="637" y2="194"/>
+  <card x="640" y="124" w="120" h="128" accent="deep-teal" fill="white">
+    <badge cx="668" cy="160" n="5" color="deep-teal"/>
+    <t x="656" y="198" w="92" class="label">CI runs the same check</t>
+  </card>
+  <path d="M190 272V282H460V272" fill="none" stroke="$blue" stroke-width="2"/>
+  <t cx="325" cy="300" w="340" class="over" anchor="middle">One normal lint or type-check command</t>
+</figure>

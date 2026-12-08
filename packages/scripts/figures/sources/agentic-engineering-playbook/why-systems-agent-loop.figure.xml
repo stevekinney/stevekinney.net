@@ -1,0 +1,19 @@
+<figure id="why-systems-agent-loop" width="800" height="450" bg="dots"
+        title="Loop until the check passes"
+        subtitle="The smallest loop that can check its own work.">
+  <alt>A loop of four steps in a row: observe, choose, act, observe again. The last step leads to a red diamond that asks, did we do the thing. A dashed arrow marked no runs back over the top to choose a new move. An arrow marked yes leads down to stop. A note beside that arrow says to make the check deterministic.</alt>
+  <arrow d="M653 177V150H222V206" dashed="true" label="No: choose a new move" lx="438" ly="142"/>
+  <node x="40" y="210" w="100" h="72" align="center" accent="navy" pad="10" title="Observe"/>
+  <node x="172" y="210" w="100" h="72" align="center" accent="navy" pad="10" title="Choose"/>
+  <node x="304" y="210" w="100" h="72" align="center" accent="navy" pad="10" title="Act"/>
+  <node x="436" y="210" w="100" h="72" align="center" accent="navy" pad="10" title="Observe again"/>
+  <arrow x1="144" y1="246" x2="168" y2="246"/>
+  <arrow x1="276" y1="246" x2="300" y2="246"/>
+  <arrow x1="408" y1="246" x2="432" y2="246"/>
+  <arrow x1="540" y1="246" x2="564" y2="246"/>
+  <polygon points="653,181 738,246 653,311 568,246" fill="$red" data-box="card" data-surface="$red"/>
+  <t cx="653" cy="246" w="110" class="label" tone="white" anchor="middle">Did we do the thing?</t>
+  <arrow x1="653" y1="315" x2="653" y2="356" color="teal" label="Yes" lx="676" ly="340"/>
+  <pill cx="653" y="360" color="teal">Stop</pill>
+  <t x="630" y="336" w="150" class="small" anchor="end">Make this check <key>deterministic</key></t>
+</figure>

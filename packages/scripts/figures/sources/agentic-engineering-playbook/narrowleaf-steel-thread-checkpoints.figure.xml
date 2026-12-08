@@ -1,0 +1,34 @@
+<figure id="narrowleaf-steel-thread-checkpoints" width="800" height="590" bg="dots"
+        title="Each issue ends at a Git tag"
+        subtitle="The first release ships at private-list. The first upgrade comes next.">
+  <alt>Four rows from top to bottom, each pairing an issue with the Git tag where it ends. Open the local Inbox ends at local-list. A captured task survives reload ends at persistent-list. Deploy a private task list ends at private-list, marked Ship, the first release. Add Inbox state to existing tasks ends at first-upgrade, drawn dashed as planned.</alt>
+  <card x="40" y="124" w="720" h="80" accent="none">
+    <badge cx="76" cy="164" n="1" color="navy"/>
+    <t x="108" y="160" w="420" class="label">Open the local Inbox</t>
+    <t x="108" y="182" w="420" class="small">Add a task. Complete it by keyboard.</t>
+    <chip x="568" y="152" dark="true">local-list</chip>
+  </card>
+  <arrow x1="76" y1="208" x2="76" y2="232"/>
+  <card x="40" y="236" w="720" h="80" accent="none">
+    <badge cx="76" cy="276" n="2" color="navy"/>
+    <t x="108" y="272" w="420" class="label">A captured task survives reload</t>
+    <t x="108" y="294" w="420" class="small">Start at zero, add one, reload. One row remains.</t>
+    <chip x="568" y="264" dark="true">persistent-list</chip>
+  </card>
+  <arrow x1="76" y1="320" x2="76" y2="344"/>
+  <card x="40" y="348" w="720" h="80" accent="red">
+    <badge cx="76" cy="388" n="3" color="red"/>
+    <t x="108" y="384" w="420" class="label">Deploy a private task list</t>
+    <t x="108" y="406" w="420" class="small">Prove owner isolation, sign in, add, reload, complete.</t>
+    <chip x="568" y="362" dark="true">private-list</chip>
+    <pill x="568" y="392" color="red">Ship</pill>
+  </card>
+  <arrow x1="76" y1="432" x2="76" y2="456" dashed="true"/>
+  <card x="40" y="460" w="720" h="80" accent="none" dashed="true" fill="cream">
+    <badge cx="76" cy="500" n="4" color="navy"/>
+    <t x="108" y="496" w="420" class="label">Add Inbox state to existing tasks</t>
+    <t x="108" y="518" w="420" class="small">Keep task IDs and completion. Migrate a copy twice.</t>
+    <chip x="568" y="474" dark="true">first-upgrade</chip>
+    <pill x="568" y="504" color="peach">Planned</pill>
+  </card>
+</figure>

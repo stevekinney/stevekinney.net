@@ -1,0 +1,26 @@
+<figure id="goals-and-loops-in-practice-verification-ladder" width="800" height="400" bg="dots"
+        title="Four checks, ordered by strictness"
+        subtitle="Anthropic's ladder of checks, from a single prompt to a separate reviewer.">
+  <alt>Four steps rise from left to right, ordered by how strict the check is. First, a check in a single prompt. Second, a /goal condition, whose evaluator can only judge what it can see. Third, a Stop hook that runs a script, which is deterministic and cannot be talked into anything. Fourth, a review by something that did not write the code, like /code-review in a fresh subagent. All four are the same color; height carries strictness.</alt>
+
+  <card x="40" y="240" w="168" h="110" accent="navy">
+    <badge cx="66" cy="268" n="1" color="navy"/>
+    <t x="56" y="308" class="label" w="136">A check in a single prompt</t>
+  </card>
+  <card x="224" y="200" w="168" h="150" accent="navy">
+    <badge cx="250" cy="228" n="2" color="navy"/>
+    <t x="240" y="268" class="label" w="136">A <code>/goal</code> condition</t>
+    <t x="240" y="296" class="small" w="136">Its evaluator can only judge what it can see.</t>
+  </card>
+  <card x="408" y="160" w="168" h="190" accent="navy">
+    <badge cx="434" cy="188" n="3" color="navy"/>
+    <t x="424" y="228" class="label" w="136">A Stop hook that runs a script</t>
+    <t x="424" y="296" class="small" w="136">Deterministic. Can't be talked into anything.</t>
+  </card>
+  <card x="592" y="120" w="168" h="230" accent="navy">
+    <badge cx="618" cy="148" n="4" color="navy"/>
+    <t x="608" y="188" class="label" w="136">Review by something that didn't write the code</t>
+    <t x="608" y="296" class="small" w="136">Like <code>/code-review</code> in a fresh subagent.</t>
+  </card>
+
+</figure>

@@ -1,0 +1,25 @@
+<figure id="patterns-for-proving-it-works-verification-loop" width="800" height="450" bg="dots"
+        title="The check decides when you're done"
+        subtitle="Every failure goes to diagnosis first, never straight to another edit.">
+  <alt>A verification loop. Implement leads to a targeted check covering types, lint and unit tests, then to broader checks covering integration and end-to-end, then to reporting the evidence: the command, its exit code and the output. An axis above the two checks runs from cheap and narrow to expensive and broad. A failure at either check, drawn in red, drops to diagnose the output, which leads back to implement.</alt>
+
+  <t x="232" y="126" class="over" tone="muted">Cheap and narrow</t>
+  <t x="568" y="126" class="over" tone="muted" anchor="end">Expensive and broad</t>
+  <arrow x1="232" y1="138" x2="568" y2="138" color="muted"/>
+
+  <node x="40" y="156" w="144" h="112" accent="orange" title="Implement" detail="The agent edits."/>
+  <arrow x1="184" y1="212" x2="229" y2="212"/>
+  <node x="232" y="156" w="144" h="112" accent="navy" title="Targeted check" detail="Types, lint, unit tests."/>
+  <arrow x1="376" y1="212" x2="421" y2="212" color="teal"/>
+  <node x="424" y="156" w="144" h="112" accent="navy" title="Broader checks" detail="Integration and end-to-end."/>
+  <arrow x1="568" y1="212" x2="613" y2="212" color="teal"/>
+  <node x="616" y="156" w="144" h="112" accent="teal" fill="tint-teal" title="Report the evidence" detail="Command, exit code, output."/>
+
+  <arrow x1="304" y1="268" x2="304" y2="325" color="red"/>
+  <t x="316" y="302" class="small"><b>Fail</b></t>
+  <arrow x1="496" y1="268" x2="496" y2="325" color="red"/>
+  <t x="508" y="302" class="small"><b>Fail</b></t>
+
+  <node x="232" y="328" w="336" h="72" accent="red" title="Diagnose the output" detail="A failure at any layer."/>
+  <arrow d="M232 364H112V272"/>
+</figure>

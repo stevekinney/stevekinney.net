@@ -1,0 +1,25 @@
+<figure id="cloudflare-workers-cpu-time" width="800" height="440" bg="dots"
+        title="CPU time versus elapsed time"
+        subtitle="A request can wait seconds and use only milliseconds of CPU.">
+  <alt>Three horizontal bars, not to scale, in two groups. For one request, the first bar shows the clock: a short solid block for validating the request, then a long dashed block for waiting on an upstream service, so the user waits about 3 seconds. The second bar shows only the CPU used, a short solid block of about 5 milliseconds. Below a divider, for a different request, a CPU-heavy transform is a solid bar shorter on the clock that can still hit a limit.</alt>
+
+  <path d="M184 148V140H760V148" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <t cx="472" cy="126" class="label" anchor="middle">The user waits about 3 seconds</t>
+  <t x="40" y="185" class="label" w="130">On the clock</t>
+  <rect x="184" y="160" width="40" height="40" rx="6" fill="$deep-navy"/>
+  <rect x="232" y="160" width="528" height="40" rx="6" fill="$tint-blue" stroke="$blue" stroke-width="2" stroke-dasharray="6 5"/>
+  <t x="184" y="222" class="small" w="150">Validate, 5 ms of CPU</t>
+  <t x="496" y="222" class="small" anchor="middle">Wait for upstream service</t>
+  <t x="760" y="222" class="over" anchor="end" tone="muted">Not to scale</t>
+
+  <t x="40" y="273" class="label" w="130">CPU used</t>
+  <rect x="184" y="248" width="40" height="40" rx="6" fill="$deep-navy"/>
+  <t x="240" y="265" class="body">About <em>5 milliseconds</em> of active CPU</t>
+  <t x="240" y="285" class="small">Plus preparing and processing the upstream call</t>
+
+  <line x1="40" y1="316" x2="760" y2="316" stroke="$muted" stroke-width="1.5"/>
+  <t x="40" y="340" class="over" tone="muted">A different request</t>
+  <t x="40" y="373" class="label" w="130">CPU-heavy transform</t>
+  <rect x="184" y="352" width="200" height="40" rx="6" fill="$deep-navy"/>
+  <t x="400" y="377" class="body" w="360">Shorter on the clock, yet it can hit a limit.</t>
+</figure>

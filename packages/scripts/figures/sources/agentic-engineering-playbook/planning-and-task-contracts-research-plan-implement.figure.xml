@@ -1,0 +1,30 @@
+<figure id="planning-and-task-contracts-research-plan-implement" width="800" height="440" bg="dots"
+        title="Research, plan, implement"
+        subtitle="Each phase starts fresh. The artifact is the handoff, not the conversation.">
+  <alt>Three phase cards run left to right: research, plan, implement. Each sits under a label saying fresh context. Between research and plan stands a card for research.md, and between plan and implement a card for plan.md, both marked as the files you read. A dashed arrow loops from implement back to plan.md once checks pass. The point is that you review two short files instead of the long diff.</alt>
+
+  <t x="40" y="146" class="over">Fresh context</t>
+  <t x="336" y="146" class="over">Fresh context</t>
+  <t x="632" y="146" class="over">Fresh context</t>
+  <node x="40" y="156" w="128" h="112" align="center" accent="navy" title="Research" detail="Read-only. No proposals." n="1"/>
+  <node x="336" y="156" w="128" h="112" align="center" accent="navy" title="Plan" detail="Files, proving command." n="2"/>
+  <node x="632" y="156" w="128" h="112" align="center" accent="navy" title="Implement" detail="One phase at a time." n="3"/>
+
+  <t x="252" y="146" class="over" anchor="middle" tone="plum">You read it</t>
+  <t x="548" y="146" class="over" anchor="middle" tone="plum">You read it</t>
+  <card x="196" y="180" w="112" h="64" accent="red" fill="tint-red">
+    <t cx="252" cy="218" class="mono" anchor="middle">research.md</t>
+  </card>
+  <card x="492" y="180" w="112" h="64" accent="red" fill="tint-red">
+    <t cx="548" cy="218" class="mono" anchor="middle">plan.md</t>
+  </card>
+
+  <arrow x1="169" y1="212" x2="192" y2="212"/>
+  <arrow x1="309" y1="212" x2="332" y2="212"/>
+  <arrow x1="465" y1="212" x2="488" y2="212"/>
+  <arrow x1="605" y1="212" x2="628" y2="212"/>
+
+  <arrow d="M696 272V316H548V250" color="teal" dashed="true" label="status goes back into plan.md once checks pass" lx="610" ly="338"/>
+
+  <t cx="400" cy="402" class="h" anchor="middle">You review the short files, not the long diff.</t>
+</figure>

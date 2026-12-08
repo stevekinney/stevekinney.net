@@ -1,0 +1,23 @@
+<figure id="cloudflare-wrangler-local-and-deployed" width="800" height="580" bg="dots"
+        title="One configuration, two Workers"
+        subtitle="One configuration describes both Workers, with different bindings behind each.">
+  <alt>A fork. Application code and framework build feed Wrangler, which reads wrangler.jsonc. Wrangler splits into two groups. On your machine, a local Worker in workerd uses bindings that Miniflare simulates. On Cloudflare, a deployed Worker uses resources bound to that Worker. The bindings are what differ between the two, so the same code meets different data.</alt>
+
+  <node x="220" y="116" w="360" h="56" accent="navy" align="center" title="Application code and framework build"/>
+  <arrow x1="400" y1="172" x2="400" y2="200"/>
+  <node x="220" y="204" w="360" h="56" accent="navy" align="center" title="Wrangler reads wrangler.jsonc"/>
+  <arrow d="M400 260V276H212V296"/>
+  <arrow d="M400 260V276H588V296"/>
+
+  <group x="40" y="304" w="344" h="220" label="On your machine" color="blue" fill="white">
+    <node x="56" y="340" w="312" h="60" accent="navy" align="center" title="Local Worker in workerd"/>
+    <arrow x1="212" y1="400" x2="212" y2="432"/>
+    <node x="56" y="436" w="312" h="72" accent="navy" align="center" title="Simulated bindings"><detail>Miniflare simulates supported bindings</detail></node>
+  </group>
+
+  <group x="416" y="304" w="344" h="220" label="On Cloudflare" color="blue" fill="white">
+    <node x="432" y="340" w="312" h="60" accent="navy" align="center" title="Deployed Worker"/>
+    <arrow x1="588" y1="400" x2="588" y2="432"/>
+    <node x="432" y="436" w="312" h="72" accent="navy" align="center" title="Resources bound to the Worker"><detail>Declared for each environment</detail></node>
+  </group>
+</figure>

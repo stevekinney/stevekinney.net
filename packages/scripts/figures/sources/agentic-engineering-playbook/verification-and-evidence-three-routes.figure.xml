@@ -1,0 +1,43 @@
+<figure id="verification-and-evidence-three-routes" width="800" height="600" bg="dots"
+        title="Fix the code, or change the check"
+        subtitle="Freezing the tests alone is not airtight.">
+  <alt>Three routes run from the agent to the oracle, whatever decides the work is done. Fix the code runs straight through on a teal arrow. Change the test and change the configuration, such as an exclusion, a lowered coverage floor or eslint-disable, both meet one navy block of defenses: freeze the tests, ratchet the suppressions, watch the protected paths. Below, two more ways to close the routes: gate on diff-scoped coverage, and test the judge.</alt>
+
+  <t x="40" y="130" class="over">The agent's routes</t>
+
+  <card x="40" y="144" w="240" h="80" accent="teal">
+    <t x="60" y="172" class="label">Fix the code</t>
+    <t x="60" y="194" w="204" class="small">The route the oracle is meant to measure</t>
+  </card>
+  <card x="40" y="240" w="240" h="80" accent="red">
+    <t x="60" y="268" class="label">Change the test</t>
+    <t x="60" y="290" w="204" class="small">Test files and snapshot baselines</t>
+  </card>
+  <card x="40" y="336" w="240" h="80" accent="red">
+    <t x="60" y="364" class="label">Change the configuration</t>
+    <t x="60" y="384" w="204" class="small"><code>jest.config</code> exclusion, lowered coverage floor, <code>eslint-disable</code></t>
+  </card>
+
+  <arrow x1="284" y1="184" x2="640" y2="184" color="teal"/>
+  <arrow x1="284" y1="280" x2="368" y2="280" color="red"/>
+  <arrow x1="284" y1="376" x2="368" y2="376" color="red"/>
+
+  <card x="372" y="240" w="240" h="176" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="392" y="268" class="over" tone="peach">Defenses</t>
+    <t x="392" y="298" class="label" tone="white">Freeze the tests</t>
+    <t x="392" y="326" class="label" tone="white">Ratchet the suppressions</t>
+    <t x="392" y="354" class="label" tone="white">Watch the protected paths</t>
+    <t x="392" y="392" class="small" tone="peach">Freezing alone is not airtight</t>
+  </card>
+
+  <node x="644" y="144" w="116" h="272" align="center" accent="blue" title="The oracle" detail="Whatever decides the work is done. Ideally, the agent being judged can't reach it."/>
+
+  <group x="40" y="448" w="720" h="116" label="Two more ways to close the routes" color="blue">
+    <card x="204" y="484" w="188" h="64" accent="none" fill="deep-navy" stroke="deep-navy">
+      <t x="220" y="512" w="156" class="label" tone="white">Gate on diff-scoped coverage</t>
+    </card>
+    <card x="408" y="484" w="188" h="64" accent="none" fill="deep-navy" stroke="deep-navy">
+      <t x="424" y="521" class="label" tone="white">Test the judge</t>
+    </card>
+  </group>
+</figure>

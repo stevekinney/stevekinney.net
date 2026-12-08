@@ -1,0 +1,38 @@
+<figure id="exemplar-subagents-catalog-map" width="800" height="620" bg="dots"
+        title="Why each subagent is separate"
+        subtitle="Fourteen pass the test. Three ordinary ones only buy a clean context.">
+  <alt>A top-down map of the subagent catalog. A navy test card asks whether pasting the brief into the main session gives roughly the same answer, which would make it a prompt. Below it, a teal group of fourteen subagents lists five reasons for separation: what it can't see, what it can't do, what it's told to do, a different brain, and more than one of it. A dashed peach card holds the three ordinary ones, which only buy a clean context: Scout, Line cook and Self-improvement junkie.</alt>
+
+  <card x="40" y="112" w="720" h="56" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="64" y="146" class="label" tone="white">The test</t>
+    <t x="152" y="146" class="body" tone="peach">Paste the brief into the main session. Roughly the same answer? It's a prompt.</t>
+  </card>
+
+  <group x="40" y="192" w="720" h="300" label="Passes the test: fourteen subagents" color="teal" fill="white">
+    <card x="56" y="228" w="688" h="44" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+      <t x="72" y="255" class="label">What it can't see</t>
+      <t x="272" y="255" class="small" w="460">Junior engineer, Test designer, Stickler, New hire, Archaeologist, Referee</t>
+    </card>
+    <card x="56" y="280" w="688" h="44" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+      <t x="72" y="307" class="label">What it can't do</t>
+      <t x="272" y="307" class="small" w="460">Reenactor, Bookworm, Scrumlord</t>
+    </card>
+    <card x="56" y="332" w="688" h="44" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+      <t x="72" y="359" class="label">What it's told to do</t>
+      <t x="272" y="359" class="small" w="460">Antagonist, Saboteur</t>
+    </card>
+    <card x="56" y="384" w="688" h="44" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+      <t x="72" y="411" class="label">A different brain</t>
+      <t x="272" y="411" class="small" w="460">Advisor</t>
+    </card>
+    <card x="56" y="436" w="688" h="44" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+      <t x="72" y="463" class="label">More than one of it</t>
+      <t x="272" y="463" class="small" w="460">Conspiracy theorist, Judge</t>
+    </card>
+  </group>
+
+  <card x="40" y="516" w="720" h="72" accent="orange" fill="tint-peach" stroke="peach" dashed="true" shadow="false">
+    <t x="64" y="550" class="label">Only a clean context: the ordinary ones</t>
+    <t x="64" y="572" class="small">Scout, Line cook, Self-improvement junkie</t>
+  </card>
+</figure>

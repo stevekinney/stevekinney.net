@@ -1,0 +1,39 @@
+<figure id="cloudflare-wrangler-reviewed-commit-to-live" width="800" height="726" bg="dots"
+        title="From reviewed commit to live version"
+        subtitle="Label the deployment with the commit, then read it back before opening the URL.">
+  <alt>Three stacked stages. First, deploy from a clean checkout of the reviewed commit: git status prints nothing, with D1 the schema is applied from that checkout, then one chained command builds and deploys with the commit as the message, and the live version carries it. Second, read it back with wrangler deployments status and wrangler versions list. Third, the reviewed revision and the live version message must both say Commit C, beside the replaced version: on a first deploy nothing with a commit, at most a placeholder Worker, and after that an older one from commit B.</alt>
+
+  <group x="40" y="112" w="720" h="192" label="Deploy" color="blue" fill="white">
+    <node x="56" y="144" w="208" h="108" accent="navy" title="Clean checkout"><detail><code>git status --short</code><br/>prints nothing<br/>With D1: migrate from here</detail></node>
+    <node x="296" y="144" w="208" h="108" accent="navy" title="Build, then deploy" detail="A failed build stops before anything uploads."/>
+    <node x="536" y="144" w="208" h="108" accent="navy" title="Live Worker version" detail="Has the commit. A later secret adds an unlabeled one."/>
+    <arrow x1="264" y1="198" x2="293" y2="198"/>
+    <arrow x1="504" y1="198" x2="533" y2="198"/>
+    <chip cx="400" y="264" dark="true" pad="40">pnpm run build &amp;&amp; pnpm exec wrangler deploy --message "$(git rev-parse HEAD)"</chip>
+  </group>
+
+  <arrow x1="400" y1="306" x2="400" y2="330"/>
+
+  <group x="40" y="332" w="720" h="136" label="Read it back" color="blue" fill="white">
+    <node x="56" y="364" w="336" h="92" accent="navy" n="1" title="Find the live version" chip="pnpm exec wrangler deployments status"/>
+    <node x="408" y="364" w="336" h="92" accent="navy" n="2" title="Read its message: the commit" chip="pnpm exec wrangler versions list"/>
+  </group>
+
+  <arrow x1="400" y1="470" x2="400" y2="494"/>
+
+  <group x="40" y="496" w="720" h="184" label="Every row must agree before you open the URL" color="red" fill="white">
+    <card x="56" y="528" w="208" h="136" accent="teal">
+      <t cx="160" y="558" class="small" anchor="middle" w="176">Reviewed revision, with its Alex and Sam receipt</t>
+      <t cx="160" y="628" class="h" anchor="middle">Commit C</t>
+    </card>
+    <card x="296" y="528" w="208" h="136" accent="teal">
+      <t cx="400" y="558" class="small" anchor="middle" w="176">Live version's message</t>
+      <t cx="400" y="628" class="h" anchor="middle">Commit C</t>
+    </card>
+    <t cx="280" cy="596" class="big" anchor="middle" tone="teal">=</t>
+    <card x="536" y="528" w="208" h="136" accent="none" dashed="true" fill="cream">
+      <t cx="640" y="558" class="small" anchor="middle" w="176">Version it replaced</t>
+      <t cx="640" y="582" class="small" anchor="middle" w="176">On a first deploy, nothing with a commit (at most a placeholder Worker). After that, an older one, from commit B.</t>
+    </card>
+  </group>
+</figure>

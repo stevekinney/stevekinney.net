@@ -1,0 +1,28 @@
+<figure id="worktrees-parallel-lanes" width="800" height="610" bg="dots"
+        title="Two lanes, one shared cache"
+        subtitle="Each checkout owns its server, data and test runs. CI checks the candidate revision.">
+  <alt>A task and base commit at the top splits into two parallel lanes, Worktree A and Worktree B. Each lane holds its own server with development data, and its own disposable test run. A bracket under both lanes joins them to one shared band holding the deterministic task cache and the CI check of the candidate revision. The cache holds immutable inputs and deterministic outputs; CI checks the revision you will actually merge.</alt>
+  <card x="290" y="112" w="220" h="48" accent="navy">
+    <t cx="400" cy="141" class="label" anchor="middle">Task and base commit</t>
+  </card>
+  <arrow d="M400 160V180H212V196"/>
+  <arrow d="M400 160V180H588V196"/>
+
+  <group x="40" y="200" w="344" h="200" label="Worktree A" color="blue">
+    <node x="56" y="236" w="312" h="68" accent="navy" title="Server A and development data A" detail="Its own URL, inspector port and state folder."/>
+    <node x="56" y="320" w="312" h="68" accent="orange" dashed="true" title="Disposable test run A" detail="Own server, port, state. Deleted after."/>
+  </group>
+  <group x="416" y="200" w="344" h="200" label="Worktree B" color="blue">
+    <node x="432" y="236" w="312" h="68" accent="navy" title="Server B and development data B" detail="Its own URL, inspector port and state folder."/>
+    <node x="432" y="320" w="312" h="68" accent="orange" dashed="true" title="Disposable test run B" detail="Own server, port, state. Deleted after."/>
+  </group>
+
+  <path d="M212 406V418H588V406" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <arrow x1="400" y1="418" x2="400" y2="436"/>
+  <t x="412" y="432" class="small" tone="muted">reuse and verify</t>
+
+  <group x="40" y="440" w="720" h="120" label="Shared or checked across lanes" color="teal" fill="tint-teal">
+    <node x="56" y="476" w="328" h="68" accent="teal" title="Shared deterministic task cache" detail="Immutable inputs and deterministic outputs."/>
+    <node x="416" y="476" w="328" h="68" accent="deep-teal" title="CI checks the candidate revision" detail="The revision you will actually merge."/>
+  </group>
+</figure>
