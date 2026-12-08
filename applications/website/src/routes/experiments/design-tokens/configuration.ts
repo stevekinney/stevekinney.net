@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 import { normalizeHex } from './color-math';
 
 export const harmonyNames = [
@@ -22,96 +20,21 @@ export const configurationLimits = {
   spacing: { minimum: 0.1, maximum: 0.5 },
 } as const;
 
-const hexMessage = 'must be a hex color such as #4f46e5 (three or six digits).';
+export type ExtraColorConfiguration =
+  { mode: 'off' } | { mode: 'derived' } | { mode: 'hand-picked'; color: string };
 
-const hexSchema = z
-  .string({ error: `Color ${hexMessage}` })
-  .refine((value) => normalizeHex(value) !== null, { error: `Color ${hexMessage}` })
-  .transform((value) => normalizeHex(value) ?? value);
-
-const boundedNumber = (
-  label: string,
-  limits: { minimum: number; maximum: number },
-  unit = '',
-): z.ZodNumber => {
-  const message = `${label} must be a number from ${limits.minimum} to ${limits.maximum}${unit}.`;
-  return z
-    .number({ error: message })
-    .min(limits.minimum, { error: message })
-    .max(limits.maximum, { error: message });
+export type Configuration = {
+  brand: string;
+  harmony: Harmony;
+  secondary: ExtraColorConfiguration;
+  tertiary: ExtraColorConfiguration;
+  semanticOverrides: Partial<Record<SemanticColorName, string>>;
+  neutralTint: number;
+  radius: number;
+  fonts: { sans: string; heading: string; mono: string };
+  typeScale: { baseSize: number; ratio: number };
+  spacing: number;
 };
-
-const hasBalancedParentheses = (value: string): boolean => {
-  let depth = 0;
-  for (const character of value) {
-    if (character === '(') depth += 1;
-    if (character === ')') depth -= 1;
-    if (depth < 0) return false;
-  }
-  return depth === 0;
-};
-
-const fontFamilySchema = (label: string): z.ZodString => {
-  const message = `${label} must be a CSS font-family list, such as 'Geist Variable', sans-serif.`;
-  return z
-    .string({ error: message })
-    .trim()
-    .min(1, { error: message })
-    .max(200, { error: `${label} must be 200 characters or fewer.` })
-    .refine((value) => !/[;{}<>\\\n\r]/.test(value), {
-      error: `${label} cannot contain ; { } < > or a backslash.`,
-    })
-    .refine((value) => !/['"]/.test(value.replace(/'[^']*'|"[^"]*"/g, '')), {
-      error: `${label} has a quote that is never closed.`,
-    })
-    .refine((value) => !value.includes('/*') && !value.includes('*/'), {
-      error: `${label} cannot contain a CSS comment marker (/* or */).`,
-    })
-    .refine((value) => hasBalancedParentheses(value), {
-      error: `${label} has parentheses that do not match.`,
-    });
-};
-
-/** A second or third brand color: left out, derived from the brand by harmony, or picked by hand. */
-const extraColorSchema = z.discriminatedUnion(
-  'mode',
-  [
-    z.strictObject({ mode: z.literal('off') }),
-    z.strictObject({ mode: z.literal('derived') }),
-    z.strictObject({ mode: z.literal('hand-picked'), color: hexSchema }),
-  ],
-  { error: 'Mode must be off, derived, or hand-picked.' },
-);
-
-export const ConfigurationSchema = z.strictObject({
-  brand: hexSchema,
-  harmony: z.enum(harmonyNames, {
-    error: `Harmony must be one of ${harmonyNames.join(', ')}.`,
-  }),
-  secondary: extraColorSchema,
-  tertiary: extraColorSchema,
-  semanticOverrides: z.strictObject({
-    success: hexSchema.optional(),
-    warning: hexSchema.optional(),
-    info: hexSchema.optional(),
-    destructive: hexSchema.optional(),
-  }),
-  neutralTint: boundedNumber('Neutral tint', configurationLimits.neutralTint),
-  radius: boundedNumber('Radius', configurationLimits.radius, ' rem'),
-  fonts: z.strictObject({
-    sans: fontFamilySchema('Sans font'),
-    heading: fontFamilySchema('Heading font'),
-    mono: fontFamilySchema('Mono font'),
-  }),
-  typeScale: z.strictObject({
-    baseSize: boundedNumber('Base size', configurationLimits.typeBaseSize, ' rem'),
-    ratio: boundedNumber('Scale ratio', configurationLimits.typeRatio),
-  }),
-  spacing: boundedNumber('Spacing base', configurationLimits.spacing, ' rem'),
-});
-
-export type Configuration = z.output<typeof ConfigurationSchema>;
-export type ExtraColorConfiguration = Configuration['secondary'];
 
 export const defaultFontFamilies = {
   sans: "'Geist Variable', sans-serif",
@@ -142,20 +65,213 @@ export class InvalidConfigurationError extends Error {
   }
 }
 
-const describeIssuePath = (path: readonly PropertyKey[]): string =>
-  path.map((segment) => String(segment)).join('.');
+/*
+ * The checks below are written by hand so the page does not load a schema library before it
+ * can draw. Each one records a readable sentence under the path of the value it rejected.
+ */
+
+type Issues = string[];
+type Limits = { minimum: number; maximum: number };
+
+const report = (issues: Issues, path: string, message: string): void => {
+  issues.push(path ? `${path}: ${message}` : message);
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Reads an object with exactly the keys named, reporting any others. */
+const readObject = (
+  value: unknown,
+  path: string,
+  keys: readonly string[],
+  issues: Issues,
+): Record<string, unknown> | null => {
+  if (!isRecord(value)) {
+    report(issues, path, 'Must be an object.');
+    return null;
+  }
+  const unknown = Object.keys(value).filter((key) => !keys.includes(key));
+  if (unknown.length > 0) {
+    report(
+      issues,
+      path,
+      `Unrecognized ${unknown.length === 1 ? 'key' : 'keys'}: ${unknown.join(', ')}.`,
+    );
+  }
+  return value;
+};
+
+const hexMessage = 'Color must be a hex color such as #4f46e5 (three or six digits).';
+
+const readHex = (value: unknown, path: string, issues: Issues): string => {
+  const hex = typeof value === 'string' ? normalizeHex(value) : null;
+  if (hex === null) report(issues, path, hexMessage);
+  return hex ?? '';
+};
+
+const readNumber = (
+  value: unknown,
+  path: string,
+  label: string,
+  limits: Limits,
+  unit: string,
+  issues: Issues,
+): number => {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < limits.minimum ||
+    value > limits.maximum
+  ) {
+    report(
+      issues,
+      path,
+      `${label} must be a number from ${limits.minimum} to ${limits.maximum}${unit}.`,
+    );
+    return limits.minimum;
+  }
+  return value;
+};
+
+const hasBalancedParentheses = (value: string): boolean => {
+  let depth = 0;
+  for (const character of value) {
+    if (character === '(') depth += 1;
+    if (character === ')') depth -= 1;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
+};
+
+const readFontFamily = (value: unknown, path: string, label: string, issues: Issues): string => {
+  const family = typeof value === 'string' ? value.trim() : '';
+  if (family === '') {
+    report(
+      issues,
+      path,
+      `${label} must be a CSS font-family list, such as 'Geist Variable', sans-serif.`,
+    );
+    return '';
+  }
+  if (family.length > 200) report(issues, path, `${label} must be 200 characters or fewer.`);
+  if (/[;{}<>\\\n\r]/.test(family)) {
+    report(issues, path, `${label} cannot contain ; { } < > or a backslash.`);
+  }
+  if (/['"]/.test(family.replace(/'[^']*'|"[^"]*"/g, ''))) {
+    report(issues, path, `${label} has a quote that is never closed.`);
+  }
+  if (family.includes('/*') || family.includes('*/')) {
+    report(issues, path, `${label} cannot contain a CSS comment marker (/* or */).`);
+  }
+  if (!hasBalancedParentheses(family)) {
+    report(issues, path, `${label} has parentheses that do not match.`);
+  }
+  return family;
+};
+
+/** A second or third brand color: left out, derived from the brand by harmony, or picked by hand. */
+const readExtraColor = (value: unknown, path: string, issues: Issues): ExtraColorConfiguration => {
+  const mode = isRecord(value) ? value.mode : undefined;
+  if (mode === 'hand-picked') {
+    const extra = readObject(value, path, ['mode', 'color'], issues);
+    return { mode, color: readHex(extra?.color, `${path}.color`, issues) };
+  }
+  if (mode === 'off' || mode === 'derived') {
+    readObject(value, path, ['mode'], issues);
+    return { mode };
+  }
+  report(issues, path, 'Mode must be off, derived, or hand-picked.');
+  return { mode: 'off' };
+};
+
+const readHarmony = (value: unknown, issues: Issues): Harmony => {
+  const harmony = harmonyNames.find((name) => name === value);
+  if (!harmony) report(issues, 'harmony', `Harmony must be one of ${harmonyNames.join(', ')}.`);
+  return harmony ?? 'analogous';
+};
+
+const readSemanticOverrides = (
+  value: unknown,
+  issues: Issues,
+): Configuration['semanticOverrides'] => {
+  const overrides = readObject(value, 'semanticOverrides', semanticColorNames, issues);
+  const result: Configuration['semanticOverrides'] = {};
+  for (const name of semanticColorNames) {
+    if (overrides?.[name] !== undefined) {
+      result[name] = readHex(overrides[name], `semanticOverrides.${name}`, issues);
+    }
+  }
+  return result;
+};
+
+const configurationKeys = [
+  'brand',
+  'harmony',
+  'secondary',
+  'tertiary',
+  'semanticOverrides',
+  'neutralTint',
+  'radius',
+  'fonts',
+  'typeScale',
+  'spacing',
+] as const;
 
 /**
  * Validates untrusted input at the boundary that owns the contract. A failure carries one
  * readable sentence per problem, so no bad value reaches the color math as NaN.
  */
 export const parseConfiguration = (input: unknown): ConfigurationResult => {
-  const result = ConfigurationSchema.safeParse(input);
-  if (result.success) return { success: true, configuration: result.data };
-  const message = result.error.issues
-    .map((issue) =>
-      issue.path.length > 0 ? `${describeIssuePath(issue.path)}: ${issue.message}` : issue.message,
-    )
-    .join(' ');
-  return { success: false, message };
+  const issues: Issues = [];
+  const source = readObject(input, '', configurationKeys, issues);
+  if (source === null) return { success: false, message: issues.join(' ') };
+
+  const limits = configurationLimits;
+  const fonts = readObject(source.fonts, 'fonts', ['sans', 'heading', 'mono'], issues);
+  const typeScale = readObject(source.typeScale, 'typeScale', ['baseSize', 'ratio'], issues);
+  const configuration: Configuration = {
+    brand: readHex(source.brand, 'brand', issues),
+    harmony: readHarmony(source.harmony, issues),
+    secondary: readExtraColor(source.secondary, 'secondary', issues),
+    tertiary: readExtraColor(source.tertiary, 'tertiary', issues),
+    semanticOverrides: readSemanticOverrides(source.semanticOverrides, issues),
+    neutralTint: readNumber(
+      source.neutralTint,
+      'neutralTint',
+      'Neutral tint',
+      limits.neutralTint,
+      '',
+      issues,
+    ),
+    radius: readNumber(source.radius, 'radius', 'Radius', limits.radius, ' rem', issues),
+    fonts: {
+      sans: readFontFamily(fonts?.sans, 'fonts.sans', 'Sans font', issues),
+      heading: readFontFamily(fonts?.heading, 'fonts.heading', 'Heading font', issues),
+      mono: readFontFamily(fonts?.mono, 'fonts.mono', 'Mono font', issues),
+    },
+    typeScale: {
+      baseSize: readNumber(
+        typeScale?.baseSize,
+        'typeScale.baseSize',
+        'Base size',
+        limits.typeBaseSize,
+        ' rem',
+        issues,
+      ),
+      ratio: readNumber(
+        typeScale?.ratio,
+        'typeScale.ratio',
+        'Scale ratio',
+        limits.typeRatio,
+        '',
+        issues,
+      ),
+    },
+    spacing: readNumber(source.spacing, 'spacing', 'Spacing base', limits.spacing, ' rem', issues),
+  };
+
+  return issues.length > 0
+    ? { success: false, message: issues.join(' ') }
+    : { success: true, configuration };
 };
