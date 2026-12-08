@@ -1,5 +1,6 @@
 <script lang="ts">
   import SEO from '$lib/components/seo.svelte';
+  import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
@@ -29,7 +30,7 @@
             {experiment.title}
           </a>
         </h2>
-        <p class="text-slate-700 dark:text-slate-300">{experiment.description}</p>
+        <p class="text-slate-700 dark:text-slate-300"><CodeText text={experiment.description} /></p>
       </article>
     {/each}
   </div>

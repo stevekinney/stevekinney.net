@@ -4,6 +4,8 @@
 
   import { merge } from '$merge';
 
+  import CodeText from './editor-fields/code-text.svelte';
+
   import { VERDICT_STEPS_LABEL, verdictToneLabels } from './verdict';
   import type { Verdict } from './verdict';
 
@@ -69,11 +71,13 @@
           data-testid={testId}
           class="text-xl leading-7 font-bold text-pretty [overflow-wrap:anywhere] text-slate-900 dark:text-white"
         >
-          {verdict.headline}
+          <CodeText text={verdict.headline} />
         </p>
       </div>
       {#if verdict.detail}
-        <p class="text-base leading-relaxed text-slate-700 dark:text-slate-300">{verdict.detail}</p>
+        <p class="text-base leading-relaxed text-slate-700 dark:text-slate-300">
+          <CodeText text={verdict.detail} />
+        </p>
       {/if}
     </div>
 
@@ -93,7 +97,7 @@
           )}
         >
           {#each steps as step, index (index)}
-            <li class="[overflow-wrap:anywhere]">{step}</li>
+            <li class="[overflow-wrap:anywhere]"><CodeText text={step} /></li>
           {/each}
         </ul>
       </div>

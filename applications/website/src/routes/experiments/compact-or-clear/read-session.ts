@@ -10,7 +10,7 @@ import type { ModelPrice } from './pricing';
 export const isTranscript = (path: string): boolean => path.toLowerCase().endsWith('.jsonl');
 
 export const NO_TRANSCRIPTS_MESSAGE =
-  'That didn’t include any .jsonl files. Claude Code saves each session as one.';
+  'That didn’t include any `.jsonl` files. Claude Code saves each session as one.';
 
 /**
  * Reads session files the way the page's drop zone does, and turns them into

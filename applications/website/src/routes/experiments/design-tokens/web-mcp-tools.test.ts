@@ -123,7 +123,7 @@ describe('design tokens WebMCP tools', () => {
       toneLabel: 'Looks good',
       detail:
         'Decorative borders are advisory. The report measures both unrounded sRGB and exported hex.',
-      steps: ['Download app.css or the token files under Files.'],
+      steps: ['Download `app.css` or the token files under Files.'],
     });
   });
 

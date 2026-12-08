@@ -409,7 +409,7 @@ describe('skill editor WebMCP tools', () => {
     const ready = await call('get_skill');
     expect(ready.verdict).toMatchObject({ tone: 'good', toneLabel: 'Looks good' });
     expect(ready.verdict.steps[0]).toBe(
-      'Copy or download SKILL.md below and save it as .claude/skills/release-notes/SKILL.md.',
+      'Copy or download `SKILL.md` below and save it as `.claude/skills/release-notes/SKILL.md`.',
     );
 
     const bad = await call('set_field', { key: 'name', value: 'Release Notes' });
@@ -418,7 +418,7 @@ describe('skill editor WebMCP tools', () => {
 
     const blank = await call('start_blank');
     expect(blank.verdict.tone).toBeNull();
-    expect(blank.verdict.steps[0]).toContain('paste a SKILL.md');
+    expect(blank.verdict.steps[0]).toContain('paste a `SKILL.md`');
   });
 
   it('loads pasted text, cleaning up a code fence and saying so', async () => {
@@ -439,7 +439,7 @@ describe('skill editor WebMCP tools', () => {
 
     await expect(call('paste_skill', { text: '  \n' })).resolves.toMatchObject({
       ok: false,
-      error: 'Paste a SKILL.md first.',
+      error: 'Paste a `SKILL.md` first.',
     });
     await expect(call('paste_skill', { text: '---\nname: x\n' })).resolves.toMatchObject({
       ok: false,

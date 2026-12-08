@@ -107,7 +107,7 @@ const emptyMessage = (transcript: ClaudeCodeTranscript): string => {
   }
 
   if (transcript.files.every((file) => !file.recognized)) {
-    return 'None of those files looked like a Claude Code session. Sessions are .jsonl files, one JSON object per line.';
+    return 'None of those files looked like a Claude Code session. Sessions are `.jsonl` files, one JSON object per line.';
   }
 
   return 'Those files don’t hold any assistant responses yet, so there’s nothing to measure.';

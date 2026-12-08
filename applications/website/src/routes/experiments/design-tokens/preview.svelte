@@ -108,7 +108,7 @@
       <ModeToggle label="Preview mode" {mode} onchange={onmodechange} />
     </div>
   </div>
-  <p class={bodyClasses}>A sample app with your tokens and shadcn/ui’s Nova style.</p>
+  <p class={bodyClasses}>A sample app with your tokens and <code>shadcn/ui</code>’s Nova style.</p>
   {#each fallbacks as fallback (`${fallback.family}\n${fallback.shown}`)}
     <p class={hintClasses} data-testid="font-fallback">
       <strong class="font-semibold text-slate-800 dark:text-slate-100">{fallback.family}</strong>

@@ -696,7 +696,7 @@
     </FileDropZone>
 
     <PasteBox
-      label="Or paste a SKILL.md"
+      label="Or paste a `SKILL.md`"
       action="Load pasted text"
       rows={8}
       placeholder={pastePlaceholder}

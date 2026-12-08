@@ -169,7 +169,7 @@ export const estimateFill = (estimate: SessionEstimate): EstimateFill => {
     return {
       patch: {},
       message:
-        'Those files didn’t look like Claude Code or Codex sessions, so nothing changed. Drop a .jsonl session file.',
+        'Those files didn’t look like Claude Code or Codex sessions, so nothing changed. Drop a `.jsonl` session file.',
     };
   }
 

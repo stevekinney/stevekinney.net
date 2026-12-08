@@ -12,7 +12,7 @@ export const EMPTY_PASTE_MESSAGE =
   'Paste a session transcript or the usage from an API response first.';
 
 export const UNREADABLE_PASTE_MESSAGE =
-  'Couldn’t find token usage in that text. Paste a session transcript (the contents of a .jsonl file) or the usage object from an API response, such as {"input_tokens": 1200, "output_tokens": 300}.';
+  'Couldn’t find token usage in that text. Paste a session transcript (the contents of a `.jsonl` file) or the usage object from an API response, such as `{"input_tokens": 1200, "output_tokens": 300}`.';
 
 /**
  * Reads pasted text as a Claude Code or Codex transcript first, since a transcript also holds

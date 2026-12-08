@@ -25,6 +25,7 @@ describe('server rendering', () => {
     expect(body).toContain('data-testid="theme-preview"');
     expect(body).toContain('--primary: oklch(');
     expect(body).toContain('color-scheme: dark');
+    expect(body).toContain('<code>shadcn/ui</code>');
   });
 
   it('renders the brand, neutral and semantic scales, and folds the common colors', () => {
@@ -120,7 +121,7 @@ describe('server rendering', () => {
       },
     });
 
-    expect(body).toContain('Download theme.resolver.json');
+    expect(body).toContain('Download <code>theme.resolver.json</code>');
     expect(body).not.toContain('--color-brand-500');
   });
 });

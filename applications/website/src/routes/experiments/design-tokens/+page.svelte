@@ -161,7 +161,7 @@
 
     const copied = await copyText(file.content);
     copyStatus = copied
-      ? `Copied ${file.fileName}.`
+      ? `Copied \`${file.fileName}\`.`
       : 'Couldn’t copy. Select the text below and copy it instead.';
 
     return copied;
@@ -172,14 +172,14 @@
     if (!file) return;
 
     downloadText(file.fileName, file.content, file.mimeType);
-    copyStatus = `Downloaded ${file.fileName}.`;
+    copyStatus = `Downloaded \`${file.fileName}\`.`;
   };
 
   const copySetupPrompt = async (target: SetupPromptTarget): Promise<void> => {
     const copied = await copyText(
       buildSetupPrompt(files, target, googleFontsStylesheet(theme.configuration.fonts)),
     );
-    const name = target === 'tailwind' ? 'Tailwind and shadcn/ui' : 'design tokens';
+    const name = target === 'tailwind' ? '`Tailwind` and `shadcn/ui`' : 'design tokens';
     copyStatus = copied
       ? `Copied the ${name} setup prompt.`
       : 'Couldn’t copy the setup prompt. Check your browser’s clipboard permissions and try again.';
@@ -261,14 +261,15 @@
       Design Token Generator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Pick a brand color to generate light and dark themes. Preview shadcn/ui’s Nova components and
-      check their contrast. The
+      Pick a brand color to generate light and dark themes. Preview <code>shadcn/ui</code>’s Nova
+      components and check their contrast. The
       <a
         href="#files"
         class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
         >Files</a
       >
-      section includes a stylesheet for Tailwind CSS 4 and shadcn/ui projects and token exports in the
+      section includes a stylesheet for <code>Tailwind CSS 4</code> and <code>shadcn/ui</code>
+      projects and token exports in the
       <a
         href="https://www.designtokens.org/"
         class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
@@ -292,13 +293,14 @@
       <VerdictPanel
         verdict={brandInvalid
           ? {
-              headline: `The preview still uses ${theme.brand.hex}.`,
+              headline: `The preview still uses \`${theme.brand.hex}\`.`,
               detail: verdict.headline,
               steps: ['Enter a valid brand color to update the theme.'],
             }
           : verdict}
         label="Contrast verdict"
         testId="verdict"
+        class="max-w-none"
       >
         {#if verdict.tone === 'problem'}
           <a
@@ -317,7 +319,7 @@
       <Disclosure summary="Paste colors you already have" testId="paste-theme">
         <PasteBox
           id="paste-theme"
-          label="A :root block or a list of hex colors"
+          label="A `:root` block or a list of hex colors"
           action="Apply to the theme"
           rows={4}
           placeholder={':root {\n  --primary: #4338ca;\n  --radius: 0.5rem;\n}'}

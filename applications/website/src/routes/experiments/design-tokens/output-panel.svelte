@@ -82,8 +82,8 @@
   <div class="space-y-1">
     <h2 id="output-heading" class={headingClasses}>Files</h2>
     <p class={bodyClasses}>
-      A stylesheet for Tailwind and shadcn, token files in the Design Tokens Community Group format
-      (2025.10), and a short implementation brief for an agent.
+      A stylesheet for <code>Tailwind</code> and <code>shadcn</code>, token files in the Design
+      Tokens Community Group format (2025.10), and a short implementation brief for an agent.
     </p>
   </div>
 
@@ -91,7 +91,7 @@
     <label for="output-file" class={labelClasses}>Choose a file</label>
     <select
       id="output-file"
-      class="{fieldClasses} block max-w-full"
+      class="{fieldClasses} block max-w-full font-mono"
       value={selectedId}
       onchange={(event) => onselect(event.currentTarget.value as OutputFileId)}
     >
@@ -121,7 +121,7 @@
             onoptions({ ...stylesheetOptions, overrideNeutral: event.currentTarget.checked })}
           class="focus-visible:outline-primary-600 accent-primary-600 mt-0.5 size-4 flex-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
         />
-        <span>Replace Tailwind’s neutral scale with the tinted one</span>
+        <span>Replace <code>Tailwind</code>’s neutral scale with the tinted one</span>
       </label>
       <label
         class="flex cursor-pointer items-start gap-3 py-0.5 text-sm text-slate-800 dark:text-slate-100"
@@ -143,8 +143,9 @@
       <!-- The one change this file makes that no option here turns off, so it is said where the
            file is chosen and not left in the generator's notes. -->
       <p class="{measureClasses} {hintClasses}">
-        Its type scale also replaces the size and line height of every Tailwind <code>text-*</code>
-        utility. Delete that block from the file to keep Tailwind’s sizes.
+        Its type scale also replaces the size and line height of every <code>Tailwind</code>
+        <code>text-*</code>
+        utility. Delete that block from the file to keep <code>Tailwind</code>’s sizes.
       </p>
     </div>
   {/if}
@@ -154,7 +155,7 @@
       <p class={hintClasses}>Paste a prompt into a coding assistant with access to your project.</p>
       <div class="flex flex-wrap gap-3">
         <Button variant="secondary" icon={Copy} onclick={() => oncopysetup('tailwind')}>
-          Copy Tailwind and shadcn/ui prompt
+          <span>Copy <code>Tailwind</code> and <code>shadcn/ui</code> prompt</span>
         </Button>
         <Button variant="secondary" icon={Copy} onclick={() => oncopysetup('tokens')}>
           Copy design tokens prompt
