@@ -3,7 +3,7 @@ title: Sign-in, Sessions, and Authorization
 description: Add passkey sign-in and revocable sessions, derive the owner from the verified session, and prove Sam can't read or change Alex's tasks.
 ---
 
-An agent will happily write a list query that works perfectly for one user, and a "get task by ID" that returns whatever ID you hand it. In a single-user demo both are correct, and nothing in the demo can tell you whether Sam can read Alex's tasks.
+An agent will happily write a list query that works perfectly for one user, and a "complete this task" that completes whatever ID you hand it. In a single-user demo both are correct, and nothing in the demo can tell you whether Sam can read or change Alex's tasks.
 
 So we don't find out by looking. We add real sign-in, make the server the only thing that decides whose task is whose, and write one test with two users that fails if we got it wrong. The [seeded development user](seeded-development-user.md) already gave us the rule: every task operation takes an owner. This page changes where that owner comes from.
 
@@ -25,11 +25,11 @@ Expected observation: The Inbox loads only after sign-in and shows only the
   Signed out, or with a revoked session, a page request redirects to sign-in
   and a data request gets a 401 with no task data.
 Check: An integration case with Alex and Sam through the real handlers and a
-  disposable store. Sam lists only Sam's task, is refused a read and an update
-  of Alex's known task, and Alex's task is unchanged. Sam's own list succeeds
-  in the same run. After the deploy, the live smoke check on that revision.
+  disposable store. Sam lists only Sam's task. Sam's request to complete Alex's
+  known task is refused and leaves it unchanged, and the same request from Alex
+  is accepted. After the deploy, the live smoke check on that revision.
 Failure witness: A handler that trusts the task ID the caller supplies, so Sam
-  reads Alex's task by asking for its ID.
+  completes Alex's task by sending its ID.
 Delivery boundary: The reviewed commit is the live version, the live smoke
   check passes at the production URL, and that commit is tagged `private-list`.
   The issue stays open until then.
@@ -66,7 +66,7 @@ Where that record lives depends on the task store you picked in [The Stack and t
 
 ## Derive the owner from the session
 
-The owner comes from the verified session, on the server. Nothing in the request body, the URL or a header is trusted to say whose task it is. The browser may say which task it has selected; the server decides whether that task belongs to the person asking. If I know a task's ID, I can still ask the server for it, and knowing the ID doesn't give me ownership of it.
+The owner comes from the verified session, on the server. Nothing in the request body, the URL or a header is trusted to say whose task it is. The browser may say which task it has selected; the server decides whether that task belongs to the person asking. If I know a task's ID, I can still send it to the server, and knowing the ID doesn't give me ownership of it.
 
 This reuses the one resolver from the seeded user page. A hosted session now feeds it a verified owner instead of the configured Alex, and nothing downstream changes. To run this on your own machine, turn the development identity off, as [Exercise real sign-in locally](seeded-development-user.md#exercise-real-sign-in-locally) describes.
 
@@ -106,19 +106,20 @@ Add the smallest integration case that exercises owner isolation through the
 real task handlers and the real task store, using a disposable store. Create two
 users, Alex and Sam, each with a verified session, and seed one known task for
 each. Do not mock the handlers or the store, and do not replace the code that
-enforces ownership. As Sam, list tasks and expect only Sam's task. As Sam,
-request Alex's known task identifier for a read and for an update, and expect
-both to be refused. Reread Alex's task as Alex and compare its title and
-completion state to the starting values. Return the exact command, the revision,
-and the actual observations.
+enforces ownership. As Sam, list tasks and expect only Sam's task. As Sam, send
+the request that completes a task, with Alex's known task identifier, and expect
+it to be refused. As Alex, list tasks and compare that task's title and
+completion state to the starting values. Then send the same request as Alex and
+expect it to be accepted. Return the exact command, the revision, and the actual
+observations.
 ```
 
-| Step                          | What you should see                                    |
-| ----------------------------- | ------------------------------------------------------ |
-| Sam lists tasks               | Sam's task and no task of Alex's                       |
-| Sam reads Alex's known task   | The handler refuses to return it                       |
-| Sam updates Alex's known task | The handler refuses the change                         |
-| Alex rereads the task         | The same title and the same completion state as before |
+| Step                            | What you should see                                    |
+| ------------------------------- | ------------------------------------------------------ |
+| Sam lists tasks                 | Sam's task and no task of Alex's                       |
+| Sam completes Alex's known task | The handler refuses the change                         |
+| Alex lists tasks                | The same title and the same completion state as before |
+| Alex sends the same request     | The handler accepts it, and the task is completed      |
 
 This is what the [private list checkpoint](narrowleaf-steel-thread.md#what-each-checkpoint-has-to-prove) asks for. If the first auth test times out while the runtime starts, find out why before you touch the limit. A longer timeout hides a slow start; it doesn't explain one.
 
@@ -128,13 +129,12 @@ A denial proves nothing if the request would have failed anyway: a wrong identif
 
 So the test needs a positive control. Put two receipts side by side, and add the one request that tells them apart.
 
-|                         | Receipt A                                        | Receipt B                                  |
-| ----------------------- | ------------------------------------------------ | ------------------------------------------ |
-| Sam's list              | Refused, because the context never authenticated | Sam's task only, with a successful request |
-| Sam reads Alex's task   | Refused                                          | Refused                                    |
-| Sam updates Alex's task | Refused                                          | Refused                                    |
-| Alex reads Alex's task  | Refused                                          | Returned                                   |
-| Alex's task afterwards  | Unchanged                                        | Unchanged                                  |
+|                             | Receipt A                                        | Receipt B                                  |
+| --------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| Sam's list                  | Refused, because the context never authenticated | Sam's task only, with a successful request |
+| Sam completes Alex's task   | Refused                                          | Refused                                    |
+| Alex's task afterwards      | Unchanged                                        | Unchanged                                  |
+| Alex sends the same request | Refused                                          | Accepted                                   |
 
 Receipt A would pass every denial, and it tells you nothing, because a dead context refuses Alex too. Receipt B is the one to attach: the same request succeeds for Alex and is denied for Sam, and Sam's own list succeeded in between. That pair is the only evidence that the denial is about ownership. It's the [claim-to-evidence](verification-and-evidence.md#match-the-evidence-to-the-claim) rule applied to a security check. If the test runs without a session at all, repair it before you interpret a single denial.
 

@@ -86,7 +86,7 @@ A shortcut needs three more things to stay safe as the app grows, and none of th
 
 The seeded user and a hosted session must produce the same kind of owner value, and every task operation takes that owner. There is one rule, in one place, and no code path reads tasks without an owner.
 
-The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Once [tasks are stored on the server](persistence-check.md), everything downstream (list, add, complete, read one, update one) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
+The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Once [tasks are stored on the server](persistence-check.md), everything downstream (list, add, complete, and whatever a later slice adds) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
 
 Ask the agent to prove it:
 
