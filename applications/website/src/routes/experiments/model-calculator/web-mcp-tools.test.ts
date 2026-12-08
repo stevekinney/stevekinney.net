@@ -126,7 +126,7 @@ describe('model calculator WebMCP tools', () => {
     ]);
     expect(result.session).toBeNull();
     expect(result.verdict.headline).toBe(
-      'Cheap is the cheapest model that fits, at $3.00 for these token counts.',
+      'Cheap is the cheapest model, at $3.00 for these token counts.',
     );
   });
 

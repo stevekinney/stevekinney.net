@@ -62,9 +62,7 @@ describe('buildCostVerdict', () => {
       session: null,
     });
 
-    expect(verdict.headline).toBe(
-      'Cheap is the cheapest model that fits, at $3.00 for these token counts.',
-    );
+    expect(verdict.headline).toBe('Cheap is the cheapest model, at $3.00 for these token counts.');
     expect(verdict.detail).toBe('The most expensive is Costly, at $60.00.');
     expect(verdict.tone).toBeUndefined();
     expect(verdict.steps).toEqual([
@@ -113,8 +111,12 @@ describe('buildCostVerdict', () => {
       session: sessionOf([{ model: 'costly', usage: total }]),
     });
 
-    expect(verdict.headline).toContain('Cheap is the cheapest model that fits');
-    expect(verdict.detail).toContain('Free costs nothing, so it is left out');
+    expect(verdict.headline).toContain('Cheap is the cheapest model, at');
+    // The free model is the table's first row, so the answer can't call it left out.
+    expect(verdict.detail).toContain(
+      'Free costs nothing, so the answer names the cheapest model you pay for.',
+    );
+    expect(verdict.detail).not.toContain('left out');
     expect(verdict.steps?.[0]).toContain('95%');
   });
 
@@ -151,6 +153,30 @@ describe('buildCostVerdict', () => {
     expect(verdict.steps?.[0]).toBe(
       'The models this session used are already the cheapest that fit.',
     );
+  });
+
+  it('names every model that ties for the most expensive', () => {
+    const tied = [...models, model({ id: 'pricey', name: 'Pricey', input: 10, output: 50 })];
+    const verdict = buildCostVerdict({
+      models: tied,
+      usage: usage({ uncachedInput: 1_000_000, output: 1_000_000 }),
+      session: null,
+    });
+
+    expect(verdict.detail).toBe('The most expensive are Costly and Pricey, at $60.00 each.');
+  });
+
+  it('says a model fits only when another was left out for being too small', () => {
+    const total = usage({ uncachedInput: 300_000, output: 1000 });
+    const typed = buildCostVerdict({ models, usage: total, session: null });
+    const loaded = buildCostVerdict({
+      models,
+      usage: total,
+      session: sessionOf([{ model: 'costly', usage: total }], 300_000),
+    });
+
+    expect(typed.headline).not.toContain('that fits');
+    expect(loaded.headline).toContain('is the cheapest model that fits, at');
   });
 
   it('leaves out models whose price tier is smaller than the largest prompt', () => {

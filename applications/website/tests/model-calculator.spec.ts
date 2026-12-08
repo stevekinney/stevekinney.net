@@ -131,11 +131,11 @@ test('reverses the sort from the Cost heading', async ({ page }) => {
 test('states the cheapest model in words before the inputs', async ({ page }) => {
   await openCalculator(page);
 
-  await expect(answer(page).getByTestId('verdict')).toContainText(
-    'is the cheapest model that fits',
-  );
+  await expect(answer(page).getByTestId('verdict')).toContainText('is the cheapest model, at');
   await expect(answer(page).getByTestId('verdict')).toContainText('for these token counts');
-  await expect(answer(page)).toContainText('The most expensive is');
+  await expect(answer(page)).toContainText('The most expensive');
+  // The free model heads the table below, so the answer says why it names another one.
+  await expect(answer(page)).toContainText('so the answer names the cheapest model you pay for');
   await expect(answer(page).getByTestId('verdict-steps')).toContainText(
     'Drop in a Claude Code or Codex session',
   );
@@ -187,7 +187,7 @@ test('prices usage pasted from an API response', async ({ page }) => {
     .fill('{"usage":{"input_tokens":2000,"output_tokens":500,"cache_read_input_tokens":10000}}');
   await page.getByRole('button', { name: 'Read pasted text' }).click();
 
-  await expect(page.getByText('Read the usage from the pasted text.')).toBeVisible();
+  await expect(page.getByText('Filled the token counts from the pasted usage.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
     '2,000',
   );
@@ -247,7 +247,7 @@ test('keeps what was typed while an earlier paste was still being read', async (
     (globalThis as unknown as { pasteGate: { release: () => void } }).pasteGate.release();
   });
 
-  await expect(page.getByText('Read the usage from the pasted text.')).toBeVisible();
+  await expect(page.getByText('Filled the token counts from the pasted usage.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
     '2,000',
   );
@@ -443,7 +443,7 @@ test.describe('as WebMCP tools', () => {
 
     const first = await callTool<Comparison>(page, 'model_calculator_get_cost_comparison');
 
-    expect(first.verdict.headline).toContain('is the cheapest model that fits');
+    expect(first.verdict.headline).toContain('is the cheapest model, at');
     await expect(answer(page).getByTestId('verdict')).toHaveText(first.verdict.headline);
 
     const sample = await callTool<Comparison>(page, 'model_calculator_load_sample_session');

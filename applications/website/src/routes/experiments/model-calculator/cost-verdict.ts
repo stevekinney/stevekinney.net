@@ -33,6 +33,10 @@ const isFree = (model: ModelPricing): boolean =>
 const plural = (count: number, singular: string, pluralForm: string): string =>
   count === 1 ? singular : pluralForm;
 
+/** Names in a sentence: "A", "A and B", or "A, B and C". */
+const listNames = (names: string[]): string =>
+  names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
 /**
  * The page's answer in words: which model is cheapest for these token counts, and, for a loaded
  * session whose counts are still in the form, how that compares with what it cost as run.
@@ -78,15 +82,23 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
   const details: string[] = [];
   let tone: Verdict['tone'];
 
+  // Models that show the same cost in the table tie, so the sentence names all of them.
+  const dearestNames = fitting
+    .filter((row) => formatCost(row.cost) === formatCost(dearest.cost))
+    .map((row) => modelDisplayName(row.model));
+
   details.push(
-    fitting.length > 1
-      ? `The most expensive is ${modelDisplayName(dearest.model)}, at ${formatCost(dearest.cost)}.`
-      : 'It is the only model that fits.',
+    fitting.length === 1
+      ? 'It is the only model that fits.'
+      : dearestNames.length === 1
+        ? `The most expensive is ${dearestNames[0]}, at ${formatCost(dearest.cost)}.`
+        : `The most expensive are ${listNames(dearestNames)}, at ${formatCost(dearest.cost)} each.`,
   );
 
+  // A free model is still the table's first row, so this says why the answer names another one.
   if (paidRows.length > 0 && freeRows.length > 0) {
     details.push(
-      `${freeRows.map((row) => modelDisplayName(row.model)).join(', ')} ${plural(freeRows.length, 'costs', 'cost')} nothing, so ${plural(freeRows.length, 'it is', 'they are')} left out of this comparison.`,
+      `${listNames(freeRows.map((row) => modelDisplayName(row.model)))} ${plural(freeRows.length, 'costs', 'cost')} nothing, so the answer names the cheapest model you pay for.`,
     );
   }
 
@@ -155,8 +167,11 @@ export const buildCostVerdict = ({ models, usage, session }: CostVerdictInput): 
     );
   }
 
+  // "That fits" means something only when a model was left out for being too small.
+  const cheapestOf = leftOut > 0 ? 'the cheapest model that fits' : 'the cheapest model';
+
   return {
-    headline: `${cheapestName} is the cheapest model that fits, at ${formatCost(cheapest.cost)} for ${subject}.`,
+    headline: `${cheapestName} is ${cheapestOf}, at ${formatCost(cheapest.cost)} for ${subject}.`,
     tone,
     detail: details.join(' '),
     steps,

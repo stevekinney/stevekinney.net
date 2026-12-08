@@ -122,18 +122,24 @@
       }
 
       progress = { current: 1, total: files.length };
-      session = await readSessionFiles(files, (index) => {
+      const read = await readSessionFiles(files, (index) => {
         progress = { current: index + 1, total: files.length };
       });
+      const fileCount = files.length === 1 ? '1 file' : `${files.length} files`;
 
-      if (session.requests > 0) applySessionTotals();
+      // A read with no usage in it is one failure, said once. It leaves the fields and any earlier
+      // session alone, where a summary of nothing would say three things about one mistake.
+      if (read.requests === 0) {
+        readError = `Read ${fileCount}, but found no model usage, so nothing changed. Try a session that has at least one response.`;
+
+        return;
+      }
+
+      session = read;
+      applySessionTotals();
 
       // The summary renders below the fold on a phone, so say so where the person dropped the files.
-      const fileCount = files.length === 1 ? '1 file' : `${files.length} files`;
-      readMessage =
-        session.requests > 0
-          ? `Read ${fileCount}. The session’s usage is below.`
-          : `Read ${fileCount}, but found no model usage.`;
+      readMessage = `Read ${fileCount}. The session’s usage is below.`;
     } catch {
       readError = 'Those files couldn’t be read. Try choosing them again.';
     } finally {
@@ -197,7 +203,7 @@
         showUsage(reading.usage);
         pasteMessage =
           reading.responses === 1
-            ? 'Read the usage from the pasted text.'
+            ? 'Filled the token counts from the pasted usage.'
             : `Added up the usage from ${reading.responses} pasted responses.`;
       }
 
@@ -240,7 +246,7 @@
 
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Model Pricing Calculator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -254,7 +260,10 @@
   <div class="grid gap-x-10 gap-y-10 lg:grid-cols-2">
     <section aria-labelledby="token-counts-heading" class="space-y-4">
       <div class="space-y-1">
-        <h2 id="token-counts-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="token-counts-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           Token counts
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -326,17 +335,23 @@
 
     <section aria-labelledby="session-heading" class="flex flex-col gap-4">
       <div class="space-y-1">
-        <h2 id="session-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="session-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           Or price a real session
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-300">
           The session's token counts fill in the fields, and the table prices them on every model.
         </p>
       </div>
-      <SessionFileInput {progress} busy={loading} message={readMessage} onFiles={loadFiles} />
-      {#if readError}
-        <p role="alert" class="text-sm text-red-700 dark:text-red-400">{readError}</p>
-      {/if}
+      <SessionFileInput
+        {progress}
+        busy={loading}
+        message={readMessage}
+        error={readError}
+        onFiles={loadFiles}
+      />
     </section>
   </div>
 
@@ -352,10 +367,13 @@
 
   <section aria-labelledby="comparison-heading" class="space-y-4">
     <div class="space-y-1">
-      <h2 id="comparison-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2
+        id="comparison-heading"
+        class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+      >
         Comparison
       </h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300">
+      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
         Prices are US dollars per million tokens, last updated {formatCalendarDate(
           data.catalog.updated,
         )}. The table starts with the cheapest model, and its cost column prices the token counts

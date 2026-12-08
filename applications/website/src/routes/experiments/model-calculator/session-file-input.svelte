@@ -11,10 +11,12 @@
     busy: boolean;
     /** What happened with the last files read, announced once reading finishes. */
     message: string | null;
+    /** Why the last files could not be used, shown in red under the zone. */
+    error: string | null;
     onFiles: (files: Promise<SourceFile[]>) => void;
   };
 
-  const { progress, busy, message, onFiles }: Props = $props();
+  const { progress, busy, message, error, onFiles }: Props = $props();
 </script>
 
 <FileDropZone
@@ -30,6 +32,7 @@
       ? 'Collecting files…'
       : null}
   status={message}
+  {error}
   {onFiles}
 >
   <ul class="space-y-1">
