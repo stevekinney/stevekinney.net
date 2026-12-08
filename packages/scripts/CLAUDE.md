@@ -1,6 +1,6 @@
 # `@stevekinney/scripts` — agent notes
 
-Command-line scripts that produce the website's generated artifacts. Bun-native throughout; no `node` or `tsc` in the run path.
+Command-line scripts that produce the website's generated artifacts. The build pipeline's scripts run under Bun. The image-manifest commands (`images:check`, `images:sync`) and the figure checker run under `node`.
 
 ## Load-bearing constraints
 
@@ -23,6 +23,7 @@ Command-line scripts that produce the website's generated artifacts. Bun-native 
 
 - `@stevekinney/scripts` exposes source files as bins, not a barrel `exports` map. That's deliberate — each script is a process entrypoint, not a library function.
 - `build-report/build-report.ts` does `JSON.stringify(report, null, 2)` inline rather than calling a formatter module. That _is_ the formatter; a second module would be pure pass-through.
+- `figures/` breaks three rules above on purpose. It is a manual authoring tool for course figures that runs only on macOS, through the root `figures:*` scripts, so it has no `bin` entry and no Turbo inputs, and no task hashes the folder. Its builder is Python run through `uv` (it measures text with the macOS system fonts through Pillow), and `check-figures.ts` runs under plain `node` with no `tsx` loader, because `tsx` rewrites the function Playwright sends into the page and the page then fails with `__name is not defined`. See `figures/README.md`.
 - `build-report/render-markdown.ts` uses `prose-writer`'s chainable builder instead of template literals. The chain looks verbose, but it keeps heading/list structure explicit — template literals silently drifted from the schema in the pre-refactor version.
 
 ## Modifying the package

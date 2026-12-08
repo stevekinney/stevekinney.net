@@ -1,0 +1,24 @@
+<figure id="user-and-project-instructions-scopes" width="800" height="540" bg="dots"
+        title="Instruction scopes, broad to narrow"
+        subtitle="In Claude Code, some load at launch. Descendant files load on demand.">
+  <alt>Four bands from broad to narrow. User scope and repository scope sit above a red line and load at launch. Below the line, directory scope loads on demand, when Claude reads, writes, or edits a file there. Task prompt, the immediate goal and ideally the acceptance test, is the narrowest band. A dashed card for CLAUDE.local.md hangs off the repository band, loaded alongside CLAUDE.md and added to gitignore.</alt>
+
+  <path d="M158 124H148V284H158" fill="none" stroke="$deep-navy" stroke-width="2"/>
+  <pill cx="84" y="192" color="deep-navy">LAUNCH</pill>
+  <path d="M158 324H148V396H158" fill="none" stroke="$orange" stroke-width="2"/>
+  <pill cx="84" y="348" color="peach">ON DEMAND</pill>
+
+  <node x="170" y="124" w="380" h="72" accent="navy" title="User scope">
+    <detail><code>~/.claude/CLAUDE.md</code> or <code>~/.codex/AGENTS.md</code></detail>
+  </node>
+  <node x="170" y="212" w="380" h="72" accent="navy" title="Repository scope" detail="Shared architecture and commands"/>
+  <line x1="172" y1="304" x2="548" y2="304" stroke="$red" stroke-width="4" stroke-linecap="round"/>
+  <node x="170" y="324" w="380" h="72" accent="orange" title="Directory scope" detail="Loads when Claude reads, writes, or edits a file there"/>
+  <node x="170" y="420" w="380" h="72" accent="none" fill="white" title="Task prompt" detail="The immediate goal and, ideally, the acceptance test"/>
+
+  <line x1="550" y1="248" x2="578" y2="248" stroke="$muted" stroke-width="1.5"/>
+  <card x="582" y="196" w="178" h="104" accent="none" fill="white" dashed="true">
+    <t x="598" y="232" class="label"><code>CLAUDE.local.md</code></t>
+    <t x="598" y="254" w="150" class="small">Loaded alongside <code>CLAUDE.md</code>. Add it to <code>.gitignore</code>.</t>
+  </card>
+</figure>

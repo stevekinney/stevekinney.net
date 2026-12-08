@@ -1,0 +1,30 @@
+<figure id="resource-lifecycle-teardown-needs-the-branch" width="800" height="540" bg="dots"
+        title="Teardown must be told the branch"
+        subtitle="In post-remove, Git names the wrong branch, so pass the right one in.">
+  <alt>Two panels compare how the post-remove hook learns the branch. On the left, asking Git with git branch --show-current names the primary checkout's branch, so teardown deletes the primary checkout's resources and leaves the removed branch's behind. On the right, passing the Worktrunk branch variable names the removed branch, and the script derives feature/inbox-capture into narrowleaf-feature-inbox-capture, then the database narrowleaf_feature_inbox_capture, and drops it.</alt>
+
+  <group x="40" y="112" w="344" h="376" label="Ask Git in post-remove" color="red">
+    <card x="56" y="148" w="312" h="112" accent="red">
+      <card x="76" y="164" w="272" h="32" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="6"><t cx="212" cy="185" class="mono" anchor="middle">git branch --show-current</t></card>
+      <t x="72" y="232" w="280" class="body">Names the primary checkout's branch.</t>
+    </card>
+    <arrow x1="212" y1="264" x2="212" y2="308" color="red"/>
+    <card x="56" y="312" w="312" h="148" accent="red" fill="tint-red">
+      <t x="72" y="352" class="h">Wrong target</t>
+      <t x="72" y="384" w="280" class="body">Deletes the primary checkout's resources. The removed branch's resources stay.</t>
+    </card>
+  </group>
+
+  <group x="416" y="112" w="344" h="376" label="Pass the branch in" color="teal">
+    <node x="432" y="148" w="312" h="64" accent="teal" title="{{ branch }}" detail="Still names the removed branch."/>
+    <arrow x1="588" y1="216" x2="588" y2="236" color="teal"/>
+    <card x="432" y="240" w="312" h="32" accent="none" fill="deep-navy" stroke="deep-navy" shadow="false" rx="6"><t cx="588" cy="260" class="mono" anchor="middle" tone="white">sh scripts/teardown.sh {{ branch }}</t></card>
+    <arrow x1="588" y1="276" x2="588" y2="296" color="teal"/>
+    <card x="432" y="300" w="312" h="32" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="6"><t cx="588" cy="320" class="mono" anchor="middle">feature/inbox-capture</t></card>
+    <arrow x1="588" y1="336" x2="588" y2="356" color="teal"/>
+    <card x="432" y="360" w="312" h="32" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="6"><t cx="588" cy="380" class="mono" anchor="middle">narrowleaf-feature-inbox-capture</t></card>
+    <arrow x1="588" y1="396" x2="588" y2="416" color="teal"/>
+    <card x="432" y="420" w="312" h="32" accent="none" fill="tint-navy" stroke="tint-navy" shadow="false" rx="6"><t cx="588" cy="440" class="mono" anchor="middle">narrowleaf_feature_inbox_capture</t></card>
+    <t cx="588" cy="474" class="small" anchor="middle">Then <code>dropdb --if-exists</code> on that database.</t>
+  </group>
+</figure>

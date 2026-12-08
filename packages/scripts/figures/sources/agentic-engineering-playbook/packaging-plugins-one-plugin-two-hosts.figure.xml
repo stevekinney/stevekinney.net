@@ -1,0 +1,32 @@
+<figure id="packaging-plugins-one-plugin-two-hosts" width="800" height="530" bg="dots"
+        title="One plugin, two hosts"
+        subtitle="Both hosts read the same skills. The reviewer needs its own copy.">
+  <alt>A folder named workshop-tools holds three columns. On the left, Claude Code has a .claude-plugin folder with its manifest and catalog, and agents/ready-reviewer.md. In the middle, a skills folder holds groom-workshop-issue and setup, and setup holds reviewers/ready-reviewer.toml. On the right, Codex has its own manifest and catalog, and Codex plugins can't ship agents. Red arrows trace the reviewer: a script generates the TOML, then the setup skill copies it to .codex/agents/ in your project.</alt>
+
+  <group x="40" y="112" w="720" h="296" label="workshop-tools/" color="blue" fill="white">
+    <t x="56" y="160" class="over" tone="navy">Claude Code</t>
+    <t x="300" y="160" class="over" tone="navy">skills/</t>
+    <t x="560" y="160" class="over" tone="navy">Codex</t>
+
+    <node pad="12" x="56" y="172" w="176" h="68" accent="navy" title=".claude-plugin/" detail="Manifest: plugin.json"/>
+    <node pad="12" x="300" y="172" w="200" h="68" accent="blue" title="groom-workshop-issue/" detail="SKILL.md and scripts/"/>
+    <node pad="12" x="560" y="172" w="184" h="68" accent="navy" title=".codex-plugin/" detail="Manifest: plugin.json"/>
+
+    <node pad="12" x="56" y="248" w="176" h="68" accent="navy" title=".claude-plugin/" detail="Catalog: marketplace.json"/>
+    <node pad="12" x="300" y="248" w="200" h="68" accent="blue" title="setup/" detail="Installs the reviewer"/>
+    <node pad="12" x="560" y="248" w="184" h="68" accent="navy" title=".agents/plugins/" detail="Catalog: marketplace.json"/>
+
+    <node pad="12" x="56" y="324" w="176" h="68" accent="red" fill="tint-red" stroke="red" title="agents/" detail="ready-reviewer.md"/>
+    <node pad="12" x="300" y="324" w="200" h="68" accent="red" fill="tint-red" stroke="red" title="setup/reviewers/" detail="ready-reviewer.toml"/>
+    <node pad="12" x="560" y="324" w="184" h="68" accent="none" fill="white" stroke="muted" dashed="true" shadow="false" title="No agents/" detail="Codex can't ship them"/>
+    <arrow x1="236" y1="358" x2="296" y2="358" color="red"/>
+    <t cx="266" y="328" class="label" size="12" tone="red" anchor="middle">Script</t>
+    <t cx="266" y="342" class="label" size="12" tone="red" anchor="middle">generates</t>
+  </group>
+
+  <path d="M400 396V462H556" fill="none" stroke="$red" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="557,462 547,457 547,467" fill="$red"/>
+  <t x="478" y="488" class="label" tone="red" anchor="middle">setup skill copies it</t>
+  <node pad="12" x="560" y="428" w="184" h="68" accent="red" fill="white" stroke="red" dashed="true" title=".codex/agents/" detail="In your project"/>
+  <t x="56" y="436" class="small" w="250">A check fails when the generated copy drifts from its source.</t>
+</figure>

@@ -1,0 +1,44 @@
+<figure id="caching-and-cost-request-resends-history" width="800" height="540" bg="dots"
+        title="Every request resends the history"
+        subtitle="The whole history is resent per request, not per turn.">
+  <alt>A group labeled one turn, many requests, holds three horizontal bars, one per request, each longer than the last. Every bar starts with a teal cached prefix, the whole history sent again, followed by a short orange tail of new text. Below, two cards explain the bar colors: the cached prefix is read back at a fraction of normal input price, and new text is sent fresh as input. A third card notes that writing the cache costs more.</alt>
+
+  <group x="40" y="112" w="720" h="232" label="One turn: many requests" color="blue" fill="white">
+    <t x="744" y="134" class="small" tone="muted" anchor="end">Not to scale</t>
+    <t x="64" y="180" class="label">Request 1</t>
+    <t x="64" y="236" class="label">Request 2</t>
+    <t x="64" y="292" class="label">Request 3</t>
+    <card x="168" y="154" w="176" h="40" accent="none" fill="teal" stroke="teal" shadow="false">
+      <t x="184" y="179" class="label" tone="white">Cached prefix</t>
+    </card>
+    <card x="348" y="154" w="96" h="40" accent="none" fill="orange" stroke="orange" shadow="false">
+      <t x="364" y="179" class="label" tone="navy">New</t>
+    </card>
+    <card x="168" y="210" w="276" h="40" accent="none" fill="teal" stroke="teal" shadow="false">
+      <t x="184" y="235" class="label" tone="white">Cached prefix</t>
+    </card>
+    <card x="448" y="210" w="96" h="40" accent="none" fill="orange" stroke="orange" shadow="false">
+      <t x="464" y="235" class="label" tone="navy">New</t>
+    </card>
+    <card x="168" y="266" w="372" h="40" accent="none" fill="teal" stroke="teal" shadow="false">
+      <t x="184" y="291" class="label" tone="white">Cached prefix</t>
+    </card>
+    <card x="544" y="266" w="96" h="40" accent="none" fill="orange" stroke="orange" shadow="false">
+      <t x="560" y="291" class="label" tone="navy">New</t>
+    </card>
+    <t cx="400" cy="328" class="body" w="640" anchor="middle">The whole history rides along <em>every time</em>.</t>
+  </group>
+
+  <card x="40" y="368" w="224" h="120" accent="teal">
+    <t x="56" y="404" class="label">Cached prefix</t>
+    <t x="56" y="426" class="small" w="192">Read back at a fraction of the normal input price.</t>
+  </card>
+  <card x="288" y="368" w="224" h="120" accent="orange">
+    <t x="304" y="404" class="label">New text</t>
+    <t x="304" y="426" class="small" w="192">Sent fresh as input.</t>
+  </card>
+  <card x="536" y="368" w="224" h="120" accent="none" fill="cream" dashed="true">
+    <t x="552" y="404" class="label">Writing the cache</t>
+    <t x="552" y="426" class="small" w="192">On Claude: about 1.25× normal input for the five-minute cache, 2× for the one-hour cache.</t>
+  </card>
+</figure>

@@ -13,6 +13,7 @@
 - `bun storybook` - Run Storybook on port 6006
 - `bun run build:report` - Write `tmp/build-report/website-build-report.{json,md}` after a build
 - `bun images:sync` - Upload new content images to R2 through `wrangler` and rewrite `image-manifest.json`
+- `bun run figures:check <id>` - Draw a course figure from its source into `tmp/figures/` and check its layout (`figures:build` writes it beside its lessons, `figures:verify` proves every source still rebuilds its published file; macOS and `uv` only, see `packages/scripts/figures/README.md`)
 
 Set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` (the Cloudflare Web Analytics site token, which is public) when building to emit the analytics beacon on every page. Unset, the build emits no beacon. Turbo keys the website build on it.
 
@@ -119,7 +120,7 @@ Workspaces live under `applications/*` and `packages/*`.
 - `applications/website/plugins/vite/` — Vite dev-server plugins that keep the content pipeline alive during development. They are app-local because they assume this repository's layout; they are not a shared package. `content-development-plugins.ts` returns them in their intended order — register through that factory rather than picking individual plugins.
 - `packages/content-enhancements/` — `@stevekinney/content-enhancements`. Browser-side progressive enhancement for prerendered HTML. `content-enhancements.ts` is the loader; the `enhance-*.ts` files are plain `(node) => { destroy }` functions (not Svelte `use:` actions, despite the older filenames). `copy-code-block-as-image.ts` is a shared helper used by both code-block and mermaid enhancements. `packages/scripts/content-build.ts` bundles the package into `applications/website/.generated/content-enhancements/`.
 - `packages/markdown/` — `@stevekinney/markdown`. mdsvex/remark/rehype transforms consumed by `svelte.config.ts` and the content pipeline (remark-callouts, remark-escape-comparators, remark-fix-urls, remark-tailwind-playground, rehype-enhance-images).
-- `packages/scripts/` — the Bun-driven content pipeline. `content-build.ts` generates `applications/website/.generated/`; `content-repository/` holds the collection and validation graph; `build-report/` holds the decomposed post-build report pipeline.
+- `packages/scripts/` — the Bun-driven content pipeline. `content-build.ts` generates `applications/website/.generated/`; `content-repository/` holds the collection and validation graph; `build-report/` holds the decomposed post-build report pipeline. `figures/` holds the sources of the courses' drawn figures and the manual tools that build and check them; nothing in the site build or CI runs it.
 - `packages/components/` and `packages/utilities/` — shared Svelte components and TypeScript utilities.
 
 ## Content Pipeline

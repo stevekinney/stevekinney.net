@@ -50,6 +50,7 @@ After a successful website build, enhancement delivery verifies its source files
 
 - `content-repository/` — the collection graph. `collect.ts` orchestrates, `builders.ts` emits route and prerender records, `markdown.ts` handles source loading, `validation.ts` covers link and slug checks, and `types.ts` + `constants.ts` pin the shared shapes. Covered by `content-repository.test.ts`.
 - `build-report/` — the decomposed build-report pipeline. `types.ts` defines the canonical `BuildReport`; `read-turbo-summary.ts` and `inspect-website-output.ts` read the two external inputs; `create-build-report.ts` is the pure assembly step; `render-markdown.ts` renders via prose-writer; `build-report.ts` is the entrypoint. JSON output is inlined in the entrypoint because `JSON.stringify(report, null, 2)` isn't a formatting pass worth its own module.
+- `figures/`: the sources of the courses' drawn figures (`sources/<course>/<id>.figure.xml`) and the manual tools that build and check them. `figures.ts` is the entrypoint behind the root `figures:check`, `figures:build` and `figures:verify` scripts, `build-figure.py` draws one figure, and `check-figures.ts` with `analyze-figure.ts` checks the layout in headless Chromium. It runs only on macOS and needs `uv`; `figures/README.md` has the details.
 
 ## Best practices
 

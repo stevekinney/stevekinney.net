@@ -1,0 +1,111 @@
+<figure id="workshop-at-a-glance" width="800" height="966" bg="dots"
+        title="The steel thread ends at step 12"
+        subtitle="Four Git tags mark the checkpoints along the way.">
+  <alt>The 24 workshop steps as numbered tiles in three bands. Steps 1 to 12 are the steel thread, one journey to production, with tags local-list at step 8, persistent-list at step 10, and private-list, the release itself, at step 12. Steps 13 to 19 build the system for changing it safely and end with first-upgrade at step 19. Steps 20 to 23 extend the system. Step 24, a bonus lap, stands apart.</alt>
+  <group x="40" y="112" w="720" h="322" label="Steps 1 to 12: the steel thread" color="blue" fill="paper">
+  <card x="52" y="154" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="64" y="182" class="h" tone="navy">1</t>
+    <t x="94" y="181" w="108" class="small">Introduce Narrowleaf</t>
+  </card>
+  <card x="229" y="154" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="241" y="182" class="h" tone="navy">2</t>
+    <t x="271" y="181" w="108" class="small">Start the second brain</t>
+  </card>
+  <card x="406" y="154" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="418" y="182" class="h" tone="navy">3</t>
+    <t x="448" y="181" w="108" class="small">Settle the stack</t>
+  </card>
+  <card x="583" y="154" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="595" y="182" class="h" tone="navy">4</t>
+    <t x="625" y="181" w="108" class="small">Define the design language</t>
+  </card>
+  <card x="52" y="246" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="64" y="274" class="h" tone="navy">5</t>
+    <t x="94" y="273" w="108" class="small">Read the Inbox prototype</t>
+  </card>
+  <card x="229" y="246" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="241" y="274" class="h" tone="navy">6</t>
+    <t x="271" y="273" w="108" class="small">Plan in Linear</t>
+  </card>
+  <card x="406" y="246" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="418" y="274" class="h" tone="navy">7</t>
+    <t x="448" y="273" w="108" class="small">Hand off a Ready issue</t>
+  </card>
+  <card x="583" y="246" w="165" h="84" accent="navy" fill="white" shadow="false">
+    <t x="595" y="274" class="h" tone="navy">8</t>
+    <t x="625" y="273" w="108" class="small">Build local Inbox</t>
+    <chip x="595" y="298" dark="true">local-list</chip>
+  </card>
+  <card x="52" y="338" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="64" y="366" class="h" tone="navy">9</t>
+    <t x="94" y="365" w="108" class="small">Persistence check</t>
+  </card>
+  <card x="229" y="338" w="165" h="84" accent="navy" fill="white" shadow="false">
+    <t x="241" y="366" class="h" tone="navy">10</t>
+    <t x="271" y="365" w="108" class="small">Review the build</t>
+    <chip x="241" y="390" dark="true">persistent-list</chip>
+  </card>
+  <card x="406" y="338" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="418" y="366" class="h" tone="navy">11</t>
+    <t x="448" y="365" w="108" class="small">Add real users</t>
+  </card>
+  <card x="583" y="338" w="165" h="84" accent="red" fill="tint-red" shadow="false">
+    <t x="595" y="366" class="h" tone="red">12</t>
+    <t x="625" y="365" w="108" class="small">Deploy the<br/>private list</t>
+    <chip x="595" y="390" dark="true">private-list</chip>
+  </card>
+  </group>
+  <group x="40" y="458" w="720" h="230" label="Steps 13 to 19: change it safely, ship the first upgrade" color="blue" fill="paper">
+  <card x="52" y="500" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="64" y="528" class="h" tone="navy">13</t>
+    <t x="94" y="527" w="108" class="small">Run two workstreams</t>
+  </card>
+  <card x="229" y="500" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="241" y="528" class="h" tone="navy">14</t>
+    <t x="271" y="527" w="108" class="small">Handle resource contention</t>
+  </card>
+  <card x="406" y="500" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="418" y="528" class="h" tone="navy">15</t>
+    <t x="448" y="527" w="108" class="small">Visual review skill</t>
+  </card>
+  <card x="583" y="500" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="595" y="528" class="h" tone="navy">16</t>
+    <t x="625" y="527" w="108" class="small">Record behavior</t>
+  </card>
+  <card x="52" y="592" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="64" y="620" class="h" tone="navy">17</t>
+    <t x="94" y="619" w="108" class="small">GitHub Actions for agents</t>
+  </card>
+  <card x="229" y="592" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="241" y="620" class="h" tone="navy">18</t>
+    <t x="271" y="619" w="108" class="small">Plan the next slices</t>
+  </card>
+  <card x="406" y="592" w="165" h="84" accent="navy" fill="white" shadow="false">
+    <t x="418" y="620" class="h" tone="navy">19</t>
+    <t x="448" y="619" w="108" class="small">Ship the upgrade</t>
+    <chip x="418" y="644" dark="true">first-upgrade</chip>
+  </card>
+  </group>
+  <group x="40" y="712" w="720" h="138" label="Steps 20 to 23: extend the system" color="blue" fill="paper">
+  <card x="52" y="754" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="64" y="782" class="h" tone="navy">20</t>
+    <t x="94" y="781" w="108" class="small">Claude Code and Codex</t>
+  </card>
+  <card x="229" y="754" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="241" y="782" class="h" tone="navy">21</t>
+    <t x="271" y="781" w="108" class="small">Add an MCP server</t>
+  </card>
+  <card x="406" y="754" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="418" y="782" class="h" tone="navy">22</t>
+    <t x="448" y="781" w="108" class="small">Run a retrospective</t>
+  </card>
+  <card x="583" y="754" w="165" h="84" accent="none" fill="white" shadow="false">
+    <t x="595" y="782" class="h" tone="navy">23</t>
+    <t x="625" y="781" w="108" class="small">Package the tool that earned it</t>
+  </card>
+  </group>
+  <card x="40" y="874" w="165" h="48" accent="none" fill="cream" dashed="true" shadow="false">
+    <t x="52" y="904" class="h" tone="navy">24</t>
+    <t x="82" y="903" w="108" class="small">Bonus lap</t>
+  </card>
+</figure>

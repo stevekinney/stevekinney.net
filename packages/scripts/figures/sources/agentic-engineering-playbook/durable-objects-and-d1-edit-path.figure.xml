@@ -1,0 +1,31 @@
+<figure id="durable-objects-and-d1-edit-path" width="800" height="650" bg="dots"
+        title="D1 owns the record"
+        subtitle="D1 keeps the record. The Durable Object starts with a revision invalidation.">
+  <alt>A swimlane with four lanes: Browser, Worker, D1 and Durable Object. A browser submits an edit. The Worker checks membership and version, D1 commits the project change, and then the Worker notifies the project's Durable Object. A red dashed arrow carries the notification to the Durable Object, which sends an invalidation with the revision. Viewers re-fetch through the normal application route, and D1 supplies the current project. A card notes that if the commit succeeds and the notice fails, reconnecting must still show the edit.</alt>
+
+  <group x="40" y="120" w="720" h="120" label="Browser" color="blue" fill="white"/>
+  <group x="40" y="248" w="720" h="120" label="Worker" color="blue" fill="white"/>
+  <group x="40" y="376" w="720" h="120" label="D1" color="blue" fill="white"/>
+  <group x="40" y="504" w="720" h="120" label="Durable Object" color="blue" fill="white"/>
+
+  <node x="56" y="152" w="136" h="80" pad="10" accent="navy" title="Submits an edit"/>
+  <node x="232" y="280" w="136" h="80" pad="10" accent="navy" title="Checks membership and version"/>
+  <node x="232" y="408" w="136" h="80" pad="10" accent="teal" title="Commits the project change"/>
+  <node x="408" y="280" w="136" h="80" pad="10" accent="navy" title="Notifies the project's Durable Object"/>
+  <node x="408" y="536" w="136" h="80" pad="10" accent="orange" title="Sends an invalidation" detail="Carries the revision"/>
+  <node x="624" y="152" w="120" h="80" pad="10" accent="navy" title="Viewers re-fetch the project"/>
+  <node x="624" y="280" w="120" h="80" pad="10" accent="navy" title="Normal application route"/>
+  <node x="624" y="408" w="120" h="80" pad="10" accent="teal" title="Reads the current project"/>
+
+  <arrow d="M192 192H212V320H228"/>
+  <arrow x1="300" y1="360" x2="300" y2="404"/>
+  <arrow d="M368 448H388V320H404"/>
+  <arrow x1="476" y1="360" x2="476" y2="532" color="red" dashed="true"/>
+  <arrow d="M544 576H584V192H620"/>
+  <arrow x1="684" y1="232" x2="684" y2="276"/>
+  <arrow x1="684" y1="360" x2="684" y2="404"/>
+
+  <card x="56" y="536" w="336" h="80" accent="red" fill="tint-red" stroke="red" shadow="false">
+    <t x="72" y="565" w="304" class="small"><b>Service boundary:</b> commit succeeds, notice fails: reconnecting must still show the edit.</t>
+  </card>
+</figure>

@@ -1,0 +1,25 @@
+<figure id="sentinels-layered-exits" width="800" height="570" bg="dots"
+        title="Layer the exits"
+        subtitle="Add the cap first, then the check, then the sentinel.">
+  <alt>Two groups side by side. On the left, three layers added in order: an always-on cap of iterations, dollars, a stall detector and the same error repeating; a check of the world that actually decides; and a sentinel that may end the loop early only if the check agrees. On the right, four distinct endings: COMPLETE, cap reached, BLOCKED and needs a decision, each with its own exit code. A dashed note says Claude Code's hook block cap is not a substitute.</alt>
+
+  <group x="40" y="118" w="440" h="332" label="Three layers, in order" color="blue" fill="white">
+    <node x="60" y="154" w="400" h="84" accent="navy" n="1" title="Always-on cap"><detail>Iterations, dollars, a stall detector,<br/>the same error repeating</detail></node>
+    <node x="60" y="254" w="400" h="84" accent="navy" n="2" title="Check of the world" detail="The thing that actually decides"/>
+    <node x="60" y="354" w="400" h="84" accent="navy" n="3" title="Sentinel" detail="Ends the loop early only if the check agrees"/>
+  </group>
+
+  <group x="528" y="118" w="232" h="332" label="Distinct endings" color="blue" fill="white">
+    <card x="548" y="156" w="192" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false"><t x="564" y="186" class="label"><code>COMPLETE</code></t></card>
+    <card x="548" y="222" w="192" h="48" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t x="564" y="252" class="label">Cap reached</t></card>
+    <card x="548" y="288" w="192" h="48" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t x="564" y="318" class="label"><code>BLOCKED</code></t></card>
+    <card x="548" y="354" w="192" h="48" accent="none" fill="tint-navy" stroke="navy" shadow="false"><t x="564" y="384" class="label">Needs a decision</t></card>
+    <t x="548" y="430" class="small" tone="muted">Each has its own exit code</t>
+  </group>
+
+  <card x="40" y="470" w="720" h="64" accent="none" fill="white" stroke="muted" dashed="true" shadow="false">
+    <mark kind="cross" cx="72" cy="502"/>
+    <t x="100" y="496" class="label">Not a substitute: Claude Code's hook block cap</t>
+    <t x="100" y="518" class="small">It trips only after 8 blocks in a row, and resets every time Claude calls a tool.</t>
+  </card>
+</figure>

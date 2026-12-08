@@ -1,0 +1,25 @@
+<figure id="routines-and-schedules-propose-and-dispose" width="800" height="540" bg="dots"
+        title="Automate proposing, gate disposing"
+        subtitle="A CI agent's prompt is partly written by anyone who can open an issue.">
+  <alt>Two zones separated by a red line. Above the line, left to right: a proposing agent with no secrets and no id-token write permission, the proposal it produces, and a gates card, which decides what merges, listing the process then the result, named checks on the head SHA, and code-owner review. Below the line, a downstream privileged job that authorizes the action independently and never runs agent code. The gates card decides what merges. Only a narrowly validated artifact crosses the line.</alt>
+
+  <group x="40" y="120" w="448" h="168" label="Uncredentialed job" color="blue" fill="tint-peach">
+    <node x="56" y="152" w="184" h="112" accent="orange" title="Proposing agent" detail="No secrets. No id-token: write."/>
+    <node x="288" y="152" w="184" h="112" accent="orange" title="Proposal" detail="A pull request, review comment, or proposed fix."/>
+  </group>
+  <arrow x1="243" y1="208" x2="285" y2="208"/>
+  <arrow x1="491" y1="204" x2="517" y2="204"/>
+
+  <card x="520" y="120" w="240" h="168" accent="navy">
+    <t x="536" y="150" class="over">Gates decide what merges</t>
+    <t x="536" y="176" class="small" w="208">Check the process, then the result</t>
+    <t x="536" y="218" class="small" w="208">Named checks on the head SHA</t>
+    <t x="536" y="260" class="small" w="208">Code-owner review</t>
+  </card>
+
+  <line x1="40" y1="332" x2="760" y2="332" stroke="$red" stroke-width="4" stroke-linecap="round"/>
+  <arrow d="M380 291V432H517"/>
+  <t x="368" y="362" class="label" anchor="end" tone="red">Only a narrowly validated artifact crosses</t>
+
+  <node x="520" y="376" w="240" h="112" accent="deep-teal" title="Downstream privileged job" detail="Authorizes the action independently. Never runs agent code."/>
+</figure>

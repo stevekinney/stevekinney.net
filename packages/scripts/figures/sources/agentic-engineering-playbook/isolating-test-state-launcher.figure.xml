@@ -1,0 +1,29 @@
+<figure id="isolating-test-state-launcher" width="800" height="550" bg="dots"
+        title="One launcher hands every value down"
+        subtitle="A run gets its own server, store and artifacts, then cleans up on a pass.">
+  <alt>A flow from left to right. The test launcher generates three values once and passes them in the environment: RUN_PORT, an unused port; RUN_FOLDER, under .scratch/runs; and RUN_IDENTIFIER, which names the run and its folder. RUN_PORT goes to the Playwright webServer, a dev server started with strictPort that is never reused. RUN_FOLDER goes to the Vite plugin's persistState and to the outputDir and HTML report. Below, the launcher checks the exit code: a pass deletes the folder, a fail keeps it for the trace.</alt>
+
+  <node x="40" y="120" w="168" h="268" accent="deep-navy" fill="deep-navy" align="center" title="Test launcher" tone="white" detail-tone="peach" detail="Generates three values once, sets them in the environment, starts Playwright, then decides what happens to the folder"/>
+  <arrow x1="212" y1="254" x2="252" y2="254"/>
+
+  <group x="256" y="120" w="208" h="268" label="Environment" color="blue" fill="white">
+    <chip x="272" y="156">RUN_PORT</chip>
+    <t x="272" y="206" class="small" w="176">An unused port, found by listening on 0</t>
+    <chip x="272" y="244">RUN_FOLDER</chip>
+    <t x="272" y="294" class="small" w="176">Under <code>.scratch/runs/</code></t>
+    <chip x="272" y="324">RUN_IDENTIFIER</chip>
+    <t x="272" y="374" class="small" w="176">Names the run and its folder</t>
+  </group>
+
+  <node x="508" y="120" w="252" h="80" accent="navy" title="Playwright webServer" detail="--strictPort, server never reused"/>
+  <node x="508" y="214" w="252" h="80" accent="navy" title="Vite plugin persistState" detail="Store under the run folder"/>
+  <node x="508" y="308" w="252" h="80" accent="navy" title="outputDir and HTML report" detail="Results and report in the run folder"/>
+
+  <arrow x1="468" y1="160" x2="504" y2="160"/>
+  <arrow x1="468" y1="254" x2="504" y2="254"/>
+  <arrow d="M468 254H486V348H504"/>
+
+  <t x="40" y="428" class="over" tone="blue">Then the launcher checks the exit code</t>
+  <node x="40" y="440" w="352" h="72" accent="teal" title="The run passes" detail="The launcher deletes the folder"/>
+  <node x="408" y="440" w="352" h="72" accent="red" title="The run fails" detail="The folder is kept; it holds the trace"/>
+</figure>

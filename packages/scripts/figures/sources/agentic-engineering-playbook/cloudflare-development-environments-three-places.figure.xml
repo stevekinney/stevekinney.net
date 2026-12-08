@@ -1,0 +1,20 @@
+<figure id="cloudflare-development-environments-three-places" width="800" height="570" bg="grid"
+        title="Three places a branch's data can live"
+        subtitle="Where the code runs is not always where the data lives.">
+  <alt>Two zones stepping down from left to right, Your machine and Cloudflare, with three numbered rows. Row one: pnpm run dev runs locally and writes to the simulation in .wrangler/state, all on your machine. Row two: a remote binding keeps code local but sends a red arrow, labeled remote: true, one binding, across into Cloudflare to the deployed resource, where writes are real. Row three: a deployed Preview runs on Cloudflare against whatever its bindings name.</alt>
+
+  <group x="40" y="116" w="352" h="296" label="Your machine" color="blue" fill="paper"/>
+  <group x="408" y="244" w="352" h="296" label="Cloudflare" color="blue" fill="paper"/>
+
+  <node x="56" y="152" w="144" h="112" accent="navy" title="pnpm run dev" detail="Code runs locally" n="1"/>
+  <node x="232" y="152" w="144" h="112" accent="teal" title="Simulation" detail="In .wrangler/state"/>
+  <arrow x1="204" y1="208" x2="228" y2="208" color="teal"/>
+
+  <node x="56" y="280" w="144" h="112" accent="navy" title="A remote binding" detail="Code still local" n="2"/>
+  <node x="600" y="280" w="144" h="112" accent="red" fill="tint-red" title="Deployed resource" detail="Writes are real"/>
+  <arrow x1="204" y1="336" x2="596" y2="336" color="red" label="remote: true, one binding" lx="296" ly="324"/>
+
+  <node x="424" y="408" w="144" h="112" accent="navy" title="A deployed Preview" detail="Code runs on Cloudflare" n="3"/>
+  <node x="600" y="408" w="144" h="112" accent="navy" title="Its bindings" detail="Whatever they name"/>
+  <arrow x1="572" y1="464" x2="596" y2="464"/>
+</figure>

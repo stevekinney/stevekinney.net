@@ -1,0 +1,26 @@
+<figure id="linting-for-agents-which-layer" width="800" height="440" bg="dots"
+        title="Which layer handles what"
+        subtitle="Each mistake needs a check that can see it.">
+  <alt>Four stacked rows pair a check with what it handles. The formatter handles whitespace. The TypeScript compiler handles relationships between types. Type-aware linting catches an unhandled promise or any leaking into a typed value. A red line labeled types stop at the boundary separates those three from the last row, the runtime schema, which checks whether the data really matches its type.</alt>
+
+  <card x="40" y="124" w="720" h="48" accent="none" fill="white" stroke="rule" shadow="false">
+    <t x="60" y="154" class="label">Formatter</t>
+    <t x="300" y="154" class="small">Whitespace</t>
+  </card>
+  <card x="40" y="188" w="720" h="48" accent="none" fill="white" stroke="rule" shadow="false">
+    <t x="60" y="218" class="label">TypeScript compiler</t>
+    <t x="300" y="218" class="small">Relationships between types</t>
+  </card>
+  <card x="40" y="252" w="720" h="48" accent="none" fill="white" stroke="rule" shadow="false">
+    <t x="60" y="282" class="label">Type-aware linting</t>
+    <t x="300" y="282" class="small">An unhandled promise, <code>any</code> leaking into a typed value</t>
+  </card>
+
+  <line x1="44" y1="326" x2="756" y2="326" stroke="$red" stroke-width="4"/>
+  <pill cx="400" y="314" color="red">types stop at the boundary</pill>
+
+  <card x="40" y="352" w="720" h="48" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="60" y="382" class="label">Runtime schema</t>
+    <t x="300" y="382" class="small">Whether the data really matches its type</t>
+  </card>
+</figure>

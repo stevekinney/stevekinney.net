@@ -1,0 +1,21 @@
+<figure id="isolating-databases-and-backing-services-redis-three-choices" width="800" height="490" bg="dots"
+        title="What each Redis choice still shares"
+        subtitle="Only a separate instance isolates the flush.">
+  <alt>Three rows pair each Redis choice with what stays shared. A key prefix, keys starting with narrowleaf-workshop-a:, still shares the whole instance, so FLUSHALL clears every database. A numbered database, picked with SELECT and cleared with FLUSHDB, still shares one persistence file, and a forgotten SELECT lands in shared database zero. A separate instance has its own port and data, at the cost of a process, and isolates the flush and the persistence file.</alt>
+
+  <t x="40" y="136" class="over">Your choice</t>
+  <t x="370" y="136" class="over">What stays shared</t>
+
+  <node x="40" y="150" w="290" h="88" accent="navy" title="Key prefix"><detail>Keys start with <code>narrowleaf-workshop-a:</code></detail></node>
+  <arrow x1="334" y1="194" x2="366" y2="194"/>
+  <node x="370" y="150" w="390" h="88" accent="red" fill="tint-red" title="The whole instance"><detail><code>FLUSHALL</code> clears every database.</detail></node>
+
+  <node x="40" y="254" w="290" h="88" accent="navy" title="Numbered database"><detail><code>SELECT</code> picks it. <code>FLUSHDB</code> clears it.</detail></node>
+  <arrow x1="334" y1="298" x2="366" y2="298"/>
+  <node x="370" y="254" w="390" h="88" accent="orange" fill="tint-peach" title="One persistence file"><detail>And a forgotten <code>SELECT</code> lands in the shared database zero.</detail></node>
+
+  <node x="40" y="358" w="290" h="88" accent="navy" title="Separate instance" detail="Its own port and data, at the cost of a process."/>
+  <arrow x1="334" y1="402" x2="366" y2="402"/>
+  <node x="370" y="358" w="390" h="88" accent="teal" fill="tint-teal" title="Not the flush or the persistence file" detail="A separate instance isolates both."/>
+
+</figure>

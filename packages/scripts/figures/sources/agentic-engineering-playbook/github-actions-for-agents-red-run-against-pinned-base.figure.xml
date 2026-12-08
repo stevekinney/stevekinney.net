@@ -1,0 +1,24 @@
+<figure id="github-actions-for-agents-red-run-against-pinned-base" width="800" height="640" bg="dots"
+        title="Read a red run against its base"
+        subtitle="Two runs, same inputs, same moment, then decide from the pair.">
+  <alt>A flow from top to bottom. A red run, which you must not simply rerun, leads into a group holding two cards side by side: the candidate and the exact base commit by SHA. The group says both get the same toolchain, fixture and selection, at the same time. Each run gets its own receipt. Four outcomes follow once the inputs are checked: inputs differ means nothing is decided, so fix the comparison; fails with base passing means the change owns it; same assertion fails means baseline; both pass means compare fixtures and keep the issue open.</alt>
+
+  <node x="280" y="112" w="240" h="64" accent="orange" fill="tint-peach" align="center" title="A red run" detail="Do not press rerun"/>
+  <arrow x1="400" y1="180" x2="400" y2="204"/>
+
+  <group x="40" y="208" w="720" h="132" label="Same toolchain, fixture and selection, at the same time" color="blue" fill="white">
+    <node x="56" y="248" w="328" h="80" accent="navy" title="The candidate" detail="Run the check on your revision"/>
+    <node x="416" y="248" w="328" h="80" accent="navy" title="The base SHA" detail="Run it on the exact commit, not the branch"/>
+  </group>
+  <arrow x1="400" y1="344" x2="400" y2="368"/>
+
+  <node x="200" y="372" w="400" h="64" accent="navy" align="center" title="A receipt for each run" detail="Revisions, command, environment, exit status, evidence"/>
+
+  <arrow x1="400" y1="440" x2="400" y2="464"/>
+
+  <t x="40" y="488" class="over" tone="blue">Check the inputs match, then decide from the pair</t>
+  <node x="40" y="500" w="168" h="104" accent="navy" dashed="true" fill="cream" title="Inputs differ" detail="Nothing decided; fix the comparison"/>
+  <node x="224" y="500" w="168" h="104" accent="red" fill="tint-red" title="Fails, base passes" detail="The change owns it"/>
+  <node x="408" y="500" w="168" h="104" accent="navy" title="Fails at the same assertion" detail="A baseline problem; record it"/>
+  <node x="592" y="500" w="168" h="104" accent="navy" title="Both pass" detail="Compare fixtures; keep issue open"/>
+</figure>

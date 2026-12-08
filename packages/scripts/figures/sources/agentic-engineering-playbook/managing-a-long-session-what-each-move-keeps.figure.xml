@@ -1,0 +1,26 @@
+<figure id="managing-a-long-session-what-each-move-keeps" width="800" height="480" bg="dots"
+        title="What survives /clear and /compact"
+        subtitle="Keep a rule where a clear or a compact cannot lose it.">
+  <alt>A ladder of four rows, most fragile at the top. What you only said in the conversation is gone after a clear, and after a compact survives only if the summary keeps it. Nested CLAUDE.md files and path-scoped rules return only when a matching file is read again. The project-root CLAUDE.md and unscoped rules are re-read from disk. A permission rule never depends on the model remembering.</alt>
+
+  <t x="760" y="128" class="over" anchor="end" tone="muted">Fragile</t>
+  <arrow x1="748" y1="142" x2="748" y2="408" color="muted"/>
+  <t x="760" y="434" class="over" anchor="end" tone="navy">Sturdy</t>
+
+  <card x="40" y="140" w="680" h="60" accent="none" fill="tint-red" stroke="red" shadow="false">
+    <t x="58" y="165" class="label">Only said in the conversation</t>
+    <t x="58" y="186" class="small">Gone after <code>/clear</code>. After <code>/compact</code>, only what the summary keeps.</t>
+  </card>
+  <card x="40" y="212" w="680" h="60" accent="none" fill="tint-peach" stroke="peach" shadow="false">
+    <t x="58" y="237" class="label">Nested <code>CLAUDE.md</code>, path-scoped rules</t>
+    <t x="58" y="258" class="small">Back when a matching file is read again.</t>
+  </card>
+  <card x="40" y="284" w="680" h="60" accent="none" fill="tint-teal" stroke="teal" shadow="false">
+    <t x="58" y="309" class="label">Project-root <code>CLAUDE.md</code>, unscoped rules</t>
+    <t x="58" y="330" class="small">Re-read from disk.</t>
+  </card>
+  <card x="40" y="356" w="680" h="60" accent="none" fill="deep-navy" stroke="deep-navy">
+    <t x="58" y="381" class="label" tone="white">A permission rule</t>
+    <t x="58" y="402" class="small" tone="peach">Never depends on the model remembering.</t>
+  </card>
+</figure>

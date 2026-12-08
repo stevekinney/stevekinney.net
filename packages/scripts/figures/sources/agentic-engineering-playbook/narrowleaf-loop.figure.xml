@@ -1,0 +1,50 @@
+<figure id="narrowleaf-loop" width="800" height="530" bg="dots"
+        title="One thought, start to finish"
+        subtitle="Call the dentist, from a typed line to a finished record.">
+  <alt>Four panels follow one item, Call the dentist. Capture, top left: type it in the Add to Inbox field and press Return. Clarify, top right: the original capture beside One next action, with a Confirm button. Focus, below Clarify: the item with an empty checkbox. Completed, below Capture: the box is ticked and it is still completed after a reload. A solid arrow runs straight from Capture to Completed for the first release. Clarify and Focus are dashed, added later.</alt>
+
+  <card x="40" y="124" w="340" h="160" accent="navy">
+    <badge cx="62" cy="152" n="1" color="navy"/>
+    <t x="82" y="158" class="label">Capture</t>
+    <pill cx="314" y="140" color="navy" outline="true">first release</pill>
+    <rect x="56" y="180" width="308" height="32" rx="6" fill="$paper" stroke="$muted" stroke-width="1.5" data-box="card" data-surface="$paper"/>
+    <t x="68" y="201" class="body">Call the dentist</t>
+    <t x="56" y="246" class="small" tone="muted">Add to Inbox field</t>
+    <chip x="298" y="228">Return</chip>
+  </card>
+
+  <card x="420" y="124" w="340" h="160" accent="navy" dashed="true" fill="cream">
+    <badge cx="442" cy="152" n="2" color="navy"/>
+    <t x="462" y="158" class="label">Clarify</t>
+    <pill cx="717" y="140" color="navy" outline="true">later</pill>
+    <t x="436" y="188" class="small" tone="muted">Original capture</t>
+    <t x="436" y="209" class="body">Call the dentist</t>
+    <t x="436" y="238" class="label">One next action</t>
+    <rect x="600" y="218" width="96" height="32" rx="6" fill="$navy" data-box="card" data-surface="$navy"/>
+    <t cx="648" cy="234" class="label" tone="white" anchor="middle">Confirm</t>
+  </card>
+
+  <card x="420" y="332" w="340" h="124" accent="navy" dashed="true" fill="cream">
+    <badge cx="442" cy="360" n="3" color="navy"/>
+    <t x="462" y="366" class="label">Focus</t>
+    <pill cx="717" y="348" color="navy" outline="true">later</pill>
+    <rect x="436" y="392" width="22" height="22" rx="4" fill="$white" stroke="$navy" stroke-width="2"/>
+    <t x="470" y="409" class="body">Call the dentist</t>
+    <t x="436" y="440" class="small" tone="muted">Filtered by place, time and energy</t>
+  </card>
+
+  <card x="40" y="332" w="340" h="124" accent="navy">
+    <badge cx="62" cy="360" n="4" color="navy"/>
+    <t x="82" y="366" class="label">Completed</t>
+    <pill cx="314" y="348" color="navy" outline="true">first release</pill>
+    <rect x="56" y="392" width="22" height="22" rx="4" fill="$navy"/>
+    <path d="M61 403L66 408L73 398" fill="none" stroke="$white" stroke-width="2"/>
+    <t x="90" y="409" class="body">Call the dentist</t>
+    <t x="56" y="440" w="300" class="small">Still completed after a reload.</t>
+  </card>
+
+  <arrow x1="384" y1="204" x2="416" y2="204" dashed="true"/>
+  <arrow x1="590" y1="288" x2="590" y2="328" dashed="true"/>
+  <arrow x1="416" y1="394" x2="384" y2="394" dashed="true"/>
+  <arrow x1="210" y1="288" x2="210" y2="328" label="First release: tick it in the Inbox" lx="352" ly="314"/>
+</figure>

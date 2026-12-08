@@ -1,0 +1,51 @@
+<figure id="where-state-lives-venues" width="800" height="520" bg="dots"
+        title="One kind of state, one home"
+        subtitle="Five of nine kinds of state. Each venue is bad at the others' jobs.">
+  <alt>A map from five of the nine kinds of state to their homes, one arrow per row. Source and shared project instructions live in the repository, in CLAUDE.md. Personal instructions live in CLAUDE.local.md, drawn as a dashed card because it stays out of Git. Decision records live in a second brain such as Obsidian, in a vault of its own. Work status lives in an issue tracker such as Linear. Evidence lives in CI, logs, and reports.</alt>
+
+  <t x="40" y="130" class="over" tone="muted">Kind of state</t>
+  <t x="400" y="130" class="over" tone="muted">Home</t>
+
+  <card x="40" y="144" w="320" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+    <t x="56" y="178" class="label">Source and shared project instructions</t>
+  </card>
+  <arrow x1="364" y1="172" x2="396" y2="172"/>
+  <card x="400" y="144" w="360" h="56" accent="navy">
+    <t x="416" y="170" class="label">The repository</t>
+    <t x="416" y="189" class="small">Instructions in <code>CLAUDE.md</code></t>
+  </card>
+
+  <card x="40" y="212" w="320" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+    <t x="56" y="246" class="label">Personal instructions</t>
+  </card>
+  <arrow x1="364" y1="240" x2="396" y2="240"/>
+  <card x="400" y="212" w="360" h="56" accent="navy" dashed="true">
+    <t x="416" y="238" class="label"><code>CLAUDE.local.md</code></t>
+    <t x="416" y="257" class="small">Stays out of Git</t>
+  </card>
+
+  <card x="40" y="280" w="320" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+    <t x="56" y="314" class="label">Decision records</t>
+  </card>
+  <arrow x1="364" y1="308" x2="396" y2="308"/>
+  <card x="400" y="280" w="360" h="56" accent="navy">
+    <t x="416" y="306" class="label">A second brain, like Obsidian</t>
+    <t x="416" y="325" class="small">In a vault of its own</t>
+  </card>
+
+  <card x="40" y="348" w="320" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+    <t x="56" y="382" class="label">Work status</t>
+  </card>
+  <arrow x1="364" y1="376" x2="396" y2="376"/>
+  <card x="400" y="348" w="360" h="56" accent="navy">
+    <t x="416" y="382" class="label">An issue tracker, like Linear</t>
+  </card>
+
+  <card x="40" y="416" w="320" h="56" accent="none" fill="tint-navy" stroke="rule" shadow="false">
+    <t x="56" y="450" class="label">Evidence</t>
+  </card>
+  <arrow x1="364" y1="444" x2="396" y2="444"/>
+  <card x="400" y="416" w="360" h="56" accent="navy">
+    <t x="416" y="450" class="label">CI, logs, and reports</t>
+  </card>
+</figure>

@@ -1,0 +1,25 @@
+<figure id="deploying-an-mcp-server-with-oauth-tool-call-checks" width="800" height="600" bg="dots"
+        title="Three checks before a tool runs"
+        subtitle="Token, then scope, then owner. Any miss stops the call.">
+  <alt>A column of steps runs top to bottom. A bearer-authenticated tool call passes three gates in order. First, is the token valid for this endpoint and the grant still active; a no returns a 401 bearer challenge. Second, is the tool scope granted; a no returns a 403 insufficient scope. Third, does the grant's owner own this record; a no denies record access. Only a call that passes all three runs the same task operation the app runs.</alt>
+
+  <node x="40" y="112" w="440" h="56" accent="navy" title="Bearer-authenticated tool call"/>
+  <arrow x1="260" y1="172" x2="260" y2="196"/>
+
+  <node x="40" y="200" w="440" h="68" accent="navy" n="1" title="Token and grant" detail="Valid for this endpoint, grant still active?"/>
+  <arrow x1="484" y1="234" x2="556" y2="234" color="red" label="No" lx="520" ly="224"/>
+  <node x="560" y="206" w="200" h="56" accent="red" fill="tint-red" stroke="red" title="401 bearer challenge"/>
+  <arrow x1="260" y1="272" x2="260" y2="296" label="Yes" lx="288" ly="289"/>
+
+  <node x="40" y="300" w="440" h="68" accent="navy" n="2" title="Scope" detail="Tool scope granted?"/>
+  <arrow x1="484" y1="334" x2="556" y2="334" color="red" label="No" lx="520" ly="324"/>
+  <node x="560" y="306" w="200" h="56" accent="red" fill="tint-red" stroke="red" title="403 insufficient scope"/>
+  <arrow x1="260" y1="372" x2="260" y2="396" label="Yes" lx="288" ly="389"/>
+
+  <node x="40" y="400" w="440" h="68" accent="navy" n="3" title="Owner" detail="Does the grant's owner own this record?"/>
+  <arrow x1="484" y1="434" x2="556" y2="434" color="red" label="No" lx="520" ly="424"/>
+  <node x="560" y="406" w="200" h="56" accent="red" fill="tint-red" stroke="red" title="Deny record access"/>
+  <arrow x1="260" y1="472" x2="260" y2="496" label="Yes" lx="288" ly="489"/>
+
+  <node x="40" y="500" w="440" h="56" accent="teal" fill="tint-teal" stroke="teal" title="Run the same task operation the app runs"/>
+</figure>

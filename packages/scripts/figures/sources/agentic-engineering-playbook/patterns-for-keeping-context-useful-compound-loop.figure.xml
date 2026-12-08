@@ -1,0 +1,39 @@
+<figure id="patterns-for-keeping-context-useful-compound-loop" width="800" height="420" bg="dots"
+        title="Each task teaches the next one"
+        subtitle="After review, write down what made the change hard.">
+  <alt>A row of four steps: Plan, which reads past lessons, then Work, then Review, then Compound, highlighted in red, where you write the lesson and review it. An arrow runs from Compound down into a group of three places the lesson can go: a CLAUDE.md rule, a project docs note, or a skill edit. A dashed arrow from that group runs back up to Plan, so the next task starts out knowing what the last one learned.</alt>
+
+  <card x="40" y="124" w="156" h="96" accent="navy">
+    <t cx="118" cy="164" class="label">Plan</t>
+    <t cx="118" cy="192" class="small" w="132">Reads past lessons</t>
+  </card>
+  <card x="228" y="124" w="156" h="96" accent="navy">
+    <t cx="306" cy="164" class="label">Work</t>
+  </card>
+  <card x="416" y="124" w="156" h="96" accent="navy">
+    <t cx="494" cy="164" class="label">Review</t>
+  </card>
+  <card x="604" y="124" w="156" h="96" accent="red" fill="tint-red" stroke="red">
+    <t cx="682" cy="164" class="label">Compound</t>
+    <t cx="682" cy="194" class="small" w="132">Write the lesson.<br/>You review it.</t>
+  </card>
+  <arrow x1="196" y1="172" x2="224" y2="172"/>
+  <arrow x1="384" y1="172" x2="412" y2="172"/>
+  <arrow x1="572" y1="172" x2="600" y2="172"/>
+
+  <arrow x1="682" y1="224" x2="682" y2="272" color="red"/>
+
+  <group x="40" y="276" w="720" h="104" label="Where the lesson goes" color="blue" fill="white">
+    <card x="56" y="312" w="216" h="52" accent="none">
+      <t cx="164" cy="342" class="body" anchor="middle"><code>CLAUDE.md</code> rule</t>
+    </card>
+    <card x="292" y="312" w="216" h="52" accent="none">
+      <t cx="400" cy="342" class="body" anchor="middle">Project docs note</t>
+    </card>
+    <card x="528" y="312" w="216" h="52" accent="none">
+      <t cx="636" cy="342" class="body" anchor="middle">Skill edit</t>
+    </card>
+  </group>
+
+  <arrow d="M118 272V224" dashed="true" color="navy" label="next plan reads them" lx="224" ly="252"/>
+</figure>

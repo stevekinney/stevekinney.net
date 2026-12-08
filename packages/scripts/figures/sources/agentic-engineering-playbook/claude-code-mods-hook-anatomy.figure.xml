@@ -1,0 +1,29 @@
+<figure id="claude-code-mods-hook-anatomy" width="800" height="530" bg="dots"
+        title="Three ways out of a hook"
+        subtitle="Only Answer skips next, and nothing after it runs.">
+  <alt>An event enters a hook that receives dollar, e and next. Three outcomes sit inside. Observe returns next of e, and Rewrite returns next with a changed copy; both call next and continue to the remaining mods and then Claude Code's own behavior. Answer, in red, returns a result without calling next and ends at a stop bar, so nothing after the hook runs. Below, the dollar API, passed in to the hook, is the only way to reach files, processes, the network, models and the interface.</alt>
+
+  <node x="40" y="204" w="144" h="104" accent="navy" title="Event e" detail="Plain data. Copy it to change it."/>
+  <arrow x1="188" y1="256" x2="220" y2="256"/>
+
+  <group x="224" y="112" w="320" h="256" label="Your hook" color="blue" fill="white">
+    <chip x="420" y="118">($, e, next)</chip>
+    <node x="240" y="152" w="288" h="64" accent="navy" title="Observe"><detail><code>return next(e)</code></detail></node>
+    <node x="240" y="224" w="288" h="64" accent="navy" title="Rewrite"><detail><code>return next({ ...e, changed })</code></detail></node>
+    <node x="240" y="296" w="288" h="64" accent="red" fill="tint-red" stroke="red" title="Answer" detail="Return a result without calling next"/>
+  </group>
+
+  <card x="600" y="152" w="160" h="136" accent="navy">
+    <t x="616" y="196" class="label">Remaining mods</t>
+    <t x="616" y="220" class="small" w="128">Then Claude Code's own behavior</t>
+  </card>
+  <arrow x1="528" y1="184" x2="596" y2="184" label="next" lx="574" ly="176"/>
+  <arrow x1="528" y1="256" x2="596" y2="256" label="next" lx="574" ly="248"/>
+
+  <arrow x1="528" y1="328" x2="576" y2="328" color="red"/>
+  <line x1="586" y1="308" x2="586" y2="348" stroke="$red" stroke-width="4" stroke-linecap="round"/>
+  <t x="606" y="334" class="label" tone="red" w="150">Chain ends here</t>
+
+  <arrow x1="384" y1="402" x2="384" y2="372" color="blue" dashed="true" label="passed in" lx="430" ly="392"/>
+  <node x="224" y="406" w="320" h="84" accent="blue" title="$ the mods API" detail="Only way to reach files, processes, network, models, interface."/>
+</figure>

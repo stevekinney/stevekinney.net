@@ -1,0 +1,35 @@
+<figure id="committee-review-stop-hook-loop" width="800" height="540" bg="dots"
+        title="The Stop hook keeps the loop going"
+        subtitle="A blocked stop returns the prompt until the promise appears or the cap hits.">
+  <alt>A loop of review rounds. Round one runs inline, then the agent writes two state files, the memory and the control file with its prompt, and tries to stop. The Stop hook checks the promise and the cap. It allows the stop when the agent printed the promise or the cap of max_iterations: 5 hit. Otherwise it blocks the stop and feeds the stored prompt back, in red, which sends the agent into a re-review round and another stop attempt.</alt>
+
+  <node x="40" y="112" w="216" h="116" accent="orange" title="Round one, inline" detail="Panel and Codex review the diff."/>
+  <arrow x1="256" y1="170" x2="289" y2="170"/>
+  <card x="292" y="112" w="468" h="116" accent="orange">
+    <t x="316" y="146" class="label">Write state files</t>
+    <chip x="316" y="160">tmp/committee-state.md</chip>
+    <t x="632" y="177" class="small">The memory</t>
+    <chip x="316" y="192">tmp/committee-review-loop.local.md</chip>
+    <t x="632" y="200" class="small" w="116">The control file and its prompt</t>
+  </card>
+
+  <arrow d="M526 228V248H148V264"/>
+
+  <node x="40" y="268" w="216" h="88" accent="orange" title="Agent tries to stop" detail="Ends its turn."/>
+  <arrow x1="256" y1="312" x2="289" y2="312"/>
+  <node x="292" y="268" w="216" h="88" accent="deep-teal" title="Stop hook"><detail>Checks promise and cap.</detail></node>
+  <arrow x1="508" y1="312" x2="541" y2="312" color="teal"/>
+  <node x="544" y="268" w="216" h="88" accent="teal" title="Allow the stop"><detail>The agent printed the promise, or the cap hit.</detail></node>
+
+  <arrow x1="400" y1="356" x2="400" y2="401" color="red"/>
+  <t x="388" y="384" class="small" anchor="end">anything else</t>
+
+  <node x="40" y="404" w="216" h="88" accent="orange" title="Re-review round" detail="Fresh subagents get their previous feedback."/>
+  <node x="292" y="404" w="216" h="88" accent="red" fill="tint-red" badge-color="red" title="Block the stop" detail="Feeds the stored prompt back."/>
+  <arrow x1="289" y1="448" x2="259" y2="448" color="red"/>
+  <arrow x1="148" y1="401" x2="148" y2="359"/>
+  <t x="160" y="384" class="small">stop again</t>
+
+  <node x="544" y="404" w="216" h="88" accent="navy" title="The cap" chip="max_iterations: 5"/>
+  <arrow d="M652 401V386H460V359" color="muted" dashed="true" label="read by the hook" lx="556" ly="378"/>
+</figure>

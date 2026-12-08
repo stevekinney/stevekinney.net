@@ -1,0 +1,40 @@
+<figure id="the-enforcement-ladder-lethal-trifecta" width="800" height="560" bg="dots"
+        title="Cut one leg, structurally"
+        subtitle="A coding agent has all three. Telling it to ignore content is no cut.">
+  <alt>Three overlapping circles labeled untrusted content, private data, and a way out. Where all three meet, a red label reads exploitable by default, because a coding agent has all three. On the right, three cards each name a structural cut that removes one leg: split readers from doers, isolate the whole process, and cut the way out. A dashed card below warns about deferred execution, such as core.fsmonitor in a git config, which is a way out you did not count.</alt>
+
+  <circle cx="240" cy="270" r="116" fill="none" stroke="$navy" stroke-width="2"/>
+  <circle cx="185" cy="365" r="116" fill="none" stroke="$navy" stroke-width="2"/>
+  <circle cx="295" cy="365" r="116" fill="none" stroke="$navy" stroke-width="2"/>
+
+  <badge cx="172" cy="134" n="1" color="navy"/>
+  <t x="190" y="140" class="label">Untrusted content</t>
+  <badge cx="103" cy="506" n="2" color="navy"/>
+  <t x="122" y="512" class="label">Private data</t>
+  <badge cx="290" cy="506" n="3" color="navy"/>
+  <t x="309" y="512" class="label">A way out</t>
+  <pill cx="240" y="320" color="red">Exploitable by default</pill>
+
+  <card x="440" y="112" w="320" h="96" accent="teal">
+    <badge cx="470" cy="168" n="1" color="navy"/>
+    <t x="496" y="144" class="over">Untrusted content</t>
+    <t x="496" y="168" class="label">Split readers from doers</t>
+    <t x="496" y="190" w="256" class="small">A read-only subagent, closed values.</t>
+  </card>
+  <card x="440" y="224" w="320" h="96" accent="teal">
+    <badge cx="470" cy="280" n="2" color="navy"/>
+    <t x="496" y="256" class="over">Private data</t>
+    <t x="496" y="280" class="label">Isolate the whole process</t>
+    <t x="496" y="302" w="248" class="small">A container or virtual machine.</t>
+  </card>
+  <card x="440" y="336" w="320" h="96" accent="teal">
+    <badge cx="470" cy="392" n="3" color="navy"/>
+    <t x="496" y="368" class="over">A way out</t>
+    <t x="496" y="392" class="label">Cut the way out</t>
+    <t x="496" y="414" w="248" class="small">Default-deny network egress.</t>
+  </card>
+  <card x="440" y="448" w="320" h="88" accent="orange" dashed="true" fill="cream">
+    <t x="460" y="480" class="label">Watch for deferred execution</t>
+    <t x="460" y="502" w="280" class="small"><code>core.fsmonitor</code> in <code>.git/config</code> is a way out you did not count.</t>
+  </card>
+</figure>

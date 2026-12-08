@@ -1,0 +1,27 @@
+<figure id="design-language-and-prototype-tokens-to-screens" width="800" height="620" bg="dots"
+        title="From tokens to screens"
+        subtitle="Decide the look once, then reuse it everywhere.">
+  <alt>A pipeline from design decisions to screens. Design tokens, a JSON file, are copied by hand into the theme block in app/app.css, which turns them into Tailwind utilities such as bg-brand. A rule in the project instructions, linked to the tokens by a dashed line, says to use only these tokens. The utilities feed the group of four primitives, built on shadcn/ui on Base UI: capture field, task row, completion control, empty state. The scratch page and the real app's screens reuse them.</alt>
+
+  <node x="40" y="120" w="184" h="88" accent="navy" title="Design tokens" detail="JSON with $value and $type"/>
+  <node x="308" y="120" w="184" h="88" accent="navy" title="Copy into @theme" detail="In the first @theme block of app/app.css"/>
+  <node x="576" y="120" w="184" h="88" accent="navy" title="Tailwind utilities" detail="--color-brand becomes bg-brand"/>
+  <arrow x1="228" y1="164" x2="304" y2="164" color="red" label="you copy it" lx="266" ly="150"/>
+  <arrow x1="496" y1="164" x2="572" y2="164"/>
+
+  <node x="40" y="240" w="184" h="72" accent="plum" title="Project instructions" detail="Use only these tokens"/>
+  <arrow x1="132" y1="236" x2="132" y2="212" color="plum" dashed="true" head="false" label="rule" lx="156" ly="228"/>
+
+  <group x="40" y="344" w="720" h="148" label="Four primitives" color="blue" fill="white">
+    <card x="52" y="378" w="162" h="48" accent="none" fill="tint-navy" shadow="false"><t cx="133" cy="402" class="label" anchor="middle">Capture field</t></card>
+    <card x="230" y="378" w="162" h="48" accent="none" fill="tint-navy" shadow="false"><t cx="311" cy="402" class="label" anchor="middle">Task row</t></card>
+    <card x="408" y="378" w="162" h="48" accent="none" fill="tint-navy" shadow="false"><t cx="489" cy="402" class="label" anchor="middle">Completion control</t></card>
+    <card x="586" y="378" w="162" h="48" accent="none" fill="tint-navy" shadow="false"><t cx="667" cy="402" class="label" anchor="middle">Empty state</t></card>
+    <rect x="52" y="442" width="696" height="32" rx="8" fill="$deep-navy" data-box="card" data-surface="$deep-navy"/>
+    <t cx="400" cy="459" class="small" anchor="middle" tone="white">Built on shadcn/ui on Base UI</t>
+  </group>
+  <arrow d="M668 212V276H400V340"/>
+
+  <node x="40" y="524" w="720" h="48" accent="teal" align="center" title="The scratch page and every real screen use the same four"/>
+  <arrow x1="400" y1="496" x2="400" y2="520"/>
+</figure>
