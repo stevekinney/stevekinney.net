@@ -27,6 +27,12 @@ const runGit = async (
   return output.trim();
 };
 
+// The two limits here guard against a hang. They are not a performance budget. On CI the
+// collection takes anywhere from 11 to 19 seconds on main, depending on the runner, and it grows
+// with the corpus, so the earlier 20-second limit had started to fail healthy runs. The test's own
+// limit sits above the child's because the suite runs with --timeout 30000, which would otherwise
+// end the test first. Making the collection faster is tracked in
+// https://github.com/stevekinney/stevekinney.net/issues/243.
 test('collects the complete corpus in a cold process without diagnostic logging', () => {
   const result = spawnSync(
     process.execPath,
@@ -37,14 +43,14 @@ const repository = await collectContentRepository();
 console.log(JSON.stringify({ routes: repository.meta.routeCount, errors: repository.validationIssues.filter(issue => issue.severity !== 'warning') }));
 process.exit(0);`,
     ],
-    { cwd: repositoryRoot, encoding: 'utf8', timeout: 20_000 },
+    { cwd: repositoryRoot, encoding: 'utf8', timeout: 40_000 },
   );
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(0);
   const output = JSON.parse(result.stdout) as { routes: number; errors: unknown[] };
   expect(output.routes).toBeGreaterThan(800);
   expect(output.errors).toEqual([]);
-});
+}, 45_000);
 
 const createGitRepository = async (): Promise<string> => {
   const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-source-'));
