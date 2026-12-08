@@ -80,6 +80,8 @@ export const createWebMcpTools = (page: ModelCalculatorPage): ExperimentTool[] =
       'Returns the token counts the page is pricing, what they cost in US dollars on every model in the catalog (cheapest first), and a summary of the loaded session if there is one.',
     input: z.object({}),
     readOnly: true,
+    // A loaded session's model names come from the visitor's file.
+    untrustedContent: true,
     run: () => comparison(page),
   }),
   defineTool({
@@ -126,6 +128,7 @@ export const createWebMcpTools = (page: ModelCalculatorPage): ExperimentTool[] =
         .max(50)
         .describe('The transcripts to read. Usage that appears in more than one is counted once.'),
     }),
+    untrustedContent: true,
     run: async ({ files }) => {
       const session = await readSessionFiles(
         files.map(({ name, text }) => ({ file: new File([text], name), path: name })),

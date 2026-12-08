@@ -131,13 +131,20 @@ for (const slug of slugs) {
       expect(tools.some((tool) => tool.annotations?.readOnlyHint)).toBe(true);
       expect(await toolRefusals(page)).toEqual([]);
 
-      // Leaving by a client-side navigation unregisters them.
+      // Leaving by a client-side navigation unregisters them. A full page load would also empty
+      // the list, by replacing the stand-in, so a marker on the window proves there wasn't one.
+      await page.evaluate(() => {
+        (window as unknown as { samePage?: boolean }).samePage = true;
+      });
       await page
         .getByRole('navigation', { name: 'Main Navigation' })
         .getByRole('link', { name: 'Experiments' })
         .click();
       await expect(page.getByRole('heading', { level: 1, name: 'Experiments' })).toBeVisible();
       await expect.poll(() => listTools(page)).toEqual([]);
+      expect(
+        await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage),
+      ).toBe(true);
       expect(errors).toEqual([]);
     });
 

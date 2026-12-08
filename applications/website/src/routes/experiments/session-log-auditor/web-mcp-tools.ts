@@ -151,7 +151,7 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
     name: 'get_cluster',
     title: 'Read one cluster',
     description:
-      'Returns what opening a cluster row shows: its verbatim examples with file and line, the tool, the first command, exit codes, and for floor failures why it might be the floor and the fix pattern.',
+      'Returns what opening a cluster row shows: where its examples are (file and line), the tool, exit codes, and for floor failures why it might be the floor and the fix pattern. For the sample it also returns each example’s verbatim quote and the first command. For the visitor’s own files those stay on the page, which promises transcripts never leave the tab, and the result says how many were withheld.',
     input: z.object({
       signature: z
         .string()
@@ -171,17 +171,23 @@ export const createWebMcpTools = (page: SessionLogAuditorPage): ExperimentTool[]
 
       const { cluster } = found;
       const explainer = floorExplainers[cluster.category];
+      // The page tells visitors their transcripts never leave the tab. A quote or a command is
+      // transcript text, so only the made-up sample's are handed to an agent.
+      const quotable = page.isSample();
 
       return {
         ...clusterRow(cluster),
         examples: cluster.examples.map(({ quote, file, line, timestamp }) => ({
-          quote,
+          ...(quotable ? { quote } : {}),
           file,
           line,
           timestamp,
         })),
         unquotable: cluster.unquotable,
-        firstCommand: cluster.command,
+        ...(quotable ? { firstCommand: cluster.command } : {}),
+        withheld: quotable
+          ? null
+          : `${cluster.examples.length} example ${cluster.examples.length === 1 ? 'quote' : 'quotes'} and the first command are shown on the page only, because they are text from the visitor’s own transcripts.`,
         exitCodes: cluster.exitCodes,
         whyThisMightBeTheFloor: explainer
           ? { examples: explainer.examples, fixPattern: explainer.fix }

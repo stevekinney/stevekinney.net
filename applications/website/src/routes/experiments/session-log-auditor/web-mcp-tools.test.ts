@@ -172,6 +172,37 @@ describe('session log auditor WebMCP tools', () => {
     });
   });
 
+  it('quotes the sample, and keeps quotes and commands from the visitor’s own files on the page', async () => {
+    const { call } = setUp();
+    type ClusterDetail = {
+      examples: { quote?: string; file: string }[];
+      firstCommand?: string | null;
+      withheld: string | null;
+    };
+
+    const fromSample = (await call('get_cluster', {
+      signature: 'zsh: command not found: timeout',
+    })) as ClusterDetail;
+
+    expect(fromSample.withheld).toBeNull();
+    expect(fromSample.examples[0].quote).toEqual(expect.any(String));
+    expect(fromSample).toHaveProperty('firstCommand');
+
+    const loaded = (await call('load_transcripts', { files: fixtureFiles() })) as Audit & {
+      clusters: { signature: string; tool: string }[];
+    };
+    const [first] = loaded.clusters;
+    const fromFiles = (await call('get_cluster', {
+      signature: first.signature,
+      tool: first.tool,
+    })) as ClusterDetail;
+
+    expect(fromFiles.withheld).toContain('shown on the page only');
+    expect(fromFiles.examples.length).toBeGreaterThan(0);
+    for (const example of fromFiles.examples) expect(example).not.toHaveProperty('quote');
+    expect(fromFiles).not.toHaveProperty('firstCommand');
+  });
+
   it('says how to fix a signature it does not know, and a tool that does not match', async () => {
     const { call } = setUp();
 
