@@ -128,6 +128,23 @@ describe('the row report', () => {
     expect(report.summary).toBe('Using 0 of 1 task.');
   });
 
+  it('says what an unreadable time costs: the task when paired, only that time when not', () => {
+    const rows = [{ a: '40 min', b: '35' }];
+
+    expect(reportRows(rows, true).notes[0]).toBe(
+      'Task 1: A needs a number of minutes, like 12 or 7.5, so this task is left out.',
+    );
+
+    const unpaired = reportRows(rows, false);
+    expect(unpaired.notes[0]).toBe(
+      'Task 1: A needs a number of minutes, like 12 or 7.5, so that time is left out.',
+    );
+    expect(unpaired.summary).toBe('Using 0 times for A and 1 for B.');
+    expect(reportRows([{ a: 'x', b: 'y' }], false).notes[0]).toContain(
+      'A and B need a number of minutes, like 12 or 7.5, so those times are left out.',
+    );
+  });
+
   it('reports each side separately when unpaired, and has no summary for an empty grid', () => {
     expect(reportRows([{ a: '40', b: '' }], false).summary).toBe('Using 1 time for A and 0 for B.');
     expect(reportRows([{ a: '', b: '' }], false).summary).toBeNull();
