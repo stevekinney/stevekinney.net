@@ -12,6 +12,7 @@ export const outputFileIds = [
   'combined',
 ] as const;
 export type OutputFileId = (typeof outputFileIds)[number];
+export type SetupPromptTarget = 'tailwind' | 'tokens';
 
 export type OutputFile = {
   id: OutputFileId;
@@ -32,7 +33,7 @@ const tokensMimeType = 'application/design-tokens+json';
 
 const destinations: Record<OutputFileId, string> = {
   stylesheet:
-    'In your global stylesheet, the file that imports Tailwind (often `src/app.css`, `src/index.css`, or `app/globals.css`), replace the `@custom-variant dark` line, the `@theme inline` block, `:root`, and `.dark` with this file. Keep the `@import` lines at the top and the `@layer base` block at the end. It adds a second `@theme` block for the scales, spacing, and type. A sans font other than Geist needs its own `@import`.',
+    'In your global stylesheet, the file that imports Tailwind (often `src/app.css`, `src/index.css`, or `app/globals.css`), replace the theme’s `@custom-variant dark`, `@theme inline`, `:root`, and `.dark` rules. Keep the existing imports and `@layer base` rules. Put any Google Fonts import from this file before the Tailwind import. For a custom font stack, load any fonts your app needs.',
   primitives:
     'Save it where your tools read tokens, such as a `design-tokens/` folder at the project root. It holds the scales, radius, type, and spacing. The two mode files alias into it, so keep the four files together.',
   light:
@@ -82,4 +83,33 @@ export const buildOutputFiles = (
       designTokenFileNames.combined,
     ),
   ];
+};
+
+export const buildSetupPrompt = (
+  file: OutputFile,
+  target: SetupPromptTarget,
+  fontsStylesheet: string | null,
+): string => {
+  const instructions =
+    target === 'tailwind'
+      ? [
+          'Apply the design theme below to my Tailwind CSS 4 and shadcn/ui project.',
+          'Inspect the repository first. Check the installed Tailwind and shadcn versions, find the global CSS entry and dark-mode toggle, and follow the project’s conventions. If this project does not use Tailwind CSS 4 with shadcn-style CSS variables, explain what you found before changing the stack.',
+          'Merge the supplied theme into the global CSS entry. Replace the existing definitions for the tokens in the supplied theme and preserve unrelated declarations, imports, plugins, base styles, and the existing dark-mode toggle. Put any supplied Google Fonts import before Tailwind’s import, and deduplicate font loading using the project’s existing mechanism.',
+          'Run the project’s relevant checks and verify in both light and dark mode that existing components resolve the new colors, spacing, radius, and fonts. Report the files changed, the checks you ran, and any unresolved issue.',
+        ]
+      : [
+          'Integrate the Design Tokens Community Group 2025.10 theme below into my project.',
+          'Inspect the repository first and use its existing framework, file layout, token pipeline, and dark-mode mechanism. Store the supplied document in the project’s existing design-token location. Preserve the primitives and role aliases, and use the light and dark roles for semantic styling in each mode. Connect the generated typography, spacing, and radius to the existing styles alongside the colors.',
+          ...(fontsStylesheet
+            ? [
+                `Load the Google Fonts used by this theme through the project’s existing font-loading mechanism. This stylesheet identifies the selected families and weights. ${fontsStylesheet}`,
+              ]
+            : []),
+          'Run the project’s relevant checks and verify that the token aliases resolve and existing components use the intended values in both modes. Report the files changed, the checks you ran, and any unresolved issue.',
+        ];
+  const language = target === 'tailwind' ? 'css' : 'json';
+  return [...instructions, `## ${file.fileName}\n\n\`\`\`${language}\n${file.content}\`\`\``].join(
+    '\n\n',
+  );
 };

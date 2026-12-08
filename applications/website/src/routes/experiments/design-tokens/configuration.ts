@@ -37,8 +37,8 @@ export type Configuration = {
 };
 
 export const defaultFontFamilies = {
-  sans: "'Geist Variable', sans-serif",
-  heading: "'Geist Variable', sans-serif",
+  sans: 'system-ui, sans-serif',
+  heading: 'system-ui, sans-serif',
   mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
 } as const;
 

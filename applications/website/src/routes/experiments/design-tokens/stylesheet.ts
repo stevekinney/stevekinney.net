@@ -1,5 +1,6 @@
 import { formatNumber, formatOklch } from './color-math';
 import type { Theme } from './generate-theme';
+import { googleFontsStylesheet } from './google-fonts';
 import { radiusMultipliers } from './non-color-tokens';
 import { addedRoleNames, roleNames, shadcnRoleNames } from './roles';
 import type { RoleName, ThemeMode } from './roles';
@@ -58,11 +59,12 @@ const textLines = (theme: Theme): string[] =>
 
 /**
  * The stylesheet to paste over the matching part of a shadcn and Tailwind 4 app's `app.css`:
- * everything after the `@import` lines. Colors are `oklch()`, the form shadcn's own file uses.
+ * the theme blocks and a Google Fonts import when a listed family is used. Colors are `oklch()`.
  */
 export const generateStylesheet = (theme: Theme, options: StylesheetOptions = {}): string => {
   const overrideNeutral = options.overrideNeutral ?? true;
   const includeNamedPalette = options.includeNamedPalette ?? false;
+  const fontsStylesheet = googleFontsStylesheet(theme.nonColor.fonts);
 
   const brandScales = [
     theme.scales.brand,
@@ -106,6 +108,7 @@ export const generateStylesheet = (theme: Theme, options: StylesheetOptions = {}
   );
 
   const lines = [
+    ...(fontsStylesheet ? [`@import url('${fontsStylesheet}');`, ''] : []),
     '@custom-variant dark (&:is(.dark *));',
     '',
     '@theme inline {',

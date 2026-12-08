@@ -52,7 +52,7 @@ describe('generateNonColorTokens', () => {
   it('passes spacing and fonts through', () => {
     const tokens = generateNonColorTokens({ ...defaultConfiguration, spacing: 0.3 });
     expect(tokens.spacing.base).toBe(0.3);
-    expect(tokens.fonts.sans).toBe("'Geist Variable', sans-serif");
+    expect(tokens.fonts.sans).toBe('system-ui, sans-serif');
   });
 });
 

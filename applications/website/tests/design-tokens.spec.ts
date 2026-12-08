@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
@@ -327,8 +329,19 @@ test('the files come right after the preview, ahead of the scales and the report
   expect(files).toBeLessThan(scales);
   expect(scales).toBeLessThan(report);
 
-  await page.getByRole('link', { name: 'Jump to the files' }).click();
+  await page
+    .getByRole('paragraph')
+    .filter({ hasText: 'Pick a brand color' })
+    .getByRole('link', {
+      name: 'Files',
+      exact: true,
+    })
+    .click();
   await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Design Tokens Community Group' })).toHaveAttribute(
+    'href',
+    'https://www.designtokens.org/',
+  );
 });
 
 test('at phone width the preview follows the brand color, ahead of the other controls', async ({
@@ -425,13 +438,15 @@ test('the common colors stay folded until someone opens them', async ({ page }) 
 test('the preview says which first-choice font the device lacks', async ({ page }) => {
   await openGenerator(page);
 
-  await page.getByLabel('Sans font', { exact: true }).fill("'No Such Font 9x7', sans-serif");
+  await page.getByLabel('Sans font', { exact: true }).selectOption('custom');
+  const stack = page.getByLabel('Sans font stack', { exact: true });
+  await stack.fill("'No Such Font 9x7', sans-serif");
 
   await expect(
     page.getByTestId('font-fallback').filter({ hasText: 'No Such Font 9x7' }),
   ).toContainText('shows sans-serif in its place');
 
-  await page.getByLabel('Sans font', { exact: true }).fill('sans-serif');
+  await stack.fill('sans-serif');
 
   await expect(page.getByTestId('font-fallback').filter({ hasText: 'No Such Font' })).toHaveCount(
     0,
@@ -445,14 +460,46 @@ test('one missing font named by two roles, with different fallbacks, gets a line
   page.on('pageerror', (error) => errors.push(error.message));
   await openGenerator(page);
 
-  await page.getByLabel('Sans font', { exact: true }).fill("'No Such Font 9x7', sans-serif");
-  await page.getByLabel('Heading font', { exact: true }).fill("'No Such Font 9x7', serif");
+  await page.getByLabel('Sans font', { exact: true }).selectOption('custom');
+  await page.getByLabel('Sans font stack').fill("'No Such Font 9x7', sans-serif");
+  await page.getByLabel('Heading font', { exact: true }).selectOption('custom');
+  await page.getByLabel('Heading font stack').fill("'No Such Font 9x7', serif");
 
   const lines = page.getByTestId('font-fallback').filter({ hasText: 'No Such Font 9x7' });
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0)).toContainText('shows sans-serif in its place');
   await expect(lines.nth(1)).toContainText('shows serif in its place');
   expect(errors).toEqual([]);
+});
+
+test('system fonts are the default and a selected Google font previews and exports', async ({
+  page,
+}) => {
+  await openGenerator(page);
+  await expect.poll(() => appliedVariable(page, '--font-sans')).toBe('system-ui, sans-serif');
+  await expect(page.getByTestId('font-fallback')).toHaveCount(0);
+  const heading = page.getByLabel('Heading font', { exact: true });
+  await heading.selectOption({ label: 'Source Serif 4' });
+
+  await expect.poll(() => appliedVariable(page, '--font-heading')).toBe("'Source Serif 4', serif");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.fonts].some(
+          (font) =>
+            font.family.replaceAll('"', '') === 'Source Serif 4' && font.status === 'loaded',
+        ),
+      ),
+    )
+    .toBe(true);
+  await expect(page.getByTestId('font-fallback')).toHaveCount(0);
+  await expect(page.getByTestId('file-contents')).toContainText(
+    'family=Source+Serif+4:wght@200..900',
+  );
+
+  await expect(page).toHaveURL(/[?&]heading=/);
+  await page.reload();
+  await expect(heading).toHaveValue("'Source Serif 4', serif");
 });
 
 test('at phone width every text field is at least 16 pixels, so a phone does not zoom in', async ({
@@ -488,6 +535,75 @@ test('the primitives file is JSON that holds the brand’s exact hex', async ({ 
   expect(Object.keys(document.color)).toContain('brand');
   expect(text.toLowerCase()).toContain('"hex": "#0d9488"');
   await expect(page.getByRole('button', { name: 'Download primitives.tokens.json' })).toBeVisible();
+});
+
+test('file previews highlight CSS and JSON while copy and download preserve the source', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openGenerator(page);
+  const code = page.getByTestId('file-contents');
+  const syntaxColors = () =>
+    code.evaluate(
+      (element) =>
+        new Set(
+          [...element.querySelectorAll('code span')]
+            .slice(0, 80)
+            .map((token) => getComputedStyle(token).color),
+        ).size,
+    );
+
+  for (const [id, name, source] of [
+    ['stylesheet', 'app.css', '@theme inline'],
+    ['primitives', 'primitives.tokens.json', '"$value"'],
+  ]) {
+    await selectFile(page, id);
+    await expect(code).toContainText(source);
+    await expect.poll(syntaxColors).toBeGreaterThan(1);
+
+    const contents = await fileText(page);
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(contents);
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: `Download ${name}` }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(name);
+    expect(await readFile(await download.path(), 'utf8')).toBe(contents);
+  }
+});
+
+test('both setup prompts copy the current theme and instructions for the target project', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openGenerator(page);
+  await page.getByLabel('Sans font', { exact: true }).selectOption({ label: 'Inter' });
+  await expect(page.getByTestId('file-contents')).toContainText('family=Inter:wght@100..900');
+  const stylesheet = await fileText(page);
+  const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await page.getByText('Setup prompts', { exact: true }).click();
+  await page.getByRole('button', { name: 'Copy Tailwind and shadcn/ui prompt' }).click();
+  await expect(page.getByTestId('copy-status')).toContainText('Copied the Tailwind');
+  const tailwind = await readClipboard();
+  expect(tailwind).toContain('Inspect the repository first');
+  expect(tailwind).toContain(stylesheet);
+
+  await selectFile(page, 'combined');
+  await expect(
+    page.getByRole('region', { name: /^Contents of theme\.tokens\.json/ }),
+  ).toBeVisible();
+  const tokens = await fileText(page);
+  await page.getByRole('button', { name: 'Copy design tokens prompt' }).click();
+  await expect(page.getByTestId('copy-status')).toContainText('Copied the design tokens');
+  const portable = await readClipboard();
+  expect(portable).toContain('the token aliases resolve');
+  expect(portable).toContain('family=Inter:wght@100..900');
+  expect(portable).toContain(tokens);
 });
 
 test('a link with the configuration reproduces it', async ({ page }) => {
@@ -527,6 +643,28 @@ test('states the verdict in words and changes it for a pale brand color', async 
   await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
   await expect(page.getByTestId('verdict-steps')).toContainText('darker brand color');
 });
+
+for (const width of [375, 1280]) {
+  test(`live contrast feedback keeps the picker and preview in place at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openGenerator(page);
+
+    const picker = page.getByLabel('Brand color picker', { exact: true });
+    const verdict = page.getByTestId('verdict');
+    const editorPositions = () => Promise.all([pageTop(picker), pageTop(preview(page))]);
+    const initialPositions = await editorPositions();
+
+    await picker.fill('#ffff99');
+    await expect(verdict).toContainText('Primary buttons will not stand out');
+    expect(await editorPositions()).toEqual(initialPositions);
+
+    await picker.fill('#4f46e5');
+    await expect(verdict).toContainText('Every required contrast check passes');
+    expect(await editorPositions()).toEqual(initialPositions);
+  });
+}
 
 test('the first screen holds the brand color and the start of the preview', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

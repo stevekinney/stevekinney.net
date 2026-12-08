@@ -1,7 +1,15 @@
 <script lang="ts">
   import { Copy, Download } from '@lucide/svelte';
+  import { createHighlighterCoreSync } from 'shiki/core';
+  import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+  import css from 'shiki/langs/css.mjs';
+  import json from 'shiki/langs/json.mjs';
+  import githubLightHighContrast from 'shiki/themes/github-light-high-contrast.mjs';
+  import nightOwl from 'shiki/themes/night-owl.mjs';
+  import type { ThemedTokenWithVariants } from 'shiki/types';
 
   import Button from '$lib/components/button';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import CodeText from './code-text.svelte';
   import { countLines } from './display';
@@ -13,7 +21,7 @@
     labelClasses,
     measureClasses,
   } from './field-styles';
-  import type { OutputFile, OutputFileId } from './output-files';
+  import type { OutputFile, OutputFileId, SetupPromptTarget } from './output-files';
   import type { StylesheetOptions } from './stylesheet';
 
   type Props = {
@@ -24,6 +32,7 @@
     onselect: (id: OutputFileId) => void;
     onoptions: (options: Required<StylesheetOptions>) => void;
     oncopy: (id: OutputFileId) => Promise<boolean>;
+    oncopysetup: (target: SetupPromptTarget) => Promise<void>;
     ondownload: (id: OutputFileId) => void;
   };
 
@@ -35,11 +44,36 @@
     onselect,
     onoptions,
     oncopy,
+    oncopysetup,
     ondownload,
   }: Props = $props();
 
   const selected = $derived(files.find((file) => file.id === selectedId) ?? files[0]);
   const lineCount = $derived(countLines(selected.content));
+
+  const highlighter = createHighlighterCoreSync({
+    engine: createJavaScriptRegexEngine(),
+    langs: [css, json],
+    themes: [githubLightHighContrast, nightOwl],
+  });
+  let highlighted = $state.raw<{ file: OutputFile; lines: ThemedTokenWithVariants[][] }>();
+
+  $effect(() => {
+    const file = selected;
+    // Keep the text current while the picker is moving and color it when the edits settle.
+    const timer = setTimeout(() => {
+      highlighted = {
+        file,
+        lines: highlighter.codeToTokensWithThemes(file.content, {
+          lang: file.id === 'stylesheet' ? 'css' : 'json',
+          themes: { light: 'github-light-high-contrast', dark: 'night-owl' },
+          // Night Owl's muted comments need a lighter color against this panel's dark surface.
+          colorReplacements: { 'night-owl': { '#637777': '#94a3b8' } },
+        }),
+      };
+    }, 150);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 <section aria-labelledby="output-heading" class="space-y-4">
@@ -118,14 +152,28 @@
       <span class="[overflow-wrap:anywhere]">Download {selected.fileName}</span>
     </Button>
     <Button variant="secondary" icon={Copy} onclick={() => oncopy(selected.id)}>Copy</Button>
-    <p
-      role="status"
-      class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      data-testid="copy-status"
-    >
-      {copyStatus ?? ''}
-    </p>
   </div>
+
+  <Disclosure summary="Setup prompts">
+    <div class="space-y-3">
+      <p class={hintClasses}>Paste a prompt into a coding assistant with access to your project.</p>
+      <div class="flex flex-wrap gap-3">
+        <Button variant="secondary" icon={Copy} onclick={() => oncopysetup('tailwind')}>
+          Copy Tailwind and shadcn/ui prompt
+        </Button>
+        <Button variant="secondary" icon={Copy} onclick={() => oncopysetup('tokens')}>
+          Copy design tokens prompt
+        </Button>
+      </div>
+    </div>
+  </Disclosure>
+  <p
+    role="status"
+    class="text-sm [overflow-wrap:anywhere] text-slate-600 empty:sr-only dark:text-slate-300"
+    data-testid="copy-status"
+  >
+    {copyStatus ?? ''}
+  </p>
 
   <!-- The file sits in a titled panel, so its name and length show before any scrolling. On a
        phone the panel is shorter, to leave room to scroll the page past it. -->
@@ -152,7 +200,27 @@
     >
       <pre
         data-testid="file-contents"
-        class="p-4 font-mono text-sm text-slate-800 dark:text-slate-100">{selected.content}</pre>
+        class="p-4 font-mono text-sm text-slate-800 dark:text-slate-100"><code
+          >{#if highlighted?.file === selected}{#each highlighted.lines as line, index (index)}{index ===
+              0
+                ? ''
+                : '\n'}{#each line as token (token.offset)}<span
+                  style:--syntax-light={token.variants.light.color}
+                  style:--syntax-dark={token.variants.dark.color}>{token.content}</span
+                >{/each}{/each}{:else}{selected.content}{/if}</code
+        ></pre>
     </div>
   </div>
 </section>
+
+<style>
+  code span {
+    color: var(--syntax-light, inherit);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    code span {
+      color: var(--syntax-dark, inherit);
+    }
+  }
+</style>
