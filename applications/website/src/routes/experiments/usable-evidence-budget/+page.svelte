@@ -73,7 +73,7 @@
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Where your context window goes before you’ve said anything
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -84,7 +84,7 @@
   </header>
 
   <section aria-labelledby="yours-heading" class="max-w-3xl space-y-3">
-    <h2 id="yours-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+    <h2 id="yours-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
       Check your own setup
     </h2>
     <StartingPoint
@@ -152,7 +152,7 @@
 
   <section aria-labelledby="bars-heading" class="space-y-6">
     <div class="max-w-3xl space-y-2">
-      <h2 id="bars-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2 id="bars-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         {yours ? 'Your window, beside five reference setups' : 'Five reference setups'}
       </h2>
       <p class="text-slate-700 dark:text-slate-200">

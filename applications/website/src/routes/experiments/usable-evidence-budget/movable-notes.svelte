@@ -1,5 +1,5 @@
 <section aria-labelledby="movable-heading" class="max-w-3xl space-y-4">
-  <h2 id="movable-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+  <h2 id="movable-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
     Which of these you can actually move
   </h2>
   <p class="text-slate-700 dark:text-slate-200">

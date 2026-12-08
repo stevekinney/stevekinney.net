@@ -20,7 +20,10 @@
 
 {#if links.length > 0}
   <nav aria-labelledby="related-experiments-heading" class="mt-12 space-y-4">
-    <h2 id="related-experiments-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+    <h2
+      id="related-experiments-heading"
+      class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+    >
       Related experiments
     </h2>
     <!--
