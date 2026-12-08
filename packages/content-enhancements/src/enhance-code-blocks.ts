@@ -29,18 +29,6 @@ const CONTAINER_BASE_CLASSES = [
 ];
 const CONTAINER_FLOATING_CLASSES = ['absolute', 'right-2', 'top-2', 'z-10'];
 
-type ImageCopyModule = typeof import('./copy-code-block-as-image');
-
-let imageCopyModulePromise: Promise<ImageCopyModule> | null = null;
-
-const loadImageCopyModuleIfSupported = async (): Promise<ImageCopyModule | null> => {
-  if (!imageCopyModulePromise) {
-    imageCopyModulePromise = import('./copy-code-block-as-image');
-  }
-  const module = await imageCopyModulePromise;
-  return module.supportsClipboardImageCopy() ? module : null;
-};
-
 function showFeedback(button: HTMLButtonElement, success: boolean, originalSvg: string): void {
   button.innerHTML = success ? CHECK_SVG : ERROR_SVG;
   button.style.color = success ? '#4ade80' : '#f87171';
@@ -79,11 +67,7 @@ function createCopyTextButton(codeBlock: HTMLElement): HTMLButtonElement {
   return button;
 }
 
-function createCopyImageButton(
-  codeBlock: HTMLElement,
-  container: HTMLElement,
-  imageCopyModule: ImageCopyModule,
-): HTMLButtonElement {
+function createCopyImageButton(codeBlock: HTMLElement, container: HTMLElement): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = BUTTON_CLASSES;
@@ -91,26 +75,31 @@ function createCopyImageButton(
   button.innerHTML = CAMERA_SVG;
 
   button.addEventListener('click', async () => {
+    container.style.display = 'none';
     try {
-      container.style.display = 'none';
-      await imageCopyModule.copyCodeBlockAsImage(codeBlock);
-      container.style.display = '';
+      // Start the clipboard write during the click even though rendering is asynchronous.
+      const png = import('./copy-code-block-as-image').then(({ renderCodeBlockAsPng }) =>
+        renderCodeBlockAsPng(codeBlock),
+      );
+      const write = navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      await Promise.all([write, png]);
       showFeedback(button, true, CAMERA_SVG);
     } catch (error) {
-      container.style.display = '';
       console.error('Failed to copy code block as image:', error);
       showFeedback(button, false, CAMERA_SVG);
+    } finally {
+      container.style.display = '';
     }
   });
 
   return button;
 }
 
-export async function enhanceCodeBlocks(node: HTMLElement): Promise<{ destroy: () => void }> {
+export function enhanceCodeBlocks(node: HTMLElement): { destroy: () => void } {
   const codeBlocks = node.querySelectorAll<HTMLElement>('[data-language]');
   const containers: HTMLElement[] = [];
-  const imageCopyModule = await loadImageCopyModuleIfSupported();
-  const canCopyImage = imageCopyModule !== null;
+  const canCopyImage =
+    typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
 
   for (const codeBlock of codeBlocks) {
     codeBlock.classList.add('relative', 'group');
@@ -120,8 +109,8 @@ export async function enhanceCodeBlocks(node: HTMLElement): Promise<{ destroy: (
 
     container.appendChild(createCopyTextButton(codeBlock));
 
-    if (canCopyImage && imageCopyModule) {
-      container.appendChild(createCopyImageButton(codeBlock, container, imageCopyModule));
+    if (canCopyImage) {
+      container.appendChild(createCopyImageButton(codeBlock, container));
     }
 
     if (header) {

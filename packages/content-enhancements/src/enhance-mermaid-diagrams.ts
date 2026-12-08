@@ -1,5 +1,3 @@
-import { copyCodeBlockAsImage, supportsClipboardImageCopy } from './copy-code-block-as-image';
-
 const CAMERA_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
 const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 const ERROR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
@@ -61,7 +59,6 @@ function getMermaid(): Promise<typeof import('mermaid')> {
           padding: 20,
           htmlLabels: true,
           useMaxWidth: false,
-          defaultRenderer: 'dagre-wrapper',
         },
         sequence: {
           useMaxWidth: false,
@@ -398,15 +395,19 @@ function createCopyImageButton(
   button.innerHTML = CAMERA_SVG;
 
   button.addEventListener('click', async () => {
+    buttonContainer.style.display = 'none';
     try {
-      buttonContainer.style.display = 'none';
-      await copyCodeBlockAsImage(diagramContainer);
-      buttonContainer.style.display = '';
+      const png = import('./copy-code-block-as-image').then(({ renderCodeBlockAsPng }) =>
+        renderCodeBlockAsPng(diagramContainer),
+      );
+      const write = navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      await Promise.all([write, png]);
       showFeedback(button, true, CAMERA_SVG);
     } catch (error) {
-      buttonContainer.style.display = '';
       console.error('Failed to copy diagram as image:', error);
       showFeedback(button, false, CAMERA_SVG);
+    } finally {
+      buttonContainer.style.display = '';
     }
   });
 
@@ -419,7 +420,8 @@ export async function enhanceMermaidDiagrams(node: HTMLElement): Promise<{ destr
 
   if (mermaidContainers.length === 0) return { destroy() {} };
 
-  const canCopyImage = supportsClipboardImageCopy();
+  const canCopyImage =
+    typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
 
   for (const container of mermaidContainers) {
     container.classList.add('relative', 'group');

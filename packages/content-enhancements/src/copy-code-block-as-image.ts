@@ -1,11 +1,11 @@
 /**
- * Converts a DOM element to a PNG blob and copies it to the clipboard.
+ * Converts a DOM element to a PNG blob.
  * Temporarily shrinks the element to fit its content so the image is tightly cropped.
  */
-export async function copyElementAsImage(
+export async function renderElementAsPng(
   element: HTMLElement,
   { backgroundColor, padding }: { backgroundColor: string; padding?: string },
-): Promise<void> {
+): Promise<Blob> {
   const { domToBlob } = await import('modern-screenshot');
 
   const previousWidth = element.style.width;
@@ -25,11 +25,7 @@ export async function copyElementAsImage(
       throw new Error('Failed to generate image from element');
     }
 
-    await navigator.clipboard.write([
-      new ClipboardItem({
-        'image/png': blob,
-      }),
-    ]);
+    return blob;
   } finally {
     element.style.width = previousWidth;
     element.style.overflow = previousOverflow;
@@ -38,20 +34,8 @@ export async function copyElementAsImage(
 }
 
 /**
- * Converts a code block DOM element to a PNG blob and copies it to the clipboard.
+ * Renders with the same background as the site's code blocks.
  */
-export function copyCodeBlockAsImage(element: HTMLElement): Promise<void> {
-  return copyElementAsImage(element, { backgroundColor: '#011627' });
-}
-
-/**
- * Checks whether the current browser supports copying images to the clipboard.
- */
-export function supportsClipboardImageCopy(): boolean {
-  return (
-    typeof navigator !== 'undefined' &&
-    typeof navigator.clipboard !== 'undefined' &&
-    typeof navigator.clipboard.write === 'function' &&
-    typeof ClipboardItem !== 'undefined'
-  );
+export function renderCodeBlockAsPng(element: HTMLElement): Promise<Blob> {
+  return renderElementAsPng(element, { backgroundColor: '#011627' });
 }
