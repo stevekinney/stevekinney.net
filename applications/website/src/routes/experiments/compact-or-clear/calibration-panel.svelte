@@ -2,9 +2,10 @@
   import { TriangleAlert } from '@lucide/svelte';
 
   import Button from '$lib/components/button';
-  import { readClaudeCodeTranscripts } from '$lib/experiments/claude-code-transcript';
+  import { createDetailedTranscriptReader } from '$lib/experiments/claude-code-transcript';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
+  import { readLines } from '$lib/experiments/read-lines';
 
   import { calibrate } from './calibrate';
   import type { CacheAssessment, Calibration } from './calibrate';
@@ -62,9 +63,18 @@
       }
 
       progress = { current: 1, total: files.length };
-      const transcript = await readClaudeCodeTranscripts(files, (index) => {
+      // The detailed reader keeps each response's cache-write split, which sets the cache lifetime.
+      const reader = createDetailedTranscriptReader();
+
+      for (const [index, { file, path }] of files.entries()) {
         progress = { current: index + 1, total: files.length };
-      });
+
+        const fileReader = reader.readFile(path);
+        await readLines(file.stream(), fileReader.addLine);
+        fileReader.finish();
+      }
+
+      const transcript = reader.summarize();
       const result = calibrate(transcript, models, Date.now());
 
       if (result.calibration) {

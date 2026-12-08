@@ -8,7 +8,13 @@ import { describe, expect, it } from 'vitest';
 import type { SourceFile } from '$lib/experiments/dropped-files';
 
 import { checkFields } from './skill-checks';
-import { blankDocument, claudeOnlyKeys, pickSkillFiles, specKeys } from './skill-document';
+import {
+  blankDocument,
+  claudeOnlyKeys,
+  isBlankSkill,
+  pickSkillFiles,
+  specKeys,
+} from './skill-document';
 import type { SkillDocument } from './skill-document';
 import {
   fields,
@@ -147,6 +153,15 @@ describe('picking files from a drop', () => {
   });
 });
 
+describe('blank skills', () => {
+  it('tells an untouched skill from one with content', () => {
+    expect(isBlankSkill(blankDocument())).toBe(true);
+    expect(isBlankSkill({ ...blankDocument(), frontmatter: { name: '  ', tags: [] } })).toBe(true);
+    expect(isBlankSkill({ ...blankDocument(), frontmatter: { name: 'a' } })).toBe(false);
+    expect(isBlankSkill({ ...blankDocument(), body: 'Steps.' })).toBe(false);
+  });
+});
+
 describe('field checks', () => {
   const skill = (frontmatter: Record<string, unknown>, body = 'Do the thing.'): SkillDocument => ({
     ...blankDocument(),
@@ -164,6 +179,15 @@ describe('field checks', () => {
         'claude',
       ),
     ).toEqual({});
+  });
+
+  it('flags XML tags in a Claude description but not comparisons', () => {
+    const xmlIssues = (description: string): number =>
+      (checkFields(skill({ name: 'format-sql', description }), 'claude').description ?? []).filter(
+        (issue) => issue.message.includes('XML'),
+      ).length;
+    expect(xmlIssues('Use when latency is < 200ms and errors are > 1%.')).toBe(0);
+    expect(xmlIssues('Use when asked. <example>tidy</example>')).toBe(1);
   });
 
   it('flags a bad, vague, or mismatched name', () => {

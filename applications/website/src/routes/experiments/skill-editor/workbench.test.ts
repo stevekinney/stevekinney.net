@@ -307,6 +307,18 @@ describe('validation', () => {
     expect(fieldIssues.hooks?.[0]?.message).toMatch(/^`PreToolUse\[0\]\.hooks\[0\]\.command`: /);
   });
 
+  it('reports XML tags in a description but not comparisons', () => {
+    const withDescription = (description: string): SkillDocument =>
+      writeField(load(sampleSkill), field('description'), description);
+    const xmlErrors = (description: string): number =>
+      analyzeSkill(withDescription(description), 'claude').issues.filter((issue) =>
+        issue.message.includes('XML'),
+      ).length;
+
+    expect(xmlErrors('Use when latency is < 200ms and errors are > 1%.')).toBe(0);
+    expect(xmlErrors('Use when asked. <example>tidy</example>')).toBe(1);
+  });
+
   it('says what Codex requires', () => {
     const skill = writeField(load(sampleSkill), field('description'), '');
     const { fieldIssues, valid, issues } = analyzeSkill(skill, 'codex');

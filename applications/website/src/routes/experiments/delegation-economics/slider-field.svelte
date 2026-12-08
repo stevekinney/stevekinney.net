@@ -82,7 +82,7 @@
     />
   </div>
   {#if invalid}
-    <p id="{id}-error" class="text-sm text-red-700 dark:text-red-400">
+    <p id="{id}-error" role="alert" class="text-sm text-red-700 dark:text-red-400">
       Enter a value such as {example}.
     </p>
   {:else if hint}

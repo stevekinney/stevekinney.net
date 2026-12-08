@@ -1,12 +1,13 @@
 <script lang="ts">
   import { Plus } from '@lucide/svelte';
+  import { tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
   import Button from '$lib/components/button';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
-  import { compare, EXAMPLE, parseMinutes, readGrid } from './compare';
+  import { compare, EXAMPLE, parseMinutes, readGrid, reportRows } from './compare';
   import DotPlot from './dot-plot.svelte';
   import { experiment } from './experiment';
   import { bodyClasses, fieldClasses, headingClasses } from './field-styles';
@@ -33,6 +34,17 @@
     return compare(a, b, gridPaired);
   });
 
+  const report = $derived(reportRows(rows, gridPaired));
+
+  let table: HTMLTableElement | undefined = $state();
+
+  /** Adds a row and moves focus into it, so the keyboard doesn't have to tab back past it. */
+  const addRow = async (): Promise<void> => {
+    rows.push({ a: '', b: '' });
+    await tick();
+    table?.querySelector<HTMLInputElement>(`input[data-row="${rows.length - 1}"]`)?.focus();
+  };
+
   const sides = ['a', 'b'] as const;
 
   const designs = [
@@ -51,7 +63,7 @@
     <p class="text-lg text-slate-600 dark:text-slate-300">
       You tried a new way of working and it felt faster. Whether five timings can prove it depends
       less on the timings than on how you collected them. Here are the same ten numbers, read two
-      ways.
+      ways. A is your usual way of working and B is the new one.
     </p>
   </header>
 
@@ -102,15 +114,15 @@
     </label>
 
     <div class="max-w-sm space-y-3">
-      <table class="w-full text-left text-sm">
+      <table bind:this={table} class="w-full text-left text-sm">
         <caption class="sr-only">Minutes per task</caption>
         <thead>
           <tr
             class="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
           >
             <th scope="col" class="py-2 pr-2 font-semibold">Task</th>
-            <th scope="col" class="px-2 py-2 font-semibold">A minutes</th>
-            <th scope="col" class="px-2 py-2 font-semibold">B minutes</th>
+            <th scope="col" class="px-2 py-2 font-semibold">A (usual) minutes</th>
+            <th scope="col" class="px-2 py-2 font-semibold">B (new) minutes</th>
           </tr>
         </thead>
         <tbody>
@@ -129,12 +141,25 @@
                     inputmode="decimal"
                     aria-label="{side.toUpperCase()} minutes, task {index + 1}"
                     aria-invalid={parseMinutes(row[side]) === undefined || undefined}
+                    aria-describedby={report.notes[index] ? `row-note-${index}` : undefined}
+                    data-row={index}
                     bind:value={row[side]}
                     class="{fieldClasses} w-full py-1"
                   />
                 </td>
               {/each}
             </tr>
+            {#if report.notes[index]}
+              <tr>
+                <td
+                  id="row-note-{index}"
+                  colspan="3"
+                  class="pb-1.5 text-xs text-red-700 dark:text-red-300"
+                >
+                  {report.notes[index]}
+                </td>
+              </tr>
+            {/if}
           {/each}
         </tbody>
       </table>
@@ -143,11 +168,15 @@
         size="small"
         icon={Plus}
         disabled={rows.length >= MAX_ROWS}
-        onclick={() => rows.push({ a: '', b: '' })}
+        onclick={addRow}
       >
         Add a task
       </Button>
     </div>
+
+    <p role="status" class={bodyClasses} data-testid="your-rows-summary">
+      {report.summary ?? ''}
+    </p>
 
     {#if typed}
       <Verdict comparison={typed} testId="your-verdict" />
@@ -187,8 +216,9 @@
       The verdict is a 95% t interval for A − B. Unpaired, it’s Welch’s interval, which doesn’t
       assume the two groups vary the same amount. Paired, it’s a one-sample interval on each task’s
       own difference. If the interval leaves out zero, the data can tell A and B apart. The
-      task-count sentence uses the normal approximation for a two-sided test at α = 0.05 with 80%
-      power, taking the spread and the difference from your data.
+      task-count sentence finds the smallest number of tasks at which that same t interval would
+      leave out zero, for a two-sided test at α = 0.05 with 80% power. It takes the spread and the
+      difference from your data, so it assumes the gap you saw is the real one.
     </p>
   </section>
 </div>

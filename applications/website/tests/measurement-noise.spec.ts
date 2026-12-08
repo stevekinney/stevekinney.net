@@ -24,9 +24,14 @@ test('shows the unpaired verdict, its interval, and the task count on load', asy
     'A − B: 7.0 minutes, 95% interval [−13.6, 27.6].',
   );
   await expect(page.getByTestId('verdict-plan')).toHaveText(
-    'You’d need about 64 tasks per condition to reliably see a difference this size (7.0 minutes).',
+    'You’d need about 65 tasks per condition to reliably see a difference this size (7.0 minutes).',
   );
   await expect(page.getByTestId('dot-plot')).toBeVisible();
+  await expect(
+    page.getByText('A is your usual way of working and B is the new one.'),
+  ).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'A (usual) minutes' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'B (new) minutes' })).toBeVisible();
 });
 
 test('pairing the same five tasks makes the difference distinguishable', async ({ page }) => {
@@ -72,7 +77,42 @@ test('typing your own numbers gives a verdict, paired or not', async ({ page }) 
   await expect(yours).toHaveAttribute('data-verdict', 'cant-tell');
 
   await page.getByRole('button', { name: 'Add a task' }).click();
-  await expect(page.getByRole('textbox', { name: 'A minutes, task 6', exact: true })).toBeVisible();
+  const sixth = page.getByRole('textbox', { name: 'A minutes, task 6', exact: true });
+  await expect(sixth).toBeVisible();
+  await expect(sixth).toBeFocused();
+});
+
+test('says which typed rows the verdict leaves out', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const cell = (side: 'A' | 'B', task: number) =>
+    page.getByRole('textbox', { name: `${side} minutes, task ${task}`, exact: true });
+
+  await cell('A', 1).fill('40');
+  await cell('B', 1).fill('35');
+  await cell('A', 2).fill('55');
+  await cell('B', 2).fill('46');
+  await cell('A', 3).fill('30');
+
+  const summary = page.getByTestId('your-rows-summary');
+  await expect(summary).toHaveText('Using 2 of 3 tasks.');
+  await expect(page.getByText('Task 3: missing B, so this task is left out.')).toBeVisible();
+
+  await cell('B', 3).fill('abc');
+  const note = page.getByText('Task 3: B needs a number of minutes');
+  await expect(note).toBeVisible();
+  await expect(cell('B', 3)).toHaveAttribute('aria-describedby', 'row-note-2');
+});
+
+test('two identical differences are not called distinguishable', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await page.getByRole('textbox', { name: 'A minutes, task 1', exact: true }).fill('40');
+  await page.getByRole('textbox', { name: 'B minutes, task 1', exact: true }).fill('35');
+  await page.getByRole('textbox', { name: 'A minutes, task 2', exact: true }).fill('30');
+  await page.getByRole('textbox', { name: 'B minutes, task 2', exact: true }).fill('25');
+
+  await expect(page.getByTestId('your-verdict')).toHaveAttribute('data-verdict', 'cant-tell');
 });
 
 test('shows METR’s perception gap with its sources', async ({ page }) => {

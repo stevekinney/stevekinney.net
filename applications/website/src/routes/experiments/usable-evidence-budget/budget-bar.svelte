@@ -50,6 +50,16 @@
       ></div>
     {/each}
   </div>
+  <ul
+    class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums dark:text-slate-300"
+  >
+    {#each parts as part (part.key)}
+      <li data-testid="bar-segment-text">
+        {part.name}
+        {formatTokens(part.tokens)} ({formatPercent(percentOf(part.tokens, scenario.capacity))})
+      </li>
+    {/each}
+  </ul>
   {#if children}
     <div class="text-sm text-slate-600 dark:text-slate-300">{@render children()}</div>
   {/if}

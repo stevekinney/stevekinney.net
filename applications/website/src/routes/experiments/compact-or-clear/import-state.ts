@@ -34,6 +34,7 @@ export const calibrationPatch = (
       ranges.summaryPercent.typedMax,
     );
   }
+  if (calibration.ttl !== null) patch.ttl = calibration.ttl;
   if (calibration.modelMatch) patch.modelId = calibration.modelMatch.id;
   if (assessment) patch.warm = assessment.warm;
 

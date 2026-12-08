@@ -1,11 +1,14 @@
 /**
  * What each hook event does, transcribed from the Claude Code and Codex hooks
- * documentation (checked against Claude Code 2.1.288 and Codex 0.160). The
+ * documentation (checked against the versions in `verifiedVersions`). The
  * schemas say what a payload holds; this says when it arrives and what an
  * answer can change. Prose marks keys, values, and names with backticks.
  */
 
 export type Tool = 'claude' | 'codex';
+
+/** The releases these facts were last checked against. The page shows them. */
+export const verifiedVersions = { claude: '2.1.288', codex: '0.160' } as const;
 
 export const toolLabels: Record<Tool, string> = { claude: 'Claude Code', codex: 'Codex' };
 
@@ -322,6 +325,7 @@ export const exitCodes: Record<Tool, readonly string[]> = {
     '`0` is success. stdout is parsed as JSON when it starts with `{` and ends with `}`. Plain text on stdout is added as context on `UserPromptSubmit`, `UserPromptExpansion`, `SessionStart`, and `PostModelSwitch`; otherwise it goes to the debug log.',
     '`2` is a blocking error on events that can block. It blocks whatever the JSON says, with the message from the JSON `reason` if there is one and from stderr if not.',
     'Any other code is a non-blocking error for most events, and JSON on stdout is still read. On `WorktreeCreate` and `WorktreeRemove`, any non-zero exit is a failure.',
+    'Since Claude Code 2.1.295, a hook that sets `"onFailure": "block"` blocks on a crash, a timeout, or any code other than `0` or `2`. It does nothing on `Stop`, `SubagentStop`, `TaskCompleted`, or `TeammateIdle` hooks.',
   ],
   codex: [
     '`0` with valid JSON is success.',

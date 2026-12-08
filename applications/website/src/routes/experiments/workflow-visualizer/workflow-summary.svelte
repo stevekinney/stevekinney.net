@@ -27,7 +27,7 @@
   ]}
 >
   <div class={tile}>
-    <dt class={term}>Agent calls</dt>
+    <dt class={term}>Agent call sites</dt>
     <dd class={value} data-testid="summary-agents">{summary.agentCalls.toLocaleString('en-US')}</dd>
     <dd class={note}>
       <code class="font-mono">agent()</code> call sites. A loop or fan-out runs one many times.

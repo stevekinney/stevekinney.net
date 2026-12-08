@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyReadout,
   assumedReservedOutput,
+  describeReadoutResult,
   normalizeLabel,
   parseReadout,
   scenarioFromReadout,
@@ -233,5 +234,44 @@ describe('normalizeLabel', () => {
   it('lowercases and strips markup, glyphs, and the deferred marker', () => {
     expect(normalizeLabel('⛁ System  Tools (deferred)')).toBe('system tools');
     expect(normalizeLabel('**Skills**')).toBe('skills');
+  });
+});
+
+describe('describeReadoutResult', () => {
+  const describeFor = (text: string): ReturnType<typeof describeReadoutResult> => {
+    const applied = applyReadout(parseReadout(text));
+    const scenario = scenarioFromReadout(applied);
+    if (!scenario) throw new Error('expected a header');
+
+    return describeReadoutResult(applied, scenario);
+  };
+
+  it('states the free figure in words, with the reply reservation as a deduction', () => {
+    const result = describeFor(interactive);
+
+    expect(result.summary).toBe(
+      'Your setup leaves 778K of 1M tokens free (78%), after holding back 32K for the reply.',
+    );
+    expect(result.marginMissing).toBe(false);
+  });
+
+  it('flags a paste with no compaction buffer row, whose margin is counted as 0', () => {
+    const result = describeFor('claude-opus-5 · 60k/1000k tokens (6%)\n⛁ Messages: 40k tokens');
+
+    expect(result.marginMissing).toBe(true);
+  });
+
+  it('says when the setup is over the window', () => {
+    const result = describeFor('x · 60k/100k tokens\n⛁ Messages: 90k tokens');
+
+    expect(result.summary).toContain('over by');
+  });
+
+  it('does not call an exactly full window over', () => {
+    const result = describeFor('x · 60k/100k tokens\n⛁ Messages: 68k tokens');
+
+    expect(result.summary).toBe(
+      'Your setup leaves 0 of 100K tokens free (0%), after holding back 32K for the reply.',
+    );
   });
 });

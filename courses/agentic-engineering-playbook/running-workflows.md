@@ -44,6 +44,8 @@ A workflow script is JavaScript, not TypeScript, and it runs in a restricted env
 - `import()`.
 - Variables, calls, spreads, or interpolation inside `meta`.
 
+To catch these before a run does, paste your script into the [workflow visualizer](/experiments/workflow-visualizer). It flags them and draws what the script will fan out.
+
 ## Kicking one off
 
 Four ways to start one:

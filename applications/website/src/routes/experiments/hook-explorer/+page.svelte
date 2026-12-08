@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CircleCheck, RotateCcw, ShieldCheck } from '@lucide/svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
@@ -11,7 +11,8 @@
 
   import type { CheckResult, PayloadKind } from './check';
   import { experiment } from './experiment';
-  import { exitCodes, factsFor, groups, toolLabels } from './facts';
+  import { createDraftStore } from './draft-store';
+  import { exitCodes, factsFor, groups, toolLabels, verifiedVersions } from './facts';
   import type { Tool } from './facts';
   import FieldTree from './field-tree.svelte';
   import SampleBlock from './sample-block.svelte';
@@ -56,7 +57,9 @@
     return payload === 'input' ? event.sampleInput : event.sampleOutput;
   };
 
+  const drafts = createDraftStore(sampleFor);
   let draft = $state(untrack(() => sampleFor('claude', defaultEvent, 'input')));
+  let status = $state('');
 
   const event = $derived(eventIn(tool, selected) ?? shapes.events[0]);
   const fact = $derived(event ? factsFor[tool][event.name] : undefined);
@@ -99,29 +102,47 @@
       });
   });
 
-  const resetDraft = (): void => {
-    draft = sampleFor(tool, selected, kind);
+  const showDraft = (): void => {
+    draft = drafts.get(tool, selected, kind);
     result = null;
   };
 
-  const selectEvent = (name: string): void => {
+  const resetDraft = (): void => {
+    draft = drafts.reset(tool, selected, kind);
+    result = null;
+  };
+
+  const compactLayout = (): boolean =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 63.99rem)').matches;
+
+  const selectEvent = async (name: string): Promise<void> => {
     selected = name;
-    resetDraft();
+    status = '';
+    showDraft();
+    if (!compactLayout()) return;
+
+    await tick();
+    const heading = document.getElementById('event-heading');
+    heading?.focus();
+    heading?.scrollIntoView({ block: 'start' });
   };
 
   const changeTool = (next: Tool): void => {
+    const previous = selected;
     tool = next;
+    status = '';
     if (!eventIn(next, selected)) {
       selected = data.shapes[next].events.some((candidate) => candidate.name === defaultEvent)
         ? defaultEvent
         : (data.shapes[next].events[0]?.name ?? defaultEvent);
+      status = `${toolLabels[next]} has no ${previous} event. Showing ${selected}.`;
     }
-    resetDraft();
+    showDraft();
   };
 
   const changeKind = (next: PayloadKind): void => {
     kind = next;
-    resetDraft();
+    showDraft();
   };
 
   const check = async (): Promise<void> => {
@@ -250,9 +271,17 @@
 
     {#if event && fact}
       <section aria-labelledby="event-heading" data-testid="event-detail" class="min-w-0 space-y-8">
+        <p
+          role="status"
+          data-testid="event-status"
+          class="text-sm text-slate-600 dark:text-slate-300"
+        >
+          {status}
+        </p>
         <div class="space-y-3">
           <h2
             id="event-heading"
+            tabindex="-1"
             class="font-mono text-2xl font-bold [overflow-wrap:anywhere] text-slate-900 dark:text-white"
           >
             {event.name}
@@ -441,7 +470,11 @@
             <textarea
               id="payload"
               bind:value={draft}
-              oninput={() => (result = null)}
+              oninput={(event) => {
+                // Read the element, not `draft`: the binding may not have updated yet.
+                drafts.edit(tool, selected, kind, event.currentTarget.value);
+                result = null;
+              }}
               rows={12}
               spellcheck="false"
               disabled={!interactive}
@@ -512,6 +545,10 @@
     <h2 id="exit-codes-heading" class="text-xl font-bold text-slate-900 dark:text-white">
       Exit codes
     </h2>
+    <p class="text-sm text-slate-600 dark:text-slate-300" data-testid="verified-versions">
+      Checked against Claude Code {verifiedVersions.claude} and Codex {verifiedVersions.codex},
+      except where a line names a later release.
+    </p>
     <div class="grid gap-6 md:grid-cols-2">
       {#each tools as which (which)}
         <div class="space-y-2">

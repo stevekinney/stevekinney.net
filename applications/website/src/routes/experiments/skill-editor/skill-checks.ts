@@ -27,7 +27,10 @@ const VAGUE_NAMES = new Set([
 ]);
 const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const POINT_OF_VIEW = /^\s*(i|i'm|i'll|we|you|your)\b/i;
-const XML_TAG = /<[^>]+>/;
+const XML_TAG = /<\/?[A-Za-z][\w:-]*(\s[^<>]*)?\/?>/;
+
+/** Whether text holds a tag such as `<example>`, which isn't a comparison like `< 200ms`. */
+export const hasXmlTag = (text: string): boolean => XML_TAG.test(text);
 const SAYS_WHEN =
   /\b(use (it |this )?(when|for|to|if|whenever|after|before)|when(ever)?|if the user|triggers?)\b/i;
 const EDITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -121,7 +124,7 @@ export const checkFields = (skill: SkillDocument, target: Target): Record<string
         'Write it in the third person, such as “Drafts release notes…”, not as I, we, or you.',
     });
   }
-  if (target === 'claude' && XML_TAG.test(description)) {
+  if (target === 'claude' && hasXmlTag(description)) {
     add('description', {
       severity: 'error',
       message: 'Claude’s platform doesn’t allow XML tags in the description.',

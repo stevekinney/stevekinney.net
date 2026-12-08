@@ -80,7 +80,22 @@ test('flags a token count it cannot read and keeps the last good value', async (
 
   await expect(output).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('Enter a whole number')).toBeVisible();
+  await expect(page.getByText('Costs below still use 1,000,000.')).toBeVisible();
   await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$60.00');
+
+  await output.blur();
+  await expect(output).toHaveValue('1,000,000');
+  await expect(output).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('labels the starting counts as an example until they change', async ({ page }) => {
+  await openCalculator(page);
+
+  await expect(page.getByText('Example: 1M tokens in, 1M out.')).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'Output', exact: true }).fill('500k');
+
+  await expect(page.getByText('Example: 1M tokens in, 1M out.')).toHaveCount(0);
 });
 
 test('sorts by cost from the column heading', async ({ page }) => {
@@ -117,7 +132,9 @@ test('fills in token counts from a Claude Code session and badges the models it 
   await expect(page.getByRole('textbox', { name: 'Output', exact: true })).toHaveValue('2,080');
 
   await expect(summary.locator('dl > div', { hasText: 'Requests' })).toContainText('3');
-  await expect(summary.locator('dl > div', { hasText: 'Cost as run' })).toContainText('$0.44');
+  await expect(summary.locator('dl > div', { hasText: 'API-equivalent cost' })).toContainText(
+    '$0.44',
+  );
   await expect(summary).toContainText('Claude Code recorded its own total of $0.45');
 
   await expect(comparisonRow(page, 'Claude Sonnet 5.5')).toContainText('In session');

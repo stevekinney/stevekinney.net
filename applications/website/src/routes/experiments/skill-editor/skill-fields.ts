@@ -205,7 +205,7 @@ export const fields: readonly FieldDefinition[] = [
   {
     key: 'disallowed-tools',
     file: 'skill',
-    label: 'Removed tools',
+    label: 'Tools available while the skill runs',
     kind: 'tools',
     toolRole: 'remove',
     split: 'tools',
