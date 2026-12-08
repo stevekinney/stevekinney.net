@@ -73,7 +73,7 @@ Then make the setup something the whole team gets for free. His advice, when you
 
 ## Keys worth knowing
 
-A terminal doesn't advertise its shortcuts. These are the ones worth knowing today, most of them from the talk. The two `claude` commands were tried; the keys are as [Claude Code's interactive mode documentation](https://code.claude.com/docs/en/interactive-mode) describes them.
+A terminal doesn't advertise its shortcuts. These are the ones worth knowing today, most of them from the talk. `claude --continue` was tried in a dry run. The rest are as [Claude Code's interactive mode documentation](https://code.claude.com/docs/en/interactive-mode) describes them.
 
 | Key or command               | What it does                                                                                   |
 | ---------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -96,7 +96,7 @@ A terminal doesn't advertise its shortcuts. These are the ones worth knowing tod
 git log --oneline -15 | claude -p "Group these commits by feature, one line per group."
 ```
 
-Add `--output-format json` when a script reads the result; the answer is in the `result` field. `--allowedTools` approves tools ahead of time so the run doesn't stop to ask. It isn't a fence: a tool you leave off still runs if it needs no approval. [Claude Code's documentation for running it programmatically](https://code.claude.com/docs/en/headless) lists the rest.
+Add `--output-format json` when a script reads the result. The answer is in the `result` field. `--allowedTools` approves tools ahead of time so the run doesn't stop to ask. It isn't a fence: a tool you leave off still runs if it needs no approval. [Claude Code's documentation for running it programmatically](https://code.claude.com/docs/en/headless) lists the rest.
 
 > [!WARNING] A `-p` run loads the project's configuration without asking
 > Run this way, Claude Code loads the hooks and MCP servers a repository configures, with no trust prompt first, as [the same documentation](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) warns. In a repository you didn't write, add `--bare`, which skips them. Bare mode doesn't use your subscription sign-in. Without an API key in `ANTHROPIC_API_KEY`, it answers "Not logged in."
@@ -116,4 +116,4 @@ The talk ends where the second half of this course begins. He says he usually ru
 - **Slash commands**: Files in `.claude/commands/` still work, and new ones are written as skills.
 - **The SDK**: What the talk calls the Claude Code SDK is the `-p` mode above, plus the [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) for programs.
 
-None of that changes the advice, and the part to keep is the last one: whatever you learn in the first week belongs in a file the next session reads, not in your head.
+None of that changes the advice. Whatever you learn in the first week belongs in a file the next session reads, not in your head.
