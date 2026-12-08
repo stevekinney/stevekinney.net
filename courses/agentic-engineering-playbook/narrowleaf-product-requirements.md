@@ -68,6 +68,12 @@ The screens below show where the product is heading; the workshop builds only th
 | Library  | What am I keeping for reference or for someday?                   |
 | Review   | Is everything still current, and what needs a decision this week? |
 
+Here is one thought, "Organize a meetup," making its way through all of them.
+
+![Organize a meetup moves through the whole product. From the Inbox, Clarify asks what outcome I want and what the next move is. It becomes a project, Meetup booked, and venue prices and a future idea go to the Library. The next action, Email Maya about the venue, shows up in Home. Then the reply Maya owes sits in Waiting For and on her People page, and the date goes on the Calendar. Dashed arrows link the project and Waiting For to the weekly review, which picks the next move.](assets/narrowleaf-meetup-whole-product.svg)
+
+"Email Maya" is one action you can see from both the project and Home. Check it off in either place and the other updates too.
+
 ![A desktop application frame with the Narrowleaf name and a Capture or search field in the top bar, a sidebar listing Home, Inbox, Actions, Projects, People, Calendar, Library, Review and Settings, and an empty page area.](assets/narrowleaf-shell.png)
 
 The frame every screen lives in. The first release fills in the Inbox.
@@ -94,6 +100,10 @@ The weekly review asks for one decision per item.
 | 4     | Projects, People and Waiting For                                       | Track outcomes and promises                                                  | Clarify and Focus                                                                                                                    |
 | 5     | Search, the weekly review (with the Calendar and Library) and planning | Find anything, review weekly, break big actions into steps                   | Stable actions, projects and commitments                                                                                             |
 | 6     | Mobile capture, scheduling and optional integrations                   | Capture from a phone, schedule things, connect outside services              | Mobile capture and scheduling: the private list and reliable capture receipts. Integrations: a working model and a scoped connection |
+
+![Eight rungs follow Organize a meetup. In the workshop: at local-list you add it and check it off, and a reload clears the list. At persistent-list it survives the reload. At private-list, the first release, you sign in at the live URL and each account sees only its own tasks. At first-upgrade, open items go to the Inbox. Later: Capture, Clarify and Focus turn it into Email Maya about the venue, then Projects, People and Waiting For, then search, the weekly review, Calendar and Library, then mobile capture and scheduling.](assets/narrowleaf-rollout-ladder.svg)
+
+Through `private-list`, you can check off "Organize a meetup" directly. With [`first-upgrade`](narrowleaf-steel-thread.md#the-first-upgrade), it can sit in the Inbox as a thought you still need to decide about. Turning it into "Email Maya about the venue" comes with Clarify.
 
 The workshop can finish with this queue written down and the first upgrade shipped. [Queue the next slices](delivery-loop.md#queue-the-next-slices) turns the rows after the first into tracker issues.
 
