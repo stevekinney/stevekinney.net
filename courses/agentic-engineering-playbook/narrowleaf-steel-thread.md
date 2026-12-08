@@ -53,13 +53,13 @@ Each checkpoint needs a check and the wrong result it has to catch. Later lesson
 
 ### Local list
 
-Type, press Return, see the row, tab to the completion control, complete it. Then the walks a demo skips:
+Type, press Return, see the row, tab to the completion control, complete it. Then walk the three cases a demo skips:
 
 - The long title "Check whether the community center can host the meetup on a Thursday evening." at phone width (about 390 px): it wraps, the completion control stays reachable, and the page doesn't scroll sideways.
 - An empty list, where the first action is the capture field.
 - A populated list, where completing one task leaves the others alone.
 
-The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we take these walks on the prototype.
+The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we walk them on the prototype.
 
 ### Persistent list
 

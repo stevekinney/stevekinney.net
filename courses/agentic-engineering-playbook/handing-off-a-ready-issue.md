@@ -5,7 +5,7 @@ description: Give a new Claude Code or Codex session a cold-start packet, check 
 
 The session that groomed the ticket knows a hundred things the ticket does not say. Which save function is the real one. Why the Inbox has no sign-in screen yet. That the obvious fix was already tried and was wrong.
 
-A fresh session knows only what you hand it. If the handoff works only because of what the first session remembers, it will fail the first time someone else picks up the work, or you open the same ticket in [Codex](https://developers.openai.com/codex/) instead of [Claude Code](https://code.claude.com/docs/en/overview).
+A fresh session knows only what you hand it. If the handoff works only because of what the first session remembers, it will fail the first time someone else picks up the work, or you open the same ticket in [Codex](https://learn.chatgpt.com/docs/codex/cli) instead of [Claude Code](https://code.claude.com/docs/en/overview).
 
 So we hand one Ready issue to a fresh session on purpose, with a packet that carries everything. The issue is the first one from [the Linear project](planning-and-task-contracts.md#write-the-first-ticket): "A captured task survives reload."
 

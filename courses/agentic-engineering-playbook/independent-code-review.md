@@ -69,7 +69,7 @@ Drop what isn't confirmed, and keep the list of what you dropped. The [stickler 
 
 ## Add pull request reviewers
 
-Now the review has a home. [Request a review](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/requesting-a-pull-request-review) from a person or team in the Reviewers sidebar, and use the re-request icon after you push a fix. A review is a comment, an approval, or a request for changes, and administrators can [require approvals before merging](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews). Automated reviewers, such as GitHub Copilot code review, are requested the same way and need a plan that includes them.
+Now the review has a home. [Request a review](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/requesting-a-pull-request-review) from a person or team in the Reviewers sidebar, and use the re-request icon after you push a fix. A review is a comment, an approval, or a request for changes, and administrators can [require approvals before merging](https://docs.github.com/en/pull-requests/reference/pull-request-reviews). Automated reviewers, such as GitHub Copilot code review, are requested the same way and need a plan that includes them.
 
 One rule matters more than the setup. If the issue says a reviewer is required, no other reviewer stands in for it. When it can't run, the gate holds. Another model approving in its place is a different gate, and you've quietly changed the contract.
 

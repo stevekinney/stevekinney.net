@@ -63,7 +63,7 @@ Validate the token's authenticity, issuer, expiry and resource at the MCP bounda
 
 ## Connect Claude Code or Codex
 
-Hand the agent the contract, then connect [Claude Code](https://code.claude.com/docs/en/overview) or [Codex](https://developers.openai.com/codex/) to the deployed URL.
+Hand the agent the contract, then connect [Claude Code](https://code.claude.com/docs/en/overview) or [Codex](https://learn.chatgpt.com/docs/codex/cli) to the deployed URL.
 
 ```text
 Add one MCP endpoint at /mcp to Narrowleaf, served from the same deployment as
@@ -88,7 +88,7 @@ claude mcp list
 
 Inside Claude Code, run `/mcp`, select `narrowleaf`, and follow the browser login. Per the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp), `claude mcp login narrowleaf` starts the same flow from the shell, and `--no-browser` prints the URL instead of opening it.
 
-Codex takes the same URL, and per its [MCP documentation](https://developers.openai.com/codex/mcp) its login command accepts a comma-separated `--scopes` list. For step 5 below, log in again with `--scopes narrowleaf.read,narrowleaf.capture`.
+Codex takes the same URL, and per its [MCP documentation](https://learn.chatgpt.com/docs/extend/mcp) its login command accepts a comma-separated `--scopes` list. For step 5 below, log in again with `--scopes narrowleaf.read,narrowleaf.capture`.
 
 ```sh
 codex mcp add narrowleaf --url https://<your-narrowleaf-origin>/mcp

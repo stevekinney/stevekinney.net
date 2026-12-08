@@ -17,7 +17,7 @@ The grooming skill usually gets there first. A ticket goes in and a verdict come
 
 ## Lay out one plugin for two hosts
 
-A plugin is a folder that [Claude Code](https://code.claude.com/docs/en/overview) and [Codex](https://developers.openai.com/codex/) can both install. Each host has its own manifest and its own catalog file. The skills are shared, because both hosts read the same `SKILL.md` folders.
+A plugin is a folder that [Claude Code](https://code.claude.com/docs/en/overview) and [Codex](https://learn.chatgpt.com/docs/codex/cli) can both install. Each host has its own manifest and its own catalog file. The skills are shared, because both hosts read the same `SKILL.md` folders.
 
 ```text
 workshop-tools/
