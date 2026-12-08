@@ -52,7 +52,7 @@ Be suspicious of the research phase in particular, because a fluent summary of a
 
 ## Let the agent interview you
 
-In the research phase, the agent writes and I read. Just as often, I work the other way: I write out my plan first, then use the model as a [rubber duck](https://en.wikipedia.org/wiki/Rubber_duck_debugging) and ask what I haven't considered, which assumptions aren't true, and where a cold reader would get lost.
+In the research phase, the agent writes and I read. Just as often, I work the other way: I write out my plan first, then use the model as a [rubber duck](https://en.wikipedia.org/wiki/Rubber_duck_debugging) and ask what I haven't considered, which assumptions aren't true, and where a cold reader would get lost. Try [speaking the plan](practical-tips-from-claude-codes-creator.md#say-more-by-speaking) with your operating system's dictation instead of typing it. A spoken plan runs longer, and the extra detail gives the duck more to find holes in.
 
 The [junior engineer](exemplar-subagents.md#junior-engineer) in [Exemplar Subagents](exemplar-subagents.md) makes this repeatable by reading a plan cold.
 
@@ -94,7 +94,7 @@ Product decisions stay with the owner. A [Jev](jev.md#triage-a-linear-intake-que
 
 ## Set up the Linear project
 
-Create a [team](https://linear.app/docs/teams) and a project in [Linear](https://linear.app/), then connect your agent to it. Linear runs an [MCP server](https://linear.app/docs/mcp), a service that hands an agent tools for another product: here, reading and writing issues. In Claude Code, run `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`, then type `/mcp` in a session to sign in. In Codex, `codex mcp add linear --url https://mcp.linear.app/mcp` adds the server and asks you to sign in. Then set up what an agent can query later.
+Create a [team](https://linear.app/docs/teams) and a project in [Linear](https://linear.app/), then connect your agent to it. Linear runs an [MCP server](https://linear.app/docs/mcp), a service that hands an agent tools for another product: here, reading and writing issues. In Claude Code, run `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`, then type `/mcp` in a session to sign in. That adds the server for you alone. Add `--scope project` and Claude Code writes it to a `.mcp.json` file at the project root instead. Commit that file, and every teammate and every fresh worktree gets the same server, with each person signing in as themselves. In Codex, `codex mcp add linear --url https://mcp.linear.app/mcp` adds the server and asks you to sign in. Then set up what an agent can query later.
 
 - **Intake**: A queue for unsorted requests. Linear's [Triage](https://linear.app/docs/triage) is a special inbox where issues from integrations and from people outside the team land, and you accept, decline, mark as duplicate, or snooze them. If it isn't available to you, use a dedicated intake status.
 - **Ready**: A status for an issue that meets the Definition of Ready above. If your team's workflow doesn't have one, add it in Settings, under Teams, then Issue statuses.

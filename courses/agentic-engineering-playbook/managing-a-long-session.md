@@ -33,6 +33,8 @@ When the question is whether compacting is worth what it costs, [this calculator
 
 That last row matters more than it looks. After a compaction, "the tests passed" is a sentence in a summary, not an observation. Check the result before you shrink the evidence away.
 
+One move comes before all four. `Esc` stops the agent mid-turn without damaging the session, so when you can see a turn going wrong, stop it and say what you wanted; you may never need the `/rewind`. And closing the terminal isn't `/clear`: `claude --continue` picks the most recent conversation in that directory back up, and `claude --resume` lets you choose an older one.
+
 ## Tasting notes
 
 - **Compaction is cheap while the cache is warm**: The summarization request carries your whole conversation, so it reads your main conversation's prompt cache. That cache lasts an hour of inactivity on a Claude subscription (within your plan's usage) and five minutes with an API key. Compact after it expires, and you pay to reprocess the entire history. Claude Code tries to save you from that: on the one-hour cache, a conversation over 200K tokens that sits idle for just under an hour gets compacted for you before the cache expires. Set `idleCompaction` to `false` in your settings if you'd rather choose the moment yourself.

@@ -291,6 +291,10 @@ href = "patterns-for-running-unattended-work.md"
 title = "Reference: Context, Cost, and Patterns"
 
 [[section.item]]
+title = "Practical Tips from Claude Code's Creator"
+href = "practical-tips-from-claude-codes-creator.md"
+
+[[section.item]]
 title = "Managing a Long Session"
 href = "managing-a-long-session.md"
 
