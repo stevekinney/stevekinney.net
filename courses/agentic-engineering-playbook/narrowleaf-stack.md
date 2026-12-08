@@ -268,6 +268,8 @@ Answer by number: "1 yes, 2 yes, 3 no, because ..." When you disagree, say what 
 > [!WARNING] "You decide" is not a decision
 > Say it to every question and you get a document of the agent's guesses that looks like your decisions. If you truly have no opinion on one, say so for that one. The prompt keeps it marked unconfirmed in the playback and in the note, so it stays visible as a call nobody has made yet.
 
+Later lessons build on [a D1 store](durable-objects-and-d1.md), [one server-side owner resolver that reads a local-only setting](seeded-development-user.md#resolve-the-identity-on-the-server), and [passkey sign-in](sign-in-and-authorization.md#enroll-a-passkey). In rehearsal, the agent recommended building password sign-in by hand until I asked for passkeys. If it goes that way in your interview, say which sign-in method the first release uses.
+
 When the playback comes, read it as a list of things you're about to sign. It should cover all five topics; if one is missing, ask for it. Before you confirm, `git status --short` should print nothing, because so far the agent has only read and asked.
 
 ### Keep the decisions
@@ -287,6 +289,6 @@ Once you confirm, the agent writes `docs/architecture-decisions.md`. Each decisi
 
 Run `git rev-parse HEAD` yourself and check that the `Commit` lines match. Read the note, then commit it and push it. Keep it: when we start the vault, it becomes the first decision record, and the vault version adds the field the note left out.
 
-The last step of the prompt asks for an artifact with the same decisions: a page you can share with whoever you're building with. The prompt asks for it in plain language. Whether the agent can publish one depends on how your session is set up, which is why the prompt tells it to say so instead of writing a stand-in file. If it couldn't, the note is still the record. The artifact is just the copy for people who won't open the repository.
+Ask for a [Claude Code artifact](https://code.claude.com/docs/en/artifacts) in plain language. It's a page with the same decisions and starts private to you until you share it. To publish from the terminal, use an interactive session signed in to Claude with a supported paid plan. Artifact publishing is off by default in headless `claude -p` runs, the Agent SDK, and the GitHub Action. Keep the repository note as the record either way.
 
 Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.

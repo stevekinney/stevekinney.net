@@ -209,7 +209,7 @@ Write it on the issue.
 
 ```text
 Review of <candidate revision>
-Verdicts: 2 met, 1 not met, 2 unverifiable
+Verdicts: 2 met, 1 not met, 2 unverifiable, 0 due later
 Changed because of review: reran the reload check on the candidate; added the
   automated case; removed the code that deleted old tasks
 Dropped: 1 finding, not confirmed in the code
