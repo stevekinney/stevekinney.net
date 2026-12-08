@@ -158,24 +158,27 @@
           Sample data
         </p>
       {/if}
-      <h2 id="answer-heading" class="text-2xl font-bold text-slate-900 dark:text-white">
-        {#if floorPercent === null}
-          No failed tool calls in {plural(analysis.sessions, 'session')}.
-        {:else}
-          <span data-testid="floor-share">{floorPercent}%</span> of failures came from the floor.
+      <div aria-live="polite" class="space-y-2" data-testid="headline-live">
+        <h2 id="answer-heading" class="text-2xl font-bold text-slate-900 dark:text-white">
+          {#if floorPercent === null}
+            No failed tool calls in {plural(analysis.sessions, 'session')}.
+          {:else}
+            <span data-testid="floor-share">{floorPercent}%</span> of failed tool calls came from your
+            environment, not the model.
+          {/if}
+        </h2>
+        {#if floorPercent !== null}
+          <p class={bodyClasses}>
+            {plural(analysis.floorFailures, 'failed tool call')} out of {formatTokenCount(
+              analysis.failures,
+            )}, in {formatTokenCount(analysis.floorSessions)} of {plural(
+              analysis.sessions,
+              'session',
+            )}, came from the environment rather than the work. Fix those once and they stop for
+            every model.
+          </p>
         {/if}
-      </h2>
-      {#if floorPercent !== null}
-        <p class={bodyClasses}>
-          {plural(analysis.floorFailures, 'failed tool call')} out of {formatTokenCount(
-            analysis.failures,
-          )}, in {formatTokenCount(analysis.floorSessions)} of {plural(
-            analysis.sessions,
-            'session',
-          )}, came from the environment rather than the work. Fix those once and they stop for every
-          model.
-        </p>
-      {/if}
+      </div>
       {#if isSample}
         <p class={bodyClasses} data-testid="sample-notice">{SAMPLE_NOTICE}</p>
       {:else}

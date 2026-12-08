@@ -29,6 +29,8 @@ If something was _wrong_, undo it. If it's merely _long_, shrink it without losi
 | One specific edit was wrong                                                       | `/rewind`                                    |
 | You're in the middle of verification                                              | None of them. Finish the check first.        |
 
+When the question is whether compacting is worth what it costs, [this calculator](/experiments/compact-or-clear) prices continuing, compacting, and switching models against your own session.
+
 That last row matters more than it looks. After a compaction, "the tests passed" is a sentence in a summary, not an observation. Check the result before you shrink the evidence away.
 
 ## Tasting notes

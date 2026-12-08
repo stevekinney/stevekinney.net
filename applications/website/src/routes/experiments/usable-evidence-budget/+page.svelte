@@ -13,6 +13,7 @@
   import {
     applyReadout,
     assumedReservedOutput,
+    describeReadoutResult,
     parseReadout,
     scenarioFromReadout,
   } from './readout-parser';
@@ -30,6 +31,7 @@
   const parsed = $derived(parseReadout(readoutText));
   const applied = $derived(parsed.form === 'none' ? null : applyReadout(parsed));
   const yours = $derived(applied ? scenarioFromReadout(applied) : null);
+  const result = $derived(applied && yours ? describeReadoutResult(applied, yours) : null);
 
   const listRows = (rows: { label: string; tokens: number }[]): string =>
     rows.map((row) => `${row.label} (${formatTokens(row.tokens)})`).join(', ');
@@ -65,11 +67,13 @@
       </p>
     </div>
 
-    <ul class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700 dark:text-slate-200">
+    <ul class="grid gap-x-5 gap-y-2 text-sm text-slate-700 sm:grid-cols-2 dark:text-slate-200">
       {#each segmentDefinitions as definition (definition.key)}
-        <li class="flex items-center gap-2" title={definition.description}>
-          <span class="{definition.fill} size-3 rounded-sm" aria-hidden="true"></span>
-          {definition.name}
+        <li class="flex items-start gap-2">
+          <span class="{definition.fill} mt-1 size-3 shrink-0 rounded-sm" aria-hidden="true"></span>
+          <span>
+            <span class="font-medium">{definition.name}</span>: {definition.description}
+          </span>
         </li>
       {/each}
     </ul>
@@ -112,12 +116,12 @@
       What you paste is read in your browser and never sent anywhere.
     </p>
 
-    {#if readoutText.trim() !== ''}
-      <div
-        class="space-y-2 text-sm text-slate-700 dark:text-slate-200"
-        aria-live="polite"
-        data-testid="readout-result"
-      >
+    <div
+      class="space-y-2 text-sm text-slate-700 dark:text-slate-200"
+      aria-live="polite"
+      data-testid="readout-result"
+    >
+      {#if readoutText.trim() !== ''}
         {#if !applied}
           <p>
             No category rows found. Paste what <code>/context</code> prints, either the
@@ -128,7 +132,13 @@
             There’s no header line such as <code>190k/1000k tokens</code>, so the size of the window
             is unknown. Include the top of the output.
           </p>
-        {:else}
+        {:else if result}
+          <p data-testid="readout-summary">{result.summary}</p>
+          {#if result.marginMissing}
+            <p data-testid="readout-margin-missing">
+              No compaction buffer row found, so the compaction margin is counted as 0.
+            </p>
+          {/if}
           <p>Your bar is at the bottom of the list above.</p>
         {/if}
         {#if applied && applied.deferred.length > 0}
@@ -145,8 +155,8 @@
             )}.
           </p>
         {/if}
-      </div>
-    {/if}
+      {/if}
+    </div>
   </section>
 
   <MovableNotes />

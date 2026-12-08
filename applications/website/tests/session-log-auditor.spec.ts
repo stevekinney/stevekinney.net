@@ -43,6 +43,10 @@ test.describe('on load', () => {
     );
     await expect(page.getByTestId('sample-label')).toHaveText('Sample data');
     await expect(page.getByTestId('floor-share')).toHaveText('55%');
+    await expect(page.getByTestId('headline-live')).toHaveAttribute('aria-live', 'polite');
+    await expect(page.getByRole('heading', { level: 2 }).first()).toContainText(
+      'of failed tool calls came from your environment, not the model.',
+    );
     await expect(page.getByTestId('sample-notice')).toContainText('Twenty-four made-up sessions');
     await expect(page.getByText('Everything stays on your machine.')).toBeVisible();
 
@@ -69,6 +73,11 @@ test.describe('on load', () => {
     await expect(page.getByTestId('floor-explainer')).toContainText(
       'macOS doesn’t ship a timeout command.',
     );
+    await expect(page.getByTestId('floor-explainer').getByRole('heading', { level: 3 })).toHaveText(
+      'Why this might be the floor',
+    );
+    await expect(timeout).toContainText('missing tool');
+    await expect(clusterRows(page).filter({ hasText: /\(ask\)|unclassified/ })).toHaveCount(0);
   });
 });
 
@@ -82,6 +91,7 @@ test.describe('your own sessions', () => {
     );
     await expect(page.getByTestId('sample-label')).toHaveCount(0);
     await expect(page.getByTestId('floor-share')).toHaveText('60%');
+    await expect(page.getByTestId('headline-live')).toContainText('60%');
     await expect(page.getByTestId('verdict')).toContainText('3 failed tool calls out of 5');
 
     const timeout = clusterRow(page, 'zsh: command not found: timeout');

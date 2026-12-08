@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { createTranscriptReader } from '$lib/experiments/claude-code-transcript';
+import {
+  createDetailedTranscriptReader,
+  createTranscriptReader,
+} from '$lib/experiments/claude-code-transcript';
 
 import { assessCache, calibrate, formatElapsed, median } from './calibrate';
 import type { ModelPrice } from './pricing';
@@ -73,6 +76,74 @@ const calibrateLines = (lines: string[], now = NOW) => {
 
   return result.calibration;
 };
+
+describe('cache lifetime', () => {
+  const withSplit = (
+    id: string,
+    split: { ephemeral_5m_input_tokens: number; ephemeral_1h_input_tokens: number } | null,
+    sessionId = 'session-1',
+  ): string =>
+    JSON.stringify({
+      type: 'assistant',
+      sessionId,
+      timestamp: '2026-10-04T10:00:00.000Z',
+      message: {
+        id,
+        model: 'claude-opus-5-5',
+        role: 'assistant',
+        usage: {
+          input_tokens: 0,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: split
+            ? split.ephemeral_5m_input_tokens + split.ephemeral_1h_input_tokens
+            : 1_000,
+          output_tokens: 10,
+          ...(split ? { cache_creation: split } : {}),
+        },
+      },
+    });
+
+  const ttlOf = (lines: string[]) => {
+    const reader = createDetailedTranscriptReader();
+    const file = reader.readFile('session.jsonl');
+    lines.forEach(file.addLine);
+    file.finish();
+
+    const result = calibrate(reader.summarize(), models, NOW);
+    if (!result.calibration) throw new Error(result.message);
+
+    return result.calibration.ttl;
+  };
+
+  it('is 5 minutes when the session only wrote 5-minute entries', () => {
+    expect(
+      ttlOf([withSplit('a', { ephemeral_5m_input_tokens: 5_000, ephemeral_1h_input_tokens: 0 })]),
+    ).toBe('5m');
+  });
+
+  it('is 1 hour when the session only wrote 1-hour entries', () => {
+    expect(
+      ttlOf([withSplit('a', { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 5_000 })]),
+    ).toBe('1h');
+  });
+
+  it('follows whichever lifetime wrote more tokens', () => {
+    expect(
+      ttlOf([
+        withSplit('a', { ephemeral_5m_input_tokens: 9_000, ephemeral_1h_input_tokens: 0 }),
+        withSplit('b', { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 2_000 }),
+      ]),
+    ).toBe('5m');
+  });
+
+  it('is null when no split is recorded', () => {
+    expect(ttlOf([withSplit('a', null)])).toBeNull();
+  });
+
+  it('is null when the transcript was read without usage details', () => {
+    expect(calibrateLines([withSplit('a', null)]).ttl).toBeNull();
+  });
+});
 
 describe('median', () => {
   it('takes the middle value, or the mean of the two in the middle', () => {

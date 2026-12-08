@@ -54,8 +54,14 @@ export const compare = (
     a,
     b,
     test,
-    kind: test.lower > 0 || test.upper < 0 ? 'distinguishable' : 'cant-tell',
-    tasks: plannedTasks(sigma, Math.abs(test.difference), paired),
+    // With no spread there is no interval to read: a zero-width one isn't evidence.
+    kind: !test.degenerate && (test.lower > 0 || test.upper < 0) ? 'distinguishable' : 'cant-tell',
+    tasks: plannedTasks(
+      sigma,
+      Math.abs(test.difference),
+      paired,
+      paired ? a.length : Math.max(a.length, b.length),
+    ),
   };
 };
 
@@ -69,6 +75,17 @@ export type VerdictText = {
 
 /** The verdict in words. B is always the condition being described. */
 export const describeComparison = ({ paired, test, kind, tasks }: Comparison): VerdictText => {
+  if (test.degenerate) {
+    const gap = formatNumber(Math.abs(test.difference), 1);
+
+    return {
+      kind,
+      headline: 'Can’t tell.',
+      body: `${paired ? `Every task differs by exactly ${gap} minutes` : `Every time on a side is the same, ${gap} minutes apart`}, so there’s no spread to measure uncertainty from. Try more tasks, or timings that aren’t rounded.`,
+      plan: null,
+    };
+  }
+
   const decimals = intervalDecimals(test.lower, test.upper);
   const show = (value: number): string => formatNumber(Math.abs(value), decimals);
 
@@ -146,4 +163,71 @@ export const readGrid = (
   }
 
   return { a, b };
+};
+
+export type RowReport = {
+  /** One message per row that has something wrong, in row order; null when the row is fine or empty. */
+  notes: (string | null)[];
+  /** The rows with anything typed in them. */
+  entered: number;
+  /** The rows the verdict is built from; unpaired, a row counts when either side is usable. */
+  used: number;
+  /** One sentence on what the verdict is built from, or null when nothing is typed yet. */
+  summary: string | null;
+};
+
+/**
+ * What the verdict is made of, and why any typed row was left out: a cell that
+ * isn't a number of minutes, or, paired, a row with only one side filled in.
+ */
+export const reportRows = (
+  rows: readonly { a: string; b: string }[],
+  paired: boolean,
+): RowReport => {
+  let entered = 0;
+  let used = 0;
+  let usedA = 0;
+  let usedB = 0;
+
+  const notes = rows.map((row, index): string | null => {
+    const valueA = parseMinutes(row.a);
+    const valueB = parseMinutes(row.b);
+    const okA = typeof valueA === 'number';
+    const okB = typeof valueB === 'number';
+    if (valueA === null && valueB === null) return null;
+
+    entered += 1;
+    if (okA) usedA += 1;
+    if (okB) usedB += 1;
+    if (paired ? okA && okB : okA || okB) used += 1;
+
+    const task = `Task ${index + 1}`;
+    const bad = [valueA === undefined ? 'A' : null, valueB === undefined ? 'B' : null].filter(
+      Boolean,
+    );
+    if (bad.length > 0) {
+      // Paired, one unreadable time drops the whole task. Unpaired, the other side still counts.
+      const leftOut = paired
+        ? 'this task is left out'
+        : bad.length > 1
+          ? 'those times are left out'
+          : 'that time is left out';
+
+      return `${task}: ${bad.join(' and ')} ${bad.length > 1 ? 'need' : 'needs'} a number of minutes, like 12 or 7.5, so ${leftOut}.`;
+    }
+    if (paired && (!okA || !okB)) {
+      return `${task}: missing ${okA ? 'B' : 'A'}, so this task is left out.`;
+    }
+
+    return null;
+  });
+
+  const summary =
+    entered === 0
+      ? null
+      : paired
+        ? `Using ${used} of ${entered} ${entered === 1 ? 'task' : 'tasks'}.`
+        : `Using ${usedA} ${usedA === 1 ? 'time' : 'times'} for A and ${usedB} for B.`;
+
+  return { notes, entered, used, summary };
 };

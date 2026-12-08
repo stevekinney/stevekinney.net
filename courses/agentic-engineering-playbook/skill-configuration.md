@@ -7,7 +7,7 @@ Most skill problems aren't about what the skill says. They're about when it load
 
 ## Frontmatter
 
-Your `SKILL.md` starts with a block of YAML (a simple key-value format) between two `---` lines, called _frontmatter_. The fields come in three groups: the first two are the open Agent Skills standard's, and the third is Claude Code's own.
+Your `SKILL.md` starts with a block of YAML (a simple key-value format) between two `---` lines, called _frontmatter_. The fields come in three groups: the first two are the open Agent Skills standard's, and the third is Claude Code's own. The [skill editor](/experiments/skill-editor) lays out every field in all three groups and flags the mistakes that quietly break a skill.
 
 ### Required
 

@@ -47,6 +47,8 @@
   let loading = $state(false);
   let loadMessage = $state<string | null>(null);
   let loadError = $state<string | null>(null);
+  // The script a load replaced, so a stray drop or click can be undone.
+  let replacedScript = $state<string | null>(null);
   let choices = $state.raw<SourceFile[]>([]);
 
   onMount(() => {
@@ -104,7 +106,9 @@
       return;
     }
 
-    script = await source.file.text();
+    const text = await source.file.text();
+    if (text !== script) replacedScript = script;
+    script = text;
     selectedLine = null;
     choices = [];
     loadMessage = `Loaded ${source.path}.`;
@@ -151,7 +155,18 @@
     }
   };
 
+  const undoLoad = (): void => {
+    if (replacedScript === null) return;
+    script = replacedScript;
+    replacedScript = null;
+    selectedLine = null;
+    choices = [];
+    loadError = null;
+    loadMessage = 'Restored your previous script.';
+  };
+
   const useSample = (): void => {
+    if (data.sample.source !== script) replacedScript = script;
     script = data.sample.source;
     selectedLine = null;
     choices = [];
@@ -190,18 +205,20 @@
         </p>
       </div>
 
-      {#if parseError}
-        <p
-          role="alert"
-          data-testid="parse-error"
-          class="rounded-md border border-red-300 bg-red-50 p-3 text-sm [overflow-wrap:anywhere] text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
-        >
-          <span class="font-semibold">
-            {parseError.line === null ? 'The script doesn’t parse:' : `Line ${parseError.line}:`}
-          </span>
-          {parseError.message}. The diagram below is the last version that parsed.
-        </p>
-      {/if}
+      <!-- Typing through a half-written script is normal, so the error is announced politely. -->
+      <div role="status">
+        {#if parseError}
+          <p
+            data-testid="parse-error"
+            class="rounded-md border border-red-300 bg-red-50 p-3 text-sm [overflow-wrap:anywhere] text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+          >
+            <span class="font-semibold">
+              {parseError.line === null ? 'The script doesn’t parse:' : `Line ${parseError.line}:`}
+            </span>
+            {parseError.message}. The diagram below is the last version that parsed.
+          </p>
+        {/if}
+      </div>
       {#if toolsFailed}
         <p role="alert" class="text-sm text-red-700 dark:text-red-400">
           The diagram can’t follow your edits because part of the page didn’t load. Reload the page
@@ -209,15 +226,14 @@
         </p>
       {/if}
 
+      <p role="status" class="sr-only">
+        {stale ? 'The diagram is out of date until the script parses again.' : ''}
+      </p>
       <div
         data-testid="diagram"
         data-stale={stale ? 'true' : 'false'}
-        aria-describedby={stale ? 'diagram-stale' : undefined}
         class={stale ? 'opacity-50 grayscale' : 'opacity-100'}
       >
-        {#if stale}
-          <p id="diagram-stale" class="sr-only">Out of date until the script parses again.</p>
-        {/if}
         <WorkflowDiagram {diagram} {selectedLine} onReveal={reveal} />
       </div>
     </section>
@@ -340,6 +356,11 @@
       <Button variant="secondary" icon={RotateCcw} disabled={!mounted} onclick={useSample}>
         Load the sample
       </Button>
+      {#if replacedScript !== null}
+        <Button variant="secondary" disabled={!mounted} onclick={undoLoad}>
+          Undo the last load
+        </Button>
+      {/if}
     </div>
   </section>
 

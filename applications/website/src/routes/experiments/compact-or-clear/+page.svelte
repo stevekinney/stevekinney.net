@@ -83,7 +83,7 @@
     calculator.imported = {};
 
     now = Date.now();
-    const next = assessCache(calibration.lastTimestamp, now, scenario.ttl);
+    const next = assessCache(calibration.lastTimestamp, now, calibration.ttl ?? scenario.ttl);
     const { patch, imported } = calibrationPatch(calibration, next);
 
     calculator.backup = mergeBackup(
@@ -144,27 +144,29 @@
   <section aria-labelledby="chart-heading" class="space-y-4">
     <div class="max-w-3xl space-y-2">
       <h2 id="chart-heading" class={headingClasses}>What each move costs from here</h2>
-      <p class="text-lg font-semibold text-slate-900 dark:text-white" data-testid="verdict">
-        {verdict}
-      </p>
-      <p class={bodyClasses} data-testid="paybacks">
-        {#if projection.compactCannotPay}
-          Compacting can’t pay: the summary plus the baseline is no smaller than your context.
-        {:else}
-          Compacting costs {formatCost(projection.parts.total)} up front and {paybackPhrase(
-            payback.compact,
-            scenario.turns,
-            Math.max(scenario.turns, PAYBACK_HORIZON),
-          )}.
-        {/if}
-        {#if destination}
-          Switching to {destination.name} costs {formatCost(projection.switchCost)} up front and {paybackPhrase(
-            payback.switch,
-            scenario.turns,
-            Math.max(scenario.turns, PAYBACK_HORIZON),
-          )}.
-        {/if}
-      </p>
+      <div role="status" aria-atomic="true" data-testid="verdict-status" class="space-y-2">
+        <p class="text-lg font-semibold text-slate-900 dark:text-white" data-testid="verdict">
+          {verdict}
+        </p>
+        <p class={bodyClasses} data-testid="paybacks">
+          {#if projection.compactCannotPay}
+            Compacting can’t pay: the summary plus the baseline is no smaller than your context.
+          {:else}
+            Compacting costs {formatCost(projection.parts.total)} up front and {paybackPhrase(
+              payback.compact,
+              scenario.turns,
+              Math.max(scenario.turns, PAYBACK_HORIZON),
+            )}.
+          {/if}
+          {#if destination}
+            Switching to {destination.name} costs {formatCost(projection.switchCost)} up front and {paybackPhrase(
+              payback.switch,
+              scenario.turns,
+              Math.max(scenario.turns, PAYBACK_HORIZON),
+            )}.
+          {/if}
+        </p>
+      </div>
     </div>
     <SpendChart {projection} turns={scenario.turns} />
   </section>

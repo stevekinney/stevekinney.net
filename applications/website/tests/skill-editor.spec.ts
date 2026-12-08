@@ -61,6 +61,14 @@ test('opens on a sample that passes for Claude Code', async ({ page }) => {
   await expect(page.getByTestId('line-count')).toContainText('SKILL.md is 32 lines.');
 });
 
+test('does not call a blank skill ready', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await page.getByRole('button', { name: 'Start blank' }).click();
+
+  await expect(verdict(page)).toHaveText('Nothing to check yet');
+});
+
 test('updates the preview, the verdict, and the field as a field changes', async ({ page }) => {
   await openExperiment(page, path);
 

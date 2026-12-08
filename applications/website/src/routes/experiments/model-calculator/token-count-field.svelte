@@ -39,7 +39,8 @@
 
   const handleBlur = (): void => {
     editing = false;
-    if (!invalid) text = formatTokenCount(value);
+    // An unreadable entry is discarded, so the box shows the value the costs actually use.
+    text = formatTokenCount(value);
   };
 </script>
 
@@ -62,7 +63,9 @@
   />
   {#if invalid}
     <p id="{id}-error" class="text-sm text-red-700 dark:text-red-400">
-      Enter a whole number, such as 250000, 250k, or 1.5M.
+      Enter a whole number, such as 250000, 250k, or 1.5M. Costs below still use {formatTokenCount(
+        value,
+      )}.
     </p>
   {:else if description}
     <p id="{id}-description" class="text-sm text-slate-500 dark:text-slate-400">{description}</p>

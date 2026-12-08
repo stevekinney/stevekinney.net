@@ -52,6 +52,9 @@
     ),
   );
 
+  // True until the counts change or a session loads, so the starting numbers read as an example.
+  const showingExample = $derived(session === null && tokenUsageEquals(usage, defaultUsage));
+
   const totalsApplied = $derived(session !== null && tokenUsageEquals(usage, session.total));
 
   const applySessionTotals = (): void => {
@@ -127,7 +130,12 @@
           Token counts
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-300">
-          Shorthand works too, such as 250k or 1.5M.
+          {#if showingExample}
+            Example: 1M tokens in, 1M out. Type your own, such as 250k or 1.5M, or drop in a
+            session.
+          {:else}
+            Shorthand works too, such as 250k or 1.5M.
+          {/if}
         </p>
       </div>
 

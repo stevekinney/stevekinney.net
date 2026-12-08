@@ -79,6 +79,10 @@ test.describe('the answer', () => {
     await expect(row.getByRole('cell')).toHaveText(['11 turns', 'Right away', '34 turns']);
 
     await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
+    // The result changes as the controls move, so it is announced as a polite live region.
+    const status = page.getByRole('status').filter({ has: verdict(page) });
+    await expect(status).toHaveCount(1);
+    await expect(status.getByTestId('paybacks')).toBeVisible();
     await expect(page.getByTestId('paybacks')).toHaveText(
       'Compacting costs $0.76 up front and pays for itself after 11 turns. Switching to Claude Sonnet 5.5 costs $1.60 up front and pays for itself after 34 turns, more than the 30 you have left.',
     );
@@ -87,15 +91,23 @@ test.describe('the answer', () => {
   test('shows five inputs and keeps the rest under Assumptions', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByRole('slider', { name: 'Context now', exact: true })).toBeVisible();
-    await expect(page.getByRole('slider', { name: 'Turns ahead', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('slider', { name: 'Context now slider', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('slider', { name: 'Turns ahead slider', exact: true }),
+    ).toBeVisible();
     await expect(page.locator('#cache-warm')).toBeVisible();
     await expect(modelNow(page)).toHaveValue('claude-opus-5-5');
     await expect(switchTo(page)).toHaveValue('claude-sonnet-5-5');
-    await expect(page.getByRole('slider', { name: 'Summary size', exact: true })).toBeHidden();
+    await expect(
+      page.getByRole('slider', { name: 'Summary size slider', exact: true }),
+    ).toBeHidden();
 
     await openAssumptions(page);
-    await expect(page.getByRole('slider', { name: 'Summary size', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('slider', { name: 'Summary size slider', exact: true }),
+    ).toBeVisible();
   });
 
   test('without JavaScript', async ({ browser }) => {

@@ -143,3 +143,45 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
+
+test('keeps an edited payload when switching events and back', async ({ page }) => {
+  await openExperiment(page, explorerPath);
+
+  await page.locator('#payload').fill('{ "pasted": true }');
+  await eventButton(page, 'Stop').click();
+  await expect(page.locator('#payload')).toHaveValue(/"hook_event_name": "Stop"/);
+  await eventButton(page, 'PreToolUse').click();
+  await expect(page.locator('#payload')).toHaveValue('{ "pasted": true }');
+
+  await page.getByRole('button', { name: 'Reset to the sample' }).click();
+  await expect(page.locator('#payload')).toHaveValue(/"hook_event_name": "PreToolUse"/);
+});
+
+test('says so when Codex lacks the selected event', async ({ page }) => {
+  await openExperiment(page, explorerPath);
+
+  await eventButton(page, 'PreModelSwitch').click();
+  await chooseTool(page, 'Codex');
+  await expect(page.getByTestId('event-status')).toHaveText(
+    'Codex has no PreModelSwitch event. Showing PreToolUse.',
+  );
+});
+
+test('lists the versions the facts were checked against and the onFailure exception', async ({
+  page,
+}) => {
+  await openExperiment(page, explorerPath);
+
+  await expect(page.getByTestId('verified-versions')).toContainText('Claude Code 2.1.288');
+  await expect(page.getByRole('main')).toContainText('"onFailure": "block"');
+});
+
+test('moves focus to the event heading after choosing an event on a narrow screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openExperiment(page, explorerPath);
+
+  await eventButton(page, 'Stop').click();
+  await expect(page.locator('#event-heading')).toBeFocused();
+});

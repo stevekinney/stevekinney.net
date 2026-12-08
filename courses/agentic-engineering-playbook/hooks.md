@@ -49,7 +49,7 @@ The contract is refreshingly boring. The harness sends event JSON to your script
 - **Exit `2`**: Block, where the event supports blocking. Whatever you wrote to stderr goes to Claude, so tell it why.
 - **Anything else**: A non-blocking error, by default. The action proceeds, so a hook that crashes with exit `1` doesn't stop anything unless you set `"onFailure": "block"` on the hook. [The Enforcement Ladder](the-enforcement-ladder.md) has a story about how that one goes.
 
-The other way to block on purpose is to print a JSON decision to stdout and exit `0`. Exit `2` is simpler for a quick block with a message. Use JSON when you want more control, like asking you instead of denying, or having a `PreToolUse` hook rewrite the tool's input with an `updatedInput` field.
+The other way to block on purpose is to print a JSON decision to stdout and exit `0`. Exit `2` is simpler for a quick block with a message. Use JSON when you want more control, like asking you instead of denying, or having a `PreToolUse` hook rewrite the tool's input with an `updatedInput` field. The [hook explorer](/experiments/hook-explorer) shows what each event receives on stdin and what it's allowed to print back.
 
 There's also a safety net for the accidental case. Set `"onFailure": "block"` on a `command`, `http`, or `mcp_tool` hook (Claude Code v2.1.295 or later, v2.1.328 for `mcp_tool`) and a hook that can't start, times out, or exits with anything other than `0` or `2` blocks the action instead of waving it through. It has no effect on `Stop`, `SubagentStop`, `TaskCompleted`, or `TeammateIdle` hooks.
 

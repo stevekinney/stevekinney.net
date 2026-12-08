@@ -116,7 +116,7 @@ Before this course, I had agents audit nearly 13,000 of my own sessions. A surpr
 - Agents kept guessing at `gh --json` fields that the installed GitHub command-line tool rejects.
 - macOS doesn't ship a `timeout` command, non-interactive zsh didn't have my `PATH`, and zsh's `nomatch` option aborted commands containing an unquoted route filename like `[slug]`.
 
-None of those get better with a smarter model. They get better when you fix the shell. How many of these have you been blaming on the model?
+None of those get better with a smarter model. They get better when you fix the shell. How many of these have you been blaming on the model? To find out, drop your own transcripts into the [session log auditor](/experiments/session-log-auditor), which sorts the failures that keep coming back into the environment's and the model's.
 
 Start with a [reproducible worktree](worktrees.md#make-a-fresh-checkout-runnable), give the agent a [check it can run locally](linting-for-agents.md), then ask [CI to run the same check on the candidate](github-actions-for-agents.md).
 
@@ -124,7 +124,7 @@ Start with a [reproducible worktree](worktrees.md#make-a-fresh-checkout-runnable
 
 Here's the uncomfortable part: you're not a reliable instrument for judging whether your setup helps. In [METR's randomized trial](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/), experienced maintainers were 19% _slower_ with AI tools and still believed afterward that they'd been 20% faster. The tooling has improved since, and METR has [revised its numbers](https://metr.org/blog/2026-02-24-uplift-update/), but the lesson holds: doing the task is not a measurement of the task.
 
-Measure **time to an accepted result** (not to a first draft), **rework** (how often a human has to touch the work afterward), **review minutes**, and **cost per accepted result** (not per run). Ignore lines of code, suggestion acceptance rates (they go _up_ when you stop reading), and raw token counts. Pick one and record a baseline before you change anything. "We didn't measure it" is a legitimate verdict. "I feel faster" isn't.
+Measure **time to an accepted result** (not to a first draft), **rework** (how often a human has to touch the work afterward), **review minutes**, and **cost per accepted result** (not per run). Ignore lines of code, suggestion acceptance rates (they go _up_ when you stop reading), and raw token counts. Pick one and record a baseline before you change anything. "We didn't measure it" is a legitimate verdict. "I feel faster" isn't. Once you have timings for both ways of working, [this calculator](/experiments/measurement-noise) tells you whether the difference is real or just noise.
 
 That 13,000-session audit came from my session logs—the transcripts Claude Code and Codex save to disk—and I had agents do the reading. What made it trustworthy:
 

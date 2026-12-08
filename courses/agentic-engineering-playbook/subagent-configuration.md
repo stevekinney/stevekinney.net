@@ -20,6 +20,8 @@ Only `name` and `description` are required. The [subagent documentation](https:/
 
 ## Fields
 
+If you'd rather fill in a form than memorize a list, the [agent editor](/experiments/agent-editor) has every field below, checks each one as you type, and exports the finished file.
+
 - `name`: Must be unique. It can't contain `:` or start with `-`. Project and user agent files must declare it; without it, Claude Code treats the file as adjacent documentation and skips registration. Only plugin agents fall back to the filename.
 - `description`: Tells Claude when to delegate to this agent. Automatic delegation depends on it, so treat it as a routing rule.
 - `tools`: An allowlist, as a comma-separated string or a YAML list. Listing `Agent` (the tool that starts subagents) lets the agent delegate. `Agent(researcher, analyst)` limits it to those agents, but only when the agent runs the whole session with `--agent`. In an ordinary subagent definition, the parenthesized list is ignored.

@@ -43,7 +43,11 @@
     onChange={(value) => (handoff = value as Handoff)}
   />
 
-  <p class="text-lg font-semibold text-slate-900 dark:text-white" data-testid="handoff-result">
+  <p
+    class="text-lg font-semibold text-slate-900 dark:text-white"
+    role="status"
+    data-testid="handoff-result"
+  >
     {summary}
   </p>
 
