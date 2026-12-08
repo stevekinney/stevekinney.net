@@ -35,6 +35,8 @@ Inside the harness, the decision points look like this, in loop order:
 5. Deciding when to compact, meaning summarize the conversation to free up context. See [Managing a Long Session](managing-a-long-session.md).
 6. Checking that the work is verified before the agent stops.
 
+![Six equal cards in two rows of three, numbered in loop order. One routes the request, two picks a skill and tools, three gates each tool call through the PreToolUse hook, four screens tool output, five decides when to compact, and six checks that work is verified before the agent stops. Step three carries a PreToolUse chip.](assets/jev-decision-points.svg)
+
 It's only worth asking Jev when you can name the possible answers _before_ the call. If you can't list the options, you want a model that writes, not one that picks.
 
 ## Setting up Jev

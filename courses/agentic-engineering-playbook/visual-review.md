@@ -7,6 +7,8 @@ You have six branches that each touch the Inbox. To review them, you open six de
 
 The fix is cheap: a small skill that captures the same flows in the same starting states, and writes down what it captured. Then a reviewer opens a link to a page of images instead of a server. This is the interface half of [verification and evidence](verification-and-evidence.md#turn-a-screenshot-into-a-review), and it's the step where "looks right" has to turn into something you can check.
 
+![A loop in two rows. The top row runs left to right: a named flow and state, the capture skill that starts its own server, one record per screenshot stamped with the revision, and a gallery per issue and revision. A red branch above shows that when the skill cannot reach the state, it stops and writes the record as unverified. The bottom row runs right to left: judge cold, mark it up, recapture the same state, which loops back to the skill.](assets/visual-review-capture-to-gallery.svg)
+
 ## Name the flows and the states
 
 Start from the design rows you wrote in [Carry the states into tickets](design-language-and-prototype.md#carry-the-states-into-tickets). Each row names a state and something you can see. Turn them into a short list that the skill can follow.

@@ -10,16 +10,7 @@ In [Narrowleaf's first release](narrowleaf-steel-thread.md), Alex adds "Organize
 
 A [Cloudflare Worker](https://developers.cloudflare.com/workers/) runs a handler in response to an event. For an HTTP request, Cloudflare selects an execution location and gives the handler a `Request`. Your code reads it, does some work, and returns a `Response`. The runtime can reuse a [V8 isolate](https://developers.cloudflare.com/workers/reference/how-workers-works/) across requests. A module variable might happen to be warm on the next request. Put anything the user expects to keep in durable storage.
 
-```mermaid
-flowchart TD
-  accTitle: A request through a Cloudflare Worker
-  accDescr: Cloudflare routes a request to an event handler. The handler reads or writes through bindings and returns a response. Longer or durable work moves to the appropriate service.
-  Request["Incoming HTTP request"] --> Runtime["Worker handler in an isolate"]
-  Runtime --> State["Read or write through a binding"]
-  State --> Runtime
-  Runtime --> Response["Return or stream a response"]
-  Runtime --> Background["Enqueue or start durable work"]
-```
+![A left to right path. An HTTP request enters a Worker handler running in an isolate. The handler holds three inputs: request, env and ctx. From the middle of the handler, three arrows fan out. One goes to a binding for reading or writing. One returns or streams a response. One enqueues or starts durable work in Queues, Workflows, Durable Objects or Containers.](assets/cloudflare-workers-request-path.svg)
 
 ## The handler is the entry point
 
@@ -45,6 +36,8 @@ Where you read a binding follows from that. React Router 8 no longer passes a lo
 ## Measure CPU time and elapsed time separately
 
 Say your Worker spends 5 milliseconds validating a request and waits a further 3 seconds for an upstream service. The user waits about 3 seconds. The Worker used about 5 milliseconds of active CPU, plus whatever it spent preparing and processing the upstream call. A CPU-heavy transform can hit a limit while an I/O-bound request that takes longer on the clock still runs. The limits depend on the invocation and plan. Check [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and use current [pricing](https://developers.cloudflare.com/workers/platform/pricing/) with measured requests, CPU, and storage usage.
+
+![Three horizontal bars, not to scale, in two groups. For one request, the first bar shows the clock: a short solid block for validating the request, then a long dashed block for waiting on an upstream service, so the user waits about 3 seconds. The second bar shows only the CPU used, a short solid block of about 5 milliseconds. Below a divider, for a different request, a CPU-heavy transform is a solid bar shorter on the clock that can still hit a limit.](assets/cloudflare-workers-cpu-time.svg)
 
 Stream a large response when you can pass it through in chunks. Buffering the whole payload consumes memory and delays the first byte. Measure where your data is, too. A nearby Worker can spend most of its time waiting on a distant database it calls three times in a row.
 

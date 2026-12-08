@@ -46,6 +46,8 @@ Print the URL in the setup output and write it to `services.web` in [the environ
 
 Portless gives each checkout its own URL by choosing the application port. It does not manage the debugging inspector that the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/reference/api/) opens, which listens on port 9229 by default. Two checkouts with different URLs still both ask for 9229. The plugin's page doesn't say what happens next. Version 1.72 of the plugin takes the next free port and prints a one-line warning, so a debugger pointed at 9229 may be attached to the other checkout. If another Workers project is already running on your machine, its server may be the one holding 9229. Check which server holds a port before you attach to it.
 
+![Two checkouts side by side. The main checkout is served at https://narrowleaf.localhost and the linked worktree at https://inbox-capture.narrowleaf.localhost, each on its own assigned application port. Arrows from both converge on one box, inspector port 9229, the Cloudflare Vite plugin's default, which both ask for. Below it, in red, a debugger may attach to the other checkout. In teal, the fix is to set inspectorPort to a different number in each checkout.](assets/portless-one-port-not-both.svg)
+
 > [!NOTE] Cloudflare-specific: the Workers inspector
 > The Workers runtime opens a second port for debuggers, and a proxy that names the application port knows nothing about it. Any server run with a debugger enabled has the same shape: a second port that the proxy never sees.
 

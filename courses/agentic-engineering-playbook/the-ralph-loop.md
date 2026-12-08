@@ -47,6 +47,8 @@ Under the one-liner, a real loop has five parts:
 
 Notice how small the agent's part is: one task. It still reads the instruction file, the specs, and the plan, but measuring, choosing, accepting, and stopping all belong to your script.
 
+![A group labelled your script holds four numbered steps: measure, pick, run, and accept. Run is the only step the agent controls and is highlighted in orange. A dashed arrow loops from accept back to measure. A governor card lists limits, stall detection, a repeated-failure stop, and a stop file. Two arrows leave accept: pass leads to kept work, which goes to a human integration gate, and veto or fail leads to rejected work, which is discarded.](assets/the-ralph-loop-five-parts.svg)
+
 ## Setting it up
 
 Explore the problem with the model interactively first. Then write specs (short documents that each describe one topic of the system's behavior). _Then_ start the loop. A good scope test for a spec: you can describe its topic in one sentence without the word "and."
@@ -86,6 +88,8 @@ A shell script and a prompt file will get you running in five minutes. What you 
 ## The oracle is load-bearing
 
 The loop itself is the easy part. What decides whether you get anything useful is everything around it: the **queue** (the tasks still to do), the oracle, the governor, and the **record** (the log of what each iteration did). Of those, the oracle matters most, and it fails _silently_. It keeps returning "fine," and every later iteration builds on nothing.
+
+![A ladder of six oracles, strongest at the top, with an arrow running from stronger to weaker. In order: an exit code from rg -l, an error count, a parity harness, a green test suite, a coverage percentage, and an LLM referee at the bottom. All six rows share one style, so the order alone carries the ranking, from the most trustworthy check to the weakest.](assets/the-ralph-loop-oracle-ranking.svg)
 
 - **Rank your oracles**: An exit code from `rg -l` (a search that lists matching files, so no output means no matches) beats an error count. That beats a parity harness (a script that compares the new system's behavior to the old one's), which beats a green test suite, which beats a coverage percentage. An LLM referee goes last. That exit code comes from a check you wrote, _not_ from the agent's own process. A failed `claude -p` run does exit nonzero, but a `0` only tells you the process finished cleanly, not that the task got done. [Routines and Schedules](routines-and-schedules.md) explains that trap.
 - **Rank who can write "done"**: `touch done` lets the agent write its own approval. A promise string in the output is controlled by the model, and a mere mention can match. A `"passes": true` field in a JSON file is still agent-writable, and a test suite's exit code is too if the agent can edit the tests. Files on disk plus tests the agent can't edit are out of its reach, and a marker written by CI, a hook, or a human is better still. A good marker is at least as hard to satisfy as the work it stands for. The cheapest upgrade is a dual condition: the marker and a deterministic check both have to agree, and a claim the check disagrees with gets logged as premature while the loop keeps going.

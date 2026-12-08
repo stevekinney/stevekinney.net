@@ -33,6 +33,8 @@ A fresh checkout is not a ready one, and a removed checkout can leave things run
 
 An agent's shell can't answer that question, so `wt switch --create` stops with "Cannot prompt for approval in non-interactive environment" and creates nothing. Read the hooks and approve them yourself with `wt config approvals add`. After that an agent can create checkouts, and a hook that changes stops it until you've read the change. `--yes` skips the question for one run and saves nothing, which also skips the reading.
 
+![A vertical timeline. The command wt switch --create creates the worktree. Inside the worktree, pre-start runs once and blocks, then post-start runs in the background, then work happens. Running wt remove fires pre-remove, which stops this checkout's servers and aborts the removal if it fails. Then the worktree is deleted. Last, post-remove runs in the primary worktree and cleans up outside resources tied to the branch.](assets/worktrunk-four-hooks.svg)
+
 A start configuration for Narrowleaf, with the string form for the install and the named-table form for a scratch folder:
 
 ```toml

@@ -7,6 +7,8 @@ A team that fixes each failure and moves on meets the same failure again in a mo
 
 The usual cure is a retrospective, and the usual retrospective produces a paragraph of good intentions: "be more careful with fixtures." No agent will ever read that paragraph, and no check will ever enforce it. So we do a smaller, stricter version. One failure, one change, one proof it works, one date to find out whether it helped.
 
+![Six numbered cards in a snake. The top row runs left to right: pick one real failure, find the earliest check, route the lesson. The bottom row runs right to left: replay the prevention, highlighted in red because an untested prevention is a guess, then have a fresh session recover it, then schedule the review with a date, a baseline, and what would count.](assets/retrospectives-one-failure-one-change.svg)
+
 ## Pick one real failure
 
 Pick one actual failure from the build, not a theme. "Our tests are flaky" is a theme. Here is a failure:

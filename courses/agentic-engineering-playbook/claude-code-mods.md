@@ -9,6 +9,8 @@ A **mod** can. It's a [plugin](https://code.claude.com/docs/en/plugins) (a bundl
 
 The short version: a mod is unsandboxed code running as you.
 
+![A large blue box labeled Claude Code process holds a red-topped card for a mod, unsandboxed code running as you. Below it are five things only a mod can do: draw panes and the band, redraw the spinner, tool rows and messages, step into a model request, answer a tool call so the tool never runs, and add instant commands. At left, in a separate box outside it, sit settings hooks, skills and MCP servers, which can only react or hand it text.](assets/claude-code-mods-inside-and-outside.svg)
+
 ## What only a mod can do
 
 - Draw its own interface: panes, or the band above the prompt.
@@ -38,6 +40,8 @@ A hook does one of three things:
 - **Observe**: Do your work, then `return next(e)`.
 - **Rewrite**: `return next({ ...e, changed })`.
 - **Answer**: Return a result _without_ calling `next`. Nothing after your hook runs.
+
+![An event enters a hook that receives dollar, e and next. Three outcomes sit inside. Observe returns next of e, and Rewrite returns next with a changed copy; both call next and continue to the remaining mods and then Claude Code's own behavior. Answer, in red, returns a result without calling next and ends at a stop bar, so nothing after the hook runs. Below, the dollar API, passed in to the hook, is the only way to reach files, processes, the network, models and the interface.](assets/claude-code-mods-hook-anatomy.svg)
 
 Here's the observe case: a hook that watches every prompt you submit and leaves it alone.
 

@@ -88,6 +88,8 @@ Locally, Wrangler and the Cloudflare Vite plugin use Miniflare and a local `work
 
 `wrangler types` reads `wrangler.jsonc` and writes `worker-configuration.d.ts`, the `Env` type. The scaffold runs it on `postinstall` and in `pnpm run typecheck`, so a binding name missing from the configuration is a compile error instead of a 500.
 
+![A flow from configuration to code, left to right. wrangler.jsonc declares the bindings and feeds Miniflare, which Wrangler and the Vite plugin use and which starts empty. Miniflare feeds the React Router loader, which imports env from cloudflare:workers. Beneath, wrangler types writes the Env type, Miniflare state lives in .wrangler/state, and the Worker entry point returns requestHandler(request). A crossed-out band marks context.cloudflare.env, removed in React Router 8.](assets/narrowleaf-stack-binding-path.svg)
+
 > [!NOTE] Cloudflare-specific: bindings and Miniflare
 > The general idea is that code asks the platform for a capability by name and a local stand-in answers in development. On a hosted Node.js server the same value is an environment variable or connection string, and the stand-in is a local database.
 
@@ -107,6 +109,8 @@ The first release has to prove three things: a task survives a reload, each owne
 **D1** is one managed SQLite database with SQL migrations, the closest thing here to the database you would use on any other host. Isolation is a rule in every query: filter by the owner from the verified session.
 
 A **SQLite-backed Durable Object** per owner gives each person a small database of their own and one single-threaded place to coordinate writes. Isolation becomes structural: a request for Sam reaches Sam's object, so no query can return Alex's rows. The price is that it is Cloudflare-specific and a question across all owners gets harder.
+
+![Two options for storing tasks side by side. Option A is one D1 database: Alex and Sam both pass through a filter by owner into a single database that holds both people's rows. Option B is a SQLite Durable Object per owner: Alex reaches Alex's object and Sam reaches Sam's object, each holding only its owner's rows. Below each is its isolation rule and a note on how it compares.](assets/narrowleaf-stack-task-store-options.svg)
 
 | The first release must prove    | One database                                                    | One Durable Object per owner                              |
 | ------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |

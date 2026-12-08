@@ -86,6 +86,8 @@ neon branches delete narrowleaf-workshop-a
 
 [Redis](https://redis.io/) gives three choices, and the first two each leave something shared.
 
+![Three rows pair each Redis choice with what stays shared. A key prefix, keys starting with narrowleaf-workshop-a:, still shares the whole instance, so FLUSHALL clears every database. A numbered database, picked with SELECT and cleared with FLUSHDB, still shares one persistence file, and a forgotten SELECT lands in shared database zero. A separate instance has its own port and data, at the cost of a process, and isolates the flush and the persistence file.](assets/isolating-databases-and-backing-services-redis-three-choices.svg)
+
 - **Key prefix**: every key starts with `narrowleaf-workshop-a:`. It is cheap, but the instance stays shared: `FLUSHALL` still [deletes every key in every database](https://redis.io/docs/latest/commands/flushall/), so one test's teardown can empty everyone's data.
 - **Numbered database**: `SELECT` switches the connection to another [logical database](https://redis.io/docs/latest/commands/select/), and `FLUSHDB` then clears only that one. They share one persistence file, new connections start in database zero so a forgotten `SELECT` lands in the shared one, and Redis Cluster supports only database zero.
 - **Separate instance**: its own port and its own data. It is the only choice that isolates the flush and the persistence file, at the cost of a process. [Let Docker choose the host port](containers-and-isolation-levels.md#let-docker-choose-the-host-port) covers starting it without picking a number.

@@ -28,17 +28,7 @@ The other fair shape for Narrowleaf is one SQLite-backed Durable Object per owne
 
 For a live project view, keep the records in D1 and give a Durable Object responsibility for the project's subscriptions. Derive the room from the project and its owner after authorizing the caller. Do the same membership check on connection and enforce current permission wherever a write goes through. A browser choosing a room name doesn't get to choose what it can read.
 
-```mermaid
-flowchart TD
-  accTitle: D1 owns the record and the Durable Object notifies viewers
-  accDescr: Authorized edits commit to D1. After the commit, a Durable Object notifies connected clients, which re-fetch the project from the application.
-  Edit["Browser submits an edit"] --> Authorize["Worker checks membership and version"]
-  Authorize --> Save["Commit project change in D1"]
-  Save --> Notify["Notify the project's Durable Object"]
-  Notify --> Socket["Send an invalidation to connected viewers"]
-  Socket --> Refresh["Viewers re-fetch the authorized project"]
-  Refresh --> Read["Read the current project from D1"]
-```
+![A swimlane with four lanes: Browser, Worker, D1 and Durable Object. A browser submits an edit. The Worker checks membership and version, D1 commits the project change, and then the Worker notifies the project's Durable Object. A red dashed arrow carries the notification to the Durable Object, which sends an invalidation with the revision. Viewers re-fetch through the normal application route, and D1 supplies the current project. A card notes that if the commit succeeds and the notice fails, reconnecting must still show the edit.](assets/durable-objects-and-d1-edit-path.svg)
 
 Start with an invalidation message that carries a project revision. The viewer can fetch the current record through the normal application route. Handle duplicates, stale responses, and a missed notification by comparing versions and re-fetching when the connection opens again. With [D1 read replication](https://developers.cloudflare.com/d1/best-practices/read-replication/), preserve the consistency the flow needs by using the appropriate session or reading from the primary. A socket message arriving first can't make a replica catch up.
 
@@ -50,15 +40,6 @@ Use the [WebSocket Hibernation API](https://developers.cloudflare.com/durable-ob
 
 In Narrowleaf, the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) runs the Worker entry point during development. That entry point forwards page and data requests to [React Router 8 in Framework Mode](https://developers.cloudflare.com/workers/framework-guides/web-apps/react-router/). A route reads the task store through a binding it imports from `cloudflare:workers`; React Router 8 passes no load context, so guides that read `context.cloudflare.env` are out of date for this scaffold. If you add live updates, the entry point also authorizes WebSocket upgrades before forwarding them to the project's Durable Object.
 
-```mermaid
-flowchart TD
-  accTitle: How requests reach React Router and live project rooms
-  accDescr: The Worker forwards page and data requests to React Router. With live updates added, it checks access before sending WebSocket upgrades to the project's Durable Object.
-  Browser["Browser"] --> Worker["Worker entry point"]
-  Worker -->|Pages and data| Router["React Router loaders and actions"]
-  Router --> Database["The task store"]
-  Worker -->|WebSocket upgrade| Authorize["Check project access"]
-  Authorize --> Room["Durable Object room"]
-```
+![A request path that forks. A browser sends requests to the Worker entry point. Pages and data go along a solid path to React Router loaders and actions, then to the task store. A dashed path, present only if live updates are added, carries WebSocket upgrades to a project access check and then to a Durable Object room.](assets/durable-objects-and-d1-request-routing.svg)
 
 Once sign-in exists, run one protected page read locally, then against the built app, and check that signed in as Sam it never returns Alex's task. If you add live updates, do the same with one WebSocket upgrade and check that the page and socket enforce the same project membership, including when the session expires. For the commands and local state paths, see [Cloudflare Wrangler](cloudflare-wrangler.md), which comes later in the workshop.

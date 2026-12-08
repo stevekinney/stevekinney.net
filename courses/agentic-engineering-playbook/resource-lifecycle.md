@@ -48,6 +48,8 @@ dropdb --if-exists "$database"
 
 `feature/inbox-capture` gives `narrowleaf-feature-inbox-capture`, and the database `narrowleaf_feature_inbox_capture`. Lowercasing comes first, or `ENG-12` and `COR-12` would both become `narrowleaf-----12`. `LC_ALL=C` makes `tr` count bytes, so a branch named `café` gets the same identifier from a hook as from your terminal. The derivation loses detail, so `feature/inbox` and `feature-inbox` share one identifier: don't keep both. Use the same derivation in setup and teardown, because a mismatch is a leaked resource.
 
+![Two panels compare how the post-remove hook learns the branch. On the left, asking Git with git branch --show-current names the primary checkout's branch, so teardown deletes the primary checkout's resources and leaves the removed branch's behind. On the right, passing the Worktrunk branch variable names the removed branch, and the script derives feature/inbox-capture into narrowleaf-feature-inbox-capture, then the database narrowleaf_feature_inbox_capture, and drops it.](assets/resource-lifecycle-teardown-needs-the-branch.svg)
+
 ## Stop processes and cancel jobs
 
 Stop a checkout's processes when the checkout goes away, and only the ones it started. Never stop by name pattern: that takes out every other agent's server too.
@@ -73,6 +75,8 @@ A registry earns its place only for a resource nothing can enumerate. If you mus
 ## Find and collect orphans
 
 An orphan is a resource whose owner no longer exists. A collector is a script with four rules: it's a dry run unless you ask otherwise, it prints each target and the reason, it removes only what carries an owner tag whose owner is gone, and it removes nothing when it can't list the owners.
+
+![Two sources, git worktree list --porcelain and database owner tags, feed one comparison that runs for each database. A tag owner missing from the live list marks that database as an orphan. A database with no owner tag, such as narrowleaf_template, is skipped. A dry run prints each orphan first, then after you review it, a second run with --apply runs dropdb. A red band below lists three stops, a failed git worktree list, a detached worktree, and psql unable to connect, and any of them removes nothing.](assets/resource-lifecycle-orphan-collector.svg)
 
 Here's the smallest useful one, for the databases above. It's a sketch. It assumes you run it inside the Narrowleaf repository, with your PostgreSQL connection settings in the environment.
 

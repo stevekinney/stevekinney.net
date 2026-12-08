@@ -26,6 +26,8 @@ Keep each set in its own seed, and never let one call another. A development see
 
 Pick the cheapest level that stops the collision you actually have.
 
+![Three nested boxes, outermost first. The worktree level stops two checkouts overwriting each other's development state. Inside it, the test run level, marked as built here, stops a run polluting your development server, or two runs in one checkout. Inside that, the test case level stops one test's rows leaking into the next. On the right, what each level costs: almost nothing, a server, a port and a state folder, and unique data per test.](assets/isolating-test-state-nested-levels.svg)
+
 | Level     | Protects against                                                                         | Costs                                                                                                                         |
 | --------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Worktree  | Two checkouts overwriting each other's development state                                 | Almost nothing: [local state](cloudflare-development-environments.md#where-local-state-lives) is already inside each checkout |
@@ -37,6 +39,8 @@ The worktree boundary is free, and this lesson builds the run boundary. The test
 ## Give a test run its own server
 
 The run needs a name, a port, and a folder before Playwright starts. Generate those values once, in a small script, and hand them down through the environment. That script is the _test launcher_, and I think it is worth writing. The browser tests run with [Playwright](https://playwright.dev/).
+
+![A flow from left to right. The test launcher generates three values once and passes them in the environment: RUN_PORT, an unused port; RUN_FOLDER, under .scratch/runs; and RUN_IDENTIFIER, which names the run and its folder. RUN_PORT goes to the Playwright webServer, a dev server started with strictPort that is never reused. RUN_FOLDER goes to the Vite plugin's persistState and to the outputDir and HTML report. Below, the launcher checks the exit code: a pass deletes the folder, a fail keeps it for the trace.](assets/isolating-test-state-launcher.svg)
 
 ```ts
 import { spawn } from 'node:child_process';

@@ -9,6 +9,8 @@ A **dynamic workflow** is a JavaScript script that orchestrates many [subagents]
 
 Claude still _writes_ the plan. What moves into code is _running_ it. The loops, branches, and intermediate results live in script variables, so Claude's [context](why-systems.md)—everything the model can see when it picks its next step—gets only the final answer, not every report along the way.
 
+![Claude's context on the left sends a workflow script to the right, and gets back only the final answer along a red arrow. The script is a blue container holding script variables for loops, branches and intermediate results, above a row of three subagents. Each subagent has a fresh context and a written brief, is fanned out by the script, and returns its report to the variables, not to Claude.](assets/dynamic-workflows-script-and-context.svg)
+
 The control flow is ordinary code, so step order is deterministic. The agents inside it aren't: each is still a model, and its output can vary. OpenClaw's [Swarm](https://docs.openclaw.ai/tools/swarm), which fans out subagents from a [Code Mode](https://docs.openclaw.ai/tools/code-mode) script, is a similar idea under a different name.
 
 The script breaks a large task into bounded units of work with definite interfaces between steps, then fans them out in parallel or runs them as a serial pipeline.
@@ -101,6 +103,8 @@ The barrier's cost is easy to underestimate. Take three items and two stages, wi
 | C    | 10      | 1       | 11           |
 
 With a barrier between the stages, stage 2 can't start until C finishes stage 1, so the run takes 10 + 10 = 20 minutes. Pass each item along as soon as it's ready and the run takes as long as the slowest single path: 11 minutes. Same work, almost half the time, and the more the item durations vary, the bigger the gap. Calling `parallel()` once per stage, or `Promise.all` per stage in your own code, puts the barrier back. The [delegation economics experiment](/experiments/delegation-economics) lets you play with the numbers.
+
+![Two timelines on the same minute scale, each with three items A, B and C running two stages. With a barrier between stages, a red line at minute 10 makes A and B wait for C before stage 2, so the run takes 20 minutes when parallel is called once per stage. Without a barrier, each item moves on when ready and the run ends at 11 minutes, the slowest single path, assuming enough agents to run all three at once.](assets/dynamic-workflows-pipeline-versus-parallel-timing.svg)
 
 ## Errors and null results
 

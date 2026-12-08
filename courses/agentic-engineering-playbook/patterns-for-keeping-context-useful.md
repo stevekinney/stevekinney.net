@@ -29,15 +29,7 @@ Two caveats on the number. The team made three changes at once—the instruction
 
 **How it works:** Anthropic's [long-running agent harness](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) tells every session to start by reading the progress notes and the git log and running a basic test before touching anything. At the end, the session commits and writes up what it did.
 
-```mermaid
-flowchart TD
-  A["Session starts"] --> B["Read progress file and git log"]
-  B --> C["Smoke test: is it still working?"]
-  C --> D["Do one piece of work"]
-  D --> E["Append: done, tried and failed, next"]
-  E --> F["Session ends"]
-  F -. "next session" .-> A
-```
+![A group labeled every session holds four steps in a row: read the progress file and git log, run a smoke test to see whether it still works, do one piece of work, and append what was done, what was tried and failed, and what comes next. The append step is highlighted in red. Below the group sits the progress file, an append-only record. An arrow reads from it into step one, and an arrow writes from step four back into it, so the next session starts there.](assets/patterns-for-keeping-context-useful-progress-file.svg)
 
 The failures are the most valuable part. A file that only lists completed work is a worse changelog than the one git already keeps. The useful version records the dead ends with the reason: "tried moving the query into the parent component; it broke the suspense boundary, reverted." Without that, every fresh session rediscovers the same dead end, which is the most common way long runs waste money. I'd go one step further than Anthropic and keep the file append-only. An agent allowed to rewrite it will eventually summarize the failures away, because keeping the successes is what a summary does.
 
@@ -53,16 +45,7 @@ The failures are the most valuable part. A file that only lists completed work i
 
 **How it works:** The first three steps are ordinary. The fourth is the point. After review, look at what made the change hard: the framework quirk, the convention you had to correct, the approach that failed. Write it up as a rule in `CLAUDE.md`, a note in the project docs, or an edit to a skill. The next task's planning step reads those, so it starts out knowing what the last one had to learn. The team at [Every](https://every.to/guides/compound-engineering), who named it, puts it as "each unit of engineering work should make subsequent units easier—not harder."
 
-```mermaid
-flowchart LR
-  A["Plan (reads past lessons)"] --> B["Work"]
-  B --> C["Review"]
-  C --> D["Compound: write the lesson"]
-  D --> E["CLAUDE.md rule"]
-  D --> F["Project docs note"]
-  D --> G["Skill edit"]
-  E & F & G -.-> A
-```
+![A row of four steps: Plan, which reads past lessons, then Work, then Review, then Compound, highlighted in red, where you write the lesson and review it. An arrow runs from Compound down into a group of three places the lesson can go: a CLAUDE.md rule, a project docs note, or a skill edit. A dashed arrow from that group runs back up to Plan, so the next task starts out knowing what the last one learned.](assets/patterns-for-keeping-context-useful-compound-loop.svg)
 
 A good lesson is specific and findable. "Be careful with dates" helps nobody. "Our API returns timestamps in UTC without a `Z` suffix; parse with `parseUtc()` in `lib/time.ts`" saves the next session an hour.
 

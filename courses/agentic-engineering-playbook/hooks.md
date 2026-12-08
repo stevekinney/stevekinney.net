@@ -33,6 +33,8 @@ A few of the events you'll see throughout this course:
 
 There are more, including `TaskCreated`, `TaskCompleted`, and `TeammateIdle` for [agent teams](agent-teams.md), and `PreCompact` and `PostCompact` around compaction. The [hooks reference](https://code.claude.com/docs/en/hooks) lists them all.
 
+![Six hook events listed top to bottom from earlier to later, then a dashed seventh set apart below. SessionStart and UserPromptSubmit come first, then a bracket labeled around a tool call spans PreToolUse, PermissionRequest and PostToolUse, then Stop. PreToolUse and Stop are dark rows marked can block. SessionStart and PostToolUse cannot block. SubagentStop, also can block, sits apart because it fires when a subagent finishes, not on the main timeline.](assets/hooks-lifecycle-events.svg)
+
 ## A caveat from someone who's used them
 
 Almost every time I've decided to use hooks, I've eventually ripped them out because they were more annoying than helpful.
@@ -52,6 +54,8 @@ The contract is refreshingly boring. The harness sends event JSON to your script
 The other way to block on purpose is to print a JSON decision to stdout and exit `0`. Exit `2` is simpler for a quick block with a message. Use JSON when you want more control, like asking you instead of denying, or having a `PreToolUse` hook rewrite the tool's input with an `updatedInput` field. The [hook explorer](/experiments/hook-explorer) shows what each event receives on stdin and what it's allowed to print back.
 
 There's also a safety net for the accidental case. Set `"onFailure": "block"` on a `command`, `http`, or `mcp_tool` hook (Claude Code v2.1.295 or later, v2.1.328 for `mcp_tool`) and a hook that can't start, times out, or exits with anything other than `0` or `2` blocks the action instead of waving it through. It has no effect on `Stop`, `SubagentStop`, `TaskCompleted`, or `TeammateIdle` hooks.
+
+![Event JSON arrives on stdin at your hook script, which fans out by exit code. Exit 0 means no objection, not approval, and permission rules still decide. Exit 2, in red, blocks when the event allows it. Anything else is a non-blocking error by default. Below, the onFailure setting set to block turns a crash, a timeout or any other exit code into a block, except on Stop, SubagentStop, TaskCompleted and TeammateIdle hooks. A JSON decision on stdout also blocks.](assets/hooks-exit-code-contract.svg)
 
 Some details that will save you an afternoon:
 

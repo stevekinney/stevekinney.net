@@ -15,6 +15,8 @@ An ordinary subagent returns its final report to the main agent that started it.
 
 A team makes peer messaging the default. Instead of a lead (the main agent that created the team) dispatching workers and waiting for reports, teammates share a task list, claim work from it, and message each other directly.
 
+![Two stacked panels. In the first, a main agent exchanges messages with each of three subagents, which by default talk only to it; this costs about half the tokens of a team, enough when you only need final answers. In the second, a lead spawns three teammates who message each other directly, shown with red arrows, and claim work from a shared task list, with arrows running from the teammates to the list; this costs three to four times the tokens of one session.](assets/agent-teams-subagents-versus-team.svg)
+
 _TL;DR_: teams are worth their cost only when workers need to change each other's minds mid-task. If the lead only needs final answers, subagents give you the same parallelism for about half the tokens.
 
 Subagents can also run in [worktree isolation](worktrees.md) (each worker in its own checkout of the repository), but only when you set `isolation: worktree` in the definition or invocation. Otherwise they share the main session's working directory. See the [subagent configuration reference](https://code.claude.com/docs/en/sub-agents#write-subagent-files).

@@ -11,6 +11,8 @@ Each entry covers what the subagent does, how it works (what you hand it, what y
 
 This list is short on purpose. Plenty of subagents are just a topic plus a checklist: "search for X, Y, and Z, and return a ranked list." Those work about as well as a prompt in the main session, because all the separation buys them is a clean context. Every entry here is separate for a more specific reason: what it can't see, what it can't do, what it's told to do that the author never would, a different model doing the thinking, or there being more than one of it. Here's the test for your own ideas: if you could paste the brief into the main session and get roughly the same answer, it's a prompt, not a subagent.
 
+![A top-down map of the subagent catalog. A navy test card asks whether pasting the brief into the main session gives roughly the same answer, which would make it a prompt. Below it, a teal group of fourteen subagents lists five reasons for separation: what it can't see, what it can't do, what it's told to do, a different brain, and more than one of it. A dashed peach card holds the three ordinary ones, which only buy a clean context: Scout, Line cook and Self-improvement junkie.](assets/exemplar-subagents-catalog-map.svg)
+
 ## What it can't see
 
 These work because of what you leave out of the brief. The agent that wrote the code knows what it _meant_, so it reads that into what it wrote. A subagent that never saw the implementation, the conversation, or the transcript can't make that mistake.

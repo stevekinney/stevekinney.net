@@ -9,6 +9,8 @@ The opposite failure arrives with a review bot. You push, and twelve comments co
 
 The fix for both is to review against the contract, meaning the issue's acceptance criteria. A fresh reviewer returns a verdict per criterion, and every bot comment gets held against the same list. We'll use the persistence ticket and the candidate it produced, both from [A Persistence Check That Can Fail](persistence-check.md#start-from-zero).
 
+![A review pipeline in two bands. In the first, a packet for a fresh session holds the issue, base and candidate revision, diff and check results, and leaves out the author's summary. It feeds a verdict per criterion, which is one of met, not met, unverifiable or due later. The arrow from the verdicts leads to a second band that runs left to right: verify each finding, add reviewers when there is a pull request, triage bot comments, and record the outcome on the issue.](assets/independent-code-review-pipeline.svg)
+
 ## Give the reviewer the contract
 
 Open a new session. A new agent name inside the old conversation isn't a fresh context. A second model family, reached [from Claude Code](claude-code-and-codex-together.md#calling-codex-from-claude-code), also buys errors that don't line up with the author's. Hand it a packet, and leave out the author's summary of its own work.

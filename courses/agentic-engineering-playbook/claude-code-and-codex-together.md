@@ -7,6 +7,8 @@ Pairing two agents sounds like a free upgrade. It isn't, unless you're clear abo
 
 The short version: almost every route shells out to the other agent's headless mode—`claude -p "…"` or `codex exec`, each of which runs one non-interactive session and exits. The community plugin that calls Claude Code from Codex is a wrapper around `claude -p`. There are two real exceptions: OpenAI's plugin for Claude Code talks to the Codex app server instead, and `claude mcp serve` is covered below. The hard part is containing the other agent's output, its sandbox, and its bill.
 
+![Claude Code at the left and Codex at the right, with five routes between them in two boxes. The top box holds two routes from Claude Code to Codex: the official plugin, which talks to the Codex app server, and codex exec with a read-only sandbox. The bottom box holds three routes from Codex to Claude Code. Two cards carry a not headless tag: the official plugin and the Claude Code MCP server. The rest are headless calls.](assets/claude-code-and-codex-together-routes.svg)
+
 ## Calling Codex from Claude Code
 
 - **The easy way**: OpenAI's official [Codex plugin for Claude Code](https://github.com/openai/codex-plugin-cc). `/codex:review` and `/codex:adversarial-review` are read-only reviews. `/codex:rescue` hands Codex a task through a subagent. Long jobs take `--background`, then `/codex:status` and `/codex:result`. It drives your local Codex install and login.

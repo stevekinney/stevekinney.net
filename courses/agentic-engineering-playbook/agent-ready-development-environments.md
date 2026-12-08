@@ -112,6 +112,8 @@ The commands live in `package.json`. The rules for using them live in the instru
 
 [A starter file for Narrowleaf](user-and-project-instructions.md#a-starter-file-for-narrowleaf) holds the facts an agent cannot guess. An instruction file is a request, so anything that must never happen belongs in a hook or a permission.
 
+![Four cards joined by arrows. Provision, run with pnpm run environment:provision, writes the manifest last. The manifest at .scratch/environment.json holds the URL, state folder and commands, and is the one red card. A fresh agent reads the manifest. It then runs the doctor, pnpm run environment:doctor, which prints one line per check, before reporting an environment failure.](assets/agent-ready-development-environments-four-commands.svg)
+
 ## Package it as a starter
 
 When a second repository needs the same conventions, stop copying them. A GitHub [template repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template) can hold the scripts, the manifest writer, the doctor, the `.gitignore` lines, the Worktrunk hooks, and the `AGENTS.md`. A repository made from it starts with a single commit, not the template's history, so later improvements do not merge back. Treat it as a starting point.
