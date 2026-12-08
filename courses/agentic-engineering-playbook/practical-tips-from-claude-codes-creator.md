@@ -5,7 +5,7 @@ description: 'What Boris Cherny tells new Claude Code users to do first, checked
 
 Most of this course is about the system around the agent. This page is about the first week with one, and I'm borrowing it from the person who built the thing.
 
-[Boris Cherny's practical tips for Claude Code](https://www.youtube.com/watch?v=M8HuXu_bOco) is a 28-minute video from May 2025: about 23 minutes of talk, then five of questions. ([Anthropic](https://www.anthropic.com/)'s own upload of it is called [Mastering Claude Code in 30 minutes](https://www.youtube.com/watch?v=6eBSHbLKuN0).) Watch it. It's short, it's specific, and nearly all of it still holds.
+[Mastering Claude Code in 30 minutes](https://www.youtube.com/watch?v=6eBSHbLKuN0) is Boris Cherny's talk for [Anthropic](https://www.anthropic.com/), a 28-minute video from May 2025: about 23 minutes of talk, then five of questions. (You may also run into it re-uploaded as [Practical Tips on How to Use Claude Code](https://www.youtube.com/watch?v=M8HuXu_bOco). It's the same talk.) Watch it. It's short, it's specific, and nearly all of it still holds.
 
 Nearly, because the talk is old enough that a few of its shortcuts have moved (the list is [at the end](#what-changed-since-the-talk)). Everything below was checked against [Claude Code](https://code.claude.com/docs/en/overview)'s current documentation. The prompts and commands were tried on [Narrowleaf](narrowleaf-product-requirements.md), the task manager this course builds, so they name its files and columns. Swap in a feature and a design decision from your own code.
 
