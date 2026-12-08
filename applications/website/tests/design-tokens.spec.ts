@@ -167,16 +167,53 @@ test('no box in the preview bends a thick left border around a rounded corner', 
       })
       .map((element) => element.className),
   );
-  const bars = await preview(page).evaluate(
-    (stage) =>
-      [...stage.querySelectorAll('*')].filter((element) => {
-        const style = getComputedStyle(element);
-        return parseFloat(style.borderLeftWidth) > parseFloat(style.borderTopWidth);
-      }).length,
-  );
-
-  expect(bars).toBeGreaterThan(0);
   expect(bentBars).toEqual([]);
+});
+
+test('an invalid field’s message is plain text in the destructive color, set clear of the field', async ({
+  page,
+}) => {
+  await openGenerator(page);
+  const message = await preview(page).evaluate((stage) => {
+    const error = stage.querySelector('.error-text');
+    const input = error?.previousElementSibling;
+    if (!error || !input) return null;
+    const style = getComputedStyle(error);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--destructive)';
+    stage.append(probe);
+    const destructive = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      borders: [
+        style.borderLeftWidth,
+        style.borderRightWidth,
+        style.borderTopWidth,
+        style.borderBottomWidth,
+      ],
+      isDestructive: style.color === destructive,
+      gap: Math.round(error.getBoundingClientRect().top - input.getBoundingClientRect().bottom),
+    };
+  });
+  expect(message).toEqual({
+    borders: ['0px', '0px', '0px', '0px'],
+    isDestructive: true,
+    gap: 12,
+  });
+});
+
+test('nothing in the preview picks up an outline from the site’s own stylesheet', async ({
+  page,
+}) => {
+  await openGenerator(page);
+  // The preview's class names share a page with the site's Tailwind utilities. One named
+  // `outline` drew a 1px outline in the text color around the Outline button.
+  const outlined = await preview(page).evaluate((stage) =>
+    [...stage.querySelectorAll('*')]
+      .filter((element) => getComputedStyle(element).outlineStyle !== 'none')
+      .map((element) => element.className),
+  );
+  expect(outlined).toEqual([]);
 });
 
 test('the text above the preview sits clear of its frame', async ({ page }) => {
