@@ -81,6 +81,22 @@ describe('parseThemeInput', () => {
     expect(result).toMatchObject({ ok: true, patch: { brand: '#112233' } });
   });
 
+  it('ignores a commented-out declaration, so it cannot override the one in use', () => {
+    const result = parseThemeInput(
+      ':root { /* --primary: #ff0000; */ --primary: #0d9488; /* --radius: 2rem; */ }',
+    );
+
+    expect(result).toMatchObject({ ok: true, patch: { brand: '#0d9488' }, found: ['--primary'] });
+  });
+
+  it('does not take a color from a comment in a list of hex colors', () => {
+    expect(parseThemeInput('#0d9488 /* was #ff0000 */ #112233')).toMatchObject({
+      ok: true,
+      patch: { brand: '#0d9488', secondary: '#112233' },
+    });
+    expect(parseThemeInput('/* --primary: #ff0000; */').ok).toBe(false);
+  });
+
   it('converts a pixel radius to rem', () => {
     expect(parseThemeInput('--primary: #112233; --radius: 8px;')).toMatchObject({
       patch: { radius: 0.5 },

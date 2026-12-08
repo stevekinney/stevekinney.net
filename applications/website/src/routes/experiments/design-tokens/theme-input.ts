@@ -120,6 +120,12 @@ const parseRadius = (input: string): number | null => {
   return match[2]?.toLowerCase() === 'px' ? value / 16 : value;
 };
 
+/**
+ * The paste with its CSS comments taken out, so a value someone commented out is never read. A
+ * comment that is never closed runs to the end, as it does in a stylesheet.
+ */
+const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ');
+
 /** The first value a custom property is given, so a `:root` block beats the `.dark` that follows. */
 const declarations = (text: string): Map<string, string> => {
   const found = new Map<string, string>();
@@ -141,7 +147,8 @@ export const parseThemeInput = (text: string): ThemeInputResult => {
 
   const patch: ThemeInputPatch = {};
   const found: string[] = [];
-  const variables = declarations(text);
+  const source = withoutComments(text);
+  const variables = declarations(source);
 
   const primary = variables.get('--primary');
   if (primary !== undefined) {
@@ -181,12 +188,12 @@ export const parseThemeInput = (text: string): ThemeInputResult => {
 
   // Three-digit hex is read only when the paste is nothing but colors, so prose such as
   // "issue #123" is not taken for one.
-  const onlyColors = /^[\s,;]*(#[0-9a-f]{3}(?:[0-9a-f]{3})?\b[\s,;]*)+$/i.test(text);
+  const onlyColors = /^[\s,;]*(#[0-9a-f]{3}(?:[0-9a-f]{3})?\b[\s,;]*)+$/i.test(source);
   const hexPattern = onlyColors
     ? /(?<![\w&#])#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi
     : /(?<![\w&#])#[0-9a-f]{6}\b/gi;
   const hexes: string[] = [];
-  for (const match of text.matchAll(hexPattern)) {
+  for (const match of source.matchAll(hexPattern)) {
     const hex = normalizeHex(match[0]);
     if (hex && !hexes.includes(hex)) hexes.push(hex);
   }
