@@ -135,7 +135,10 @@ The deployed app must [refuse the development identity](seeded-development-user.
 | Complete it, then reload again                                                | It stays completed                          |
 | Compare with the match table                                                  | The live version is the reviewed commit     |
 
-Keep the browser's reload request (status, route, origin, time) as a witness, and find the same request in `pnpm exec wrangler tail`. Keep cookies out of any recording.
+Keep the browser's reload request (status, route, origin, time) as a witness, and find the same request in `pnpm exec wrangler tail`. Start the tail first, then make that reload on its own. The tail is a live sample, not a ledger: under a burst it [drops lines](https://developers.cloudflare.com/workers/wrangler/commands/workers/#tail). Cloudflare's documentation promises a warning when that happens. Expect the dropping and don't count on the warning: an agent driving this walk can send thirty requests in a second, see a third of them, and get nothing that says the rest are missing. Keep cookies out of any recording.
+
+> [!NOTE] The deploy gave this version a second address
+> Wrangler warned that `preview_urls` isn't in `wrangler.jsonc` and defaults to on along with `workers_dev`. So the version you just checked also answers at a public [Version URL](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/), `<version prefix>-<worker name>.<your subdomain>.workers.dev`, where the prefix is the first eight characters of the version ID. It runs the same code against the same data. It isn't an origin you configured, so the sign-in must refuse it: open it with no session, try to sign in, and expect a refusal. Set `"preview_urls": false` in a later change if you don't want a second address at all.
 
 Keep the profile that holds the passkey, too. On every later release the account already exists, with its completed "Organize a meetup" row. Sign in with that passkey, skip the enrollment row, confirm the rows from the last release are still there, and add a title the account hasn't used. If the passkey is gone, enroll a new synthetic account with the secret.
 

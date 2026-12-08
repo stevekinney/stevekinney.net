@@ -60,7 +60,7 @@ A Preview does not inherit production settings. You declare them in a `previews`
 | Service binding | The deployed Worker, never a Preview of it, so a copied production binding reaches production |
 | Queue producer  | The queue it names, so naming a production queue lets production consume the messages         |
 
-A Version URL, made by `wrangler versions upload`, runs with production resources, which is why Cloudflare says not to use it for branch testing. Preview URLs are public by default, so put [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) in front of one before it holds anything private.
+A Version URL, which every uploaded version gets from `wrangler versions upload` and from a plain `wrangler deploy` alike, runs with production resources, which is why Cloudflare says not to use it for branch testing. Preview URLs are public by default, so put [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) in front of one before it holds anything private.
 
 If you chose a Durable Object per owner for the task store and reach the class through `ctx.exports`, a Preview needs no binding of its own. If your code reads it as `env.<name>`, declare that binding in `previews` too, or the Preview can fail with a 1101 error. If you chose D1, it needs the next section. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) is where that choice is made.
 
