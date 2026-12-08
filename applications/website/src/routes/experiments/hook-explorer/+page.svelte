@@ -470,8 +470,9 @@
             <textarea
               id="payload"
               bind:value={draft}
-              oninput={() => {
-                drafts.edit(tool, selected, kind, draft);
+              oninput={(event) => {
+                // Read the element, not `draft`: the binding may not have updated yet.
+                drafts.edit(tool, selected, kind, event.currentTarget.value);
                 result = null;
               }}
               rows={12}
