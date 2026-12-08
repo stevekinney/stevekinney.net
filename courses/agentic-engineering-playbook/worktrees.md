@@ -80,7 +80,7 @@ Generated files come from the framework and the Cloudflare tooling. The scaffold
 > [!NOTE] Cloudflare-specific: generated binding types
 > Types generated from configuration go stale when it changes. On a hosted Node.js server, the equivalent is any generated client or schema types.
 
-Settings are the files Git ignores on purpose: `.dev.vars` and `.env`. A new checkout starts without them, so it starts without any value that needs a secret. Provision them from a [hook](worktrunk.md#provision-what-git-ignores), copying from the example files the scaffold keeps (`.dev.vars.example` and `.env.example`) or from your secret manager. Never commit them.
+Settings are the files Git ignores on purpose: `.dev.vars` and `.env`. A new checkout starts without them, so it starts without any value that needs a secret. Provision them from a [hook](worktrunk.md#provision-what-git-ignores), copying from the primary worktree, from an example file you commit, or from your secret manager. The scaffold's `.gitignore` already lets `.dev.vars.example` and `.env.example` through, but the scaffold ships neither, so the example file is yours to write. Never commit the real ones.
 
 Logs and test output belong in the checkout's own `.scratch` folder, which you add to `.gitignore`. Two checkouts writing one shared log file overwrite each other's evidence.
 

@@ -5,7 +5,7 @@ description: 'Know where each binding keeps its local data, when local code reac
 
 Two agents in two worktrees both run the app and both add a task. Do they share a task store? It depends on where the data lives and on whether the configuration points at a real resource. Get it wrong and either two checkouts trip over each other or a test run writes to something Alex can see.
 
-[Cloudflare Workers](cloudflare-workers.md) gives a branch three places for data: a simulation inside the checkout, a real resource reached from local code, and a deployed copy of the Worker with its own bindings. This lesson builds on [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) and [Match the deployed revision](cloudflare-wrangler.md#match-the-deployed-revision).
+[Cloudflare Workers](cloudflare-workers.md) gives a branch three places for data: a simulation inside the checkout, a real resource reached from local code, and a deployed copy of the Worker with its own bindings. We come back to this at the deployment step, in [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) and [Match the deployed revision](cloudflare-wrangler.md#match-the-deployed-revision).
 
 ## What runs on your machine
 

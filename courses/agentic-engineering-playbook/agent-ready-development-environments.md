@@ -57,7 +57,7 @@ A **doctor** command answers "why not?". It runs every check, prints one line ea
 
 - the [Node.js](https://nodejs.org/) version against the one the repository pins (the course uses Node.js 24), and whether `pnpm` is on the path
 - whether `node_modules` exists
-- whether `.dev.vars` exists, since Git ignores it, and which key names it lacks
+- whether `.dev.vars` exists, since Git ignores it, and which key names from the committed `.dev.vars.example` it lacks
 - whether a credential the deploy needs is present, never its value
 - whether a port is held and by which process, using `lsof -nP -iTCP:<port> -sTCP:LISTEN`; the [inspector port](portless.md#the-inspector-port-is-separate) is the usual one
 

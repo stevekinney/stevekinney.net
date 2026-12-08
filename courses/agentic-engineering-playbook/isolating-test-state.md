@@ -8,7 +8,7 @@ Two agents run the browser suite at once. One attaches to a development server t
 > [!NOTE] Cloudflare-specific: local storage and the Workers test pool
 > The general idea is a disposable store and server per test run. On a hosted Node.js server that is a scratch database plus a dev server on its own port. The Cloudflare parts below are `persistState`, [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/), and the Workers Vitest integration.
 
-[Portless](portless.md#give-browser-tests-their-own-state) and [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) cover the first move: a run gets its own server and state folder. This lesson adds migrations, the browser, artifacts, and what a test does when the machine is busy.
+[Portless](portless.md#give-browser-tests-their-own-state) covers the first move: a run gets its own server and state folder. This lesson adds migrations, the browser, artifacts, and what a test does when the machine is busy. When we deploy, [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) draws the same split with production beside it.
 
 ## Three kinds of state
 
@@ -41,6 +41,7 @@ The run needs a name, a port, and a folder before Playwright starts. Generate th
 ```ts
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { rmSync } from 'node:fs';
 import net from 'node:net';
 
 const runIdentifier = `narrowleaf-workshop-a-${randomBytes(4).toString('hex')}`;
@@ -60,10 +61,13 @@ const child = spawn('pnpm', ['exec', 'playwright', 'test', ...process.argv.slice
     RUN_PORT: String(port),
   },
 });
-child.on('exit', (code) => process.exit(code ?? 1));
+child.on('exit', (code) => {
+  if (code === 0) rmSync(runFolder, { recursive: true, force: true });
+  process.exit(code ?? 1);
+});
 ```
 
-The sample spells the worktree identifier out to stay short. In your launcher, read it from [the environment file](agent-ready-development-environments.md#describe-the-environment-in-a-file-a-program-can-read).
+The sample spells the worktree identifier out to stay short. In your launcher, read it from [the environment file](agent-ready-development-environments.md#describe-the-environment-in-a-file-a-program-can-read). A passing run deletes its folder on the way out. A failing run leaves it, because that folder holds the trace.
 
 Node's [`net`](https://nodejs.org/api/net.html) module assigns an unused port when you listen on port `0`. Another process could grab the port first, so the server must fail loudly instead of drifting to the next one. The [Vite](https://vite.dev/) server option [`strictPort`](https://vite.dev/config/server-options) does that: it exits if the port is taken instead of trying another. [React Router](https://reactrouter.com/)'s `dev` command accepts `--port` and `--strictPort`.
 
