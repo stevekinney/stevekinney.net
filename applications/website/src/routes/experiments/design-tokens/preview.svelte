@@ -11,9 +11,11 @@
 
   import { previewStyle } from './display';
   import { bodyClasses, headingClasses, hintClasses } from './field-styles';
-  import { familyIsAvailable, fontFallbacks } from './font-availability';
+  import { familyIsAvailable, familyNames, fontFallbacks } from './font-availability';
   import type { FontFallback } from './font-availability';
   import type { Theme } from './generate-theme';
+  import { googleFonts } from './google-fonts';
+  import './google-fonts.css';
   import ModeToggle from './mode-toggle.svelte';
   import type { ThemeMode } from './roles';
 
@@ -68,14 +70,32 @@
 
   // Which first-choice fonts this device cannot draw. Only a browser can say, so it starts empty.
   let fallbacks = $state.raw<FontFallback[]>([]);
+  const sansFont = $derived(theme.configuration.fonts.sans);
+  const headingFont = $derived(theme.configuration.fonts.heading);
+  const monoFont = $derived(theme.configuration.fonts.mono);
   $effect(() => {
-    const { sans, heading, mono } = theme.configuration.fonts;
+    const lists = [sansFont, headingFont, monoFont];
     const context = document.createElement('canvas').getContext('2d');
     if (!context) return;
 
-    fallbacks = fontFallbacks([sans, heading, mono], (family) =>
-      familyIsAvailable(family, context),
-    );
+    const families = new Set(lists.flatMap(familyNames).map((family) => family.toLowerCase()));
+    const requested = googleFonts.filter(({ family }) => families.has(family.toLowerCase()));
+    const checkFonts = () => fontFallbacks(lists, (family) => familyIsAvailable(family, context));
+    if (requested.length === 0) {
+      fallbacks = checkFonts();
+      return;
+    }
+
+    let current = true;
+    fallbacks = [];
+    void Promise.allSettled(
+      requested.map(({ family }) => document.fonts.load(`400 16px "${family}"`)),
+    ).then(() => {
+      if (current) fallbacks = checkFonts();
+    });
+    return () => {
+      current = false;
+    };
   });
 </script>
 

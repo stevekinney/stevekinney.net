@@ -62,7 +62,8 @@ describe('generateStylesheet', () => {
   it('maps radius, fonts, and the heading font to the sans font', () => {
     const inline = block(css, '@theme inline');
     expect(inline).toContain('--font-heading: var(--font-sans);');
-    expect(inline).toContain("--font-sans: 'Geist Variable', sans-serif;");
+    expect(inline).toContain('--font-sans: system-ui, sans-serif;');
+    expect(css).not.toContain('fonts.googleapis.com');
     expect(inline).toContain('--radius-sm: calc(var(--radius) * 0.6);');
     expect(inline).toContain('--radius-lg: var(--radius);');
     expect(inline).toContain('--radius-4xl: calc(var(--radius) * 2.6);');
@@ -142,7 +143,7 @@ describe('cssVariableMap', () => {
   it('carries radius, fonts, spacing, type, and scales', () => {
     const variables = cssVariableMap(theme, 'light');
     expect(variables['--radius']).toBe('0.625rem');
-    expect(variables['--font-sans']).toBe("'Geist Variable', sans-serif");
+    expect(variables['--font-sans']).toBe('system-ui, sans-serif');
     expect(variables['--spacing']).toBe('0.25rem');
     expect(variables['--text-lg']).toBe('1.2rem');
     expect(variables['--color-brand-500']).toMatch(/^oklch\(/);

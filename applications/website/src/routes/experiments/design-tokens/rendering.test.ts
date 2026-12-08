@@ -115,6 +115,7 @@ describe('server rendering', () => {
         onselect: () => {},
         onoptions: () => {},
         oncopy: async () => true,
+        oncopysetup: async () => {},
         ondownload: () => {},
       },
     });

@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
 
   import ColorField from './color-field.svelte';
-  import { configurationLimits, harmonyNames } from './configuration';
+  import { configurationLimits, defaultFontFamilies, harmonyNames } from './configuration';
   import type { Configuration, Harmony } from './configuration';
   import type { ConfigurationActions } from './configuration-actions';
   import { extraColorHex } from './display';
@@ -70,7 +70,6 @@
     />
 
     {@render start?.()}
-    {@render answer?.(brandError !== null)}
 
     <div class="space-y-5">
       <ExtraColorControl
@@ -160,23 +159,26 @@
 
     <section aria-labelledby="type-heading" class="space-y-4">
       <h2 id="type-heading" class={headingClasses}>Type</h2>
-      <p class={hintClasses}>Each font is a CSS font-family list, first choice first.</p>
+      <p class={hintClasses}>Choose a system font, a Google Font, or your own CSS font stack.</p>
       <FontField
         id="font-sans"
         label="Sans font"
         value={configuration.fonts.sans}
+        systemStack={defaultFontFamilies.sans}
         onchange={(value) => actions.setFont('sans', value)}
       />
       <FontField
         id="font-heading"
         label="Heading font"
         value={configuration.fonts.heading}
+        systemStack={defaultFontFamilies.heading}
         onchange={(value) => actions.setFont('heading', value)}
       />
       <FontField
         id="font-mono"
         label="Mono font"
         value={configuration.fonts.mono}
+        systemStack={defaultFontFamilies.mono}
         onchange={(value) => actions.setFont('mono', value)}
       />
       <RangeField
@@ -201,5 +203,8 @@
         onchange={actions.setTypeRatio}
       />
     </section>
+  </div>
+  <div class="lg:col-span-2">
+    {@render answer?.(brandError !== null)}
   </div>
 </form>

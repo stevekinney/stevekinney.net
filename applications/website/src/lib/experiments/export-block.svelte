@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Copy, Download } from '@lucide/svelte';
+  import type { Snippet } from 'svelte';
 
   import Button from '$lib/components/button';
 
@@ -10,6 +11,7 @@
     disabled?: boolean;
     lineCount?: number;
     previewTestId?: string;
+    preview?: Snippet;
     copyStatus?: string | null;
     onDownload: () => void;
     onCopy: () => Promise<boolean>;
@@ -22,6 +24,7 @@
     disabled = false,
     lineCount,
     previewTestId = 'export-preview',
+    preview,
     copyStatus,
     onDownload,
     onCopy,
@@ -90,7 +93,7 @@
       >
         <pre
           data-testid={previewTestId}
-          class="p-4 font-mono text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-slate-800 dark:text-slate-100">{text}</pre>
+          class="p-4 font-mono text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-slate-800 dark:text-slate-100">{#if preview}{@render preview()}{:else}{text}{/if}</pre>
       </div>
     </div>
   {/if}

@@ -24,8 +24,9 @@
   import { experiment } from './experiment';
   import { generateTheme, safeGenerateTheme } from './generate-theme';
   import type { Theme } from './generate-theme';
-  import { buildOutputFiles } from './output-files';
-  import type { OutputFileId } from './output-files';
+  import { googleFontsStylesheet } from './google-fonts';
+  import { buildOutputFiles, buildSetupPrompt } from './output-files';
+  import type { OutputFileId, SetupPromptTarget } from './output-files';
   import Preview from './preview.svelte';
   import type { ThemeMode } from './roles';
   import type { StylesheetOptions } from './stylesheet';
@@ -174,6 +175,16 @@
     copyStatus = `Downloaded ${file.fileName}.`;
   };
 
+  const copySetupPrompt = async (target: SetupPromptTarget): Promise<void> => {
+    const copied = await copyText(
+      buildSetupPrompt(files, target, googleFontsStylesheet(theme.configuration.fonts)),
+    );
+    const name = target === 'tailwind' ? 'Tailwind and shadcn/ui' : 'design tokens';
+    copyStatus = copied
+      ? `Copied the ${name} setup prompt.`
+      : 'Couldn’t copy the setup prompt. Check your browser’s clipboard permissions and try again.';
+  };
+
   onMount(() => {
     // The page is prerendered light. Start the preview on the visitor's own scheme instead, so a
     // dark screen does not open on a white panel.
@@ -250,16 +261,19 @@
       Design Token Generator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
-      Pick a brand color to generate light and dark themes. Preview Nova components, check their
-      contrast, and export a Tailwind CSS 4 stylesheet or design token files.
-    </p>
-    <p class="text-base">
+      Pick a brand color to generate light and dark themes. Preview shadcn/ui’s Nova components and
+      check their contrast. The
       <a
         href="#files"
         class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
+        >Files</a
       >
-        Jump to the files
-      </a>
+      section includes a stylesheet for Tailwind CSS 4 and shadcn/ui projects and token exports in the
+      <a
+        href="https://www.designtokens.org/"
+        class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
+        >Design Tokens Community Group</a
+      > format.
     </p>
   </header>
 
@@ -346,6 +360,7 @@
         onselect: selectFile,
         onoptions: setStylesheetOptions,
         oncopy: copyFile,
+        oncopysetup: copySetupPrompt,
         ondownload: downloadFile,
       }}
       name="the files"
