@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 // The fixtures are synthetic sessions shaped like real Claude Code and Codex
 // files: a streamed response, an advisor call, duplicate Codex events, and a
@@ -193,4 +194,73 @@ test('keeps wide tables inside their own scroll areas at phone width', async ({ 
   );
 
   expect(overflow).toBe(0);
+});
+
+test.describe('as WebMCP tools', () => {
+  type Comparison = {
+    models: { name: string; cost: number; usedInSession: boolean }[];
+    session: { requests: number } | null;
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openCalculator(page);
+    await expect.poll(async () => (await listTools(page)).length).toBe(4);
+  };
+
+  test('an agent sets token counts and the page prices them', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Comparison>(page, 'model_calculator_set_token_counts', {
+      output: 500_000,
+    });
+
+    expect(result.models.find((model) => model.name === 'GPT-6 Astra')?.cost).toBe(35);
+    await expect(page.getByRole('textbox', { name: 'Output', exact: true })).toHaveValue('500,000');
+    await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$35.00');
+  });
+
+  test('an agent prices a transcript given as text, then clears it', async ({ page }) => {
+    await openWithTools(page);
+
+    const priced = await callTool<Comparison>(page, 'model_calculator_price_session', {
+      files: [
+        {
+          name: 'claude-code-session.jsonl',
+          text: readFileSync(fixture('claude-code-session.jsonl'), 'utf8'),
+        },
+      ],
+    });
+
+    expect(priced.session?.requests).toBe(3);
+    expect(priced.models.find((model) => model.name === 'Claude Sonnet 5.5')).toMatchObject({
+      usedInSession: true,
+    });
+    await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
+      '30,005',
+    );
+    await expect(comparisonRow(page, 'Claude Sonnet 5.5')).toContainText('In session');
+    await expect(costFor(page, 'Claude Sonnet 5.5')).toHaveText('$0.17');
+
+    const cleared = await callTool<Comparison>(page, 'model_calculator_clear_session');
+
+    expect(cleared.session).toBeNull();
+    await expect(page.getByRole('textbox', { name: 'Uncached input', exact: true })).toHaveValue(
+      '1,000,000',
+    );
+  });
+
+  test('an agent that sends a bad count is told why, and nothing changes', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'model_calculator_set_token_counts',
+      { output: -1 },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('output');
+    await expect(costFor(page, 'GPT-6 Astra')).toHaveText('$60.00');
+  });
 });
