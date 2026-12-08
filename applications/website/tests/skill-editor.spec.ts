@@ -578,3 +578,25 @@ test.describe('as WebMCP tools', () => {
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
   });
 });
+
+test('the example scopes sit apart from each other', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const examples = page.getByRole('list', { name: 'Example scopes' }).getByRole('button');
+  await expect(examples).toHaveCount(3);
+  const boxes = [];
+  for (let index = 0; index < 3; index += 1) {
+    const box = await examples.nth(index).boundingBox();
+    if (!box) throw new Error('An example has no box.');
+    boxes.push(box);
+  }
+  for (let index = 1; index < boxes.length; index += 1) {
+    const sameRow = Math.abs(boxes[index].y - boxes[index - 1].y) < 4;
+    if (sameRow) {
+      expect(boxes[index].x - (boxes[index - 1].x + boxes[index - 1].width)).toBeGreaterThanOrEqual(
+        12,
+      );
+    }
+    expect(boxes[index].height).toBeGreaterThanOrEqual(24);
+  }
+});

@@ -206,18 +206,30 @@
     </div>
 
     {#if guide && tool !== MCP && tool !== OTHER}
-      <p id="{id}-specifier-hint" class="text-sm text-slate-600 dark:text-slate-300">
-        <CodeText text={guide.hint} />
-        {#each guide.examples as example (example)}
-          <button
-            type="button"
-            {disabled}
-            onclick={() => (specifier = example)}
-            class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 ml-1 cursor-pointer font-mono text-xs underline underline-offset-2 focus-visible:outline-2"
-            >{example}</button
+      <div class="space-y-1">
+        <p id="{id}-specifier-hint" class="text-sm text-slate-600 dark:text-slate-300">
+          <CodeText text={guide.hint} />
+        </p>
+        {#if guide.examples.length > 0}
+          <ul
+            aria-label="Example scopes"
+            class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300"
           >
-        {/each}
-      </p>
+            <li aria-hidden="true">Try</li>
+            {#each guide.examples as example (example)}
+              <li>
+                <button
+                  type="button"
+                  {disabled}
+                  onclick={() => (specifier = example)}
+                  class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 min-h-6 cursor-pointer font-mono text-xs underline underline-offset-2 focus-visible:outline-2 disabled:cursor-not-allowed"
+                  >{example}</button
+                >
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
     {/if}
 
     <div class="flex flex-wrap items-center gap-3">
