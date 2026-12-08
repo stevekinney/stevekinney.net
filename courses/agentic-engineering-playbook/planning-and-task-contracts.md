@@ -225,7 +225,7 @@ When you groom a ticket, write down what you checked it against: the **anchor co
 git rev-parse HEAD
 ```
 
-Write `Anchor: <that commit>` and the date on the ticket. Do that for the first ticket now: run it through both gates, add the anchor line, and move it to Ready. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
+Write `Anchor: <that commit>` and the date on the ticket. Do that for the first ticket now: commit the grooming skill and the reviewer and push, run the ticket through both gates, add the anchor line, and move it to Ready. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
 
 Here's the demonstration, on the second ticket. After you groom it, one of two changes lands:
 

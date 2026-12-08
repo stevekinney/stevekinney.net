@@ -140,13 +140,14 @@ If a step fails, say which one. With no prior verified version, stay on the last
 
 ## Save the checkpoint
 
-When every row passes, tag the commit the live version's message names, not whatever happens to be checked out, and push the tag.
+When every row passes, save the checkpoint. The commit is the one the live version's message names, not whatever happens to be checked out. If it sits on a branch, merge it into `main`. Push `main`, tag that commit, and push the tag.
 
 ```sh
+git push origin main
 git tag private-list <commit>
 git push origin private-list
 ```
 
-Then write the rejoin card: the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. [The steel thread](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint) explains what a rejoin card is for.
+Then write the rejoin card: the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. [The steel thread](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint) explains what a rejoin card is for. Last, mark "Deploy a private task list" Done in Linear with those results. That unblocks "Add Inbox state to existing tasks."
 
 That's the first release: one journey, live, on a revision you can name. The next problem is a second agent in the same repository, and it starts with [Worktrees](worktrees.md).

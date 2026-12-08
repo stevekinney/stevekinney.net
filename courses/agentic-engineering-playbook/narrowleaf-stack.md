@@ -30,7 +30,7 @@ pnpm create cloudflare@latest narrowleaf --framework=react-router --git --no-dep
 
 `--git` makes the folder a Git repository with a first commit. `--no-deploy` skips the offer to deploy, which we don't want until [the first release](cloudflare-wrangler.md). That leaves one question, from React Router's own installer: "Include the React Router agent skill?" Say yes.
 
-It creates the routes under `app/`, a Worker entry point in `workers/app.ts`, `wrangler.jsonc`, `vite.config.ts`, and Tailwind already wired in. Run `pnpm dev` and open the URL it prints.
+It creates a `narrowleaf` folder with the routes under `app/`, a Worker entry point in `workers/app.ts`, `wrangler.jsonc`, `vite.config.ts`, and Tailwind already wired in. Change into it with `cd narrowleaf`. Every command from here on runs inside that folder. Then run `pnpm dev` and open the URL it prints.
 
 Saying yes adds `.agents/skills/react-router/`, a React Router skill for coding agents. It tells an agent to identify the project's React Router mode before applying any pattern, then read the installed docs. A model remembers a blend of React Router versions, so instructions in the repository beat a prompt you have to remember. That folder isn't `.claude/skills/`, where the project skills we write later go, so ask a fresh session which skills it can see. If the React Router one isn't listed, point to its `SKILL.md` from `CLAUDE.md`.
 
@@ -177,4 +177,8 @@ Now add a second test that imports `env` from `cloudflare:workers` and reads `VA
 > [!NOTE] Cloudflare-specific: the Vitest plugin
 > The general idea is to test in the runtime you deploy to. On a hosted Node.js server plain Vitest already does.
 
-These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed. Commit what this step added and push it. Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.
+These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed.
+
+Commit what this step added and push it with `git push origin main`. Do the same after every step that adds files. Later steps start fresh sessions and new worktrees from `origin/main`, and work that was never pushed isn't there for them. Pushing a tag doesn't move `main`. Once [branch protection](github-actions-for-agents.md#prove-the-revision-you-will-merge) is on, the same work lands through a pull request instead.
+
+Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.
