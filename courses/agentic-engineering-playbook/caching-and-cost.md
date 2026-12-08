@@ -28,7 +28,7 @@ They aren't the only ones. Toggling fast mode mid-session and connecting an MCP 
 
 ## Model costs
 
-Prices are in dollars per million tokens. "Cached input" is the price of _reading_ a cache hit. The `≤200K`, `<200K`, and `≤100K` rows are the tier for requests up to about that many tokens of context. Past the threshold, prices jump: Gemini 3.1 Pro and Grok 4.7 double their input price, and Haiku 5.5 costs five times as much. DeepSeek publishes separate peak and off-peak rates.
+Prices are in dollars per million tokens. "Cached input" is the price of _reading_ a cache hit. The `≤200K`, `<200K`, and `≤100K` rows are the tier for requests up to about that many tokens of context. Past the threshold, prices jump: Gemini 3.1 Pro and Grok 4.7 double their input price, and Haiku 5.5 costs five times as much. DeepSeek publishes separate peak and off-peak rates. To price your own token counts, or a real session, against every model in the table, use the [model pricing calculator](/experiments/model-calculator).
 
 | Model                             | Uncached input | Cached input | Output | 1M in + 1M out |
 | --------------------------------- | -------------: | -----------: | -----: | -------------: |
