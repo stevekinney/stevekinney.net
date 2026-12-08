@@ -16,7 +16,9 @@
     "jsxFragmentFactory": "Fragment"
   },
   "include": [
-    ".generated/**/*.json",
+    // Only the JSON that source imports. svelte-check silently stops type-checking once the
+    // non-TypeScript files in a program pass 20 MB, and obsidian-content.json alone is 20 MB.
+    ".generated/content-data.json",
     ".svelte-kit/ambient.d.ts",
     ".svelte-kit/non-ambient.d.ts",
     ".svelte-kit/types/**/$types.d.ts",
