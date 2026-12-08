@@ -122,7 +122,7 @@ Port allocation and data isolation still leave both worktrees sharing the same m
 
 ## Reuse work across checkouts
 
-Start by timing your plain repository scripts. In a multi-package project, [Turborepo](https://turborepo.dev/docs/crafting-your-repository/caching) can order tasks from a dependency graph and reuse outputs from tasks with matching inputs. Each step adds configuration the team has to keep correct.
+Start by timing your plain repository scripts. In a multi-package project, [Turborepo](https://turborepo.dev/docs/crafting-your-repository/caching) can order tasks from a dependency graph and reuse outputs from tasks with matching inputs. A [remote cache](https://turborepo.dev/docs/core-concepts/remote-caching) carries that reuse across checkouts and into CI, and [Turboflare](https://github.com/stevekinney/turboflare) is one you can host yourself on Cloudflare Workers and R2. Each step adds configuration the team has to keep correct.
 
 Share immutable inputs and deterministic outputs. Give mutable state, temporary directories, test seeds, and background queue consumers their own identities. Measure cold and warm runs separately, and move heavy work off the workstation when parallel jobs run out of memory or CPU.
 

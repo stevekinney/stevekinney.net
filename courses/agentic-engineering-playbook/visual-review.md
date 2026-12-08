@@ -64,6 +64,9 @@ A finished record looks like this:
 
 A gallery is one page with every capture, a heading that names the issue and the full revision, and the records beside the images. A reviewer opens a link. It lives wherever your reviewers already look: a pull request comment, a CI build artifact, or the issue. Write the revision `git rev-parse HEAD` prints at the top of the page, and check that it matches the branch you are reviewing. A gallery for the wrong revision is worse than none, because it looks like evidence.
 
+> [!NOTE] Cloudflare-specific: a link for every capture
+> An image in a comment needs a URL, and so does a clip. [Bucket Brigade](https://github.com/stevekinney/bucket-brigade) is a Worker and a `bb` command that store each screenshot or recording in an [R2](https://developers.cloudflare.com/r2/) bucket and give it a permanent link. The general idea is a place for captures that outlives the branch and the CI run. Any object store that serves public links does the same job.
+
 ## Compare matched pairs
 
 A before and after only means something when everything but the change matches: same state, same width, same theme, same fixture. If the "after" is a completed row at 1280 and the "before" is a long title at 390, you've compared two screens, not two revisions. Have the skill refuse mismatched pairs and say which field differs.
