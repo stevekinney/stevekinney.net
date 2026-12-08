@@ -44,7 +44,7 @@ Those names are examples; pick your own. The scaffold already has [Tailwind CSS]
 
 The trap is a name the kit already owns. Its block defines `--color-accent` as part of its own palette. It comes later in the file, and its definition is the one that ends up in the built CSS. Call the brand color `accent` and `bg-accent` goes on painting the kit's color, with no error anywhere. The typeface works the same way: the kit's block sets `--font-sans` to Geist, whatever the first block says. Search the stylesheet for a name before you claim it.
 
-Tailwind reads CSS, not the JSON file, so copying each token into `@theme` is a step you own. Keep the JSON as the readable source of truth, then put one line in the project instructions: use only these tokens, and ask before adding one.
+Tailwind reads CSS, not the JSON file, so copying each token into `@theme` is a step you own. Keep the JSON, in a file such as `design.tokens.json`, as the readable source of truth, then put one line in the project instructions: use only these tokens, and ask before adding one.
 
 ## Build four primitives
 
@@ -108,7 +108,7 @@ Write down every answer the group agrees on. A silent assumption is a bug with a
 Pick one thing from the walk and fix it together, so the group sees the loop: observe, say what is wrong in terms of the screen, confirm the fix. "Make this nicer" gives the agent nothing to aim at. "At 390 px with the long venue title, the completion control wraps onto its own line and I can't find it" does.
 
 ```text
-Improve the task row on the primitives page at phone width. With the long meetup
+Improve the task row on the scratch page at phone width. With the long meetup
 title in the data, the title should wrap, the completion control should stay
 visible and keyboard-reachable, and the page should fit its viewport. Keep the
 desktop capture and completion flow working. Show me the exact state before and
@@ -125,5 +125,7 @@ A **design row** is one numbered, checkable statement taken from an agreed desig
 - Row 2: Pressing Return with a non-blank title adds one row, clears the field, and leaves focus in the field.
 - Row 3: At 390 px, the long community-center title wraps, the completion control stays aligned with the start of the title, and the page does not scroll horizontally.
 - Row 4: A keyboard user can reach the completion control, activate it, and see a visible focus ring before and after.
+
+Commit what you built here and push `main`: the tokens file and the `@theme` values, the two kit components, the four primitives, the scratch page, and the line in the project instructions. The first ticket's anchor and the session that builds the Inbox both start from that commit.
 
 Keep the four rows. The next step pastes them into the first ticket, in [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket). When the build is done, the same rows decide the review: [Name the flows and the states](visual-review.md#name-the-flows-and-the-states) turns each one into a capture, and [Turn a screenshot into a review](verification-and-evidence.md#turn-a-screenshot-into-a-review) covers marking one up and sending it back.
