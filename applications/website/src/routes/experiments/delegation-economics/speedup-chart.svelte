@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatCompactTokenCount as formatTokens, formatCost } from '$lib/experiments/format';
   import { placeTooltip } from '$lib/experiments/tooltip-position';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import {
     formatAxisMultiplier,
@@ -383,15 +384,10 @@
     Hover or use the arrow keys to read a worker count. Click it, or press Enter, to use it.
   </p>
 
-  <details class="rounded-lg border border-slate-200 dark:border-slate-700">
-    <summary
-      class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100"
-    >
-      The curve as a table
-    </summary>
+  <Disclosure summary="The curve as a table" flush>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
-      class="focus-visible:outline-primary-600 relative max-h-80 overflow-auto border-t border-slate-200 focus-visible:outline-2 dark:border-slate-700"
+      class="focus-visible:outline-primary-600 relative max-h-80 overflow-auto rounded-b-lg focus-visible:outline-2"
       tabindex="0"
       role="region"
       aria-label="Speedup curve table"
@@ -437,5 +433,5 @@
         </tbody>
       </table>
     </div>
-  </details>
+  </Disclosure>
 </div>

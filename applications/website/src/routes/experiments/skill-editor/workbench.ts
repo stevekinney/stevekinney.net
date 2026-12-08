@@ -2,6 +2,7 @@ import { Document, isMap, parseDocument, stringify } from 'yaml';
 
 import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
 import { readFrontmatterFile, writeFrontmatterFile } from '$lib/experiments/frontmatter-file';
+import { firstSentence } from '$lib/experiments/sentence';
 import {
   claudeSkillFrontmatterSchema,
   codexSkillFrontmatterSchema,
@@ -49,13 +50,6 @@ export type LoadResult =
   | { ok: false; message: string };
 
 export type DraftResult = { ok: true; value: unknown } | { ok: false; message: string };
-
-/** YAML errors quote the offending lines after the first; the first says enough, as a sentence. */
-const firstLine = (message = 'parse error'): string => {
-  const line = (message.split('\n')[0] ?? message).trim().replace(/:$/, '');
-
-  return line.endsWith('.') ? line : `${line}.`;
-};
 
 const sameValue = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second);
@@ -125,7 +119,7 @@ const parseOpenai = (
   if (document.errors.length > 0) {
     return {
       ok: false,
-      message: `\`${file.path}\` isn’t valid YAML: ${firstLine(document.errors[0]?.message)}`,
+      message: `\`${file.path}\` isn’t valid YAML: ${firstSentence(document.errors[0]?.message ?? 'parse error')}`,
     };
   }
 
@@ -173,7 +167,7 @@ export const readSkillFiles = (
   }
 
   const read = readFrontmatterFile(skill.text);
-  if (!read.ok) return { ok: false, message: `\`${skill.path}\`: ${firstLine(read.message)}` };
+  if (!read.ok) return { ok: false, message: `\`${skill.path}\`: ${firstSentence(read.message)}` };
 
   const frontmatter = foldAlias(read.values);
 
@@ -200,7 +194,7 @@ export const parseDraft = (key: DraftKey, text: string): DraftResult => {
   if (document.errors.length > 0) {
     return {
       ok: false,
-      message: `This isn’t valid YAML: ${firstLine(document.errors[0]?.message)}`,
+      message: `This isn’t valid YAML: ${firstSentence(document.errors[0]?.message ?? 'parse error')}`,
     };
   }
 

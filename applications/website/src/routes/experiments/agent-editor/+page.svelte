@@ -1,22 +1,36 @@
 <script lang="ts">
-  import { ChevronRight, FilePlus, RotateCcw } from '@lucide/svelte';
-  import { onMount, untrack } from 'svelte';
+  import { ChevronRight } from '@lucide/svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
-  import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
+  import {
+    canRedo,
+    canUndo,
+    createHistory,
+    recordEdit,
+    redo,
+    undo,
+  } from '$lib/experiments/edit-history';
+  import type { EditHistory } from '$lib/experiments/edit-history';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
   import TargetToggle from '$lib/experiments/editor-fields/target-toggle.svelte';
   import TextField from '$lib/experiments/editor-fields/text-field.svelte';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
+  import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
   import ToolAccessEditor from '$lib/experiments/tool-rules/tool-access-editor.svelte';
   import { readToolAccess } from '$lib/experiments/tool-rules/tool-rules';
   import type { ToolAccess } from '$lib/experiments/tool-rules/tool-rules';
   import { url } from '$lib/metadata';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import AgentField from './agent-field.svelte';
@@ -27,6 +41,7 @@
     codexCheckedVersion,
     fieldPath,
     hasValue,
+    isBlankAgent,
     keptAsIs,
     notWrittenFor,
     readValue,
@@ -41,9 +56,18 @@
   import { experiment } from './experiment';
   import { essentialsGroup, fieldGroups, fieldsFor } from './fields';
   import type { FieldDefinition } from './fields';
+  import {
+    changedGroup,
+    restoredDrafts,
+    sameSnapshot,
+    undoShortcut,
+    unfinishedDrafts,
+  } from './history-snapshot';
+  import type { EditorSnapshot } from './history-snapshot';
   import NoEffect from './no-effect.svelte';
-  import VerdictPanel from './verdict-panel.svelte';
-  import type { AgentReport, ClaudeSource } from './workbench';
+  import { readPastedAgent } from './pasted-agent';
+  import { agentVerdict, orderIssues } from './verdict-headline';
+  import type { AgentReport, ClaudeSource, LoadedAgent } from './workbench';
 
   type Workbench = typeof import('./workbench');
 
@@ -80,9 +104,31 @@
   let workbenchLoading: Promise<Workbench> | null = null;
 
   let loading = $state(false);
+  // What the last sample, blank, or undo did. File loads use `loadMessage`, which the drop zone shows.
+  let startMessage = $state<string | null>(null);
   let loadMessage = $state<string | null>(null);
   let loadError = $state<string | null>(null);
+  // Which control the last load came from, so its message sits under that control and not the other.
+  let loadFrom = $state<'drop' | 'paste'>('drop');
   let choices = $state.raw<SourceFile[]>([]);
+
+  const snapshot = (): EditorSnapshot => ({
+    agent,
+    target,
+    claudeSource,
+    emptyAllowlist,
+    pristine,
+    unfinished: unfinishedDrafts($state.snapshot(drafts), $state.snapshot(draftErrors)),
+  });
+
+  // Every change to the document is one entry, so Undo and Redo work for both tools.
+  let history = $state.raw<EditHistory<EditorSnapshot>>(
+    createHistory(untrack(snapshot), { equals: sameSnapshot }),
+  );
+
+  const record = (group?: string): void => {
+    history = recordEdit(history, snapshot(), { at: Date.now(), group });
+  };
 
   onMount(() => {
     interactive = true;
@@ -95,6 +141,60 @@
         workbenchFailed = true;
       });
   });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('agent-editor', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        options: data.options,
+        codexModels: data.suggestions.codexModels,
+        document: () => agent,
+        target: () => target,
+        toolAccess: () => toolAccess,
+        draftErrors: () => $state.snapshot(draftErrors),
+        report: currentReport,
+        history: () => ({ canUndo: canUndo(history), canRedo: canRedo(history) }),
+        undo: undoEdit,
+        redo: redoEdit,
+        loadStatus: () => ({
+          message: loadMessage ?? startMessage,
+          error: loadError,
+          choices: choices.map((choice) => choice.path),
+          loading,
+        }),
+        ready: async () => {
+          try {
+            await workbenchLoading;
+          } catch {
+            return false;
+          }
+          return workbench !== null;
+        },
+        edit,
+        changeTarget,
+        setToolAccess,
+        setStructured,
+        startBlank,
+        useSample,
+        loadFiles: (files) =>
+          loadFiles(
+            Promise.resolve(
+              files.map(({ path, text }) => ({
+                file: new File([text], path.split('/').pop() ?? path),
+                path,
+              })),
+            ),
+          ),
+        choose: async (path) => {
+          const choice = choices.find((candidate) => candidate.path === path);
+          if (choice) await pick(choice);
+        },
+        settled: tick,
+      });
+    }),
+  );
 
   // Rechecks after a short pause in typing, and right away for a new target.
   $effect(() => {
@@ -126,16 +226,21 @@
 
   const issuesFor = (field: FieldPath): FieldIssue[] => {
     const draftError = draftErrors[field];
+    const unparsed: FieldIssue[] = draftError
+      ? [
+          {
+            severity: 'error',
+            message: `${draftError} The export keeps the last version that parsed.`,
+          },
+        ]
+      : [];
+
+    // A blank form lists no missing fields, but text the reader typed that does not parse is theirs
+    // to know about.
+    if (blank) return unparsed;
 
     return [
-      ...(draftError
-        ? [
-            {
-              severity: 'error' as const,
-              message: `${draftError} The export keeps the last version that parsed.`,
-            },
-          ]
-        : []),
+      ...unparsed,
       ...(report.target === target ? (report.fieldIssues[field] ?? []) : []),
       ...own
         .filter((issue) => issue.field === field)
@@ -203,13 +308,69 @@
   );
 
   const edit = (next: AgentDocument): void => {
+    const group = changedGroup(agent, next);
     agent = next;
     pristine = false;
+    startMessage = null;
+    record(group);
   };
 
   const changeTarget = (next: Target): void => {
     agent = switchTarget(agent, next);
     target = next;
+    startMessage = null;
+    record();
+  };
+
+  const restore = (saved: EditorSnapshot): void => {
+    agent = saved.agent;
+    target = saved.target;
+    claudeSource = saved.claudeSource;
+    emptyAllowlist = saved.emptyAllowlist;
+    pristine = saved.pristine;
+    ({ drafts, draftErrors } = restoredDrafts(
+      workbench?.structuredDrafts(saved.agent) ?? {},
+      saved.unfinished,
+    ));
+    choices = [];
+    loadMessage = null;
+    loadError = null;
+  };
+
+  const undoEdit = (): boolean => {
+    if (!canUndo(history)) return false;
+
+    history = undo(history);
+    restore(history.present);
+    startMessage = 'Undid the last change.';
+
+    return true;
+  };
+
+  const redoEdit = (): boolean => {
+    if (!canRedo(history)) return false;
+
+    history = redo(history);
+    restore(history.present);
+    startMessage = 'Redid the change.';
+
+    return true;
+  };
+
+  // Cmd or Ctrl+Z undoes outside a text field. Inside one, the field's own undo keeps working.
+  const onKeydown = (event: KeyboardEvent): void => {
+    const action = undoShortcut(event);
+    if (!action || !interactive) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, textarea, select, [contenteditable], .cm-editor')
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    if (action === 'undo') undoEdit();
+    else redoEdit();
   };
 
   const setStructured = (field: FieldDefinition, text: string): void => {
@@ -224,6 +385,8 @@
     } else {
       draftErrors[id] = parsed.message;
       pristine = false;
+      // Text that does not parse is not in the document, so it is recorded as a step of its own.
+      record(id);
     }
   };
 
@@ -239,19 +402,41 @@
   const startBlank = (): void => {
     replaceDocument(blankDocument(), null);
     pristine = false;
-    loadMessage = 'Started a blank agent.';
+    startMessage = startingPointMessage('blank', 'agent');
+    loadMessage = null;
     loadError = null;
+    record();
   };
 
   const useSample = (): void => {
     replaceDocument(sampleDocument(), null);
     pristine = true;
-    loadMessage = 'Loaded the sample code reviewer.';
+    startMessage = startingPointMessage('sample', 'agent');
+    loadMessage = null;
     loadError = null;
+    record();
   };
 
   const isAgentPath = (path: string): boolean => /\.(md|toml)$/i.test(path);
   const skipFolder = (path: string): boolean => !/(^|\/)(node_modules|\.git)$/.test(path);
+
+  const applyLoaded = (
+    module: Workbench,
+    loaded: Extract<LoadedAgent, { ok: true }>,
+    label: string,
+  ): void => {
+    agent = loaded.document;
+    claudeSource = loaded.source;
+    drafts = module.structuredDrafts(loaded.document);
+    draftErrors = {};
+    choices = [];
+    emptyAllowlist = false;
+    pristine = false;
+    target = loaded.target;
+    startMessage = null;
+    loadMessage = `Loaded ${label} as a ${targetLabels[loaded.target]} agent.`;
+    record();
+  };
 
   const loadOne = async (source: SourceFile): Promise<void> => {
     const module = workbench ?? (await workbenchLoading);
@@ -263,23 +448,60 @@
       return;
     }
 
-    agent = loaded.document;
-    claudeSource = loaded.source;
-    drafts = module.structuredDrafts(loaded.document);
-    draftErrors = {};
-    choices = [];
-    emptyAllowlist = false;
-    pristine = false;
-    target = loaded.target;
-    loadMessage = `Loaded ${source.path} as a ${targetLabels[loaded.target]} agent.`;
+    applyLoaded(module, loaded, source.path);
+  };
+
+  /** Loads an agent file pasted as text. Resolves true when it loaded, so the box can empty. */
+  const loadPasted = async (pasted: string): Promise<boolean> => {
+    if (loading) return false;
+
+    loadFrom = 'paste';
+    loadError = null;
+    loadMessage = null;
+    startMessage = null;
+
+    const found = readPastedAgent(pasted);
+    if (!found.ok) {
+      loadError = found.message;
+      return false;
+    }
+
+    loading = true;
+    try {
+      const module = workbench ?? (await workbenchLoading);
+      if (!module) throw new Error('The file reader isn’t ready.');
+
+      const loaded = module.readAgentFile(found.path, found.text);
+      if (!loaded.ok) {
+        loadError = `The pasted text: ${loaded.message} Nothing was changed.`;
+        return false;
+      }
+
+      // Pasted text has no file name, so the export follows the agent's name.
+      applyLoaded(
+        module,
+        { ...loaded, document: { ...loaded.document, fileName: null } },
+        'the pasted text',
+      );
+
+      return true;
+    } catch {
+      loadError = 'That couldn’t be read. Try pasting it again.';
+
+      return false;
+    } finally {
+      loading = false;
+    }
   };
 
   const loadFiles = async (source: Promise<SourceFile[]>): Promise<void> => {
     if (loading) return;
 
     loading = true;
+    loadFrom = 'drop';
     loadError = null;
     loadMessage = null;
+    startMessage = null;
 
     try {
       const files = (await source).filter((file) => isAgentPath(file.path));
@@ -302,6 +524,7 @@
 
   const pick = async (file: SourceFile): Promise<void> => {
     loading = true;
+    loadFrom = 'drop';
     loadError = null;
     try {
       await loadOne(file);
@@ -347,6 +570,21 @@
       .join(', ');
   };
 
+  const pastePlaceholder = '---\nname: code-reviewer\n---';
+
+  // Nothing is listed, in the panel or under a field, until something has been written.
+  const blank = $derived(isBlankAgent(agent));
+  const orderedIssues = $derived(blank ? [] : orderIssues(report.issues));
+  const verdict = $derived(
+    agentVerdict(report.target, report.issues, {
+      checking,
+      notWritten: report.target === target ? notWritten : [],
+      fileName: report.fileName,
+      blank,
+      unparsed: Object.keys(draftErrors).length,
+    }),
+  );
+
   const modelHint = $derived(
     target === 'claude'
       ? '`sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` for the main conversation’s model. A model passed when the agent is spawned overrides it. The Codex file uses this field too.'
@@ -386,17 +624,96 @@
   {/if}
 {/snippet}
 
+<svelte:window onkeydown={onKeydown} />
+
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Agent Editor</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
+      Agent Editor
+    </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       Build a subagent definition with every option in reach and best-practice checks as you type,
       then export it for Claude Code or Codex. Start from the sample code reviewer, a blank agent,
-      or a file of your own.
+      or a file you drop or paste.
     </p>
   </header>
 
-  <section aria-label="Agent settings" class="max-w-4xl space-y-6">
+  <section aria-label="Starting point" class="max-w-3xl space-y-3">
+    <StartingPoint
+      noun="agent"
+      onSample={useSample}
+      onBlank={startBlank}
+      disabled={!interactive}
+      message={startMessage}
+    >
+      <HistoryButtons
+        canUndo={canUndo(history)}
+        canRedo={canRedo(history)}
+        onUndo={undoEdit}
+        onRedo={redoEdit}
+        disabled={!interactive}
+      />
+    </StartingPoint>
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+      {#if pristine}
+        <span data-testid="sample-note">You’re editing the sample code reviewer.</span>
+      {/if}
+      To work on an agent you already have,
+      <a
+        href="#load-heading"
+        class="text-primary-700 dark:text-primary-300 underline underline-offset-2"
+        >load or paste its file</a
+      >.
+    </p>
+  </section>
+
+  <section aria-label="Target" class="max-w-3xl space-y-2">
+    <TargetToggle
+      value={target}
+      onChange={changeTarget}
+      name="agent-target"
+      disabled={!interactive}
+    />
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+      <CodeText
+        text={target === 'claude'
+          ? 'A Markdown file with YAML frontmatter. The body is the system prompt.'
+          : 'A TOML file. The body is written as `developer_instructions`.'}
+      />
+      Switching keeps everything you’ve set for either tool.
+    </p>
+    {#if notWritten.length > 0}
+      <p
+        data-testid="not-written"
+        class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+      >
+        <span class="font-semibold text-slate-800 dark:text-slate-100"
+          >Not written for {targetLabels[target]}:</span
+        >
+        <CodeText text={notWritten.map((key) => code(key)).join(', ')} />. They stay here for
+        {targetLabels[otherTarget]}.
+      </p>
+    {/if}
+  </section>
+
+  <VerdictPanel {verdict} label="Checks" testId="verdict" busy={checking}>
+    {#if orderedIssues.length > 0}
+      <ul data-testid="verdict-issues" class="space-y-1.5 text-sm">
+        {#each orderedIssues as issue, index (index)}
+          <li
+            class="[overflow-wrap:anywhere] {issue.severity === 'error'
+              ? 'text-red-800 dark:text-red-300'
+              : 'text-amber-900 dark:text-amber-200'}"
+          >
+            <span class="font-semibold">{issue.severity === 'error' ? 'Error' : 'Warning'}:</span>
+            <CodeText text={issue.message} />
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </VerdictPanel>
+
+  <section aria-label="Agent settings" class="max-w-3xl space-y-6">
     <div class="grid gap-5 sm:grid-cols-2">
       <TextField
         id="agent-name"
@@ -466,12 +783,18 @@
         <details
           open={group.open}
           data-testid="group-{group.id}"
-          class="group rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+          class="group rounded-lg border border-slate-200 dark:border-slate-700"
         >
           <summary
-            class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
+            class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 dark:text-slate-100 dark:hover:bg-slate-800/60"
           >
-            <span>{group.title}</span>
+            <span class="flex items-center gap-1.5">
+              <ChevronRight
+                aria-hidden="true"
+                class="size-4 flex-none transition-transform group-open:rotate-90"
+              />
+              {group.title}
+            </span>
             {#if summary}
               <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{summary}</span>
             {/if}
@@ -534,8 +857,9 @@
   </section>
 
   <details
+    open
     data-testid="body-section"
-    class="group max-w-4xl rounded-lg border border-slate-200 dark:border-slate-700"
+    class="group max-w-3xl rounded-lg border border-slate-200 dark:border-slate-700"
   >
     <summary
       class="focus-visible:outline-primary-600 flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg px-4 py-3 hover:bg-slate-50 focus-visible:outline-2 dark:hover:bg-slate-800/60"
@@ -545,7 +869,7 @@
           aria-hidden="true"
           class="size-4 flex-none text-slate-500 transition-transform group-open:rotate-90"
         />
-        <h2 id="body-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2 id="body-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
           {target === 'claude' ? 'System prompt' : 'Developer instructions'}
         </h2>
       </span>
@@ -583,37 +907,6 @@
     </div>
   </details>
 
-  <section aria-label="Target" class="max-w-4xl space-y-2">
-    <TargetToggle
-      value={target}
-      onChange={changeTarget}
-      name="agent-target"
-      disabled={!interactive}
-    />
-    <p class="text-sm text-slate-600 dark:text-slate-300">
-      <CodeText
-        text={target === 'claude'
-          ? 'A Markdown file with YAML frontmatter. The body is the system prompt.'
-          : 'A TOML file. The body is written as `developer_instructions`.'}
-      />
-      Switching keeps everything you’ve set for either tool.
-    </p>
-    {#if notWritten.length > 0}
-      <p
-        data-testid="not-written"
-        class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-      >
-        <span class="font-semibold text-slate-800 dark:text-slate-100"
-          >Not written for {targetLabels[target]}:</span
-        >
-        <CodeText text={notWritten.map((key) => code(key)).join(', ')} />. They stay here for
-        {targetLabels[otherTarget]}.
-      </p>
-    {/if}
-  </section>
-
-  <VerdictPanel target={report.target} issues={report.issues} {checking} />
-
   <ExportPanel
     target={report.target}
     fileName={report.fileName}
@@ -624,9 +917,9 @@
     onCopy={copy}
   />
 
-  <section aria-labelledby="load-heading" class="max-w-4xl space-y-4">
+  <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
-      <h2 id="load-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
         Load an agent
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -646,7 +939,8 @@
       captureWindowDrops
       busy={loading}
       progress={loading ? 'Reading…' : null}
-      status={loadMessage}
+      status={loadFrom === 'drop' ? loadMessage : null}
+      error={loadFrom === 'drop' ? loadError : null}
       onFiles={loadFiles}
     >
       <ul class="space-y-1">
@@ -663,11 +957,6 @@
       </ul>
     </FileDropZone>
 
-    {#if loadError}
-      <p role="alert" class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-        <CodeText text={loadError} />
-      </p>
-    {/if}
     {#if workbenchFailed}
       <p role="alert" class="text-sm text-red-700 dark:text-red-400">
         The checks couldn’t load. Reload the page to try again.
@@ -696,25 +985,35 @@
       </div>
     {/if}
 
-    <div class="flex flex-wrap gap-3">
-      <Button variant="secondary" icon={FilePlus} disabled={!interactive} onclick={startBlank}>
-        Start blank
-      </Button>
-      <Button variant="secondary" icon={RotateCcw} disabled={!interactive} onclick={useSample}>
-        Use the sample
-      </Button>
-    </div>
+    <PasteBox
+      id="agent-paste"
+      label="Or paste an agent file"
+      action="Load pasted text"
+      rows={8}
+      placeholder={pastePlaceholder}
+      onSubmit={loadPasted}
+      message={loadFrom === 'paste' ? loadMessage : null}
+      error={loadFrom === 'paste' ? loadError : null}
+      disabled={!interactive || loading}
+    >
+      {#snippet help()}
+        Paste the whole file, starting with <code>---</code> for Claude Code or with
+        <code>name =</code> for Codex. A code fence around it is fine.
+      {/snippet}
+    </PasteBox>
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">
-    <h2 id="notes-heading" class="text-xl font-bold text-slate-900 dark:text-white">Notes</h2>
+    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      Notes
+    </h2>
     <ul class="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         For Claude Code, the verdict checks the subagent schema, the naming rules, MCP server items
         Claude Code would drop, hook fields, unknown keys, and anti-patterns such as
         <code>bypassPermissions</code>. For Codex, it checks the agent file schema, plus this page’s
         checks for names, empty fields, skill rules that name nothing, and
-        <code>danger-full-access</code>.
+        <code class="whitespace-nowrap">danger-full-access</code>.
       </li>
       <li>
         Tips under a field are advice, such as listing tools explicitly. They never change the
@@ -732,7 +1031,6 @@
         <code>[skills]</code>, it keeps only what turns skills off. The editor keeps the rest so a
         loaded file writes back unchanged, and marks it as having no effect.
       </li>
-      <li>Files are read in your browser. Nothing is uploaded.</li>
     </ul>
   </section>
 </div>

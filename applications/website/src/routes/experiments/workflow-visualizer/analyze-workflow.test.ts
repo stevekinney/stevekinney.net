@@ -175,6 +175,19 @@ describe('parse errors', () => {
     expect(result.error.message).toBe('Unexpected token');
   });
 
+  it('names a Markdown code fence around the whole script, which would otherwise parse', () => {
+    // Without a backtick of its own inside, the fenced text is three template literals in a row.
+    const result = analyzeWorkflow(`\`\`\`js\n${meta}await agent('Go.');\n\`\`\``);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toEqual({
+      message: 'the whole script sits inside a Markdown code fence',
+      line: 1,
+      column: null,
+    });
+  });
+
   it('accepts top-level await and return, as Claude Code does', () => {
     expect(analyzeWorkflow(`${meta}const done = await agent('Go');\nreturn done;\n`).ok).toBe(true);
   });

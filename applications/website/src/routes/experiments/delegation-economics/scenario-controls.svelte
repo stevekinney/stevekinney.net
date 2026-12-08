@@ -1,14 +1,8 @@
 <script lang="ts">
   import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
-  import {
-    formatFractionField,
-    formatNumberField,
-    parseFractionField,
-    parseNumberField,
-    parseTokenField,
-    parseWholeField,
-  } from './field-parsing';
+  import { formatFractionField, formatNumberField, parseFieldText } from './field-parsing';
   import { fieldClasses, hintClasses, labelClasses } from './field-styles';
   import { modelLabel } from './pricing';
   import type { WorkerModel } from './pricing';
@@ -108,15 +102,6 @@
 
     return formatNumberField;
   };
-
-  const parseFor = (spec: FieldSpec): ((text: string) => number | null) => {
-    const range = ranges[spec.field];
-    if (spec.kind === 'tokens') return (text) => parseTokenField(text, range);
-    if (spec.kind === 'fraction') return (text) => parseFractionField(text, range);
-    if (spec.kind === 'whole') return (text) => parseWholeField(text, range);
-
-    return (text) => parseNumberField(text, range);
-  };
 </script>
 
 {#snippet fields(specs: FieldSpec[])}
@@ -127,7 +112,7 @@
       value={scenario[spec.field]}
       range={ranges[spec.field]}
       format={formatFor(spec.kind)}
-      parse={parseFor(spec)}
+      parse={(text) => parseFieldText(spec.field, text)}
       onChange={(value) => onChange({ [spec.field]: value })}
       hint={spec.hint}
       example={spec.example}
@@ -140,13 +125,8 @@
     {@render fields(mainFields)}
   </div>
 
-  <details class="space-y-4">
-    <summary
-      class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-    >
-      Assumptions
-    </summary>
-    <div class="mt-4 grid gap-x-6 gap-y-5 md:grid-cols-2">
+  <Disclosure summary="Assumptions">
+    <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
       {@render fields(assumptionFields)}
       <div class="min-w-0 space-y-1.5">
         <label for="model" class={labelClasses}>Worker model</label>
@@ -166,5 +146,5 @@
         </p>
       </div>
     </div>
-  </details>
+  </Disclosure>
 </div>

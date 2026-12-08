@@ -2,17 +2,16 @@
   import { TriangleAlert } from '@lucide/svelte';
 
   import Button from '$lib/components/button';
-  import { createDetailedTranscriptReader } from '$lib/experiments/claude-code-transcript';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
-  import { readLines } from '$lib/experiments/read-lines';
 
-  import { calibrate } from './calibrate';
   import type { CacheAssessment, Calibration } from './calibrate';
   import { bodyClasses, codeClasses } from './field-styles';
   import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
   import { formatPercent } from './field-parsing';
   import type { ModelPrice } from './pricing';
+  import { isTranscript, NO_TRANSCRIPTS_MESSAGE, readSessionFiles } from './read-session';
 
   type Props = {
     calibration: Calibration | null;
@@ -44,8 +43,6 @@
   let problem = $state<string | null>(null);
   let status = $state<string | null>(null);
 
-  const isTranscript = (path: string): boolean => path.toLowerCase().endsWith('.jsonl');
-
   const load = async (source: Promise<SourceFile[]>): Promise<void> => {
     if (loading) return;
 
@@ -57,25 +54,14 @@
       const files = await source;
 
       if (files.length === 0) {
-        problem = 'That didn’t include any .jsonl files. Claude Code saves each session as one.';
+        problem = NO_TRANSCRIPTS_MESSAGE;
 
         return;
       }
 
-      progress = { current: 1, total: files.length };
-      // The detailed reader keeps each response's cache-write split, which sets the cache lifetime.
-      const reader = createDetailedTranscriptReader();
-
-      for (const [index, { file, path }] of files.entries()) {
-        progress = { current: index + 1, total: files.length };
-
-        const fileReader = reader.readFile(path);
-        await readLines(file.stream(), fileReader.addLine);
-        fileReader.finish();
-      }
-
-      const transcript = reader.summarize();
-      const result = calibrate(transcript, models, Date.now());
+      const result = await readSessionFiles(files, models, Date.now(), (current, total) => {
+        progress = { current, total };
+      });
 
       if (result.calibration) {
         onCalibrated(result.calibration);
@@ -103,7 +89,7 @@
   });
 </script>
 
-<div class="space-y-4">
+<div class="max-w-3xl space-y-4">
   <FileDropZone
     title="Calibrate from my session"
     draggingTitle="Drop to calibrate"
@@ -117,24 +103,20 @@
         ? 'Collecting files…'
         : null}
     {status}
+    error={problem}
     onFiles={load}
   >
     <p>
-      Drop one or more Claude Code transcripts, one JSON object per line. They live in
+      Transcripts live in
       <code class={codeClasses}>~/.claude/<wbr />projects/<wbr />&lt;project&gt;/</code>, a hidden
-      folder. In the macOS file picker, press ⌘⇧. to show it. Everything is read in this tab and
-      nothing is sent anywhere.
+      folder. In the macOS file picker, press ⌘⇧. to show it.
     </p>
   </FileDropZone>
-
-  {#if problem}
-    <p role="alert" class="text-sm text-red-700 dark:text-red-400">{problem}</p>
-  {/if}
 
   {#if calibration}
     <section
       aria-labelledby="calibration-heading"
-      class="border-primary-300 dark:border-primary-700 space-y-4 rounded-lg border bg-white p-4 sm:p-5 dark:bg-slate-900"
+      class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700"
       data-testid="calibration-summary"
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -257,15 +239,12 @@
       </ul>
 
       {#if calibration.compactions.length > 0}
-        <details>
-          <summary
-            class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-          >
-            {plural(calibration.compactions.length, 'compaction')} found ({triggerCounts})
-          </summary>
+        <Disclosure
+          summary="{plural(calibration.compactions.length, 'compaction')} found ({triggerCounts})"
+        >
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div
-            class="focus-visible:outline-primary-600 relative mt-2 max-h-52 overflow-y-auto focus-visible:outline-2"
+            class="focus-visible:outline-primary-600 relative max-h-52 overflow-y-auto focus-visible:outline-2"
             tabindex="0"
             role="region"
             aria-label="Compaction events"
@@ -276,7 +255,7 @@
               {/each}
             </ul>
           </div>
-        </details>
+        </Disclosure>
       {/if}
     </section>
   {/if}

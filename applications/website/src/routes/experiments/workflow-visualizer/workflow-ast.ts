@@ -11,6 +11,7 @@ import type {
   Super,
 } from 'acorn';
 
+import { stripCodeFence } from './workflow-input';
 import type { ParseError } from './workflow-model';
 
 /**
@@ -47,6 +48,19 @@ const positionOf = (error: unknown): { line: number | null; column: number | nul
 };
 
 export const parseScript = (source: string): ParsedScript => {
+  // A script pasted inside a Markdown code fence is not JavaScript, but without backticks of its
+  // own it reads as three template literals in a row, which parse. Name the fence instead.
+  if (stripCodeFence(source) !== null) {
+    return {
+      ok: false,
+      error: {
+        message: 'the whole script sits inside a Markdown code fence',
+        line: 1,
+        column: null,
+      },
+    };
+  }
+
   try {
     return { ok: true, program: parse(source, parseOptions) };
   } catch (error) {

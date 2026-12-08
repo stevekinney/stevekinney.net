@@ -1,19 +1,30 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
+
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import { formatCalendarDate } from '$lib/experiments/format';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
+  import { buildCostVerdict } from './cost-verdict';
   import { experiment } from './experiment';
   import { findModelPricing } from '$lib/experiments/model-pricing';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
   import ModelPricingTable from './model-pricing-table.svelte';
+  import PasteUsage from './paste-usage.svelte';
+  import { readPastedText } from './read-pasted-text';
+  import { sampleSessionText } from './sample-session';
   import SessionFileInput from './session-file-input.svelte';
   import { readSessionFiles } from './session-files';
   import SessionSummary from './session-summary.svelte';
   import type { SessionUsage } from './session-usage';
   import TokenCountField from './token-count-field.svelte';
-  import { tokenUsageEquals } from './token-usage';
+  import { emptyTokenUsage, tokenUsageEquals } from './token-usage';
   import type { TokenUsage } from './token-usage';
 
   const { data } = $props();
@@ -41,6 +52,10 @@
   let readError = $state<string | null>(null);
   let readMessage = $state<string | null>(null);
   let cacheWritesOpen = $state(false);
+  let mounted = $state(false);
+  let startMessage = $state<string | null>(null);
+  let pasteMessage = $state<string | null>(null);
+  let pasteError = $state<string | null>(null);
 
   const usedModelIds = $derived(
     new Set(
@@ -55,6 +70,8 @@
   // True until the counts change or a session loads, so the starting numbers read as an example.
   const showingExample = $derived(session === null && tokenUsageEquals(usage, defaultUsage));
 
+  const verdict = $derived(buildCostVerdict({ models: data.catalog.models, usage, session }));
+
   const totalsApplied = $derived(session !== null && tokenUsageEquals(usage, session.total));
 
   const applySessionTotals = (): void => {
@@ -64,12 +81,35 @@
     if (usage.cacheWrite5m + usage.cacheWrite1h > 0) cacheWritesOpen = true;
   };
 
+  const setUsage = (next: TokenUsage): void => {
+    usage = { ...next };
+    if (next.cacheWrite5m + next.cacheWrite1h > 0) cacheWritesOpen = true;
+  };
+
+  const showSession = (next: SessionUsage): void => {
+    readError = null;
+    readMessage = null;
+    session = next;
+    applySessionTotals();
+  };
+
+  // Counts with no session behind them, such as the usage from one API response.
+  const showUsage = (next: TokenUsage): void => {
+    readError = null;
+    readMessage = null;
+    session = null;
+    setUsage(next);
+  };
+
   const loadFiles = async (source: Promise<SourceFile[]>): Promise<void> => {
     if (loading) return;
 
     loading = true;
     readError = null;
     readMessage = null;
+    startMessage = null;
+    pasteMessage = null;
+    pasteError = null;
 
     try {
       const files = await source;
@@ -82,18 +122,24 @@
       }
 
       progress = { current: 1, total: files.length };
-      session = await readSessionFiles(files, (index) => {
+      const read = await readSessionFiles(files, (index) => {
         progress = { current: index + 1, total: files.length };
       });
+      const fileCount = files.length === 1 ? '1 file' : `${files.length} files`;
 
-      if (session.requests > 0) applySessionTotals();
+      // A read with no usage in it is one failure, said once. It leaves the fields and any earlier
+      // session alone, where a summary of nothing would say three things about one mistake.
+      if (read.requests === 0) {
+        readError = `Read ${fileCount}, but found no model usage, so nothing changed. Try a session that has at least one response.`;
+
+        return;
+      }
+
+      session = read;
+      applySessionTotals();
 
       // The summary renders below the fold on a phone, so say so where the person dropped the files.
-      const fileCount = files.length === 1 ? '1 file' : `${files.length} files`;
-      readMessage =
-        session.requests > 0
-          ? `Read ${fileCount}. The session’s usage is below.`
-          : `Read ${fileCount}, but found no model usage.`;
+      readMessage = `Read ${fileCount}. The session’s usage is below.`;
     } catch {
       readError = 'Those files couldn’t be read. Try choosing them again.';
     } finally {
@@ -105,16 +151,102 @@
   const clearSession = (): void => {
     session = null;
     readMessage = null;
+    startMessage = null;
+    pasteMessage = null;
+    pasteError = null;
     usage = { ...defaultUsage };
     cacheWritesOpen = false;
   };
+
+  const loadSample = async (): Promise<void> => {
+    if (loading) return;
+
+    const sample = await readSessionFiles([
+      { file: new File([sampleSessionText], 'sample-session.jsonl'), path: 'sample-session.jsonl' },
+    ]);
+
+    showSession(sample);
+    pasteMessage = null;
+    pasteError = null;
+    startMessage = startingPointMessage('sample', 'session');
+  };
+
+  const startBlank = (): void => {
+    showUsage(emptyTokenUsage());
+    cacheWritesOpen = false;
+    pasteMessage = null;
+    pasteError = null;
+    startMessage = startingPointMessage('blank', 'session');
+  };
+
+  const readPasted = async (text: string): Promise<boolean> => {
+    if (loading) return false;
+
+    loading = true;
+    pasteMessage = null;
+    pasteError = null;
+    startMessage = null;
+
+    try {
+      const reading = await readPastedText(text);
+
+      if (reading.kind === 'unreadable') {
+        pasteError = reading.message;
+
+        return false;
+      }
+
+      if (reading.kind === 'session') {
+        showSession(reading.session);
+        pasteMessage = 'Read the pasted transcript. The session’s usage is below.';
+      } else {
+        showUsage(reading.usage);
+        pasteMessage =
+          reading.responses === 1
+            ? 'Filled the token counts from the pasted usage.'
+            : `Added up the usage from ${reading.responses} pasted responses.`;
+      }
+
+      return true;
+    } catch {
+      pasteError = 'That text couldn’t be read. Try pasting it again.';
+
+      return false;
+    } finally {
+      loading = false;
+    }
+  };
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() => {
+    mounted = true;
+
+    return connectWebMcpTools('model-calculator', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        models: data.catalog.models,
+        pricesUpdated: data.catalog.updated,
+        usage: () => $state.snapshot(usage),
+        session: () => session,
+        verdict: () => verdict,
+        setUsage,
+        showSession,
+        showUsage,
+        loadSample,
+        startBlank,
+        clearSession,
+        settled: tick,
+      });
+    });
+  });
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Model Pricing Calculator
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -123,10 +255,15 @@
     </p>
   </header>
 
-  <div class="grid gap-8 lg:grid-cols-2">
+  <VerdictPanel {verdict} label="Cheapest model" testId="verdict" />
+
+  <div class="grid gap-x-10 gap-y-10 lg:grid-cols-2">
     <section aria-labelledby="token-counts-heading" class="space-y-4">
       <div class="space-y-1">
-        <h2 id="token-counts-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="token-counts-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           Token counts
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-300">
@@ -138,6 +275,14 @@
           {/if}
         </p>
       </div>
+
+      <StartingPoint
+        noun="session"
+        onSample={loadSample}
+        onBlank={startBlank}
+        disabled={!mounted}
+        message={startMessage}
+      />
 
       <div class="grid gap-4 sm:grid-cols-3">
         <TokenCountField
@@ -160,13 +305,8 @@
         />
       </div>
 
-      <details bind:open={cacheWritesOpen} class="group space-y-3">
-        <summary
-          class="cursor-pointer text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-        >
-          Cache writes
-        </summary>
-        <p class="text-sm text-slate-600 dark:text-slate-300">
+      <Disclosure summary="Cache writes" bind:open={cacheWritesOpen}>
+        <p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
           Anthropic charges extra to write to its prompt cache: 1.25 times the input price for an
           entry that lasts five minutes, and twice the input price for one that lasts an hour. Other
           providers bill these tokens as uncached input.
@@ -183,22 +323,35 @@
             bind:value={usage.cacheWrite1h}
           />
         </div>
-      </details>
+      </Disclosure>
+
+      <PasteUsage
+        onRead={readPasted}
+        message={pasteMessage}
+        error={pasteError}
+        disabled={!mounted || loading}
+      />
     </section>
 
     <section aria-labelledby="session-heading" class="flex flex-col gap-4">
       <div class="space-y-1">
-        <h2 id="session-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="session-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           Or price a real session
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-300">
           The session's token counts fill in the fields, and the table prices them on every model.
         </p>
       </div>
-      <SessionFileInput {progress} busy={loading} message={readMessage} onFiles={loadFiles} />
-      {#if readError}
-        <p role="alert" class="text-sm text-red-700 dark:text-red-400">{readError}</p>
-      {/if}
+      <SessionFileInput
+        {progress}
+        busy={loading}
+        message={readMessage}
+        error={readError}
+        onFiles={loadFiles}
+      />
     </section>
   </div>
 
@@ -214,13 +367,17 @@
 
   <section aria-labelledby="comparison-heading" class="space-y-4">
     <div class="space-y-1">
-      <h2 id="comparison-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+      <h2
+        id="comparison-heading"
+        class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+      >
         Comparison
       </h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300">
+      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
         Prices are US dollars per million tokens, last updated {formatCalendarDate(
           data.catalog.updated,
-        )}. The cost column prices the token counts above.
+        )}. The table starts with the cheapest model, and its cost column prices the token counts
+        above.
       </p>
     </div>
 

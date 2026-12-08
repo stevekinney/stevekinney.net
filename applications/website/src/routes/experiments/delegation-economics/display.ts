@@ -68,3 +68,14 @@ export const bestWorkersText = (evaluation: Evaluation): string => {
 
   return `Fastest at ${count} ${noun} (${formatMinutes(best.minutes)}). ${limit}`;
 };
+
+/** The paragraph under the answer: the detail line, what sharing costs, and the best worker count. */
+export const answerDetail = (evaluation: Evaluation, sharedTokens: number): string =>
+  [
+    evaluation.workers > 1
+      ? `${detailText(evaluation)} Each worker reads the ${formatTokens(sharedTokens)} of shared context for itself, so it’s paid ${evaluation.workers} times.`
+      : '',
+    bestWorkersText(evaluation),
+  ]
+    .filter((sentence) => sentence !== '')
+    .join(' ');

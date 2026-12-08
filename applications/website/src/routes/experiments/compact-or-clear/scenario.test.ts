@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelPrice } from './pricing';
-import { summaryNote, switchModel } from './scenario';
+import { createScenario, isDefaultScenario, summaryNote, switchModel } from './scenario';
 
 describe('summaryNote', () => {
   it('stays quiet when the summary is smaller than the context', () => {
@@ -37,5 +37,17 @@ describe('switchModel', () => {
 
   it('has nothing to switch to with a single model', () => {
     expect(switchModel([model('opus', 20)], 'opus', 'opus')).toBeNull();
+  });
+});
+
+describe('isDefaultScenario', () => {
+  const pricing = { defaultModelId: 'a', defaultSwitchId: 'b' };
+
+  it('is true until a field moves', () => {
+    const scenario = createScenario(pricing);
+
+    expect(isDefaultScenario(scenario, pricing)).toBe(true);
+    expect(isDefaultScenario({ ...scenario, turns: scenario.turns + 1 }, pricing)).toBe(false);
+    expect(isDefaultScenario({ ...scenario, modelId: 'b' }, pricing)).toBe(false);
   });
 });

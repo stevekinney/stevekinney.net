@@ -63,6 +63,31 @@ test('every Mermaid diagram renders on lessons with multiple diagrams', async ({
   await expect(diagrams.locator('.mermaid-source')).toHaveCount(0);
 });
 
+test('lesson Mermaid renders when the table-of-contents chunk fails', async ({ page }) => {
+  const coursePath = '/courses/agentic-engineering-playbook';
+  await page.goto(coursePath);
+
+  const entryUrl = new URL('/generated/content-enhancements/content-enhancements.js', page.url());
+  const entry = await page.request.get(entryUrl.href);
+  expect(entry.ok()).toBe(true);
+  const chunk = /import\(["']([^"']+)["']\)+\.enhanceTableOfContents/.exec(await entry.text());
+  if (!chunk) throw new Error('Missing table-of-contents dynamic import');
+  const chunkUrl = new URL(chunk[1], entryUrl);
+  const failedChunk = page.waitForEvent(
+    'requestfailed',
+    (request) => request.url() === chunkUrl.href,
+  );
+  await page.route(chunkUrl.href, (route) => route.abort());
+
+  await page
+    .getByRole('link', { name: 'Planning and Task Contracts', exact: true })
+    .first()
+    .click();
+  await failedChunk;
+  await expect(page.locator('[data-mermaid] .mermaid-diagram > svg')).toBeVisible();
+  await expect(page.locator('[data-mermaid] .mermaid-source')).toHaveCount(0);
+});
+
 test('folded callouts use native details state on content pages', async ({ page }) => {
   await page.goto('/courses/figma/number-variable-tokens');
 

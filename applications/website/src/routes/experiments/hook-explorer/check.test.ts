@@ -47,6 +47,16 @@ describe('checkPayload', () => {
     if (!result.ok) expect(result.issues.map((issue) => issue.path)).toEqual(['tool_name']);
   });
 
+  it('says a missing field is missing, not that it received undefined', () => {
+    const text = edit(sampleOf('claude', 'PreToolUse', 'input'), (payload) => {
+      delete payload['tool_name'];
+    });
+    const result = checkPayload('claude', 'PreToolUse', 'input', text);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues[0]?.message).toBe('missing (it takes text)');
+  });
+
   it('checks against the selected event, not the one the payload names', () => {
     const text = edit(sampleOf('claude', 'PreToolUse', 'input'), (payload) => {
       payload['hook_event_name'] = 'PostToolUse';

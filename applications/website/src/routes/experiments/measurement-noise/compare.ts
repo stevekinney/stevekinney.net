@@ -12,6 +12,15 @@ export const EXAMPLE = {
   b: [35, 46, 26, 60, 38],
 } as const;
 
+/** The most tasks the typed grid holds. */
+export const MAX_ROWS = 30;
+
+/** What the page says instead of a verdict while the typed numbers can't make one. */
+export const emptyVerdictMessage = (paired: boolean): string =>
+  paired
+    ? 'Fill in both times for at least two tasks to get a verdict.'
+    : 'Fill in at least two times on each side to get a verdict.';
+
 export type VerdictKind = 'distinguishable' | 'cant-tell';
 
 export type Comparison = {

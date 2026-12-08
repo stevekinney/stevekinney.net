@@ -7,6 +7,8 @@ import {
 } from '@lostgradient/skillset/hooks';
 import { z } from 'zod';
 
+import { plainMissingValue } from '$lib/experiments/sentence';
+
 import type { Tool } from './facts';
 
 /**
@@ -90,7 +92,7 @@ export const checkPayload = (
     syntaxError: null,
     issues: result.error.issues.map((issue) => ({
       path: formatPath(issue.path),
-      message: issue.message,
+      message: plainMissingValue(issue.message),
     })),
   };
 };

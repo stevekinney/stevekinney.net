@@ -85,9 +85,9 @@
           {/each}
           {#if schemaShape}
             <span
-              class="inline-flex max-w-full flex-wrap items-baseline gap-1 rounded bg-emerald-50 px-1.5 py-0.5 [overflow-wrap:anywhere] text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100"
+              class="inline-flex max-w-full flex-wrap items-baseline gap-1 rounded bg-slate-100 px-1.5 py-0.5 [overflow-wrap:anywhere] text-slate-800 dark:bg-slate-800 dark:text-slate-100"
             >
-              <span class="text-emerald-700 dark:text-emerald-300">returns</span>
+              <span class="text-slate-500 dark:text-slate-400">returns</span>
               <code class="min-w-0 font-mono [overflow-wrap:anywhere]">{schemaShape}</code>
             </span>
           {/if}
