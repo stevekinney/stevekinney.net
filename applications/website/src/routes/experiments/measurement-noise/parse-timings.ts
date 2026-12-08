@@ -16,13 +16,26 @@ const NUMERIC_TOKEN = /^\d+(?:[.,]\d+)?$/;
 /** Removes a unit that follows a number, so "40 min 35 min" reads as "40 35". */
 const stripUnits = (line: string): string => line.replace(/(\d)\s*(?:minutes?|mins?|m)\b/gi, '$1');
 
+/** A line without the separators an export leaves at its end, which are not a column. */
+const withoutTrailingSeparators = (line: string): string => line.replace(/[\s;]+$/, '');
+
+/**
+ * The separator of a spreadsheet paste: a tab, else a semicolon, when some line has one between
+ * two cells. In such a paste an empty cell is a real column, so its lines are read by position.
+ */
+const pasteDelimiter = (lines: string[]): string | null =>
+  ['\t', ';'].find((delimiter) =>
+    lines.some((line) => withoutTrailingSeparators(line).includes(delimiter)),
+  ) ?? null;
+
 /**
  * Splits one line into cells: tabs, then semicolons, then spaces when every token is a number (so
  * "12,5 13,5" keeps its decimal commas), then commas, then runs of spaces. Trailing separators
- * are dropped because an empty last cell is not a column; a leading empty cell is kept.
+ * are dropped because an empty last cell is not a column; a leading empty cell is kept. A line
+ * from a spreadsheet paste is read by `delimitedCells` instead, which keeps every empty cell.
  */
 const splitLine = (rawLine: string): { cells: string[]; decimalComma: boolean } => {
-  const line = stripUnits(rawLine).replace(/[\s;]+$/, '');
+  const line = withoutTrailingSeparators(stripUnits(rawLine));
 
   for (const separator of ['\t', ';']) {
     if (line.includes(separator)) {
@@ -50,12 +63,31 @@ const cleanCell = (cell: string, decimalComma: boolean): string => {
 
 const isNumber = (text: string): boolean => typeof parseMinutes(text) === 'number';
 
+/** Every cell of a line in a spreadsheet paste, in place, so a blank B is not a missing column. */
+const delimitedCells = (line: string, delimiter: string): string[] =>
+  stripUnits(line)
+    .split(delimiter)
+    .map((cell) => cleanCell(cell, true));
+
+/** How many columns a spreadsheet paste has: its widest line, not counting trailing empty cells. */
+const columnCount = (rows: string[][]): number =>
+  Math.max(
+    0,
+    ...rows.map((cells) =>
+      cells.reduce((last, cell, index) => (cell === '' ? last : index + 1), 0),
+    ),
+  );
+
 /**
  * Reads timings pasted from a spreadsheet or a terminal: one task per line, A then B, separated by
  * a tab, semicolon, comma or spaces. It tolerates Windows line endings, blank lines, a header row,
  * a leading task name (the last two columns win) and units like "40 min". A line with one value
  * fills A and leaves B blank, so unpaired data pastes too. A cell that still isn't a number stays
  * as typed, so the grid says which task and side it couldn't read.
+ *
+ * In a tab- or semicolon-separated paste the last two columns of the whole paste win, not of each
+ * line: a spreadsheet row with a task name and an empty B ends in a separator, and reading that
+ * line on its own would take the task name for A.
  */
 export const parseTimings = (text: string): PastedTimings => {
   const lines = text.split(/\r\n|\r|\n/).filter((line) => line.trim() !== '');
@@ -63,10 +95,27 @@ export const parseTimings = (text: string): PastedTimings => {
   let skippedHeader = false;
   let droppedLines = 0;
 
-  for (const [index, line] of lines.entries()) {
+  const delimiter = pasteDelimiter(lines);
+  const byPosition = new Map<number, string[]>();
+  if (delimiter !== null) {
+    for (const [index, line] of lines.entries()) {
+      if (line.includes(delimiter)) byPosition.set(index, delimitedCells(line, delimiter));
+    }
+  }
+  const firstColumn = Math.max(0, columnCount([...byPosition.values()]) - 2);
+
+  const readPair = (index: number, line: string): string[] => {
+    const positioned = byPosition.get(index);
+    if (positioned) return positioned.slice(firstColumn, firstColumn + 2);
+
     const { cells, decimalComma } = splitLine(line);
     const tail = cells.length > 2 ? cells.slice(-2) : cells;
-    const [a = '', b = ''] = tail.map((cell) => cleanCell(cell, decimalComma));
+
+    return tail.map((cell) => cleanCell(cell, decimalComma));
+  };
+
+  for (const [index, line] of lines.entries()) {
+    const [a = '', b = ''] = readPair(index, line);
 
     if (index === 0 && lines.length > 1 && !isNumber(a) && !isNumber(b)) {
       skippedHeader = true;

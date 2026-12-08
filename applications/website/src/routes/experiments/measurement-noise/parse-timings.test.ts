@@ -45,6 +45,25 @@ describe('parsing pasted timings', () => {
     ]);
   });
 
+  it('keeps a blank B blank when a task name leads, instead of taking the name for A', () => {
+    const pasted = parseTimings('Task\tA\tB\n1\t40\t\n2\t55\t46');
+
+    expect(pasted.skippedHeader).toBe(true);
+    expect(pasted.rows).toEqual([
+      { a: '40', b: '' },
+      { a: '55', b: '46' },
+    ]);
+    expect(parseTimings('Task;A;B\n1;40;\n2;55;46').rows).toEqual(pasted.rows);
+  });
+
+  it('reads a row with only a task name as a task with no timings', () => {
+    expect(parseTimings('login\t40\t35\nsearch\t\t\nexport\t20\t18').rows).toEqual([
+      { a: '40', b: '35' },
+      { a: '', b: '' },
+      { a: '20', b: '18' },
+    ]);
+  });
+
   it('puts a single value in A', () => {
     expect(parseTimings('40\n55').rows).toEqual([
       { a: '40', b: '' },
