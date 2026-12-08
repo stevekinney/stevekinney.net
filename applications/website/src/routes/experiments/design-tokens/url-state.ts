@@ -105,6 +105,12 @@ const extraColorFrom = (text: string): Configuration['secondary'] => {
 };
 
 /**
+ * The parser starts each problem with the setting's key (`brand: …`), which a tool can use and a
+ * reader of the page cannot. Each problem is already a whole sentence, so the keys come off.
+ */
+const withoutKeys = (message: string): string => message.replace(/(^|\. )[A-Za-z][\w.]*: /g, '$1');
+
+/**
  * Reads settings from a query string. A link that holds unreadable settings gives the defaults
  * and a notice, never a half-applied theme.
  */
@@ -158,7 +164,7 @@ export const configurationFromSearch = (search: string): SearchResult => {
   if (parsed.success) return { configuration: parsed.configuration, notice: null, recognized };
   return {
     configuration: structuredClone(defaultConfiguration),
-    notice: `This link’s settings could not be read, so the defaults are shown. ${parsed.message}`,
+    notice: `This link’s settings could not be read, so the defaults are shown. ${withoutKeys(parsed.message)}`,
     recognized,
   };
 };

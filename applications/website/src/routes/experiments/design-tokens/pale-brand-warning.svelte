@@ -18,9 +18,12 @@
 {#if entry && !entry.passes}
   <p
     data-testid="pale-brand-warning"
-    class="flex max-w-3xl gap-2 rounded-md border border-amber-600 bg-amber-50 p-3 text-sm text-slate-900 dark:border-amber-400 dark:bg-slate-800 dark:text-white"
+    class="flex max-w-3xl gap-2 text-sm text-slate-700 dark:text-slate-200"
   >
-    <TriangleAlert aria-hidden="true" class="mt-0.5 size-4 flex-none" />
+    <TriangleAlert
+      aria-hidden="true"
+      class="mt-0.5 size-4 flex-none text-amber-600 dark:text-amber-400"
+    />
     <span>
       <strong>Heads up:</strong> in {mode} mode the primary fill is {entry.ratio}:1 against the
       background, below {entry.threshold}:1, so primary buttons will not stand out from the page. A
