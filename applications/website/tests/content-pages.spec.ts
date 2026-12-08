@@ -64,7 +64,9 @@ test('every Mermaid diagram renders on lessons with multiple diagrams', async ({
 });
 
 test('lesson Mermaid renders when the table-of-contents chunk fails', async ({ page }) => {
-  const coursePath = '/courses/agentic-engineering-playbook';
+  // Any lesson with exactly one Mermaid diagram, linked by title from its course page, works as
+  // the fixture.
+  const coursePath = '/courses/enterprise-ui';
   await page.goto(coursePath);
 
   const entryUrl = new URL('/generated/content-enhancements/content-enhancements.js', page.url());
@@ -79,10 +81,7 @@ test('lesson Mermaid renders when the table-of-contents chunk fails', async ({ p
   );
   await page.route(chunkUrl.href, (route) => route.abort());
 
-  await page
-    .getByRole('link', { name: 'Planning and Task Contracts', exact: true })
-    .first()
-    .click();
+  await page.getByRole('link', { name: 'The Strangler Fig Pattern', exact: true }).first().click();
   await failedChunk;
   await expect(page.locator('[data-mermaid] .mermaid-diagram > svg')).toBeVisible();
   await expect(page.locator('[data-mermaid] .mermaid-source')).toHaveCount(0);
