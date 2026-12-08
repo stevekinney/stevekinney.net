@@ -100,6 +100,11 @@ test.describe('the answer', () => {
     await open(page);
 
     await expect(page.getByTestId('verdict-steps')).toContainText('Run /model');
+    const switchCommand = page
+      .getByTestId('verdict-steps')
+      .locator('code')
+      .getByText('/model', { exact: true });
+    await expect(switchCommand).toHaveCSS('font-family', /monospace/);
     await expect(page.getByTestId('example-note')).toContainText('example session');
 
     await field(page, 'turns-ahead').fill('31');

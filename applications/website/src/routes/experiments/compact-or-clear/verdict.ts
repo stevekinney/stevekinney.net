@@ -144,7 +144,7 @@ export const buildVerdict = (
       'A summary loses detail that this price can’t show, so read it before you rely on it.',
     ],
     switch: [
-      `Run /model and choose ${target}.`,
+      `Run \`/model\` and choose ${target}.`,
       'The first request after the switch pays to write the cache again at the new price. That cost is already counted.',
     ],
   };
