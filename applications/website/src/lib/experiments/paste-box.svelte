@@ -10,6 +10,7 @@
   import Button from '$lib/components/button';
   import { merge } from '$merge';
 
+  import CodeText from './editor-fields/code-text.svelte';
   import { PASTE_PRIVACY_NOTE } from './privacy-note';
 
   type Props = {
@@ -23,7 +24,7 @@
     help: Snippet;
     /** What the last paste did, announced politely. */
     message?: string | null;
-    /** Why the last paste could not be read. */
+    /** Why the last paste could not be read. Code is marked with backticks. */
     error?: string | null;
     /** True until the page has hydrated, and while a paste is being read. */
     disabled?: boolean;
@@ -80,11 +81,13 @@
     {PASTE_PRIVACY_NOTE}
   </p>
   <Button variant="secondary" {disabled} onclick={submit}>{action}</Button>
+  <!-- Always in the accessibility tree, so the first message is announced. While it is empty it
+       takes no room, or its gap would push the error away from the button. -->
   <p
     role="status"
     aria-live="polite"
     data-testid="paste-message"
-    class="text-sm text-slate-600 dark:text-slate-300"
+    class={message ? 'text-sm text-slate-600 dark:text-slate-300' : 'sr-only'}
   >
     {message ?? ''}
   </p>
@@ -94,7 +97,7 @@
       data-testid="paste-error"
       class="text-sm [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
     >
-      {error}
+      <CodeText text={error} />
     </p>
   {/if}
 </div>
