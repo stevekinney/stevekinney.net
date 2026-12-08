@@ -6,8 +6,17 @@ import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const generatorPath = '/experiments/design-tokens';
 
-const openGenerator = (page: Page, search = ''): Promise<void> =>
-  openExperiment(page, `${generatorPath}${search}`);
+/**
+ * Opens the page and waits for the sections that load after it is interactive (the scales, the
+ * contrast report and the files), so a test that expects something to be absent is not
+ * satisfied by a section that has not arrived yet.
+ */
+const openGenerator = async (page: Page, search = ''): Promise<void> => {
+  await openExperiment(page, `${generatorPath}${search}`);
+  await expect(page.getByRole('group', { name: 'brand scale', exact: true })).toBeVisible();
+  await expect(page.getByTestId('contrast-table')).toBeVisible();
+  await expect(page.getByLabel('File', { exact: true })).toBeVisible();
+};
 
 const preview = (page: Page): Locator => page.getByTestId('theme-preview');
 
@@ -119,6 +128,55 @@ test('the preview’s dark mode changes its variables and not the site’s theme
       background: getComputedStyle(document.body).backgroundColor,
     })),
   ).toEqual(siteBefore);
+});
+
+test('at phone width no badge in the preview splits its label', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openGenerator(page);
+
+  // A label that wraps has one box per line, so a badge on one line has exactly one.
+  const brokenLabels = await preview(page).evaluate((stage) =>
+    [...stage.querySelectorAll('.badge')]
+      .filter((badge) => {
+        const range = document.createRange();
+        range.selectNodeContents(badge);
+        return range.getClientRects().length !== 1;
+      })
+      .map((badge) => badge.textContent),
+  );
+
+  expect(await preview(page).locator('.badge').count()).toBeGreaterThan(0);
+  expect(brokenLabels).toEqual([]);
+});
+
+test('no box in the preview bends a thick left border around a rounded corner', async ({
+  page,
+}) => {
+  await openGenerator(page);
+
+  // An accent bar is a left border wider than the top one. On a rounded box it curls around
+  // both left corners, so a box with a bar has square left corners.
+  const bentBars = await preview(page).evaluate((stage) =>
+    [...stage.querySelectorAll('*')]
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        const bar = parseFloat(style.borderLeftWidth) > parseFloat(style.borderTopWidth);
+        const rounded =
+          parseFloat(style.borderTopLeftRadius) > 0 || parseFloat(style.borderBottomLeftRadius) > 0;
+        return bar && rounded;
+      })
+      .map((element) => element.className),
+  );
+  const bars = await preview(page).evaluate(
+    (stage) =>
+      [...stage.querySelectorAll('*')].filter((element) => {
+        const style = getComputedStyle(element);
+        return parseFloat(style.borderLeftWidth) > parseFloat(style.borderTopWidth);
+      }).length,
+  );
+
+  expect(bars).toBeGreaterThan(0);
+  expect(bentBars).toEqual([]);
 });
 
 test('the primitives file is JSON that holds the brand’s exact hex', async ({ page }) => {

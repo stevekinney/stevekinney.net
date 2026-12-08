@@ -54,7 +54,7 @@
     spellcheck="false"
     aria-invalid={error ? true : undefined}
     aria-describedby={describedBy}
-    class="{fieldClasses} w-full font-mono text-sm"
+    class="{fieldClasses} w-full font-mono sm:text-sm"
   />
   {#if error}
     <p id="{id}-error" class={errorClasses}>{error}</p>

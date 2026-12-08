@@ -6,6 +6,7 @@ export const labelClasses = 'block text-sm font-semibold text-slate-700 dark:tex
 
 export const headingClasses = 'text-xl font-bold text-slate-900 dark:text-white';
 
-export const bodyClasses = 'text-sm text-slate-600 dark:text-slate-300';
+/** Body text keeps to a readable measure, so a full-width section does not run one line across it. */
+export const bodyClasses = 'max-w-prose text-sm text-slate-600 dark:text-slate-300';
 
 export const errorClasses = 'text-sm text-red-700 dark:text-red-400';
