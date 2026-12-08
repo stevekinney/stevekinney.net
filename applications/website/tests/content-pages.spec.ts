@@ -54,7 +54,8 @@ test('mermaid diagrams are progressively enhanced on content pages', async ({ pa
 });
 
 test('every Mermaid diagram renders on lessons with multiple diagrams', async ({ page }) => {
-  await page.goto('/courses/agentic-engineering-playbook/cloudflare-wrangler');
+  // Any lesson with exactly two Mermaid diagrams works as the fixture.
+  await page.goto('/courses/enterprise-ui/dependency-management');
 
   const diagrams = page.locator('[data-mermaid]');
   await expect(diagrams).toHaveCount(2);
