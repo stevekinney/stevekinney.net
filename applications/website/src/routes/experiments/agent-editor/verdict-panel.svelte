@@ -5,6 +5,7 @@
 
   import { targetLabels } from './document';
   import type { Target } from './document';
+  import { verdictHeadline } from './verdict-headline';
 
   type Props = {
     target: Target;
@@ -18,16 +19,7 @@
   const errors = $derived(issues.filter((issue) => issue.severity === 'error').length);
   const warnings = $derived(issues.length - errors);
 
-  const plural = (count: number, noun: string): string =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`;
-
-  const headline = $derived(
-    errors > 0
-      ? `${plural(errors, 'error')} to fix`
-      : warnings > 0
-        ? `Ready for ${targetLabels[target]}, with ${plural(warnings, 'warning')}`
-        : `Ready for ${targetLabels[target]}`,
-  );
+  const headline = $derived(verdictHeadline(target, issues));
 
   const panelClasses = $derived(
     errors > 0

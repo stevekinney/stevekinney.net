@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronRight, FilePlus, RotateCcw } from '@lucide/svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
@@ -17,6 +17,7 @@
   import { readToolAccess } from '$lib/experiments/tool-rules/tool-rules';
   import type { ToolAccess } from '$lib/experiments/tool-rules/tool-rules';
   import { url } from '$lib/metadata';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import AgentField from './agent-field.svelte';
@@ -95,6 +96,57 @@
         workbenchFailed = true;
       });
   });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('agent-editor', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        options: data.options,
+        codexModels: data.suggestions.codexModels,
+        document: () => agent,
+        target: () => target,
+        toolAccess: () => toolAccess,
+        draftErrors: () => $state.snapshot(draftErrors),
+        report: currentReport,
+        loadStatus: () => ({
+          message: loadMessage,
+          error: loadError,
+          choices: choices.map((choice) => choice.path),
+          loading,
+        }),
+        ready: async () => {
+          try {
+            await workbenchLoading;
+          } catch {
+            return false;
+          }
+          return workbench !== null;
+        },
+        edit,
+        changeTarget,
+        setToolAccess,
+        setStructured,
+        startBlank,
+        useSample,
+        loadFiles: (files) =>
+          loadFiles(
+            Promise.resolve(
+              files.map(({ path, text }) => ({
+                file: new File([text], path.split('/').pop() ?? path),
+                path,
+              })),
+            ),
+          ),
+        choose: async (path) => {
+          const choice = choices.find((candidate) => candidate.path === path);
+          if (choice) await pick(choice);
+        },
+        settled: tick,
+      });
+    }),
+  );
 
   // Rechecks after a short pause in typing, and right away for a new target.
   $effect(() => {

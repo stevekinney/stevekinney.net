@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const path = '/experiments/workflow-visualizer';
 
@@ -242,3 +243,77 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    ok?: boolean;
+    error?: string;
+    summary: { agentCalls: number };
+    verdict: { headline: string };
+    workflow: { name: string } | null;
+    export: { options: { models: Record<string, string> } };
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, path);
+    await scriptEditor(page);
+    await expect.poll(async () => (await listTools(page)).length).toBe(10);
+  };
+
+  test('an agent replaces the script and the page redraws it', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'workflow_visualizer_set_script', {
+      script: smallWorkflow,
+    });
+
+    expect(result.workflow?.name).toBe('count-todos');
+    expect(result.summary.agentCalls).toBe(1);
+    await expect(agentNode(page, 'Count TODOs')).toBeVisible();
+    await expect(page.getByTestId('summary-agents')).toHaveText('1');
+    await expect(verdict(page)).toHaveText('Ready to run');
+  });
+
+  test('an agent loads a workflow as text, then undoes the load', async ({ page }) => {
+    await openWithTools(page);
+
+    const loaded = await callTool<Answer>(page, 'workflow_visualizer_load_files', {
+      files: [{ path: 'count-todos.workflow.js', text: smallWorkflow }],
+    });
+
+    expect(loaded.ok).toBe(true);
+    await expect(page.getByText('Loaded count-todos.workflow.js.')).toBeVisible();
+    await expect(agentNode(page, 'Count TODOs')).toBeVisible();
+
+    await callTool(page, 'workflow_visualizer_undo_load');
+    await expect(agentNode(page, 'List changed files')).toBeVisible();
+  });
+
+  test('an agent changes the export settings and the preview follows', async ({ page }) => {
+    await openWithTools(page);
+    await expect(page.getByTestId('codex-export-preview')).toContainText('const CONFIG = {');
+
+    const result = await callTool<Answer>(page, 'workflow_visualizer_set_export_options', {
+      models: { sonnet: 'gpt-test-model' },
+    });
+
+    expect(result.export.options.models).toEqual({ sonnet: 'gpt-test-model' });
+    await expect(page.getByTestId('codex-export-preview')).toContainText(
+      "sonnet: 'gpt-test-model',",
+    );
+    await expect(page.getByRole('combobox', { name: /^sonnet\b/ })).toHaveValue('gpt-test-model');
+  });
+
+  test('an agent that names a model the script does not use is told why', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'workflow_visualizer_set_export_options', {
+      models: { gemini: 'gpt-test-model' },
+    });
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('gemini');
+    await expect(page.getByTestId('codex-export-preview')).not.toContainText('gpt-test-model');
+  });
+});

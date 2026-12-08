@@ -3,6 +3,7 @@
 
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
 
+  import { summarizeChecks } from './checks-headline';
   import type { WorkflowCheck } from './workflow-model';
 
   type Props = {
@@ -14,19 +15,10 @@
 
   const { checks, checking, onReveal }: Props = $props();
 
-  const errors = $derived(checks.filter((check) => check.severity === 'error').length);
-  const warnings = $derived(checks.length - errors);
-
-  const plural = (count: number, noun: string): string =>
-    `${count} ${noun}${count === 1 ? '' : 's'}`;
-
-  const headline = $derived(
-    errors > 0
-      ? `${plural(errors, 'error')} to fix`
-      : warnings > 0
-        ? `Ready to run, with ${plural(warnings, 'warning')}`
-        : 'Ready to run',
-  );
+  const summary = $derived(summarizeChecks(checks));
+  const errors = $derived(summary.errors);
+  const warnings = $derived(summary.warnings);
+  const headline = $derived(summary.headline);
 
   const panelClasses = $derived(
     errors > 0

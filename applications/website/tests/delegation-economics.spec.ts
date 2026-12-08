@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const path = '/experiments/delegation-economics';
 
@@ -119,3 +120,57 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    answer: { headline: string; workers: number };
+    handoff: { minutes: number };
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, path);
+    await expect.poll(async () => (await listTools(page)).length).toBe(5);
+  };
+
+  test('an agent chooses a preset and the page shows its answer', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'delegation_economics_choose_preset', {
+      preset: 'four-reviewers',
+    });
+
+    expect(result.answer.headline).toBe('4 workers: 1.52× faster, 3.02× the cost');
+    await expect(answer(page)).toHaveText('4 workers: 1.52× faster, 3.02× the cost');
+  });
+
+  test('an agent sets the workers and the handoff, and the page follows', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool<Answer>(page, 'delegation_economics_set_inputs', { workers: 1 });
+    await expect(answer(page)).toHaveText('1 worker is just the solo session.');
+
+    const result = await callTool<Answer>(page, 'delegation_economics_set_handoff', {
+      style: 'pipeline',
+    });
+
+    expect(result.handoff.minutes).toBe(11);
+    await expect(page.getByTestId('handoff-result')).toContainText('Finishes in 11 minutes.');
+  });
+
+  test('an agent that types text the box rejects is told why, and nothing changes', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const result = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'delegation_economics_enter_field_text',
+      { field: 'workers', text: 'abc' },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('workers');
+    await expect(answer(page)).toHaveText('4 workers: 1.33× faster, 1.53× the cost');
+  });
+});

@@ -1,8 +1,8 @@
 import { parseTokenCount } from '$lib/experiments/format';
 
 import { formatPercent } from './display';
-import { clampTo } from './scenario';
-import type { NumberRange } from './scenario';
+import { clampTo, ranges } from './scenario';
+import type { NumberRange, NumericField } from './scenario';
 
 /** A token count such as `50k`, `1.5M`, or `300,000`, held to the box's limits. Empty is zero. */
 export const parseTokenField = (text: string, range: NumberRange): number | null => {
@@ -50,3 +50,28 @@ export const parseFractionField = (text: string, range: NumberRange): number | n
 export const formatFractionField = (fraction: number): string => formatPercent(fraction);
 
 export const formatNumberField = (value: number): string => String(Number(value.toFixed(2)));
+
+/** How each numeric field reads what a visitor types into its text box. */
+const fieldKinds: Record<NumericField, 'tokens' | 'minutes' | 'fraction' | 'whole'> = {
+  soloMinutes: 'minutes',
+  serialFraction: 'fraction',
+  workers: 'whole',
+  integrationMinutes: 'minutes',
+  sharedTokens: 'tokens',
+  spawnTokens: 'tokens',
+  uniqueTokens: 'tokens',
+  outputTokens: 'tokens',
+  reportTokens: 'tokens',
+};
+
+/** What a visitor typing `text` into this field's box gets, or null when the box would reject it. */
+export const parseFieldText = (field: NumericField, text: string): number | null => {
+  const range = ranges[field];
+  const kind = fieldKinds[field];
+
+  if (kind === 'tokens') return parseTokenField(text, range);
+  if (kind === 'fraction') return parseFractionField(text, range);
+  if (kind === 'whole') return parseWholeField(text, range);
+
+  return parseNumberField(text, range);
+};

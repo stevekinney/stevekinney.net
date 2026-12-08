@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 // The fixtures are synthetic Claude Code sessions: a streamed response, a
 // subagent response, a placeholder response, one manual compaction from
@@ -288,3 +290,67 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    verdict: string;
+    scenario: { turns: number; cacheWarm: boolean };
+    calibration: { turns: number } | null;
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await open(page);
+    await expect.poll(async () => (await listTools(page)).length).toBe(8);
+  };
+
+  test('an agent changes the scenario and the page shows the new answer', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'compact_or_clear_set_scenario', {
+      turns: 60,
+      cacheWarm: false,
+    });
+
+    expect(answer.scenario).toMatchObject({ turns: 60, cacheWarm: false });
+    await expect(field(page, 'turns-ahead')).toHaveValue('60');
+    await expect(page.locator('#cache-cold')).toHaveAttribute('aria-pressed', 'true');
+    await expect(verdict(page)).toContainText('Over the next 60 turns');
+    await expect(verdict(page)).toHaveText(answer.verdict);
+  });
+
+  test('an agent calibrates from a transcript given as text, then discards it', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'compact_or_clear_load_session', {
+      files: [{ name: 'session.jsonl', text: readFileSync(fixture('session.jsonl'), 'utf8') }],
+    });
+
+    expect(answer.calibration?.turns).toBe(4);
+    await expect(summary(page)).toContainText('1 file, 4 turns across 1 session');
+    await expect(field(page, 'context-now')).toHaveValue('17.4K');
+
+    await callTool(page, 'compact_or_clear_discard_import');
+
+    await expect(summary(page)).toHaveCount(0);
+    await expect(field(page, 'context-now')).toHaveValue('400K');
+    await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
+  });
+
+  test('an agent that sends a bad value is told why, and nothing changes', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'compact_or_clear_set_scenario',
+      { turns: 9_999 },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('turns');
+    await expect(field(page, 'turns-ahead')).toHaveValue('30');
+    await expect(verdict(page)).toHaveText(DEFAULT_VERDICT);
+  });
+});

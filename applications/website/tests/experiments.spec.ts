@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { ANALYTICS_SCRIPT_ORIGIN } from '@stevekinney/utilities/response-headers';
 
 import { openExperiment } from './helpers/open-experiment';
+import { installModelContext, listTools, toolRefusals } from './helpers/web-mcp';
 
 // Every experiment folder gets these checks without adding anything here. An
 // experiment's own spec covers its behavior; this one covers the contract
@@ -107,6 +108,44 @@ for (const slug of slugs) {
           .map((region) => region.getAttribute('aria-label') ?? region.id),
       );
       expect(unreachable).toEqual([]);
+    });
+
+    test('offers its actions to an agent as WebMCP tools, and takes them back', async ({
+      page,
+    }) => {
+      const errors = watchForErrors(page);
+      await installModelContext(page);
+      await openExperiment(page, path);
+
+      const prefix = `${slug.replaceAll('-', '_')}_`;
+      await expect.poll(async () => (await listTools(page)).length).toBeGreaterThan(0);
+
+      const tools = await listTools(page);
+      for (const tool of tools) {
+        expect(tool.name.startsWith(prefix), tool.name).toBe(true);
+        expect(tool.title, tool.name).toBeTruthy();
+        expect(tool.description.length, tool.name).toBeGreaterThan(40);
+        expect(tool.inputSchema, tool.name).toMatchObject({ type: 'object' });
+      }
+      // At least one tool reads the page's current answer without changing anything.
+      expect(tools.some((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+      expect(await toolRefusals(page)).toEqual([]);
+
+      // Leaving by a client-side navigation unregisters them. A full page load would also empty
+      // the list, by replacing the stand-in, so a marker on the window proves there wasn't one.
+      await page.evaluate(() => {
+        (window as unknown as { samePage?: boolean }).samePage = true;
+      });
+      await page
+        .getByRole('navigation', { name: 'Main Navigation' })
+        .getByRole('link', { name: 'Experiments' })
+        .click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Experiments' })).toBeVisible();
+      await expect.poll(() => listTools(page)).toEqual([]);
+      expect(
+        await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage),
+      ).toBe(true);
+      expect(errors).toEqual([]);
     });
 
     for (const colorScheme of ['light', 'dark'] as const) {

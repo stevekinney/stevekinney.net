@@ -41,6 +41,48 @@ export type SkillDocument = {
 /** A finding from skillset about the whole file. */
 export type SkillIssue = { severity: 'error' | 'warning'; message: string };
 
+/** The largest `SKILL.md` or `agents/openai.yaml` the page will read, in bytes. */
+export const MAXIMUM_FILE_SIZE = 1_000_000;
+
+const plural = (count: number, word: string): string =>
+  `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
+
+/** The verdict's headline: how many errors, that nothing is written yet, or that it is ready. */
+export const verdictHeadline = (
+  target: Target,
+  issues: readonly SkillIssue[],
+  blank: boolean,
+): string => {
+  const errors = issues.filter((issue) => issue.severity === 'error').length;
+
+  return errors > 0
+    ? `${plural(errors, 'error')} to fix`
+    : blank
+      ? 'Nothing to check yet'
+      : `Ready for ${targetNames[target]}`;
+};
+
+/** The sentence under the verdict's headline. */
+export const verdictSummary = (
+  target: Target,
+  issues: readonly SkillIssue[],
+  blank: boolean,
+): string => {
+  const errors = issues.filter((issue) => issue.severity === 'error').length;
+  const warnings = issues.length - errors;
+  const checked = `Checked against ${targetNames[target]}’s rules`;
+
+  if (blank && errors === 0)
+    return 'Add a name, a description, or a body to see what needs fixing.';
+  if (errors > 0) {
+    return `${checked}${warnings > 0 ? `, with ${plural(warnings, 'warning')} too` : ''}. You can still export it.`;
+  }
+
+  return warnings > 0
+    ? `${checked}, with ${plural(warnings, 'warning')} worth a look.`
+    : `${checked}: no errors or warnings.`;
+};
+
 export type ExportFile = {
   /** Where the file goes inside the skill's folder, such as `release-notes/agents/openai.yaml`. */
   path: string;

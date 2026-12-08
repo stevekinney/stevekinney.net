@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools, toolRefusals } from './helpers/web-mcp';
 
 const path = '/experiments/measurement-noise';
 
@@ -129,4 +130,69 @@ test('shows METR’s perception gap with its sources', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: 'revised its numbers and changed its study design' }),
   ).toHaveAttribute('href', 'https://metr.org/blog/2026-02-24-uplift-update/');
+});
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    example: { verdict: string };
+    yours: { result: { verdict: string } | null };
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, path);
+    await expect.poll(async () => (await listTools(page)).length).toBe(5);
+    expect(await toolRefusals(page)).toEqual([]);
+  };
+
+  test('an agent pairs the example and the page shows the new verdict', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'measurement_noise_set_example_design', {
+      paired: true,
+    });
+
+    expect(result.example.verdict).toBe('distinguishable');
+    await expect(page.getByTestId('verdict')).toHaveAttribute('data-verdict', 'distinguishable');
+  });
+
+  test('an agent types task times and the page shows their verdict', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'measurement_noise_set_task_times', {
+      tasks: [
+        { task: 1, a: 40, b: 35 },
+        { task: 2, a: 55, b: 46 },
+        { task: 3, a: 30, b: 26 },
+        { task: 4, a: 70, b: 60 },
+        { task: 5, a: 45, b: 38 },
+      ],
+    });
+
+    expect(result.yours.result?.verdict).toBe('distinguishable');
+    await expect(page.getByRole('textbox', { name: 'A minutes, task 2', exact: true })).toHaveValue(
+      '55',
+    );
+    await expect(page.getByTestId('your-verdict')).toContainText(
+      'B is 3.83–10.17 minutes faster per task than A.',
+    );
+  });
+
+  test('an agent that sends text for minutes is told why, and nothing changes', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'measurement_noise_set_task_times',
+      { tasks: [{ task: 1, a: 'abc' }] },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('not a number of minutes');
+    await expect(page.getByRole('textbox', { name: 'A minutes, task 1', exact: true })).toHaveValue(
+      '',
+    );
+  });
 });

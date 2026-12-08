@@ -53,3 +53,9 @@ export const schedule = (grid: readonly (readonly number[])[], handoff: Handoff)
 
   return { bars, makespan: Math.max(0, ...ends), barriers };
 };
+
+/** What the page says about a handoff style, such as `Finishes in 20 minutes. ...`. */
+export const handoffSummary = (handoff: Handoff, result: StageSchedule): string =>
+  handoff === 'barrier'
+    ? `Finishes in ${result.makespan} minutes. Every item waits at minute ${result.barriers[0]} for the slow first item, then the slow last item runs alone.`
+    : `Finishes in ${result.makespan} minutes. The quick items finish while the slow ones are still running, so the two slow agents overlap.`;

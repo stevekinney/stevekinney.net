@@ -1,17 +1,18 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
-  import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
-  import { answerText, bestWorkersText, detailText } from './display';
+  import { answerDetail, answerText } from './display';
   import { evaluate, speedupCurve } from './economics';
   import { experiment } from './experiment';
   import Explanation from './explanation.svelte';
   import { bodyClasses, headingClasses, panelClasses } from './field-styles';
   import PipelineGantt from './pipeline-gantt.svelte';
+  import type { Handoff } from './pipelining';
   import PresetPicker from './preset-picker.svelte';
   import { applyPreset, findPreset } from './presets';
   import type { PresetId } from './presets';
@@ -33,6 +34,7 @@
 
   let scenario = $state<Scenario>(defaultScenario(pricing.defaultModelId));
   let presetId = $state<PresetId | null>(null);
+  let handoff = $state<Handoff>('barrier');
   let ready = $state(false);
 
   const inputs = $derived(toInputs(scenario, findModel(pricing.models, scenario.modelId)));
@@ -55,6 +57,27 @@
   onMount(() => {
     ready = true;
   });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('delegation-economics', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        models: pricing.models,
+        pricesUpdated: pricing.updated,
+        scenario: () => $state.snapshot(scenario),
+        presetId: () => presetId,
+        handoff: () => handoff,
+        change,
+        selectPreset,
+        setHandoff: (next) => {
+          handoff = next;
+        },
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
@@ -81,11 +104,7 @@
         {answerText(evaluation)}
       </p>
       <p class={bodyClasses} data-testid="answer-detail">
-        {#if evaluation.workers > 1}
-          {detailText(evaluation)} Each worker reads the {formatTokens(scenario.sharedTokens)} of shared
-          context for itself, so it’s paid {evaluation.workers} times.
-        {/if}
-        {bestWorkersText(evaluation)}
+        {answerDetail(evaluation, scenario.sharedTokens)}
       </p>
     </div>
 
@@ -115,7 +134,7 @@
         deduplicating findings.
       </p>
     </div>
-    <PipelineGantt {ready} />
+    <PipelineGantt {ready} bind:handoff />
   </section>
 
   <section aria-labelledby="when-not-heading" class="space-y-3">

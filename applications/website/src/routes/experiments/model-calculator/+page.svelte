@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
+
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import { formatCalendarDate } from '$lib/experiments/format';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
   import { experiment } from './experiment';
   import { findModelPricing } from '$lib/experiments/model-pricing';
@@ -108,6 +111,32 @@
     usage = { ...defaultUsage };
     cacheWritesOpen = false;
   };
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('model-calculator', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        models: data.catalog.models,
+        pricesUpdated: data.catalog.updated,
+        usage: () => $state.snapshot(usage),
+        session: () => session,
+        setUsage: (next) => {
+          usage = { ...next };
+          if (next.cacheWrite5m + next.cacheWrite1h > 0) cacheWritesOpen = true;
+        },
+        showSession: (next) => {
+          readError = null;
+          readMessage = null;
+          session = next;
+          applySessionTotals();
+        },
+        clearSession,
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />

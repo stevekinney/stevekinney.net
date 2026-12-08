@@ -6,6 +6,7 @@
   import SEO from '$lib/components/seo.svelte';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import TargetToggle from '$lib/experiments/editor-fields/target-toggle.svelte';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
@@ -145,6 +146,16 @@
     showDraft();
   };
 
+  const editDraft = (text: string): void => {
+    drafts.edit(tool, selected, kind, text);
+    result = null;
+  };
+
+  const setDraft = (text: string): void => {
+    draft = text;
+    editDraft(text);
+  };
+
   const check = async (): Promise<void> => {
     if (!event) return;
     checking = true;
@@ -158,6 +169,38 @@
       checking = false;
     }
   };
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('hook-explorer', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        shapes: data.shapes,
+        state: () => ({
+          tool,
+          event: event?.name ?? selected,
+          filter,
+          kind,
+          draft,
+          status,
+          checkerFailed,
+          result,
+          listedEvents: listedGroups.flatMap((group) => group.events),
+        }),
+        setFilter: (query) => {
+          filter = query;
+        },
+        selectEvent,
+        changeTool,
+        changeKind,
+        setDraft,
+        resetDraft,
+        check,
+        settled: tick,
+      });
+    }),
+  );
 
   const payloadKinds: readonly PayloadKind[] = ['input', 'output'];
   const tools: readonly Tool[] = ['claude', 'codex'];
@@ -472,8 +515,7 @@
               bind:value={draft}
               oninput={(event) => {
                 // Read the element, not `draft`: the binding may not have updated yet.
-                drafts.edit(tool, selected, kind, event.currentTarget.value);
-                result = null;
+                editDraft(event.currentTarget.value);
               }}
               rows={12}
               spellcheck="false"

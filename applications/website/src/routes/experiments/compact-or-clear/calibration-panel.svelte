@@ -2,17 +2,15 @@
   import { TriangleAlert } from '@lucide/svelte';
 
   import Button from '$lib/components/button';
-  import { createDetailedTranscriptReader } from '$lib/experiments/claude-code-transcript';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
-  import { readLines } from '$lib/experiments/read-lines';
 
-  import { calibrate } from './calibrate';
   import type { CacheAssessment, Calibration } from './calibrate';
   import { bodyClasses, codeClasses } from './field-styles';
   import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
   import { formatPercent } from './field-parsing';
   import type { ModelPrice } from './pricing';
+  import { isTranscript, NO_TRANSCRIPTS_MESSAGE, readSessionFiles } from './read-session';
 
   type Props = {
     calibration: Calibration | null;
@@ -44,8 +42,6 @@
   let problem = $state<string | null>(null);
   let status = $state<string | null>(null);
 
-  const isTranscript = (path: string): boolean => path.toLowerCase().endsWith('.jsonl');
-
   const load = async (source: Promise<SourceFile[]>): Promise<void> => {
     if (loading) return;
 
@@ -57,25 +53,14 @@
       const files = await source;
 
       if (files.length === 0) {
-        problem = 'That didn’t include any .jsonl files. Claude Code saves each session as one.';
+        problem = NO_TRANSCRIPTS_MESSAGE;
 
         return;
       }
 
-      progress = { current: 1, total: files.length };
-      // The detailed reader keeps each response's cache-write split, which sets the cache lifetime.
-      const reader = createDetailedTranscriptReader();
-
-      for (const [index, { file, path }] of files.entries()) {
-        progress = { current: index + 1, total: files.length };
-
-        const fileReader = reader.readFile(path);
-        await readLines(file.stream(), fileReader.addLine);
-        fileReader.finish();
-      }
-
-      const transcript = reader.summarize();
-      const result = calibrate(transcript, models, Date.now());
+      const result = await readSessionFiles(files, models, Date.now(), (current, total) => {
+        progress = { current, total };
+      });
 
       if (result.calibration) {
         onCalibrated(result.calibration);

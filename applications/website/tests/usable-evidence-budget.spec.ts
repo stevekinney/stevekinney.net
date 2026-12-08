@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 // The fixtures are synthetic. The print-mode readout's first table is real
 // `claude -p "/context"` output; the tables after it stand in for the ones
@@ -147,4 +148,51 @@ test('the notes lead with tool search', async ({ page }) => {
 
   const notes = page.getByRole('region', { name: 'Which of these you can actually move' });
   await expect(notes.getByRole('listitem').first()).toContainText('turn tool search on');
+});
+
+test.describe('as WebMCP tools', () => {
+  type Answer = { readout: { status: string; yours: { free: number } | null } };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, budgetPath);
+    await expect.poll(async () => (await listTools(page)).length).toBe(3);
+  };
+
+  test('an agent pastes a readout and the page adds the Yours bar', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'usable_evidence_budget_set_readout', {
+      text: readFixture('context-interactive.txt'),
+    });
+
+    expect(result.readout.yours?.free).toBe(778_000);
+    await expect(free(page, 'Yours')).toContainText('778K free of 1M');
+    await expect(page.getByTestId('readout-summary')).toContainText('778K of 1M tokens free');
+  });
+
+  test('an agent clears the readout and the Yours bar goes away', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool(page, 'usable_evidence_budget_set_readout', {
+      text: readFixture('context-interactive.txt'),
+    });
+    await expect(bar(page, 'Yours')).toHaveCount(1);
+
+    await callTool(page, 'usable_evidence_budget_clear_readout');
+
+    await expect(bar(page, 'Yours')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /paste what it prints/ })).toHaveValue('');
+  });
+
+  test('an empty readout is refused and changes nothing', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<{ ok: boolean }>(page, 'usable_evidence_budget_set_readout', {
+      text: '',
+    });
+
+    expect(result.ok).toBe(false);
+    await expect(bar(page, 'Yours')).toHaveCount(0);
+  });
 });
