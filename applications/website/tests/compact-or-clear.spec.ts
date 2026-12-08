@@ -376,6 +376,7 @@ test.describe('as WebMCP tools', () => {
     await expect(page.locator('#cache-cold')).toHaveAttribute('aria-pressed', 'true');
     await expect(answerPanel(page)).toContainText('Over the next 60 requests');
     await expect(verdict(page)).toHaveText(answer.verdict.headline);
+    expect(answer.verdict.steps[0]).toContain('Run /model');
     await expect(page.getByTestId('verdict-steps')).toContainText(answer.verdict.steps[0]);
   });
 
