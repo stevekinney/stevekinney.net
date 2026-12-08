@@ -206,7 +206,14 @@ export const reportRows = (
       Boolean,
     );
     if (bad.length > 0) {
-      return `${task}: ${bad.join(' and ')} needs a number of minutes, like 12 or 7.5, so it’s left out.`;
+      // Paired, one unreadable time drops the whole task. Unpaired, the other side still counts.
+      const leftOut = paired
+        ? 'this task is left out'
+        : bad.length > 1
+          ? 'those times are left out'
+          : 'that time is left out';
+
+      return `${task}: ${bad.join(' and ')} ${bad.length > 1 ? 'need' : 'needs'} a number of minutes, like 12 or 7.5, so ${leftOut}.`;
     }
     if (paired && (!okA || !okB)) {
       return `${task}: missing ${okA ? 'B' : 'A'}, so this task is left out.`;
