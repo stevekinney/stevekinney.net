@@ -63,7 +63,7 @@ Run this list against your own skill. Every item came out of an audit of one of 
 - [ ] A description that overlaps another plugin's, so the wrong one loads.
 - [ ] Policy read from the pull request's own tree, which lets a change relax its own gate.
 
-Our grooming skill adds its own: Alex, the meetup task, and the dev command from the first ticket. Those are fixtures, not instructions. Move them into the examples.
+Our grooming skill adds its own: Alex, the meetup task, and the dev command from the persistence ticket. Those are fixtures, not instructions. Move them into the examples.
 
 The general rule: anything the tool can't work out for itself goes in one optional project file with defaults, and an unknown key is an error. Peanut Gallery's is `.peanut-gallery.json`, with keys like `baseBranch` and `merge.requiredChecks`. A typo that silently does nothing is how a gate goes missing.
 
@@ -99,7 +99,7 @@ The trap is a green install that never ran. Installing proves the files were fou
 
 ## Run the same examples in both hosts
 
-Use two inputs in each host. The passing example is the first ticket exactly as filed, "A captured task survives reload." The failing example is a draft that starts with the task already in the list:
+Use two inputs in each host. The passing example is the persistence ticket exactly as filed, "A captured task survives reload." The failing example is a draft that starts with the task already in the list:
 
 ```text
 Title: A captured task survives reload
@@ -110,10 +110,10 @@ Expected observation: The row is still there.
 Check: Open the app and look.
 ```
 
-| Input            | Expected in both hosts                                  |
-| ---------------- | ------------------------------------------------------- |
-| The first ticket | The reviewer reports no open questions. Ready.          |
-| The seeded draft | The reviewer holds it, because a no-op save would pass. |
+| Input                  | Expected in both hosts                                  |
+| ---------------------- | ------------------------------------------------------- |
+| The persistence ticket | The reviewer reports no open questions. Ready.          |
+| The seeded draft       | The reviewer holds it, because a no-op save would pass. |
 
 Then two requests that test routing, one per skill. "Groom this draft and tell me whether it's Ready" should load the grooming skill. "Fix the typo in the README's first heading" should not. Read the session transcript to see whether the skill was invoked. Don't judge by whether the answer sounded fine. Peanut Gallery keeps one "loads" and one "skips" case per skill, so a description edit that breaks triggering gets caught. If the two hosts disagree, believe the one that failed. It found a lean you haven't.
 

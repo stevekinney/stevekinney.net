@@ -18,13 +18,13 @@ What the server must verify is the part an agent skips: the response answers the
 Passkeys need a secure context (HTTPS, or `localhost`) and are bound to a hostname, called the relying party ID. For local development that means three things:
 
 - `localhost` works over plain HTTP, and the documentation lists it as okay for local development. An IP address such as `127.0.0.1` can't be a relying party ID, because it has to be a name.
-- The expected origin and relying party ID must match the address you actually open. A tool that gives each worktree its own name changes both.
+- The expected origin and relying party ID must match the address you actually open. A tool that gives each checkout its own name, such as [Portless](portless.md), changes both.
 - A deployed app needs a real domain, so production and local values differ. The library accepts a list of each.
 
 > [!NOTE] Cloudflare-specific: run the verify path in the Worker runtime
 > The library's documentation lists Node and Deno as supported runtimes, not Workers. Run an enrollment and a sign-in through the Worker itself before you trust it. On a hosted Node.js server, the documented runtimes cover you.
 
-Who may enroll the first passkey is a decision, not a detail. Require something only you have for the first enrollment, such as a one-time secret set in the deployment, and an existing session for later ones. Otherwise whoever reaches the URL first owns the app.
+Who may enroll the first passkey is a decision, not a detail. Require something only you have for the first enrollment, such as a one-time secret set in the deployment, and an existing session for later ones. Otherwise whoever reaches the URL first owns the app. [Type the environment](cloudflare-wrangler.md#type-the-environment) shows where a deployment secret goes.
 
 ## Keep sessions revocable
 
@@ -36,7 +36,7 @@ Where that record lives depends on the task store you picked in [The Stack and t
 
 The owner comes from the verified session, on the server. Nothing in the request body, the URL or a header is trusted to say whose task it is. The browser may say which task it has selected; the server decides whether that task belongs to the person asking. If I know a task's ID, I can still ask the server for it, and knowing the ID doesn't give me ownership of it.
 
-This reuses the one resolver from the seeded user page. A hosted session now feeds it a verified owner instead of the configured Alex, and nothing downstream changes.
+This reuses the one resolver from the seeded user page. A hosted session now feeds it a verified owner instead of the configured Alex, and nothing downstream changes. To run this on your own machine, turn the development identity off, as [Exercise real sign-in locally](seeded-development-user.md#exercise-real-sign-in-locally) describes.
 
 ## Test with Alex and Sam
 
@@ -65,7 +65,7 @@ This is what the [private list checkpoint](narrowleaf-steel-thread.md#what-each-
 
 ## Prove the denial is about ownership
 
-A denial proves nothing if the request would have failed anyway: a wrong identifier, a signed-out client, a route that doesn't exist. An invalid session gets refused without ownership ever being tested; I've then tested the sign-in gate twice.
+A denial proves nothing if the request would have failed anyway: a wrong identifier, a signed-out client, a route that doesn't exist. An invalid session gets refused before ownership is ever checked, and then I've tested the sign-in gate twice and ownership not at all.
 
 So the test needs a positive control. Put two receipts side by side, and add the one request that tells them apart.
 
@@ -90,4 +90,6 @@ Test revocation with a session that worked first: sign in, make one successful r
 
 Keep public paths narrow, but not too narrow. The sign-in page, its assets and any route the client fetches for navigation must load signed out, or sign-in breaks in the browser while a command-line check still passes. Load the sign-in page in a real browser and follow a link.
 
-Save the passing command and revision, then [deploy](cloudflare-wrangler.md#match-the-deployed-revision) and repeat the sign-in at the live URL.
+## Review it before it ships
+
+Save the passing command and revision. Then send the change through [the same independent review](independent-code-review.md#give-the-reviewer-the-contract) the persistence build got, with "Deploy a private task list" as the issue and the Alex and Sam receipt in the check results. The commit that comes out of that review is the one to [deploy](cloudflare-wrangler.md), and you'll repeat the sign-in at the live URL.

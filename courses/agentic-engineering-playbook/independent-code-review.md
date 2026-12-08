@@ -7,7 +7,7 @@ The session that wrote the code is the worst reviewer of it. It remembers what i
 
 The opposite failure arrives with a review bot. You push, and twelve comments come back. Two matter. Nothing tells you which, because the bot never saw the issue: a rename suggestion and a lost-data bug get the same tone.
 
-The fix for both is to review against the contract, meaning the issue's acceptance criteria. A fresh reviewer returns a verdict per criterion, and every bot comment gets held against the same list. We'll use the persistence ticket from [Planning and Task Contracts](planning-and-task-contracts.md#decide-when-an-issue-is-ready) and the candidate from [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#ask-for-the-diff-and-the-evidence).
+The fix for both is to review against the contract, meaning the issue's acceptance criteria. A fresh reviewer returns a verdict per criterion, and every bot comment gets held against the same list. We'll use the persistence ticket and the candidate it produced, both from [A Persistence Check That Can Fail](persistence-check.md#start-from-zero).
 
 ## Give the reviewer the contract
 
@@ -101,3 +101,5 @@ Final revision: <full commit>
 ```
 
 If review never changes anything, either the work was perfect or the review was decoration. This record is how you tell. [Agent reviewers](verification-and-evidence.md#agent-reviewers) makes the longer case for a fresh context, and [the delivery loop](delivery-loop.md#close-out-with-evidence) reads this record at closeout.
+
+Tag the final revision `persistent-list`. Next come [real users](sign-in-and-authorization.md), and that change comes back through this same review before it deploys.

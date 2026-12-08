@@ -37,7 +37,7 @@ Keep local secrets in a gitignored `.dev.vars` or `.env` file (the scaffold's `.
 
 ## Separate development state from test state
 
-[Local development](https://developers.cloudflare.com/workers/local-development/) runs your Worker in [`workerd`](https://github.com/cloudflare/workerd), the runtime that powers hosted Workers. [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) simulates supported bindings locally. By default that state lives in each checkout's `.wrangler/state`, so two worktrees don't share a task store. A browser test that starts another server inside the same checkout still needs its own directory.
+[Local development](https://developers.cloudflare.com/workers/local-development/) runs your Worker in [`workerd`](https://github.com/cloudflare/workerd), the runtime that powers hosted Workers. [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) simulates supported bindings locally. By default that state lives in each checkout's `.wrangler/state`, so two checkouts of the repository don't share a task store. A browser test that starts another server inside the same checkout still needs its own directory.
 
 ```mermaid
 flowchart TD
@@ -46,7 +46,7 @@ flowchart TD
   Worker["Worker code and binding names"] --> Dev["Development server"]
   Worker --> Test["Test server or Workers test pool"]
   Worker --> Cloud["Deployed Worker"]
-  Dev --> DevState["Per-worktree development state"]
+  Dev --> DevState["Per-checkout development state"]
   Test --> TestState["Disposable test state"]
   Cloud --> ProdState["Resources bound to that environment"]
 ```
@@ -55,7 +55,7 @@ flowchart TD
 
 Check it: put a row in the development task store, run the tests, and confirm the row is still there.
 
-A binding with `remote: true` reaches a real resource from local code, so assume writes are real. For the wider model, see [Worktrees](worktrees.md#choose-the-smallest-isolation-boundary-that-holds).
+A binding with `remote: true` reaches a real resource from local code, so assume writes are real. [Worktrees](worktrees.md#choose-the-smallest-isolation-boundary-that-holds) picks this up when two agents share the repository.
 
 ## Use the framework's entry point
 
@@ -70,21 +70,22 @@ Run `pnpm run dev` for development. Run `pnpm run preview`, which builds and the
 
 ## Deploy and check the result
 
-The workshop deploys the private list to the production URL and proves it there. A staging environment is an option, not a prerequisite. If you want one, the [Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/) selects it at build time with `CLOUDFLARE_ENV=staging pnpm run build`, followed by `pnpm exec wrangler deploy`. The build generates the deployment configuration, so read its Worker name and resource IDs first.
+The workshop deploys the private list to the production URL and proves it there. A staging environment is an option, not a prerequisite. If you want one, the [Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/) selects it at build time with `CLOUDFLARE_ENV=staging pnpm run build`. The build generates the deployment configuration, so read its Worker name and resource IDs, and run `pnpm exec wrangler deploy` only after a build that succeeded.
 
 Uploading a version and routing traffic to it are separate operations in [Cloudflare's versions and deployments model](https://developers.cloudflare.com/workers/versions-and-deployments/). `pnpm exec wrangler deployments status` shows the current state of production, `pnpm exec wrangler versions list` shows recent versions, and `pnpm exec wrangler tail` streams live logs. The [Wrangler command reference](https://developers.cloudflare.com/workers/wrangler/commands/workers/) covers the flags for your installed version.
 
 If the release changes the shape of stored data, decide before you deploy whether data or code goes first, and apply the change deliberately to the target.
 
+On a first deploy the target starts with nothing. Whatever the task store needs there (a database to create and a schema to apply, or a migration declared in the configuration) and the sign-in secrets have to be in place before the live check can pass.
+
 ## Match the deployed revision
 
-An address bar gives you the origin. You can be at the right address and still be looking at the wrong version. So before you open the URL, connect the commit that passed review and the isolation checks to the version the platform is running. That commit is the one [you proved you would merge](github-actions-for-agents.md#prove-the-revision-you-will-merge).
+An address bar gives you the origin. You can be at the right address and still be looking at the wrong version. So before you open the URL, connect the commit that passed review and the Alex and Sam test to the version the platform is running. That commit is the one that came out of [the review of the sign-in change](sign-in-and-authorization.md#review-it-before-it-ships).
 
-First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. Then build and deploy yourself, instead of using the combined script, so the deployment carries the commit:
+First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. Then build and deploy in one chained command, instead of the scaffold's `pnpm run deploy`, so a failed build stops before anything uploads and the deployment carries the commit:
 
 ```sh
-pnpm run build
-pnpm exec wrangler deploy --message "$(git rev-parse HEAD)"
+pnpm run build && pnpm exec wrangler deploy --message "$(git rev-parse HEAD)"
 ```
 
 `--message` labels both the Worker version and the deployment. Read it back:
@@ -96,19 +97,21 @@ pnpm exec wrangler versions list
 
 Find the live version in the `deployments status` output, look it up in `versions list`, which shows a message for each version that has one, and read the commit. Wrangler's documentation doesn't list the fields `deployments status` prints, so check what yours shows. Then fill in the table.
 
-| Evidence                                        | Should say                      |
-| ----------------------------------------------- | ------------------------------- |
-| The reviewed revision and its isolation receipt | Commit C                        |
-| The live version's message                      | Commit C                        |
-| The version it replaced at the same URL         | An older version, from commit B |
+| Evidence                                           | Should say                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| The reviewed revision and its Alex and Sam receipt | Commit C                                                               |
+| The live version's message                         | Commit C                                                               |
+| The version it replaced at the same URL            | Nothing on a first deploy. After that, an older version, from commit B |
 
-All three must agree before you open the URL.
+Every row must agree before you open the URL.
 
-The trap is a message that's true only because you typed it. A dirty working tree deployed under a clean commit message is a lie that reads well, which is why the status check comes first.
+The trap is a message that's true only because you typed it. A dirty working tree deployed under a clean commit message is a lie that reads well, which is why `git status --short` comes first.
+
+This first release goes out by hand. Later ones come from a protected workflow, which [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge) sets up.
 
 ## Run the live smoke check
 
-The isolation checks prove the boundary. This check proves the build, origin, sign-in, and storage work together for one real session. Use a fresh browser profile, a synthetic account, and the production URL, with credentials off the screen.
+The Alex and Sam test proves the boundary. This check proves the build, origin, sign-in, and storage work together for one real session. Use a fresh browser profile, a synthetic account, and the production URL, with credentials off the screen.
 
 The deployed app must [refuse the development identity](seeded-development-user.md#refuse-the-shortcut-in-production), so start from outside with no session. Then sign in with the [real sign-in](sign-in-and-authorization.md) you built.
 
@@ -144,11 +147,13 @@ If a step fails, say which one. With no prior verified version, stay on the last
 
 ## Save the checkpoint
 
-When every row passes, tag the verified commit and push the tag.
+When every row passes, tag the commit the live version's message names, not whatever happens to be checked out, and push the tag.
 
 ```sh
-git tag private-list
+git tag private-list <commit>
 git push origin private-list
 ```
 
 Then write the rejoin card: the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. [The steel thread](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint) explains what a rejoin card is for.
+
+That's the first release: one journey, live, on a revision you can name. The next problem is a second agent in the same repository, and it starts with [Worktrees](worktrees.md).

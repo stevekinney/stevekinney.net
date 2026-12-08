@@ -161,4 +161,4 @@ Now add a second test that imports `env` from `cloudflare:workers` and reads `VA
 > [!NOTE] Cloudflare-specific: the Vitest plugin
 > The general idea is to test in the runtime you deploy to. On a hosted Node.js server plain Vitest already does.
 
-These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed. Next come [a seeded development user](seeded-development-user.md) and [a persistence check that can fail](persistence-check.md).
+These proofs show that the route renders and the tools agree about types. They do not show that anything is stored, anyone is signed in, or anything is deployed. Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.

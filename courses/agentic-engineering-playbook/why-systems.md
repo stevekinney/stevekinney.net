@@ -102,7 +102,7 @@ That's the crux of this course. The tools keep changing (and, occasionally, regr
 
 The approach is _very_ simple:
 
-- **Start empty**: No plugins, no borrowed rules. Just the harness and your project.
+- **Start empty**: No borrowed rules, and no plugin until a lesson has a job for it. Just the harness and your project.
 - **Notice what you repeat**: The instructions you type over and over are your candidates. Standing rules go in the instruction file. Repeatable procedures go in a skill.
 
 A small system you understand and know how to tweak will almost always beat seven plugins full of conflicting skills and instructions and a hopeful shrug.

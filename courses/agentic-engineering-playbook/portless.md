@@ -14,7 +14,7 @@ pnpm add -D portless
 pnpm exec portless run --name narrowleaf react-router dev
 ```
 
-Open the URL printed by Portless. The main checkout normally gets `https://narrowleaf.localhost`. In a linked worktree on the `inbox-capture` branch, expect `https://inbox-capture.narrowleaf.localhost`. Portless uses HTTPS by default. Follow its [HTTPS setup](https://portless.sh/https) to trust the local certificate.
+Open the URL printed by Portless. The main checkout normally gets `https://narrowleaf.localhost`. In a linked worktree on the `inbox-capture` branch, expect `https://inbox-capture.narrowleaf.localhost`. Portless uses HTTPS by default. Follow its [HTTPS setup](https://portless.sh/https) to trust the local certificate. A passkey is bound to the address you open, so the real sign-in mode sees each of these names as a different site. [Enroll a passkey](sign-in-and-authorization.md#enroll-a-passkey) covers the origin and relying party ID.
 
 Once it works, put `portless run --name narrowleaf react-router dev` in the app's `dev` script so every checkout gets the same naming behavior from `pnpm run dev`.
 

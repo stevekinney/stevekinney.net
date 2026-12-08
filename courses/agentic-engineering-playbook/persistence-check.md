@@ -5,13 +5,13 @@ description: Prove a saved task survives a reload. Start from an empty store, co
 
 "It saves" is the claim agents most often report as done without it being true. The row appears. The test is green. You reload the page and the list is empty, because the test looked at the screen and the screen was reading memory.
 
-The fix is not a smarter test. It's a test you have _seen fail_. A check that has only ever passed hasn't told you anything yet. This step gets Alex's "Organize a meetup" task to the `persistent-list` checkpoint (see [what each checkpoint has to prove](narrowleaf-steel-thread.md#what-each-checkpoint-has-to-prove)) with a check that distinguishes a saved task from a task that merely looks saved.
+The fix is not a smarter test. It's a test you have _seen fail_. A check that has only ever passed hasn't told you anything yet. This step starts from `local-list`, where a reload empties the Inbox, and gets Alex's "Organize a meetup" task to the `persistent-list` checkpoint (see [what each checkpoint has to prove](narrowleaf-steel-thread.md#what-each-checkpoint-has-to-prove)) with a check that distinguishes a saved task from a task that merely looks saved.
 
 ## Start from zero
 
 The check begins with the meetup task _absent_ from a disposable task store. A test that starts from whatever the last run left behind proves nothing: if the row is already there, a save that does nothing still passes.
 
-This is the first ticket, as groomed in [Planning and Task Contracts](planning-and-task-contracts.md#write-the-first-ticket):
+This is the second ticket in [the Linear project](planning-and-task-contracts.md#set-up-the-linear-project), the one "Open the local Inbox" was blocking:
 
 ```text
 Title: A captured task survives reload
@@ -39,12 +39,14 @@ the ticket calls the failure witness, run the same case against it, and show me
 the failure. Report the commands, the counts you saw, and the revision.
 ```
 
+Tasks move to the server in this ticket, so the ownership rule starts here: every task function takes its owner from the one resolver. [One ownership rule for both paths](seeded-development-user.md#one-ownership-rule-for-both-paths) has the audit prompt.
+
 > [!NOTE] Cloudflare-specific: local binding state
 > [Wrangler](https://developers.cloudflare.com/workers/wrangler/) and the Cloudflare Vite plugin keep local binding state under `.wrangler/state`, so deleting that folder resets the store, and the plugin's `persistState` option takes a `path` to move it. On a hosted Node.js server the same idea is a scratch database file or schema created for each test run.
 
 ## Watch it fail against memory
 
-Now run the _same_ check against a variant that keeps tasks in memory. Cheap way to build it: on a throwaway branch, ask the agent to replace the task store with one that holds tasks in page state only, and to print a loud line in the terminal saying so. Same fixture, same case, no other change.
+Now run the _same_ check against a variant that keeps tasks in memory. Cheap way to build it: on a throwaway branch, ask the agent to replace the task store with one that holds tasks in page state only, and to print a loud line in the terminal saying so. Same fixture, same case, no other change. `local-list` kept its tasks in the page too, but it predates the check, so build the variant from the candidate.
 
 Add the meetup task, then reload. The variant should show one row after capture and zero after reload. That red is the evidence. Delete the branch afterwards; it exists to be thrown away.
 

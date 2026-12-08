@@ -24,10 +24,6 @@ href = "where-state-lives.md"
 title = "User and Project Instructions"
 href = "user-and-project-instructions.md"
 
-[[section.item]]
-title = "Design Language and the Inbox Prototype"
-href = "design-language-and-prototype.md"
-
 [[section]]
 title = "Settle the Stack"
 
@@ -42,6 +38,13 @@ href = "cloudflare-workers.md"
 [[section.item]]
 title = "D1, Durable Objects, and Realtime State"
 href = "durable-objects-and-d1.md"
+
+[[section]]
+title = "Design the Inbox"
+
+[[section.item]]
+title = "Design Language and the Inbox Prototype"
+href = "design-language-and-prototype.md"
 
 [[section]]
 title = "Scope the Work and Hand It Off"
@@ -94,6 +97,17 @@ title = "Committee Review"
 href = "committee-review.md"
 
 [[section]]
+title = "Ship a Private Inbox"
+
+[[section.item]]
+title = "Sign-in, Sessions, and Authorization"
+href = "sign-in-and-authorization.md"
+
+[[section.item]]
+title = "Cloudflare Wrangler"
+href = "cloudflare-wrangler.md"
+
+[[section]]
 title = "Run Work in Parallel"
 
 [[section.item]]
@@ -130,17 +144,6 @@ href = "visual-review.md"
 [[section.item]]
 title = "GitHub Actions for Agents"
 href = "github-actions-for-agents.md"
-
-[[section]]
-title = "Ship a Private Inbox"
-
-[[section.item]]
-title = "Sign-in, Sessions, and Authorization"
-href = "sign-in-and-authorization.md"
-
-[[section.item]]
-title = "Cloudflare Wrangler"
-href = "cloudflare-wrangler.md"
 
 [[section]]
 title = "Deliver the Next Slices"

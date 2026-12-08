@@ -65,7 +65,7 @@ wt list
 
 Use a pinned runtime and package manager, a committed lockfile, and the same install command in each checkout. In a monorepo, declare package dependencies explicitly so both the task runner and a new agent can tell what imports what. Share the package download store and deterministic build outputs. Give every checkout its own installed workspace links and generated state.
 
-For one service, let the operating system allocate a port if the framework supports it. If you need a stable origin for cookies, OAuth callbacks, or a browser test, [Portless](portless.md) gives the server a named local URL. Portless can include the branch name automatically. Pass the resulting URL into the test runner and check that the server is ready. For multiple services, [Docker Compose](https://docs.docker.com/compose/) can group networks and volumes under a per-worktree project name. Host port mappings still need to be unique. Worktrunk can run [setup and teardown as hooks](worktrunk.md#set-up-and-tear-down-with-hooks), so the install and the cleanup stop depending on anyone's memory.
+For one service, let the operating system allocate a port if the framework supports it. If you need a stable origin for cookies, [a passkey](sign-in-and-authorization.md#enroll-a-passkey), an OAuth callback, or a browser test, [Portless](portless.md) gives the server a named local URL. Portless can include the branch name automatically. Pass the resulting URL into the test runner and check that the server is ready. For multiple services, [Docker Compose](https://docs.docker.com/compose/) can group networks and volumes under a per-worktree project name. Host port mappings still need to be unique. Worktrunk can run [setup and teardown as hooks](worktrunk.md#set-up-and-tear-down-with-hooks), so the install and the cleanup stop depending on anyone's memory.
 
 A fresh agent should be able to discover the checkout root, base revision, service URL, state directory, and validation command from the repository's normal setup output. [Walk two Narrowleaf worktrees](#walk-two-narrowleaf-worktrees) proves that, one resource at a time.
 
@@ -112,7 +112,7 @@ Two agents, one machine, and a list nobody wrote down: an application port, a de
 > [!NOTE] Cloudflare-specific: local binding state lives in the project
 > The Cloudflare tooling writes simulated binding data under `.wrangler/state` in the project directory, so each checkout gets its own copy without being asked. The general idea is that a local store's path should be relative to the checkout or derived from the branch. On a hosted Node.js server with a local database file or a Docker volume, a shared absolute path or a shared Compose project name is the collision.
 
-Now the walk. It needs the Inbox from the earlier steps, a committed lockfile, one focused test that already passes, and the per-checkout inspector setting from [Portless](portless.md#the-inspector-port-is-separate).
+Now the walk. It needs the Inbox from the earlier steps, a committed lockfile, one focused test that already passes, and the per-checkout inspector setting from [Portless](portless.md#the-inspector-port-is-separate). Both checkouts run in the default mode, as the [seeded development user](seeded-development-user.md), so neither needs a passkey.
 
 | Step                                                                                                                   | What you should see                                                                                                             |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,4 +169,4 @@ flowchart LR
   Stop --> Remove["Remove checkout"]
 ```
 
-Once a fresh checkout can run your project, give the agent a fast way to tell when its edit broke a rule. Start with [Linting for Agents](linting-for-agents.md).
+Once a fresh checkout can run your project, give the agent a fast way to tell when its edit broke a rule. [Linting for Agents](linting-for-agents.md) covers that.
