@@ -19,9 +19,9 @@ Start with the screen. It's assembled from the four pieces in [Build four primit
 Build the screen for the issue in the packet. Make the Inbox the index route in
 app/routes.ts, and compose it from the four existing primitives: the capture
 field, the task row, the completion control, and the empty state. Keep the tasks
-in page state. Do not add a loader, an action, or any storage for them. Leave
-out the controls the prototype shows for later features. Give me the dev command
-and the URL when it runs.
+in page state: no loader, action, or storage for the tasks yet. Leave out the
+controls the prototype shows for later features. Give me the dev command and the
+URL when it runs.
 ```
 
 Check it yourself before you read any evidence: at 390 px and at desktop width, with the keyboard alone. When a design row fails, say what's wrong on the screen, the way [Make one visible correction](design-language-and-prototype.md#make-one-visible-correction) does.
@@ -65,17 +65,18 @@ The check is the test in that prompt. With the setting present, a request that c
 
 ## Save the checkpoint
 
-Walk the table above on the candidate, and run the owner test. When both pass, the first issue is done. Tag that commit:
+Walk the ticket's four design rows and the table above on the candidate, and run the owner test. When all three pass, the first issue is done. Tag that commit and push the tag:
 
 ```sh
 git tag local-list
+git push origin local-list
 ```
 
 Nobody has reviewed this checkpoint independently. Review starts with the next ticket, in [Independent Code Review](independent-code-review.md). Next, [make the list survive a reload](persistence-check.md).
 
 ## Keep the shortcut honest
 
-A shortcut needs three more things to stay safe as the app grows, and none of them can happen yet. Come back to each section at the step that needs it: the ownership rule when tasks move to the server, the real sign-in mode when [sign-in](sign-in-and-authorization.md) exists, and the refusal before you [deploy](cloudflare-wrangler.md).
+A shortcut needs three more things to stay safe as the app grows, and none of them can happen yet. Come back to each section at the step that needs it: the ownership rule when tasks move to the server, the real sign-in mode when [sign-in](sign-in-and-authorization.md) exists, and the refusal before you [deploy](cloudflare-wrangler.md). Your next step is still [the persistence check](persistence-check.md).
 
 ### One ownership rule for both paths
 

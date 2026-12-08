@@ -7,7 +7,7 @@ A to-do list is the demo every tool gets right in ten minutes. Ask an agent for 
 
 The trouble starts after that demo. The list lives in memory, so a reload empties it. There is one user, so nobody knows what a second one can see. It runs on your laptop, so nobody knows whether it runs anywhere else.
 
-Narrowleaf is a personal task app built on Getting Things Done. You capture a thought in an Inbox, decide later what it means, and work from a list of what you can do now. Alex is the person using it in every walkthrough. [Narrowleaf Product Requirements](narrowleaf-product-requirements.md) describes the whole product.
+Alex is the person using Narrowleaf in every walkthrough, and [Narrowleaf Product Requirements](narrowleaf-product-requirements.md) describes the whole product.
 
 We'll start with a **steel thread**: the smallest journey that reaches the running system, built visibly first and then carried through storage, sign-in, and deployment.
 
@@ -25,7 +25,7 @@ We carry that task through three checkpoints, each a Git tag. A fourth, `first-u
 | `persistent-list` | Starts with no tasks, adds "Organize a meetup" once, reloads         | The task store: one row survives the reload, on the reviewed build | Other users, sign-in, a live URL                                 |
 | `private-list`    | Signs in at the live URL, adds, reloads, completes                   | Owner isolation, real sign-in, a deployed revision                 | Clarify and Focus (the later screens), anything beyond the Inbox |
 
-The first release ships at `private-list`. Four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Decide when an issue is Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready) shows how to write that boundary down.
+The first release ships at `private-list`. When we write the work down in Linear, four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket) shows how to write that boundary down.
 
 ## Why the thread is this small
 
@@ -61,7 +61,7 @@ Type, press Return, see the row, tab to the completion control, complete it. The
 
 The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we walk them on the prototype, and [Build the Inbox](seeded-development-user.md#build-the-inbox) is where the screen gets built.
 
-Tasks live in the page at this checkpoint, so a reload empties the list. Tag the build that passes the walk `local-list`.
+Tasks live in the page at this checkpoint, so a reload empties the list. The Inbox already opens as Alex, the seeded user, with the owner resolved on the server and no sign-in screen. Tag the build that passes the walk and the owner test `local-list`.
 
 ### Persistent list
 
@@ -97,3 +97,5 @@ If you fall behind, each checkpoint has a **rejoin card** so you can pick the wo
 Check out the tag, run the launch command, and confirm the starting data matches the card. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md).
 
 If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).
+
+Before any of that, [Towards Systems Thinking](why-systems.md) explains why the course is about the system around the agent. Then we give the agent [a place to look](where-state-lives.md).

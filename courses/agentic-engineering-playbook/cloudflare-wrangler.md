@@ -49,6 +49,15 @@ Read a binding by importing `env` from `cloudflare:workers` inside a loader or a
 
 Run `pnpm run dev` for development. Run `pnpm run preview`, which builds and then serves the built app, before you deploy. Use `pnpm exec wrangler dev` for a standalone Worker. See [how requests reach React Router](durable-objects-and-d1.md#follow-the-request-through-react-router).
 
+## Before the first deploy
+
+A first deploy needs four things the course can't hand you. Two of them shape the sign-in change, so settle all four before that change is reviewed.
+
+- **An account**: `pnpm exec wrangler login` signs Wrangler in through your browser, and `pnpm exec wrangler whoami` shows who it will act as.
+- **The production URL**: Without a domain of your own, a Worker is served at `<worker name>.<your subdomain>.workers.dev`. The name is the `name` in `wrangler.jsonc`. The subdomain belongs to your account, and the dashboard shows it under Workers & Pages as "Your subdomain," with a link to change it. That hostname is the passkey's relying party ID, and its `https://` form is the expected origin.
+- **The production task store**: If you chose D1, `pnpm exec wrangler d1 create <name>` prints the binding and database ID for `wrangler.jsonc` (`--update-config` writes them for you), and `pnpm exec wrangler d1 migrations apply <name> --remote` applies the schema to the real database. If you chose a Durable Object, there is no store to create by hand: the class is declared under `migrations` in the configuration, with a tag and `new_sqlite_classes`. Either way, commit the configuration before the review, so the commit the reviewer reads is the one you deploy.
+- **The first-enrollment secret**: `pnpm exec wrangler secret put FIRST_ENROLLMENT_SECRET` prompts for the value, so it never sits in a file. On a Worker that has never been deployed, Wrangler asks whether to create it and add the secret. Say yes. Set every secret before the deploy you mean to check: `secret put` on a live Worker creates a new version and deploys it at once, and that version won't carry your commit. A later deploy leaves secrets in place.
+
 ## Deploy and check the result
 
 The workshop deploys the private list to the production URL and proves it there. A staging environment is an option, not a prerequisite. If you want one, the [Cloudflare Vite setup](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/) selects it at build time with `CLOUDFLARE_ENV=staging pnpm run build`. The build generates the deployment configuration, so read its Worker name and resource IDs, and run `pnpm exec wrangler deploy` only after a build that succeeded.
@@ -57,7 +66,7 @@ Uploading a version and routing traffic to it are separate operations in [Cloudf
 
 If the release changes the shape of stored data, decide before you deploy whether data or code goes first, and apply the change deliberately to the target.
 
-On a first deploy the target starts with nothing. Whatever the task store needs there (a database to create and a schema to apply, or a migration declared in the configuration) and the sign-in secrets have to be in place before the live check can pass.
+On a first deploy the target starts with nothing. [Before the first deploy](#before-the-first-deploy) lists what has to be in place, and all of it comes before the deploy you check.
 
 ## Match the deployed revision
 
@@ -84,7 +93,7 @@ Find the live version in the `deployments status` output, look it up in `version
 | The live version's message                         | Commit C                                                               |
 | The version it replaced at the same URL            | Nothing on a first deploy. After that, an older version, from commit B |
 
-Every row must agree before you open the URL.
+Every row must agree before you open the URL. If you set a secret after this deploy, the live version is a newer one with no commit in its message. Run the chained command again and read the versions back.
 
 The trap is a message that's true only because you typed it. A dirty working tree deployed under a clean commit message is a lie that reads well, which is why `git status --short` comes first.
 
@@ -94,17 +103,18 @@ This first release goes out by hand. Later ones come from a protected workflow, 
 
 The Alex and Sam test proves the boundary. This check proves the build, origin, sign-in, and storage work together for one real session. Use a fresh browser profile, a synthetic account, and the production URL, with credentials off the screen.
 
-The deployed app must [refuse the development identity](seeded-development-user.md#refuse-the-shortcut-in-production), so start from outside with no session. Then sign in with the [real sign-in](sign-in-and-authorization.md) you built.
+The deployed app must [refuse the development identity](seeded-development-user.md#refuse-the-shortcut-in-production), so start from outside with no session. The synthetic account doesn't exist on the live target yet, so the walk enrolls it with the secret you set [before the deploy](#before-the-first-deploy), then uses the [real sign-in](sign-in-and-authorization.md) you built.
 
-| Step                                            | Expected observation                        |
-| ----------------------------------------------- | ------------------------------------------- |
-| Open the URL with no session                    | The sign-in screen, never Alex's Inbox      |
-| Sign in with the synthetic account              | The deployed Inbox loads under that account |
-| Confirm "Organize a meetup" isn't already there | The Inbox has no row by that name           |
-| Add "Organize a meetup"                         | One new row appears                         |
-| Reload                                          | The same single row remains                 |
-| Complete it, then reload again                  | It stays completed                          |
-| Compare with the match table                    | The live version is the reviewed commit     |
+| Step                                                                          | Expected observation                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------- |
+| Open the URL with no session                                                  | The sign-in screen, never Alex's Inbox      |
+| Enroll a passkey for the synthetic account, using the first-enrollment secret | Enrollment succeeds                         |
+| Sign out, then sign in with that passkey                                      | The deployed Inbox loads under that account |
+| Confirm "Organize a meetup" isn't already there                               | The Inbox has no row by that name           |
+| Add "Organize a meetup"                                                       | One new row appears                         |
+| Reload                                                                        | The same single row remains                 |
+| Complete it, then reload again                                                | It stays completed                          |
+| Compare with the match table                                                  | The live version is the reviewed commit     |
 
 Keep the browser's reload request (status, route, origin, time) as a witness, and find the same request in `pnpm exec wrangler tail`. Keep cookies out of any recording.
 

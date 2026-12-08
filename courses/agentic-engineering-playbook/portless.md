@@ -87,3 +87,5 @@ Report the row count before the test adds anything.
 | Look for the test's state folder                                         | It is gone                                                           |
 
 The trap is a green run that attached to your development server. A count of zero before the first capture is the evidence it started clean, as the [persistence check](persistence-check.md#start-from-zero) does.
+
+That's everything [the two-worktree walk](worktrees.md#walk-two-narrowleaf-worktrees) needs, so go back and run it. When two checkouts start fighting over the machine itself, [Pueue, lockf, and Resource Contention](pueue.md) is next.

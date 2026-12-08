@@ -92,7 +92,7 @@ Product decisions stay with the owner. A [Jev](jev.md#triage-a-linear-intake-que
 
 ## Set up the Linear project
 
-Create a [team](https://linear.app/docs/teams) and a project in [Linear](https://linear.app/), then set up what an agent can query later.
+Create a [team](https://linear.app/docs/teams) and a project in [Linear](https://linear.app/), then connect your agent to it. Linear runs an [MCP server](https://linear.app/docs/mcp), a service that hands an agent tools for another product: here, reading and writing issues. In Claude Code, run `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`, then type `/mcp` in a session to sign in. In Codex, `codex mcp add linear --url https://mcp.linear.app/mcp` adds the server and asks you to sign in. Then set up what an agent can query later.
 
 - **Intake**: A queue for unsorted requests. Linear's [Triage](https://linear.app/docs/triage) is a special inbox where issues from integrations and from people outside the team land, and you accept, decline, mark as duplicate, or snooze them. If it isn't available to you, use a dedicated intake status.
 - **Labels**: A small set for the kind of work. [Labels](https://linear.app/docs/issue-properties-home) can live on a team or the whole workspace.
@@ -101,12 +101,12 @@ Create a [team](https://linear.app/docs/teams) and a project in [Linear](https:/
 
 The project starts with four issues, in this order:
 
-| Issue                             | Blocked by                      | Closes with                                                              |
-| --------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
-| Open the local Inbox              | Nothing                         | The design rows walked by keyboard and an owner test                     |
-| A captured task survives reload   | Open the local Inbox            | A focused check on local persistence and an independent review           |
-| Deploy a private task list        | A captured task survives reload | Owner isolation on the candidate and a live smoke check on that revision |
-| Add Inbox state to existing tasks | Deploy a private task list      | An upgrade fixture that preserves existing task IDs and completion       |
+| Issue                             | Blocked by                      | Closes with                                                                             |
+| --------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
+| Open the local Inbox              | Nothing                         | The design rows walked by keyboard and an owner test                                    |
+| A captured task survives reload   | Open the local Inbox            | A focused check on local persistence and an independent review                          |
+| Deploy a private task list        | A captured task survives reload | Real sign-in, owner isolation on the candidate, and a live smoke check on that revision |
+| Add Inbox state to existing tasks | Deploy a private task list      | An upgrade fixture that preserves existing task IDs and completion                      |
 
 Have the agent show its changes before applying them, then read every issue and relation back. The trap is an arrow pointing the wrong way: a tidy board that says to start with the deployment. Check that exactly one issue has no unresolved blocker.
 
@@ -132,11 +132,10 @@ Expected observation: Alex's Inbox opens with no sign-in screen, and the four
     scroll horizontally.
   Row 4: A keyboard user can reach the completion control, activate it, and see
     a visible focus ring before and after.
-Check: Start the app with the development identity set and follow the browser
-  steps above at 390 px and at desktop width. Record the exact dev command and
-  URL with the result. The implementation adds an automated case for the same
-  steps, and a test that a request claiming another owner is still Alex and
-  gets no owner once the setting is removed.
+Check: Start the app with the development identity set and walk the user action
+  above at 390 px and at desktop width. Record the exact dev command and URL
+  with the result. The implementation adds a test that a request claiming
+  another owner is still Alex and gets no owner once the setting is removed.
 Failure witness: A completion control that works with a click and is skipped by
   Tab. The desktop screenshot looks right and the keyboard walk fails.
 Delivery boundary: Local behavior demonstrated on the candidate and tagged
@@ -149,11 +148,11 @@ Delivery boundary: Local behavior demonstrated on the candidate and tagged
 - **Failure witness**: A plausible wrong implementation, and what the check shows against it. People skip this field, and it's the one that makes the check worth running. If you can't name a wrong implementation your check would catch, you haven't written a check yet. The next ticket's witness, a list that lives in memory, gets run for real in [A Persistence Check That Can Fail](persistence-check.md).
 - **Delivery boundary**: Where the work stops. Storage isn't in this ticket, and neither is sign-in.
 
-The second ticket, "A captured task survives reload," is written out in [A Persistence Check That Can Fail](persistence-check.md#start-from-zero). Every ticket gets a narrow scope, observable acceptance criteria, a verification command, and a delivery boundary.
+The second ticket, "A captured task survives reload," is written out in [A Persistence Check That Can Fail](persistence-check.md#start-from-zero), and the third, "Deploy a private task list," in [Sign-in, Sessions, and Authorization](sign-in-and-authorization.md#write-the-third-ticket). Every ticket gets a narrow scope, observable acceptance criteria, a verification command, and a delivery boundary.
 
 ## Build a grooming skill and a reviewer
 
-The tenth ticket is where hand-grooming slips. Two gates stand between a draft and Ready, and they check different things.
+You can groom four tickets by hand. By the tenth, hand-grooming slips. Two gates stand between a draft and Ready, and they check different things.
 
 - **A script for structure**: A mechanical fact gets a script with an exit code. Is every field of the form present and non-empty? The script exits non-zero and says what's missing.
 - **A reviewer for meaning**: Would a wrong implementation pass this check? That takes judgment, so it goes to a read-only reviewer that hasn't seen the conversation.
@@ -222,7 +221,7 @@ When you groom a ticket, write down what you checked it against: the **anchor co
 git rev-parse HEAD
 ```
 
-Write `Anchor: <that commit>` and the date on the ticket. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
+Write `Anchor: <that commit>` and the date on the ticket. Do that for the first ticket now: run it through both gates, add the anchor line, and move it to Ready. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
 
 Here's the demonstration, on the second ticket. After you groom it, one of two changes lands:
 
@@ -232,3 +231,5 @@ Here's the demonstration, on the second ticket. After you groom it, one of two c
 | B: The save action now calls a different storage implementation, and the test still mocks the old call. | The verification premise reopens: the check no longer exercises the real save. Alex's expectation hasn't changed, so keep it. |
 
 Ask a reviewer to cite each change since the anchor and say whether the work is still Ready, the verification needs refreshing, or the owner needs to decide again. Change B is the dangerous one: the ticket still reads fine and the test still passes, and neither tells you the check stopped checking.
+
+The first ticket is Ready and anchored. Next, [hand it to a fresh session](handing-off-a-ready-issue.md).

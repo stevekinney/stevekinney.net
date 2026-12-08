@@ -44,6 +44,8 @@ One [PostgreSQL](https://www.postgresql.org/) server can hold many databases. Gi
 
 PostgreSQL uses [at most 63 bytes of an identifier](https://www.postgresql.org/docs/current/sql-syntax-lexical.html) and truncates the rest, so two long branch names that differ only after that point can land on the same database. A copied `.env` gets there faster, because it points both checkouts at one database. Build the connection string from the identifier instead.
 
+The limit covers the whole name, run suffix included, and the server truncates without failing. A worktree database name longer than 54 bytes starts losing its nine-byte run suffix. At 63 bytes the run's database name is the same as the checkout's, so dropping the run's database drops your development one. Have setup fail when the final name would pass 63 bytes.
+
 Migrating a fresh database on every run gets slow as the schema grows. The faster route is a [template database](https://www.postgresql.org/docs/current/manage-ag-templatedbs.html): migrate one database once, then clone it. [`createdb`](https://www.postgresql.org/docs/current/app-createdb.html) takes the template with `-T`, and [`dropdb`](https://www.postgresql.org/docs/current/app-dropdb.html) with `--if-exists` makes teardown safe to run twice.
 
 ```sh
@@ -78,7 +80,7 @@ neon connection-string narrowleaf-workshop-a
 neon branches delete narrowleaf-workshop-a
 ```
 
-`--expires-at` is what makes forgetting safe. [Expiration](https://neon.com/docs/guides/branch-expiration) takes an [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339) timestamp no more than 30 days out, and the deletion that follows is permanent. A branch that has children cannot be given an expiry, and you cannot create children from an expiring branch, so branch from the parent, not from a throwaway. The CLI and API set no expiry by default, so put it in the creation command. [Leases and expiration](resource-lifecycle.md#leases-and-expiration) generalizes the idea.
+`--expires-at` is what makes forgetting safe. [Expiration](https://neon.com/docs/guides/branch-expiration) takes an [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339) timestamp no more than 30 days out, and the deletion that follows is permanent. A branch that has children cannot be given an expiry, and you cannot create children from an expiring branch, so branch from the parent, not from a throwaway. The CLI and API set no expiry by default, so put it in the creation command. A checkout can outlive its 30 days, so when you come back to a worktree's branch, push the date out with `neon branches set-expiration`, or Neon deletes it. [Leases and expiration](resource-lifecycle.md#leases-and-expiration) generalizes the idea.
 
 ## Redis, a prefix or an instance
 
@@ -101,5 +103,7 @@ Queues have a worse trap. A worker started in one checkout [processes the jobs](
 ```sh
 mailpit --smtp 127.0.0.1:1126 --listen 127.0.0.1:8126
 ```
+
+Those two numbers are an example for one checkout. Derive both from the branch, and treat a bind error in a second checkout as a hash collision to fix, not something to retry.
 
 By default Mailpit keeps messages in a temporary file deleted when it exits, so a stopped catcher cleans up after itself.

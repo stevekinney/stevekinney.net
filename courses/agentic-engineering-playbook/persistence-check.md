@@ -20,16 +20,18 @@ Starting state: The task store contains no task named "Organize a meetup."
 User action: Capture "Organize a meetup" and reload the page.
 Expected observation: The new row appears on capture and exactly one matching
   row remains after reload.
-Check: Launch the local app against an empty disposable store. Follow the
-  browser steps above and count the matching rows before capture, after capture,
-  and after reload. Record the exact dev command and URL with the result. The
+Check: Launch the local app against an empty disposable store. Take the user
+  action above and count the matching rows before capture, after capture, and
+  after reload. Record the exact dev command and URL with the result. The
   implementation adds an automated case for those same observations.
 Failure witness: The in-memory variant shows the row on capture and loses it on reload.
 Delivery boundary: Local behavior demonstrated on the candidate and
   independently reviewed. Hosted accounts and deployment are separate work.
 ```
 
-Hand it to the worker the way [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#assemble-the-cold-start-packet) describes, and add this:
+The automated case is a browser test, and nothing so far has installed a browser test runner. [Playwright](https://playwright.dev/docs/intro) is the one in [our stack](narrowleaf-stack.md), and `pnpm create playwright` adds it to an existing project. Run it yourself before you hand the ticket over, because it asks a few setup questions. Its [`webServer`](https://playwright.dev/docs/test-webserver) setting holds the command that starts the app for the tests and the URL to wait for, and that command is where the test's own empty store comes in.
+
+Hand the ticket to the worker the way [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#assemble-the-cold-start-packet) describes, and add this:
 
 ```text
 Add the automated case for this ticket. It must create its own empty store,
@@ -80,7 +82,7 @@ The automated case can't replace a person using the app, and [matching the evide
 Write down the dev command and URL you used.
 
 > [!WARNING] The test that quietly reuses your dev server
-> [Playwright's](https://playwright.dev/docs/test-webserver) `webServer` block takes `reuseExistingServer`, and the common `!process.env.CI` setting means a local run attaches to a development server that is already running, along with its data. The case then starts from your leftover rows, not from zero. The count before capture is what catches it. Give browser tests their own state, as [Portless](portless.md#give-browser-tests-their-own-state) explains.
+> [Playwright's](https://playwright.dev/docs/test-webserver) `webServer` block takes `reuseExistingServer`, and the common `!process.env.CI` setting means a local run attaches to a development server that is already running, along with its data. The case then starts from your leftover rows, not from zero. The count before capture is what catches it. Give the browser tests their own server and their own empty store. [Portless](portless.md#give-browser-tests-their-own-state) shows the full setup later in the workshop.
 
 ## Catch the mistake earlier
 

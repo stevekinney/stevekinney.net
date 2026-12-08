@@ -54,7 +54,7 @@ If a mistake would be expensive and a sentence is your only defense, you have a 
 
 ## Pick a rung for the first side quest
 
-The first time a worker goes off the ticket, walk the mistake down the table. Here is one from Narrowleaf. A worker is asked to make a captured task survive a reload. Its first check fails, so it starts a second dev server. The default port is taken, so the new server quietly lands on another one, and the browser check keeps opening the old URL. That page belongs to an older checkout, so the check passes, and the evidence row says so. The diff is fine. The evidence is about the wrong app.
+The first time a worker goes off the ticket, walk the mistake down the table. Here is one from a little further into Narrowleaf, when a second checkout is running on the same machine. A worker is asked to make a captured task survive a reload. Its first check fails, so it starts a second dev server. The default port is taken, so the new server quietly lands on another one, and the browser check keeps opening the old URL. That page belongs to an older checkout, so the check passes, and the evidence row says so. The diff is fine. The evidence is about the wrong app.
 
 - **Chat**: "Don't start another server" holds until the next compaction. The worker never saw it, because it was said in the first session.
 - **`CLAUDE.md`**: A line saying to use the repository's dev command and stop if the port is busy. It's a request.

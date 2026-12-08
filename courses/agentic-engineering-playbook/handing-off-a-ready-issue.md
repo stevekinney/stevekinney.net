@@ -30,7 +30,8 @@ Finish condition: the acceptance criteria copied from the ticket, and the point
 Then add the **worker charter**, one short block that says what the worker is for:
 
 ```text
-You may edit: the Inbox route, its components, and their tests in this checkout.
+You may edit: the route map, the Inbox route and its components, the development
+  identity and its local-only setting, and their tests, all in this checkout.
 You must not: write to the tracker, change an acceptance criterion, or widen the
   scope. If a criterion looks wrong, say so and stop.
 You hand back: a diff, plus one evidence row per acceptance criterion.

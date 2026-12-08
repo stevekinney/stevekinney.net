@@ -73,7 +73,7 @@ helped, say that this task can be deleted.
 
 Pick the kind that can see the evidence. A cloud scheduled task starts from a fresh clone of your GitHub repository, so it cannot read a vault on your laptop. A desktop scheduled task can. Make the alert window wider than the scheduler's jitter, and put the review date on the calendar too. A fleet of tasks nobody removes is the paused-fleet problem again.
 
-A "too early" verdict is a real answer. Renew the task for one more window, or decide to measure something else.
+A "too early" verdict is a real answer. Renew the task for one more window, or decide to measure something else. Once the review is scheduled, what's left is sharing the tool that earned it, in [Packaging and Publishing Plugins](packaging-plugins.md).
 
 ## Agents in CI
 
