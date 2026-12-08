@@ -98,4 +98,4 @@ Check out the tag, run the launch command, and confirm the starting data matches
 
 If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).
 
-Before any of that, [Towards Systems Thinking](why-systems.md) explains why the course is about the system around the agent. Then we give the agent [a place to look](where-state-lives.md).
+Next, [Towards Systems Thinking](why-systems.md) explains why the course is about the system around the agent. Then we give the agent [a place to look](where-state-lives.md).

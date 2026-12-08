@@ -79,7 +79,7 @@ a disconnected grant is refused on the very next tool call, even if its token
 has not expired. Return the commands, the revision, and what you observed.
 ```
 
-The change has to be live before any of the steps below work. Review it and release it through [the delivery loop](delivery-loop.md#close-out-with-evidence), then confirm the live version is the commit that added `/mcp`.
+The change has to be live before any of the steps below work. File it as its own issue in the Narrowleaf project first. Everything it depends on has shipped, so it has no blocker. Then review it and release it through [the delivery loop](delivery-loop.md#close-out-with-evidence), and confirm the live version is the commit that added `/mcp`.
 
 Claude Code adds a remote server by name and URL. Replace the placeholder with your production origin, the one from the `private-list` release.
 
@@ -104,15 +104,15 @@ The person decides on the consent page: a client that requests both scopes still
 
 Run these in order against the deployed URL. Each row leaves something you can see in the app or in the client, and a row that differs means the build is wrong, not the table.
 
-| Step | What you do                                                                                     | What you should see                                                                                                                           |
-| ---- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Connect a client while signed out of Narrowleaf                                                 | The browser sends you to sign in with the passkey, then returns to the consent page                                                           |
-| 2    | Decline once                                                                                    | The client reports that authorization failed. Settings lists no connection                                                                    |
-| 3    | Connect again and approve read only                                                             | The client lists the tools. Asking it to list the Inbox returns "Organize a meetup". Settings shows one connection with read                  |
-| 4    | Ask the assistant to add "Confirm the meetup start time."                                       | The call is refused for insufficient scope (HTTP 403); Claude Code reports that it needs additional permissions. Reload the Inbox: no new row |
-| 5    | Reconnect and also tick capture, then ask again                                                 | The call succeeds. Reload the Inbox: exactly one "Confirm the meetup start time." row                                                         |
-| 6    | Sign in as Sam in another browser profile, add a task of Sam's own, and connect a second client | Sam's grant lists only Sam's task. Asking it to read Alex's task by ID is refused, and Alex's task is unchanged on reread                     |
-| 7    | In Settings, disconnect Alex's grant                                                            | The next call from Alex's client is refused as unauthenticated (HTTP 401), though the token had not expired. Sam's grant keeps working        |
+| Step | What you do                                                                                                                   | What you should see                                                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Connect a client while signed out of Narrowleaf                                                                               | The browser sends you to sign in with the passkey, then returns to the consent page                                                           |
+| 2    | Decline once                                                                                                                  | The client reports that authorization failed. Settings lists no connection                                                                    |
+| 3    | Connect again and approve read only                                                                                           | The client lists the tools. Asking it to list the Inbox returns "Organize a meetup". Settings shows one connection with read                  |
+| 4    | Ask the assistant to add "Confirm the meetup start time."                                                                     | The call is refused for insufficient scope (HTTP 403); Claude Code reports that it needs additional permissions. Reload the Inbox: no new row |
+| 5    | Reconnect and also tick capture, then ask again                                                                               | The call succeeds. Reload the Inbox: exactly one "Confirm the meetup start time." row                                                         |
+| 6    | In another browser profile, enroll Sam with the first-enrollment secret, add a task of Sam's own, and connect a second client | Sam's grant lists only Sam's task. Asking it to read Alex's task by ID is refused, and Alex's task is unchanged on reread                     |
+| 7    | In Settings, disconnect Alex's grant                                                                                          | The next call from Alex's client is refused as unauthenticated (HTTP 401), though the token had not expired. Sam's grant keeps working        |
 
 Step 6 needs the [positive control](sign-in-and-authorization.md#prove-the-denial-is-about-ownership): Sam's token must succeed at listing Sam's own tasks before its refusal on Alex's task means anything. Record what you saw as [Verification and Evidence](verification-and-evidence.md#match-the-evidence-to-the-claim) describes, without saving tokens.
 

@@ -93,6 +93,7 @@ Product decisions stay with the owner. A [Jev](jev.md#triage-a-linear-intake-que
 Create a [team](https://linear.app/docs/teams) and a project in [Linear](https://linear.app/), then connect your agent to it. Linear runs an [MCP server](https://linear.app/docs/mcp), a service that hands an agent tools for another product: here, reading and writing issues. In Claude Code, run `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`, then type `/mcp` in a session to sign in. In Codex, `codex mcp add linear --url https://mcp.linear.app/mcp` adds the server and asks you to sign in. Then set up what an agent can query later.
 
 - **Intake**: A queue for unsorted requests. Linear's [Triage](https://linear.app/docs/triage) is a special inbox where issues from integrations and from people outside the team land, and you accept, decline, mark as duplicate, or snooze them. If it isn't available to you, use a dedicated intake status.
+- **Ready**: A status for an issue that meets the Definition of Ready above. If your team's workflow doesn't have one, add it under Team settings, in Statuses.
 - **Labels**: A small set for the kind of work. [Labels](https://linear.app/docs/issue-properties-home) can live on a team or the whole workspace.
 - **Dependencies**: Use native [blocked by and blocking relations](https://linear.app/docs/issue-properties-home), not a sentence an agent can misread.
 - **Updates**: Comment on an issue when its status changes. A [project update](https://linear.app/docs/initiative-and-project-updates) reports progress with a health of On track, At risk, or Off track.
@@ -117,8 +118,9 @@ Title: Open the local Inbox
 Caller: Alex, the seeded development user, in a fresh browser profile.
 Starting state: The Inbox is empty.
 User action: Open the app and add "Organize a meetup." Tab to its completion
-  control and complete it from the keyboard. Then add the long community-center
-  title at 390 px.
+  control and complete it from the keyboard. Then, at 390 px, add the long
+  community-center title: "Check whether the community center can host the
+  meetup on a Thursday evening."
 Expected observation: Alex's Inbox opens with no sign-in screen, and the four
   design rows hold.
   Row 1: On an empty Inbox, the capture field is the first control reached and

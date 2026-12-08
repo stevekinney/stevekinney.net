@@ -74,8 +74,8 @@ A first deploy needs four things the course can't hand you. Two of them shape th
 
 - **An account**: `pnpm exec wrangler login` signs Wrangler in through your browser, and `pnpm exec wrangler whoami` shows who it will act as.
 - **The production URL**: Without a domain of your own, a Worker is served at `<worker name>.<your subdomain>.workers.dev`. The name is the `name` in `wrangler.jsonc`. The subdomain belongs to your account, and the dashboard shows it under Workers & Pages as "Your subdomain," with a link to change it. That hostname is the passkey's relying party ID, and its `https://` form is the expected origin.
-- **The production task store**: If you chose D1, `pnpm exec wrangler d1 create <name>` prints the binding and database ID for `wrangler.jsonc` (`--update-config` writes them for you), and `pnpm exec wrangler d1 migrations apply <name> --remote` applies the schema to the real database. If you chose a Durable Object, there is no store to create by hand: the class is declared under `migrations` in the configuration, with a tag and `new_sqlite_classes`. Either way, commit the configuration before the review, so the commit the reviewer reads is the one you deploy.
-- **The first-enrollment secret**: `pnpm exec wrangler secret put FIRST_ENROLLMENT_SECRET` prompts for the value, so it never sits in a file. On a Worker that has never been deployed, Wrangler asks whether to create it and add the secret. Say yes. Set every secret before the deploy you mean to check: `secret put` on a live Worker creates a new version and deploys it at once, and that version won't carry your commit. A later deploy leaves secrets in place.
+- **The production task store**: If you chose D1, `pnpm exec wrangler d1 create <name>` prints the binding and database ID for `wrangler.jsonc` (`--update-config` writes them for you). The schema goes on later, from the reviewed commit and [right before the deploy](#match-the-deployed-revision), because the sign-in change adds tables of its own. If you chose a Durable Object, there is no store to create by hand: the class is declared under `migrations` in the configuration, with a tag and `new_sqlite_classes`. Either way, commit the configuration before the review, so the commit the reviewer reads is the one you deploy.
+- **The first-enrollment secret**: `pnpm exec wrangler secret put FIRST_ENROLLMENT_SECRET` prompts for the value, so it never sits in a file. Pick a value you can paste again, such as one your password manager generates: the smoke check asks for it, and Cloudflare never shows it back. On a Worker that has never been deployed, Wrangler asks whether to create it and add the secret. Say yes. Set every secret before the deploy you mean to check: `secret put` on a live Worker creates a new version and deploys it at once, and that version won't carry your commit. A later deploy leaves secrets in place.
 
 ## Deploy and check the result
 
@@ -91,7 +91,7 @@ On a first deploy the target starts with nothing. [Before the first deploy](#bef
 
 An address bar gives you the origin. You can be at the right address and still be looking at the wrong version. So before you open the URL, connect the commit that passed review and the Alex and Sam test to the version the platform is running. That commit is the one that came out of [the review of the sign-in change](sign-in-and-authorization.md#review-it-before-it-ships).
 
-First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. Then build and deploy in one chained command, instead of the scaffold's `pnpm run deploy`, so a failed build stops before anything uploads and the deployment carries the commit:
+First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. With D1, apply the schema from that same checkout now: `pnpm exec wrangler d1 migrations apply <name> --remote` runs every migration the real database hasn't seen, the sign-in tables included. Then build and deploy in one chained command, instead of the scaffold's `pnpm run deploy`, so a failed build stops before anything uploads and the deployment carries the commit:
 
 ```sh
 pnpm run build && pnpm exec wrangler deploy --message "$(git rev-parse HEAD)"
@@ -136,6 +136,8 @@ The deployed app must [refuse the development identity](seeded-development-user.
 | Compare with the match table                                                  | The live version is the reviewed commit     |
 
 Keep the browser's reload request (status, route, origin, time) as a witness, and find the same request in `pnpm exec wrangler tail`. Keep cookies out of any recording.
+
+Keep the profile that holds the passkey, too. On every later release the account already exists, with its completed "Organize a meetup" row. Sign in with that passkey, skip the enrollment row, confirm the rows from the last release are still there, and add a title the account hasn't used. If the passkey is gone, enroll a new synthetic account with the secret.
 
 Now suppose it fails. Here's a receipt worth reading slowly.
 

@@ -49,13 +49,15 @@ Portless gives each checkout its own URL by choosing the application port. It do
 > [!NOTE] Cloudflare-specific: the Workers inspector
 > The Workers runtime opens a second port for debuggers, and a proxy that names the application port knows nothing about it. Any server run with a debugger enabled has the same shape: a second port that the proxy never sees.
 
-To see who holds a port, run `lsof -nP -iTCP:9229 -sTCP:LISTEN` while one server is up. It prints the owning process, or nothing. To give each checkout its own, set the plugin's `inspectorPort` option to a different number per checkout. The [`hash_port` filter in a start hook](worktrunk.md#set-up-and-tear-down-with-hooks) can pick one from the branch name, but two branches can hash alike, so check afterward.
+To see who holds a port, run `lsof -nP -iTCP:9229 -sTCP:LISTEN` while one server is up. It prints the owning process, or nothing. To give each checkout its own, set the plugin's `inspectorPort` option to a different number per checkout. The [`hash_port` filter in a start hook](worktrunk.md#set-up-and-tear-down-with-hooks) can pick one from the branch name, but two branches can hash alike, so check afterward. Keep the number out of `.dev.vars`, which [the start hook copies](worktrunk.md#provision-what-git-ignores) into every new checkout unchanged.
 
 ```text
 Make the Cloudflare Vite plugin's inspectorPort come from a Git-ignored local
-setting with a different value in each checkout, and fail with a clear message
-when it is missing. Then start this checkout and another together and show me
-lsof output with exactly one listener per inspector port.
+file of its own, not .dev.vars, with a different value in each checkout, and
+fail with a clear message when it is missing. Have the post-start hook in
+.config/wt.toml write that file for a new checkout, using Worktrunk's hash_port
+filter on the branch name. Then start this checkout and another together and
+show me lsof output with exactly one listener per inspector port.
 ```
 
 ## When a port has to be exact

@@ -34,7 +34,7 @@ You should see exactly one issue with no unresolved blocker: the first upgrade. 
 
 ## Turn the loop into a skill
 
-A [project skill](skills.md) is the right home for a procedure every session follows the same way. Give it three modes:
+A [project skill](skills.md) is the right home for a procedure every session follows the same way. Call it `delivery-loop`, in `.claude/skills/delivery-loop/SKILL.md` beside the grooming skill, and give it three modes:
 
 - `plan`: report what could run, in waves, and change nothing.
 - `next`: take one eligible issue through the whole loop.
@@ -42,7 +42,7 @@ A [project skill](skills.md) is the right home for a procedure every session fol
 
 Anything that pushes, merges, or changes a setting must not start on the agent's say-so, so mark the skill invoke-only with `disable-model-invocation: true` ([Configuring Skills](skill-configuration.md#configuring-invocation) explains it).
 
-The next three sections are the skill's content. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)). Try `plan` first: against the queue it reports one eligible issue and changes nothing.
+The next three sections are the skill's content. Read them, then have the agent write the skill from them. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)). Try `plan` first: against the queue it reports one eligible issue and changes nothing.
 
 ## Pick one unblocked Ready issue
 

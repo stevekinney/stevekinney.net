@@ -43,7 +43,7 @@ That pins a read-only shell sandbox (`--sandbox read-only`), runs one question w
 
 A consult asks the other agent a question. A handoff gives it the work. Peanut Gallery's `second-opinion` skill (version 0.14.0 or later; `claude plugin list` shows what you have) is the consult. It is input, not evidence, and it never replaces a required reviewer. A handoff is different, because the receiver owns the next step. For the exercise below, use the issue the delivery loop left next in your Narrowleaf queue, "Capture, Clarify, Focus as a real flow."
 
-Only four things cross the boundary: the issue, the revision, the evidence so far, and the next decision. Claude Code's memory and Codex's thread history do not travel with the work. If the handoff only works because of what the first session remembers, it has failed already. The coordinator posts the note on the issue, so the tracker holds it for whichever harness picks the work up next.
+Only five things cross the boundary: the issue, the revision, the anchor, the evidence so far, and the next decision. Claude Code's memory and Codex's thread history do not travel with the work. If the handoff only works because of what the first session remembers, it has failed already. The coordinator posts the note on the issue, so the tracker holds it for whichever harness picks the work up next.
 
 ```text
 Issue: the tracker key and title, claimed by this harness, and the full ticket text
