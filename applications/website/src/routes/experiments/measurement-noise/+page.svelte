@@ -23,7 +23,7 @@
   import DotPlot from './dot-plot.svelte';
   import { experiment } from './experiment';
   import { bodyClasses, fieldClasses, headingClasses } from './field-styles';
-  import { describePaste, parseTimings } from './parse-timings';
+  import { describePaste, parseTimings, pasteFailed } from './parse-timings';
   import PerceptionGap from './perception-gap.svelte';
   import Verdict from './verdict.svelte';
 
@@ -51,6 +51,7 @@
   let mounted = $state(false);
   let message: string | null = $state(null);
   let pasteMessage: string | null = $state(null);
+  let pasteError: string | null = $state(null);
 
   const blankRows = (): { a: string; b: string }[] =>
     Array.from({ length: 5 }, () => ({ a: '', b: '' }));
@@ -61,32 +62,39 @@
     gridPaired = true;
     message = startingPointMessage('sample', 'grid');
     pasteMessage = null;
+    pasteError = null;
   };
 
   const startBlank = (): void => {
     rows = blankRows();
     message = startingPointMessage('blank', 'grid');
     pasteMessage = null;
+    pasteError = null;
   };
 
   /** Replaces the grid with pasted timings and returns what the page said about them. */
   const pasteTimings = (text: string): string => {
     const pasted = parseTimings(text);
-    message = null;
-    pasteMessage = describePaste(pasted);
+    const said = describePaste(pasted);
+    const failed = pasteFailed(pasted);
 
-    if (pasted.rows.length > 0) {
+    message = null;
+    pasteMessage = failed ? null : said;
+    pasteError = failed ? said : null;
+
+    // A paste with no number in it leaves the grid alone, so it can't replace good rows with words.
+    if (!failed) {
       rows = [...pasted.rows, ...blankRows()].slice(0, Math.max(5, pasted.rows.length));
     }
 
-    return pasteMessage;
+    return said;
   };
 
-  /** The paste box empties once its timings are in the grid. */
+  /** The paste box empties once its timings are in the grid, and keeps text it couldn't read. */
   const fillFromPaste = (text: string): boolean => {
     pasteTimings(text);
 
-    return parseTimings(text).rows.length > 0;
+    return !pasteFailed(parseTimings(text));
   };
 
   /** Adds a row and moves focus into it, so the keyboard doesn't have to tab back past it. */
@@ -139,7 +147,7 @@
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Is the difference real, or just noise?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -216,7 +224,11 @@
           </thead>
           <tbody>
             {#each rows as row, index (index)}
-              <tr class="border-b border-slate-100 dark:border-slate-800">
+              <!-- A row with a note keeps its divider under the note, so the note reads as part of
+                   the row above it and not as the start of the next one. -->
+              <tr
+                class={report.notes[index] ? '' : 'border-b border-slate-100 dark:border-slate-800'}
+              >
                 <th
                   scope="row"
                   class="py-1.5 pr-2 font-normal text-slate-600 tabular-nums dark:text-slate-300"
@@ -239,11 +251,11 @@
                 {/each}
               </tr>
               {#if report.notes[index]}
-                <tr>
+                <tr class="border-b border-slate-100 dark:border-slate-800">
                   <td
                     id="row-note-{index}"
                     colspan="3"
-                    class="pb-1.5 text-xs text-red-700 dark:text-red-300"
+                    class="pb-2 text-sm text-red-700 dark:text-red-400"
                   >
                     {report.notes[index]}
                   </td>
@@ -269,6 +281,7 @@
         rows={7}
         onSubmit={fillFromPaste}
         message={pasteMessage}
+        error={pasteError}
         disabled={!mounted}
       >
         {#snippet help()}

@@ -153,7 +153,28 @@ test('an empty paste says what to paste instead of a greyed-out button', async (
   await openExperiment(page, path);
 
   await page.getByRole('button', { name: 'Fill the grid', exact: true }).click();
-  await expect(page.getByTestId('paste-message')).toContainText('Couldn’t read any timings.');
+  await expect(page.getByTestId('paste-error')).toContainText('Couldn’t read any timings.');
+});
+
+test('a paste with no numbers is an error under the box, and the grid is left alone', async ({
+  page,
+}) => {
+  await openExperiment(page, path);
+
+  const firstCell = page.getByRole('textbox', { name: 'A minutes, task 1', exact: true });
+  await firstCell.fill('40');
+
+  const box = page.getByRole('textbox', { name: 'Or paste timings', exact: true });
+  await box.fill('review\tslow\ndeploy\tfast');
+  await page.getByRole('button', { name: 'Fill the grid', exact: true }).click();
+
+  await expect(page.getByTestId('paste-error')).toContainText(
+    'None of that reads as a number of minutes, so the grid was left as it was.',
+  );
+  // Nothing claims the paste worked, the typed row survives, and the text stays to be fixed.
+  await expect(page.getByTestId('paste-message')).toHaveText('');
+  await expect(firstCell).toHaveValue('40');
+  await expect(box).toHaveValue('review\tslow\ndeploy\tfast');
 });
 
 test('pasting spreadsheet timings fills the grid and gives the verdict', async ({ page }) => {

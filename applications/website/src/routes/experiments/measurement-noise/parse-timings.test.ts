@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MAX_ROWS } from './compare';
-import { describePaste, parseTimings } from './parse-timings';
+import { describePaste, parseTimings, pasteFailed } from './parse-timings';
 
 describe('parsing pasted timings', () => {
   it('reads tab-separated spreadsheet rows', () => {
@@ -100,6 +100,34 @@ describe('parsing pasted timings', () => {
 describe('describing a paste', () => {
   it('says why nothing was read', () => {
     expect(describePaste(parseTimings(''))).toContain('Couldn’t read any timings');
+  });
+
+  it('fails a paste where no line held a number, and says the grid was left alone', () => {
+    const pasted = parseTimings('task one\tslow\ntask two\tfast');
+
+    expect(pasted.rows.length).toBeGreaterThan(0);
+    expect(pasteFailed(pasted)).toBe(true);
+    expect(describePaste(pasted)).toBe(
+      'None of that reads as a number of minutes, so the grid was left as it was. Paste one task per line, A then B, separated by a tab, comma or space.',
+    );
+  });
+
+  it('does not fail a paste that held at least one number', () => {
+    expect(pasteFailed(parseTimings('40\t35'))).toBe(false);
+    expect(pasteFailed(parseTimings('40\tslow'))).toBe(false);
+    expect(pasteFailed(parseTimings(''))).toBe(true);
+  });
+
+  it('says how many filled rows have a cell it could not read', () => {
+    expect(describePaste(parseTimings('40\t35\n55\tfast\n30\t26'))).toBe(
+      'Filled 3 tasks from your paste. 1 of them has a cell that isn’t a number of minutes, marked in the grid.',
+    );
+    expect(describePaste(parseTimings('40\tslow\n55\tfast\n30\t26'))).toBe(
+      'Filled 3 tasks from your paste. 2 of them have a cell that isn’t a number of minutes, marked in the grid.',
+    );
+    expect(describePaste(parseTimings('40\tslow'))).toBe(
+      'Filled 1 task from your paste. One of its cells isn’t a number of minutes, marked in the grid.',
+    );
   });
 
   it('counts tasks and mentions the header and dropped lines', () => {

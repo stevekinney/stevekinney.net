@@ -133,18 +133,38 @@ export const parseTimings = (text: string): PastedTimings => {
   return { rows, skippedHeader, droppedLines };
 };
 
+const HOW_TO_PASTE = 'Paste one task per line, A then B, separated by a tab, comma or space.';
+
+/** True when a paste held no number at all, so there is nothing to put in the grid. */
+export const pasteFailed = (pasted: PastedTimings): boolean =>
+  !pasted.rows.some((row) => isNumber(row.a) || isNumber(row.b));
+
+/** A cell with text that is not a number of minutes. A blank cell is skipped, not wrong. */
+const unreadable = (cell: string): boolean => parseMinutes(cell) === undefined;
+
 /** What the page says after a paste, in one or two sentences. */
 export const describePaste = (pasted: PastedTimings): string => {
-  if (pasted.rows.length === 0) {
-    return 'Couldn’t read any timings. Paste one task per line, A then B, separated by a tab, comma or space.';
+  if (pasted.rows.length === 0) return `Couldn’t read any timings. ${HOW_TO_PASTE}`;
+
+  if (pasteFailed(pasted)) {
+    return `None of that reads as a number of minutes, so the grid was left as it was. ${HOW_TO_PASTE}`;
   }
 
-  const tasks = `${pasted.rows.length} ${pasted.rows.length === 1 ? 'task' : 'tasks'}`;
+  const count = pasted.rows.length;
+  const tasks = `${count} ${count === 1 ? 'task' : 'tasks'}`;
+  // "Filled 3 tasks" beside a row the page can't use would claim more than the paste gave.
+  const unread = pasted.rows.filter((row) => unreadable(row.a) || unreadable(row.b)).length;
+  const marked =
+    unread === 0
+      ? ''
+      : count === 1
+        ? ' One of its cells isn’t a number of minutes, marked in the grid.'
+        : ` ${unread} of them ${unread === 1 ? 'has' : 'have'} a cell that isn’t a number of minutes, marked in the grid.`;
   const header = pasted.skippedHeader ? ' The header row was skipped.' : '';
   const dropped =
     pasted.droppedLines > 0
       ? ` ${pasted.droppedLines} ${pasted.droppedLines === 1 ? 'line was' : 'lines were'} left out because the grid holds ${MAX_ROWS}.`
       : '';
 
-  return `Filled ${tasks} from your paste.${header}${dropped}`;
+  return `Filled ${tasks} from your paste.${marked}${header}${dropped}`;
 };

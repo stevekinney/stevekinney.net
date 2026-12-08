@@ -227,6 +227,20 @@ describe('measurement noise WebMCP tools', () => {
     expect(state.rows).toHaveLength(before);
   });
 
+  it('refuses a paste that holds words and no numbers, and leaves the grid alone', async () => {
+    const { call, state } = setUp();
+    const before = structuredClone(state.rows);
+
+    const result = (await call('paste_timings', { text: 'review\tslow\ndeploy\tfast' })) as {
+      ok: boolean;
+      error: string;
+    };
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('None of that reads as a number of minutes');
+    expect(state.rows).toEqual(before);
+  });
+
   it('loads the sample and starts blank', async () => {
     const { call, state } = setUp();
 

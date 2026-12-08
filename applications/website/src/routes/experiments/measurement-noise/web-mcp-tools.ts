@@ -5,7 +5,7 @@ import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
 import { answerFor } from './answer';
-import { describePaste, parseTimings } from './parse-timings';
+import { describePaste, parseTimings, pasteFailed } from './parse-timings';
 import {
   compare,
   describeComparison,
@@ -237,7 +237,7 @@ export const createWebMcpTools = (page: MeasurementNoisePage): ExperimentTool[] 
     untrustedContent: true,
     run: async ({ text }) => {
       const pasted = parseTimings(text);
-      if (pasted.rows.length === 0) return { ok: false, error: describePaste(pasted) };
+      if (pasteFailed(pasted)) return { ok: false, error: describePaste(pasted) };
 
       const said = page.pasteTimings(text);
       await page.settled();
