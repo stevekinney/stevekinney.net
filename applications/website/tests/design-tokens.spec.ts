@@ -6,8 +6,17 @@ import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const generatorPath = '/experiments/design-tokens';
 
-const openGenerator = (page: Page, search = ''): Promise<void> =>
-  openExperiment(page, `${generatorPath}${search}`);
+/**
+ * Opens the page and waits for the sections that load after it is interactive (the scales, the
+ * contrast report and the files), so a test that expects something to be absent is not
+ * satisfied by a section that has not arrived yet.
+ */
+const openGenerator = async (page: Page, search = ''): Promise<void> => {
+  await openExperiment(page, `${generatorPath}${search}`);
+  await expect(page.getByRole('group', { name: 'brand scale', exact: true })).toBeVisible();
+  await expect(page.getByTestId('contrast-table')).toBeVisible();
+  await expect(page.getByLabel('File', { exact: true })).toBeVisible();
+};
 
 const preview = (page: Page): Locator => page.getByTestId('theme-preview');
 
