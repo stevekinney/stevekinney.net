@@ -84,6 +84,25 @@ describe('collectContentHistory', () => {
     expect(history.published.get('writing/post.md')).toBe('2024-01-02');
   });
 
+  test('compares identical blobs using the frontmatter fields for each path', async () => {
+    const repositoryRoot = await createRepository();
+    const course = path.join(repositoryRoot, 'courses', 'demo');
+    const writing = path.join(repositoryRoot, 'writing');
+    await mkdir(course, { recursive: true });
+    await mkdir(writing);
+    const files = [path.join(course, 'lesson.md'), path.join(writing, 'post.md')];
+    const source = (date: string): string => `---\ntitle: Shared\ndate: ${date}\n---\n\nBody\n`;
+    await Promise.all(files.map((file) => writeFile(file, source('2024-01-01'))));
+    await commit(repositoryRoot, 'add identical content', '2024-01-03T00:00:00Z');
+    await Promise.all(files.map((file) => writeFile(file, source('2024-01-02'))));
+    await commit(repositoryRoot, 'change the dates', '2024-01-04T00:00:00Z');
+
+    const history = await collectContentHistory(repositoryRoot, 'HEAD');
+    expect(history.modified.get('writing/post.md')).toBe('2024-01-04T00:00:00.000Z');
+    expect(history.modified.get('courses/demo/lesson.md')).toBe('2024-01-03T00:00:00.000Z');
+    expect(history.courses.get('demo')).toBe('2024-01-03T00:00:00.000Z');
+  });
+
   test('rejects repositories without a HEAD commit', async () => {
     const repositoryRoot = await createRepository();
     await expect(collectContentHistory(repositoryRoot, 'HEAD')).rejects.toThrow(/no HEAD/i);
