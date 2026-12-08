@@ -3,7 +3,7 @@ export const blankWorkflow = `export const meta = { name: 'my-workflow', descrip
 
 /** Files saved by some Windows editors begin with an invisible byte-order mark that breaks `meta`. */
 export const stripByteOrderMark = (text: string): string =>
-  text.startsWith('﻿') ? text.slice(1) : text;
+  text.startsWith('\uFEFF') ? text.slice(1) : text;
 
 const fencedBlock = /^(?:```|~~~)[\w+-]*[ \t]*\r?\n([\s\S]*?)\r?\n?(?:```|~~~)$/;
 
