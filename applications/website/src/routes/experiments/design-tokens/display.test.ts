@@ -4,9 +4,11 @@ import { defaultConfiguration } from './configuration';
 import type { Configuration } from './configuration';
 import {
   countLines,
+  contrastRowDetail,
   contrastVerdict,
   derivedSemanticHex,
   extraColorHex,
+  groupContrast,
   previewStyle,
   semanticFillHex,
   summarizeContrast,
@@ -73,8 +75,37 @@ describe('contrast wording', () => {
   it('says advisory pairs fall short instead of calling them failures', () => {
     const advisory = entries.find((entry) => !entry.required && !entry.passes);
 
-    expect(advisory && contrastVerdict(advisory)).toBe('Falls short (advisory)');
+    expect(advisory && contrastVerdict(advisory)).toBe('Falls short');
     expect(contrastVerdict(entries.find((entry) => entry.passes)!)).toBe('Passes');
+  });
+
+  it('adds a line under a pair only when it says more than the pair does', () => {
+    const detailFor = (foreground: string): string | null | undefined => {
+      const entry = entries.find((pair) => pair.foreground === foreground);
+
+      return entry && contrastRowDetail(entry);
+    };
+
+    expect(detailFor('foreground')).toBeNull();
+    expect(detailFor('chart-1')).toBeNull();
+    expect(detailFor('border')).toBeNull();
+    expect(detailFor('ring')).toBe('focus ring on the background');
+    expect(detailFor('input')).toBe('input border on the background');
+  });
+
+  it('leads with the pairs that fall short and keeps every pair', () => {
+    const { shortfalls, passing } = groupContrast(entries);
+
+    expect(shortfalls.map((entry) => entry.foreground)).toEqual(['border', 'input']);
+    expect(shortfalls.length + passing.length).toBe(entries.length);
+    expect(passing.every((entry) => entry.passes)).toBe(true);
+  });
+
+  it('puts a failing required pair ahead of an advisory one', () => {
+    const [advisory] = groupContrast(entries).shortfalls;
+    const required = { ...entries[0], passes: false, required: true };
+
+    expect(groupContrast([advisory, required]).shortfalls).toEqual([required, advisory]);
   });
 
   it('announces the counts in one sentence', () => {

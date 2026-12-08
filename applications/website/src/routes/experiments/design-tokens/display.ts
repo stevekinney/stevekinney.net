@@ -48,10 +48,43 @@ export const summarizeContrast = (entries: readonly ContrastEntry[]): ContrastSu
   };
 };
 
-/** The verdict for one pair in words, so it never depends on color. */
+/**
+ * The verdict for one pair in words, so it never depends on color. An advisory pair falls short
+ * instead of failing, because the generator reports it and does not enforce it.
+ */
 export const contrastVerdict = (entry: ContrastEntry): string => {
   if (entry.passes) return 'Passes';
-  return entry.required ? 'Fails' : 'Falls short (advisory)';
+  return entry.required ? 'Fails' : 'Falls short';
+};
+
+/**
+ * What a row says under its pair, or null when that would only repeat the pair. Most descriptions
+ * are the pair's own name again, so the report shows the few that add something.
+ */
+export const contrastRowDetail = (entry: ContrastEntry): string | null => {
+  const detail = entry.description.replace(/\s*\([^)]*\)\s*$/, '');
+  const plain = (text: string): string => text.replace(/\bthe /g, '');
+
+  return plain(detail) === `${entry.foreground} on ${entry.background}` ? null : detail;
+};
+
+export type ContrastGroups = {
+  /** Pairs under their threshold: the failing required ones first, then the advisory ones. */
+  shortfalls: ContrastEntry[];
+  passing: ContrastEntry[];
+};
+
+/** Splits the pairs so a report can lead with the ones that need a look. */
+export const groupContrast = (entries: readonly ContrastEntry[]): ContrastGroups => {
+  const short = entries.filter((entry) => !entry.passes);
+
+  return {
+    shortfalls: [
+      ...short.filter((entry) => entry.required),
+      ...short.filter((entry) => !entry.required),
+    ],
+    passing: entries.filter((entry) => entry.passes),
+  };
 };
 
 /** The sentence a screen reader hears after the theme changes. */

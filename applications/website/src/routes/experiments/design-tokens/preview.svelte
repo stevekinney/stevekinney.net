@@ -1,10 +1,21 @@
 <script lang="ts">
-  import { CircleAlert, CircleCheck, Inbox, Info, TriangleAlert } from '@lucide/svelte';
+  import {
+    CalendarClock,
+    Check,
+    CircleAlert,
+    CircleCheck,
+    Info,
+    Mail,
+    TriangleAlert,
+  } from '@lucide/svelte';
 
-  import type { Theme } from './generate-theme';
-  import PaleBrandWarning from './pale-brand-warning.svelte';
   import { previewStyle } from './display';
-  import { bodyClasses, headingClasses } from './field-styles';
+  import { bodyClasses, headingClasses, hintClasses } from './field-styles';
+  import { familyIsAvailable, fontFallbacks } from './font-availability';
+  import type { FontFallback } from './font-availability';
+  import type { Theme } from './generate-theme';
+  import ModeToggle from './mode-toggle.svelte';
+  import PaleBrandWarning from './pale-brand-warning.svelte';
   import type { ThemeMode } from './roles';
 
   type Props = {
@@ -20,6 +31,13 @@
     { from: 'Priya Raman', subject: 'Quarterly planning draft', unread: true },
     { from: 'Dev Patel', subject: 'Re: Invoice 2214', unread: true },
     { from: 'Maria Chen', subject: 'Lunch on Thursday?', unread: false },
+    { from: 'Tomás Oliveira', subject: 'Notes from the design review', unread: false },
+  ];
+  const mailboxes = [
+    { name: 'Inbox', count: '12', state: 'active' },
+    { name: 'Drafts', count: '2', state: 'focused' },
+    { name: 'Sent', count: '', state: '' },
+    { name: 'Archive', count: '', state: '' },
   ];
   const alerts = [
     {
@@ -48,35 +66,38 @@
     },
   ] as const;
   const typeSteps = ['xs', 'sm', 'base', 'lg', 'xl'] as const;
+
+  // Which first-choice fonts this device cannot draw. Only a browser can say, so it starts empty.
+  let fallbacks = $state.raw<FontFallback[]>([]);
+  $effect(() => {
+    const { sans, heading, mono } = theme.configuration.fonts;
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return;
+
+    fallbacks = fontFallbacks([sans, heading, mono], (family) =>
+      familyIsAvailable(family, context),
+    );
+  });
 </script>
 
 <section aria-labelledby="preview-heading" class="space-y-4">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 id="preview-heading" class={headingClasses}>Live preview</h2>
-    <fieldset class="flex items-center gap-4">
-      <legend class="sr-only">Preview mode</legend>
-      {#each ['light', 'dark'] as const as option (option)}
-        <label
-          class="flex min-h-6 cursor-pointer items-center gap-2 text-sm text-slate-800 dark:text-slate-100"
-        >
-          <input
-            type="radio"
-            name="preview-mode"
-            value={option}
-            checked={mode === option}
-            onchange={() => onmodechange(option)}
-            class="focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400 accent-primary-600 dark:accent-primary-400 size-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
-          />
-          {option === 'light' ? 'Light' : 'Dark'}
-        </label>
-      {/each}
-    </fieldset>
+    <!-- The pair is taller than the heading. Pulling it in keeps this heading on the same line as
+         the one that starts the controls beside it. -->
+    <div class="-my-1.5">
+      <ModeToggle label="Preview mode" {mode} onchange={onmodechange} />
+    </div>
   </div>
   <p class={bodyClasses}>
-    A sample interface drawn with these tokens, styled the way shadcn/ui styles its components.
-    Light and Dark switch only this preview, not the site. A font that isn’t installed on your
-    device falls back to the next family in its list.
+    A sample app drawn with these tokens, the way shadcn/ui draws its components.
   </p>
+  {#each fallbacks as fallback (fallback.family)}
+    <p class={hintClasses} data-testid="font-fallback">
+      <strong class="font-semibold text-slate-800 dark:text-slate-100">{fallback.family}</strong>
+      isn’t installed on this device, so the preview shows {fallback.shown} in its place.
+    </p>
+  {/each}
 
   <PaleBrandWarning {theme} {mode} />
 
@@ -91,18 +112,15 @@
     <div class="mock" inert aria-hidden="true">
       <div class="stack">
         <div class="intro">
-          <p class="display">Display heading</p>
-          <p class="muted measure">
-            Body text in the sans font, with muted text for supporting detail. The spacing base sets
-            every gap here.
-          </p>
+          <p class="display">Good morning, Sam</p>
+          <p class="muted measure">Three replies are waiting, and two drafts are ready to send.</p>
         </div>
 
         <div class="row">
-          <span class="button primary">Primary</span>
-          <span class="button secondary">Secondary</span>
-          <span class="button outlined">Outline</span>
-          <span class="button ghost">Ghost</span>
+          <span class="button primary">Compose</span>
+          <span class="button secondary">Reply all</span>
+          <span class="button outlined">Archive</span>
+          <span class="button ghost">Snooze</span>
           <span class="button destructive">Delete</span>
         </div>
 
@@ -110,7 +128,7 @@
           <div class="card">
             <div class="card-header">
               <p class="card-title">New message</p>
-              <p class="muted">A field at rest, one with focus, and one that failed.</p>
+              <p class="muted">Send it now, or pick a day.</p>
             </div>
             <div class="card-content fields">
               <div class="field">
@@ -149,17 +167,21 @@
                 </li>
               {/each}
             </ul>
+            <div class="card-footer">
+              <span class="button outlined">View all</span>
+              <span class="muted trailing">4 of 12</span>
+            </div>
           </div>
         </div>
 
         <div class="row">
-          <span class="badge solid-primary">Primary</span>
-          <span class="badge solid-secondary">Secondary</span>
-          <span class="badge outlined">Outline</span>
-          <span class="badge solid-success">Success</span>
-          <span class="badge solid-warning">Warning</span>
-          <span class="badge solid-info">Info</span>
-          <span class="badge solid-destructive">Destructive</span>
+          <span class="badge solid-primary">New</span>
+          <span class="badge solid-secondary">Draft</span>
+          <span class="badge outlined">Archived</span>
+          <span class="badge solid-success">Delivered</span>
+          <span class="badge solid-warning">Expiring</span>
+          <span class="badge solid-info">Scheduled</span>
+          <span class="badge solid-destructive">Failed</span>
         </div>
 
         <div class="columns">
@@ -172,10 +194,64 @@
           {/each}
         </div>
 
-        <div class="empty">
-          <span class="empty-media"><Inbox /></span>
-          <p class="empty-title">No messages</p>
-          <p class="muted">You are all caught up. New messages show up here.</p>
+        <div class="columns">
+          <div class="sidebar">
+            <div class="sidebar-header">
+              <span class="sidebar-logo"><Mail /></span>
+              <span>Mail</span>
+            </div>
+            <p class="sidebar-label">Mailboxes</p>
+            <ul class="sidebar-menu">
+              {#each mailboxes as mailbox (mailbox.name)}
+                <li class="sidebar-item {mailbox.state}">
+                  <span>{mailbox.name}</span>
+                  <span class="sidebar-count">{mailbox.count}</span>
+                </li>
+              {/each}
+            </ul>
+          </div>
+
+          <div class="menu">
+            <p class="menu-label">Quarterly planning draft</p>
+            <p class="menu-item highlighted">Reply <span class="menu-shortcut">R</span></p>
+            <p class="menu-item">Forward <span class="menu-shortcut">F</span></p>
+            <p class="menu-item">Mark as unread <span class="menu-shortcut">U</span></p>
+            <span class="menu-separator"></span>
+            <p class="menu-item danger">Delete</p>
+          </div>
+        </div>
+
+        <div class="columns">
+          <div class="card">
+            <div class="card-header">
+              <p class="card-title">Notifications</p>
+              <p class="muted">Choose what reaches you.</p>
+            </div>
+            <div class="card-content settings">
+              <p class="setting">
+                <span class="label">Replies to my messages</span>
+                <span class="switch on"><span class="thumb"></span></span>
+              </p>
+              <p class="setting">
+                <span class="label">Weekly summary</span>
+                <span class="switch"><span class="thumb"></span></span>
+              </p>
+              <p class="setting leading">
+                <span class="checkbox checked"><Check /></span>
+                <span class="label">Play a sound</span>
+              </p>
+              <p class="setting leading">
+                <span class="checkbox"></span>
+                <span class="label">Show the first line of the message</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="empty">
+            <span class="empty-media"><CalendarClock /></span>
+            <p class="empty-title">Nothing scheduled</p>
+            <p class="muted">Messages you schedule for later show up here.</p>
+          </div>
         </div>
 
         <div class="section">
@@ -205,7 +281,7 @@
               </p>
             {/each}
           </div>
-          <p class="mono">git commit -m "Add the theme"</p>
+          <p class="mono">Message ID 4f1c-92ab-77e0</p>
         </div>
       </div>
     </div>
@@ -253,6 +329,13 @@
      description above the frame and take away the gap between the two. */
   .stage p {
     margin: 0;
+  }
+  /* The page is prerendered light and moves to the visitor's own scheme once it loads. On a dark
+     screen that would flash a white panel first, so there the frame waits for the page. */
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-hydrated])) .stage {
+      visibility: hidden;
+    }
   }
   .intro {
     display: flex;
@@ -403,12 +486,18 @@
   .card-content {
     padding: 0 calc(var(--spacing) * 6);
   }
+  /* Two cards in a row stretch to one height. The footer takes the slack above it, so a shorter
+     card ends on its footer and not on a blank band. */
   .card-footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: calc(var(--spacing) * 2);
+    margin-top: auto;
     padding: 0 calc(var(--spacing) * 6);
+  }
+  .trailing {
+    margin-left: auto;
   }
 
   /* Badge: a pill at any radius setting, px-2 py-0.5 text-xs font-medium. */
@@ -557,6 +646,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: calc(var(--spacing) * 2);
     padding: calc(var(--spacing) * 8) calc(var(--spacing) * 6);
     border: 1px dashed var(--border);
@@ -584,6 +674,203 @@
     line-height: var(--text-lg--line-height);
     font-weight: 500;
     letter-spacing: -0.025em;
+  }
+
+  /* Sidebar: its own surface, text, border, accent and ring. Menu buttons are h-8 rounded-md
+     p-2 text-sm; the current one sits on sidebar-accent, and a focused one gets a 2px ring. */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 2);
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-lg);
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 2);
+    font-weight: 600;
+  }
+  .sidebar-logo {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--spacing) * 8);
+    height: calc(var(--spacing) * 8);
+    border-radius: var(--radius-lg);
+    background: var(--sidebar-primary);
+    color: var(--sidebar-primary-foreground);
+  }
+  .sidebar-logo :global(svg) {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+  }
+  .sidebar-label {
+    padding: 0 calc(var(--spacing) * 2);
+    color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: 500;
+  }
+  .sidebar-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 1);
+  }
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--spacing) * 2);
+    min-height: calc(var(--spacing) * 8);
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+    border-radius: var(--radius-md);
+  }
+  .sidebar-item.active {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+    font-weight: 500;
+  }
+  .sidebar-item.focused {
+    box-shadow: 0 0 0 2px var(--sidebar-ring);
+  }
+  .sidebar-count {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Dropdown menu: bg-popover rounded-md border p-1 shadow-md. Items are rounded-sm px-2 py-1.5
+     text-sm, and the one under the pointer sits on accent. */
+  .menu {
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    padding: calc(var(--spacing) * 1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow:
+      0 4px 6px -1px rgb(0 0 0 / 0.1),
+      0 2px 4px -2px rgb(0 0 0 / 0.1);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .menu-label {
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+    font-weight: 500;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+    border-radius: var(--radius-sm);
+  }
+  .menu-item.highlighted {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .menu-item.danger {
+    color: var(--destructive);
+  }
+  .menu-shortcut {
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    letter-spacing: 0.1em;
+  }
+  .menu-separator {
+    height: 1px;
+    margin: calc(var(--spacing) * 1) calc(var(--spacing) * -1);
+    background: var(--border);
+  }
+
+  /* Settings rows: a label with a switch at the far end, or a checkbox in front of its label. */
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 4);
+  }
+  .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--spacing) * 3);
+  }
+  .setting.leading {
+    justify-content: flex-start;
+    gap: calc(var(--spacing) * 2);
+  }
+  /* Switch: h-[1.15rem] w-8 rounded-full, bg-input when off and bg-primary when on, with a 16px
+     thumb in the page color. */
+  .switch {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    width: calc(var(--spacing) * 8);
+    height: 1.15rem;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--input);
+    box-shadow: var(--shadow-xs);
+  }
+  .stage[data-mode='dark'] .switch {
+    background: color-mix(in oklab, var(--input) 80%, transparent);
+  }
+  .stage .switch.on {
+    background: var(--primary);
+  }
+  .thumb {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    border-radius: 9999px;
+    background: var(--background);
+  }
+  .stage[data-mode='dark'] .thumb {
+    background: var(--foreground);
+  }
+  .switch.on .thumb {
+    transform: translateX(calc(100% - 2px));
+  }
+  .stage[data-mode='dark'] .switch.on .thumb {
+    background: var(--primary-foreground);
+  }
+  /* Checkbox: size-4 rounded-[4px] border-input shadow-xs; checked, it fills with primary. */
+  .checkbox {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    box-shadow: var(--shadow-xs);
+  }
+  .stage[data-mode='dark'] .checkbox {
+    background: color-mix(in oklab, var(--input) 30%, transparent);
+  }
+  .stage .checkbox.checked {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .checkbox :global(svg) {
+    width: 0.875rem;
+    height: 0.875rem;
   }
 
   .chart {

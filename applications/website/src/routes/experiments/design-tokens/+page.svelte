@@ -132,7 +132,11 @@
   };
 
   onMount(() => {
-    // The page is prerendered, so the address can only be read here.
+    // The page is prerendered light. Start the preview on the visitor's own scheme instead, so a
+    // dark screen does not open on a white panel.
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) previewMode = 'dark';
+
+    // The address can only be read here, for the same reason.
     const fromLink = configurationFromSearch(location.search);
     if (fromLink.recognized) {
       commit(fromLink.configuration);
@@ -196,7 +200,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
+<!--
+  The site doesn't set `color-scheme`, so a native checkbox or select would keep its light drawing
+  on the dark theme and glare. This page sets it for itself.
+-->
+<div class="space-y-12 [color-scheme:light] dark:[color-scheme:dark]">
   <header class="max-w-3xl space-y-3">
     <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
       Design Token Generator
@@ -206,6 +214,14 @@
       checked for contrast, radius, type, and spacing. You get a live preview, a stylesheet that
       drops into any Tailwind CSS 4 and shadcn/ui project, and token files in the Design Tokens
       Community Group format for everything else.
+    </p>
+    <p class="text-base">
+      <a
+        href="#files"
+        class="text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-2"
+      >
+        Jump to the files
+      </a>
     </p>
   </header>
 
@@ -219,34 +235,38 @@
     </p>
   {/if}
 
-  <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-    <ControlsPanel {configuration} {theme} {actions} />
+  <ControlsPanel {configuration} {theme} {actions}>
+    {#snippet preview()}
+      <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
+    {/snippet}
+  </ControlsPanel>
 
-    <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
+  <!-- Everything below the preview loads after the page is interactive, to keep the first chunk
+       small. The files come first: they are what the page is for, and the scales and the contrast
+       report are reference. -->
+  <div id="files" class="scroll-mt-6">
+    <LazySection
+      load={() => import('./output-panel.svelte')}
+      props={{
+        files,
+        selectedId: selectedFileId,
+        stylesheetOptions,
+        copyStatus,
+        onselect: selectFile,
+        onoptions: setStylesheetOptions,
+        oncopy: copyFile,
+        ondownload: downloadFile,
+      }}
+      name="the files"
+    />
   </div>
 
-  <!-- Everything below the preview loads after the page is interactive, to keep the first chunk small. -->
   <LazySection load={() => import('./scales-section.svelte')} props={{ theme }} name="the scales" />
 
   <LazySection
     load={() => import('./contrast-report.svelte')}
-    props={{ theme, mode: previewMode }}
+    props={{ theme, mode: previewMode, onmodechange: setPreviewMode }}
     name="the contrast report"
-  />
-
-  <LazySection
-    load={() => import('./output-panel.svelte')}
-    props={{
-      files,
-      selectedId: selectedFileId,
-      stylesheetOptions,
-      copyStatus,
-      onselect: selectFile,
-      onoptions: setStylesheetOptions,
-      oncopy: copyFile,
-      ondownload: downloadFile,
-    }}
-    name="the files"
   />
 
   <p role="status" class="sr-only" data-testid="theme-announcement">{announcement}</p>

@@ -7,13 +7,15 @@ export const labelClasses = 'block text-sm font-semibold text-slate-700 dark:tex
 export const headingClasses = 'text-xl font-bold text-slate-900 dark:text-white';
 
 /**
- * The widest a paragraph gets. A `ch` is the width of a zero, which is wider than the average
- * letter in the site's font, so 52ch holds about 75 characters; Tailwind's `max-w-prose` (65ch)
- * holds over 90.
+ * The widest a paragraph gets: the same 768 pixels as the page's introduction, so every block of
+ * prose on the page ends at one right edge.
  */
-export const measureClasses = 'max-w-[52ch]';
+export const measureClasses = 'max-w-3xl';
 
-/** Body text keeps to a readable measure, so a full-width section does not run one line across it. */
-export const bodyClasses = `${measureClasses} text-sm text-slate-600 dark:text-slate-300`;
+/** A section's own prose, at the size the experiments index uses for its descriptions. */
+export const bodyClasses = `${measureClasses} text-base text-slate-600 dark:text-slate-300`;
+
+/** Help under one control. It sits in the control's column, so it needs no measure of its own. */
+export const hintClasses = 'text-sm text-slate-600 dark:text-slate-300';
 
 export const errorClasses = 'text-sm text-red-700 dark:text-red-400';
