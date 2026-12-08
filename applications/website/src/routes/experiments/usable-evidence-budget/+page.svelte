@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
   import { url } from '$lib/metadata';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import BudgetBar from './budget-bar.svelte';
@@ -39,6 +40,21 @@
   onMount(() => {
     mounted = true;
   });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('usable-evidence-budget', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        readout: () => readoutText,
+        setReadout: (text) => {
+          readoutText = text;
+        },
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />

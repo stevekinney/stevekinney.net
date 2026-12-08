@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const explorerPath = '/experiments/hook-explorer';
 
@@ -184,4 +185,57 @@ test('moves focus to the event heading after choosing an event on a narrow scree
 
   await eventButton(page, 'Stop').click();
   await expect(page.locator('#event-heading')).toBeFocused();
+});
+
+test.describe('as WebMCP tools', () => {
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, explorerPath);
+    await expect.poll(async () => (await listTools(page)).length).toBe(9);
+  };
+
+  test('an agent switches to Codex and selects an event, and the page follows', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    await callTool(page, 'hook_explorer_set_target', { tool: 'codex' });
+    await expect(page.getByRole('radio', { name: 'Codex' })).toBeChecked();
+    await expect(eventList(page).getByRole('button')).toHaveCount(12);
+
+    await callTool(page, 'hook_explorer_select_event', { event: 'Stop' });
+    await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('Stop');
+    await expect(page.locator('#payload')).toHaveValue(/"hook_event_name": "Stop"/);
+  });
+
+  test('an agent checks a broken payload and the page shows the problem', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ check: { ok: boolean; issues: { path: string }[] } }>(
+      page,
+      'hook_explorer_check_payload',
+      { payload: '{ "session_id": 42, "cwd": "/tmp" }' },
+    );
+
+    expect(answer.check.ok).toBe(false);
+    expect(answer.check.issues.map((issue) => issue.path)).toContain('session_id');
+    await expect(page.locator('#payload')).toHaveValue('{ "session_id": 42, "cwd": "/tmp" }');
+    await expect(page.getByTestId('issue-path')).toContainText(['session_id']);
+  });
+
+  test('an agent that names an unknown event is told which exist, and nothing changes', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'hook_explorer_select_event',
+      { event: 'NoSuchEvent' },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('PreToolUse');
+    await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText('PreToolUse');
+  });
 });

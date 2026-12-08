@@ -1,5 +1,6 @@
 import { formatCost } from '$lib/experiments/format';
 
+import { PAYBACK_HORIZON } from './projection';
 import type { Projection, StrategyId } from './projection';
 
 const TIE_TOLERANCE = 1e-9;
@@ -56,4 +57,32 @@ export const paybackPhrase = (payback: number | null, turns: number, horizon: nu
   const after = `pays for itself after ${payback} ${turnWord(payback)}`;
 
   return payback > turns ? `${after}, more than the ${turns} you have left` : after;
+};
+
+/** The two sentences under the verdict: what compacting and switching cost up front, and when each pays back. */
+export const paybackSentences = (
+  projection: Projection,
+  payback: { compact: number | null; switch: number | null },
+  turns: number,
+  switchName: string | null,
+): { compact: string; switch: string | null } => {
+  const horizon = Math.max(turns, PAYBACK_HORIZON);
+
+  return {
+    compact: projection.compactCannotPay
+      ? 'Compacting can’t pay: the summary plus the baseline is no smaller than your context.'
+      : `Compacting costs ${formatCost(projection.parts.total)} up front and ${paybackPhrase(
+          payback.compact,
+          turns,
+          horizon,
+        )}.`,
+    switch:
+      switchName === null
+        ? null
+        : `Switching to ${switchName} costs ${formatCost(projection.switchCost)} up front and ${paybackPhrase(
+            payback.switch,
+            turns,
+            horizon,
+          )}.`,
+  };
 };

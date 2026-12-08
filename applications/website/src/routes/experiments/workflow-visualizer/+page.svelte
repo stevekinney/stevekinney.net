@@ -1,6 +1,6 @@
 <script lang="ts">
   import { RotateCcw } from '@lucide/svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
@@ -11,8 +11,11 @@
   import LazySection from '$lib/experiments/lazy-section.svelte';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
   import ChecksVerdict from './checks-verdict.svelte';
+  import { defaultCodexExportOptions } from './codex-export-options';
+  import type { CodexExportOptions } from './codex-export-options';
   import { experiment } from './experiment';
   import WorkflowDiagram from './workflow-diagram.svelte';
   import { maximumScriptBytes } from './workflow-model';
@@ -50,11 +53,14 @@
   // The script a load replaced, so a stray drop or click can be undone.
   let replacedScript = $state<string | null>(null);
   let choices = $state.raw<SourceFile[]>([]);
+  // What the converter below is set to. The page holds it so an agent's tools can change it too.
+  let exportOptions = $state.raw<CodexExportOptions>(defaultCodexExportOptions);
+  let loadedTools: Promise<unknown> = Promise.resolve();
 
   onMount(() => {
     mounted = true;
     // The parser and the checks are too big to load up front, so they arrive after the page is interactive.
-    Promise.all([import('./analyze-workflow'), import('./workflow-checks')])
+    loadedTools = Promise.all([import('./analyze-workflow'), import('./workflow-checks')])
       .then(([analyzer, checker]) => {
         tools = { analyzer, checker };
       })
@@ -63,23 +69,61 @@
       });
   });
 
+  const analyze = (current: string, loaded: { analyzer: Analyzer; checker: Checker }): void => {
+    const result = loaded.analyzer.analyzeWorkflow(current);
+    if (result.ok) {
+      diagram = result;
+      parseError = null;
+    } else {
+      parseError = result.error;
+    }
+    checks = loaded.checker.checkWorkflow(current);
+    analyzedScript = current;
+  };
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('workflow-visualizer', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        sampleSource: data.sample.source,
+        openAiModels: data.openAiModels,
+        script: () => script,
+        diagram: () => diagram,
+        parseError: () => parseError,
+        checks: () => checks,
+        checking: () => checking,
+        selectedLine: () => selectedLine,
+        loadMessage: () => loadMessage,
+        loadError: () => loadError,
+        choices: () => choices.map((choice) => choice.path),
+        canUndo: () => replacedScript !== null,
+        exportOptions: () => exportOptions,
+        setScript: (text) => {
+          script = text;
+        },
+        loadFiles: (files) => loadFiles(Promise.resolve(files)),
+        choose: chooseByPath,
+        useSample,
+        undoLoad,
+        reveal,
+        setExportOptions: (next) => {
+          exportOptions = next;
+        },
+        catchUp,
+        settled: tick,
+      });
+    }),
+  );
+
   // Redraws after a short pause in typing.
   $effect(() => {
     const current = script;
     const loaded = tools;
     if (!loaded || current === analyzedScript) return;
 
-    const timer = setTimeout(() => {
-      const result = loaded.analyzer.analyzeWorkflow(current);
-      if (result.ok) {
-        diagram = result;
-        parseError = null;
-      } else {
-        parseError = result.error;
-      }
-      checks = loaded.checker.checkWorkflow(current);
-      analyzedScript = current;
-    }, 200);
+    const timer = setTimeout(() => analyze(current, loaded), 200);
 
     return () => clearTimeout(timer);
   });
@@ -163,6 +207,19 @@
     choices = [];
     loadError = null;
     loadMessage = 'Restored your previous script.';
+  };
+
+  const chooseByPath = async (path: string): Promise<void> => {
+    const choice = choices.find((candidate) => candidate.path === path);
+    if (choice) await pick(choice);
+  };
+
+  // An agent's edit doesn't wait out the pause a visitor's typing gets.
+  const catchUp = async (): Promise<void> => {
+    await loadedTools;
+    await tick();
+    if (tools && script !== analyzedScript) analyze(script, tools);
+    await tick();
   };
 
   const useSample = (): void => {
@@ -276,6 +333,10 @@
         source: script,
         disabled: !mounted,
         openAiModels: data.openAiModels,
+        options: exportOptions,
+        onOptionsChange: (next: CodexExportOptions) => {
+          exportOptions = next;
+        },
         onRevealLine: reveal,
       }}
       name="the converter"

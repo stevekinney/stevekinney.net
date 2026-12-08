@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronRight } from '@lucide/svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
@@ -12,6 +12,7 @@
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
   import { url } from '$lib/metadata';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import ExportFileCard from './export-file.svelte';
@@ -22,6 +23,7 @@
     blankDocument,
     effectiveDirectory,
     isBlankSkill,
+    MAXIMUM_FILE_SIZE,
     notWrittenFor,
     pickSkillFiles,
     targetNames,
@@ -41,7 +43,6 @@
     { name: experiment.title, url: `${url}/experiments/skill-editor` },
   ]);
 
-  const MAXIMUM_FILE_SIZE = 1_000_000;
   const RECOMMENDED_LINES = 500;
 
   // The page starts with the sample, and the server's results for it, so the
@@ -227,6 +228,56 @@
       loading = false;
     }
   };
+
+  // What the page's WebMCP tools do beyond editing state: read files as a drop
+  // would, and finish loading the workbench before they answer.
+  const loadWorkbenchNow = async (): Promise<Workbench> => {
+    workbench ??= await loadWorkbench();
+
+    return workbench;
+  };
+
+  const loadSkillFiles = (files: { path: string; text: string }[]): Promise<void> =>
+    loadFiles(
+      Promise.resolve(
+        files.map(({ path, text }) => ({
+          path,
+          file: new File([text], path.split('/').at(-1) ?? path),
+        })),
+      ),
+    );
+
+  const updateDraftNow = async (key: DraftKey, text: string): Promise<void> => {
+    await loadWorkbenchNow();
+    updateDraft(key, text);
+  };
+
+  onMount(() =>
+    connectWebMcpTools('skill-editor', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        options: data.options,
+        skill: () => skill,
+        target: () => target,
+        draftErrors: () => draftErrors,
+        load: () => ({
+          busy: loading,
+          status: loadStatus,
+          error: loadError,
+          notes: [...loadNotes],
+        }),
+        update,
+        updateDraft: updateDraftNow,
+        setTarget: (next) => (target = next),
+        loadSample,
+        startBlank,
+        loadFiles: loadSkillFiles,
+        analyze: async () => (await loadWorkbenchNow()).analyzeSkill(skill, target),
+        settled: tick,
+      });
+    }),
+  );
 
   const groupSummary = (group: GroupId): string => {
     const groupFields = fieldsFor(target, group);

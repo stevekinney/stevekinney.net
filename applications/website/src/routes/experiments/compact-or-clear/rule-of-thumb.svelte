@@ -3,43 +3,17 @@
 
   import { bodyClasses, headingClasses } from './field-styles';
   import type { SessionPricing } from './pricing';
-  import { PAYBACK_HORIZON, project } from './projection';
-  import { createScenario, defaultAssumptions, findModel, toProjectionInputs } from './scenario';
+  import { ruleOfThumbRows, turnsLabel } from './rule-of-thumb';
+  import { defaultAssumptions, findModel } from './scenario';
 
   type Props = { pricing: SessionPricing };
 
   const { pricing }: Props = $props();
 
   // Computed with the same projection as the calculator below, from its default scenario.
-  const contexts = [50_000, 100_000, 200_000, 400_000, 800_000];
-
   const model = $derived(findModel(pricing.models, pricing.defaultModelId));
   const destination = $derived(findModel(pricing.models, pricing.defaultSwitchId));
-
-  const rows = $derived.by(() => {
-    const scenario = createScenario(pricing);
-    const payback = (contextNow: number, warm: boolean) =>
-      project(
-        toProjectionInputs(
-          { ...scenario, contextNow, warm, turns: PAYBACK_HORIZON },
-          pricing.models,
-        ),
-      );
-
-    return contexts.map((contextNow) => {
-      const warm = payback(contextNow, true);
-
-      return {
-        contextNow,
-        warm: warm.compactCrossover,
-        cold: payback(contextNow, false).compactCrossover,
-        switch: warm.switchCrossover,
-      };
-    });
-  });
-
-  const turnsLabel = (turns: number | null): string =>
-    turns === null ? `Not within ${PAYBACK_HORIZON}` : turns <= 1 ? 'Right away' : `${turns} turns`;
+  const rows = $derived(ruleOfThumbRows(pricing));
 
   const cellClasses = 'px-3 py-2 text-right tabular-nums';
 </script>

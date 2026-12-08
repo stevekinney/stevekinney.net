@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ShieldCheck } from '@lucide/svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
@@ -8,6 +8,7 @@
   import { formatTokenCount } from '$lib/experiments/format';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 
   import { analyze } from './analysis';
   import type { AuditData } from './audit-data';
@@ -116,11 +117,16 @@
     }
   };
 
-  const handleFiles = (files: Promise<SourceFile[]>): void => {
-    void requests.follow(files, readFiles, () => {
+  const followFiles = (files: Promise<SourceFile[]>): Promise<void> =>
+    requests.follow(files, readFiles, () => {
       error = 'Couldn’t open what was dropped. Try choosing the files instead.';
     });
+
+  const handleFiles = (files: Promise<SourceFile[]>): void => {
+    void followFiles(files);
   };
+
+  const cancelRead = (): void => controller?.abort();
 
   const showSample = (): void => {
     requests.start();
@@ -131,6 +137,30 @@
   };
 
   onMount(() => () => controller?.abort());
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('session-log-auditor', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        records: () => records,
+        isSample: () => isSample,
+        busy: () => busy,
+        status: () => status,
+        error: () => error,
+        loadFiles: (files) => followFiles(Promise.resolve(files)),
+        showSample,
+        cancelRead: () => {
+          const running = controller !== null;
+          cancelRead();
+
+          return running;
+        },
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
@@ -226,9 +256,7 @@
           aria-label="Reading transcripts"
           class="accent-primary-600 h-2 min-w-0 flex-1"
         ></progress>
-        <button type="button" class={buttonClasses} onclick={() => controller?.abort()}>
-          Cancel
-        </button>
+        <button type="button" class={buttonClasses} onclick={cancelRead}> Cancel </button>
       </div>
     {/if}
 

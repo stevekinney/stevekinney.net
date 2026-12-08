@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 const editorPath = '/experiments/agent-editor';
 
@@ -262,3 +263,57 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    ok: boolean;
+    error?: string;
+    verdict: { headline: string };
+    file: { name: string; text: string };
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, editorPath);
+    await expect.poll(async () => (await listTools(page)).length).toBe(12);
+  };
+
+  test('an agent sets a field and the page shows the verdict and file', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'agent_editor_set_basics', {
+      name: 'Code Reviewer',
+    });
+
+    expect(result.verdict.headline).toMatch(/\d+ errors? to fix$/);
+    await expect(page.locator('#agent-name')).toHaveValue('Code Reviewer');
+    await expect(verdict(page)).toHaveText(result.verdict.headline);
+    await expect(preview(page)).toContainText('name: Code Reviewer');
+  });
+
+  test('an agent loads an agent file given as text', async ({ page }) => {
+    await openWithTools(page);
+
+    const text = await readFile(codexFixture, 'utf8');
+    const result = await callTool<Answer>(page, 'agent_editor_load_agent_files', {
+      files: [{ path: 'docs-writer.toml', text }],
+    });
+
+    expect(result.file.name).toBe('docs-writer.toml');
+    await expect(page.getByRole('radio', { name: 'Codex' })).toBeChecked();
+    await expect(page.locator('#agent-name')).toHaveValue('docs-writer');
+  });
+
+  test('an agent that sends a bad choice is told why, and nothing changes', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'agent_editor_set_field', {
+      key: 'permissionMode',
+      value: 'not-a-mode',
+    });
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('permissionMode');
+    await expect(preview(page)).not.toContainText('permissionMode');
+  });
+});

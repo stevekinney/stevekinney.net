@@ -1,14 +1,7 @@
 <script lang="ts">
   import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
 
-  import {
-    formatFractionField,
-    formatNumberField,
-    parseFractionField,
-    parseNumberField,
-    parseTokenField,
-    parseWholeField,
-  } from './field-parsing';
+  import { formatFractionField, formatNumberField, parseFieldText } from './field-parsing';
   import { fieldClasses, hintClasses, labelClasses } from './field-styles';
   import { modelLabel } from './pricing';
   import type { WorkerModel } from './pricing';
@@ -108,15 +101,6 @@
 
     return formatNumberField;
   };
-
-  const parseFor = (spec: FieldSpec): ((text: string) => number | null) => {
-    const range = ranges[spec.field];
-    if (spec.kind === 'tokens') return (text) => parseTokenField(text, range);
-    if (spec.kind === 'fraction') return (text) => parseFractionField(text, range);
-    if (spec.kind === 'whole') return (text) => parseWholeField(text, range);
-
-    return (text) => parseNumberField(text, range);
-  };
 </script>
 
 {#snippet fields(specs: FieldSpec[])}
@@ -127,7 +111,7 @@
       value={scenario[spec.field]}
       range={ranges[spec.field]}
       format={formatFor(spec.kind)}
-      parse={parseFor(spec)}
+      parse={(text) => parseFieldText(spec.field, text)}
       onChange={(value) => onChange({ [spec.field]: value })}
       hint={spec.hint}
       example={spec.example}

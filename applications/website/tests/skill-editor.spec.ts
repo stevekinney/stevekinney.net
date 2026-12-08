@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 // Synthetic skills: a Codex skill folder with an agents/openai.yaml and a
 // reference file, a Claude Code skill that uses the undocumented
@@ -317,5 +318,68 @@ test.describe('at phone width', () => {
     await expect(preview(page, `folder-${long}/SKILL.md`)).toContainText(`name: release-${long}`);
 
     expect(await horizontalOverflow(page)).toBe(0);
+  });
+});
+
+test.describe('as WebMCP tools', () => {
+  type Answer = {
+    ok?: boolean;
+    error?: string;
+    verdict: { headline: string };
+    files: { path: string; text: string }[];
+  };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, path);
+    await expect.poll(async () => (await listTools(page)).length).toBe(13);
+  };
+
+  test('an agent sets a field and the page shows the verdict and the file', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Answer>(page, 'skill_editor_set_field', {
+      key: 'name',
+      value: 'Release Notes',
+    });
+
+    expect(result.verdict.headline).toBe('1 error to fix');
+    await expect(page.locator('#skill-name')).toHaveValue('Release Notes');
+    await expect(verdict(page)).toHaveText('1 error to fix');
+    await expect(preview(page, 'Release Notes/SKILL.md')).toContainText('name: Release Notes');
+  });
+
+  test('an agent switches to Codex and loads a skill from text', async ({ page }) => {
+    await openWithTools(page);
+
+    await callTool<Answer>(page, 'skill_editor_set_target', { target: 'codex' });
+    await expect(page.locator('input[name="skill-target"][value="codex"]')).toBeChecked();
+
+    const loaded = await callTool<Answer>(page, 'skill_editor_load_skill_files', {
+      files: [
+        {
+          path: 'format-sql/SKILL.md',
+          contents: readFileSync(`${fixtures}format-sql/SKILL.md`, 'utf8'),
+        },
+      ],
+    });
+
+    expect(loaded.files[0]?.path).toBe('format-sql/SKILL.md');
+    await expect(page.locator('#skill-name')).toHaveValue('format-sql');
+    await expect(page.locator('input[name="skill-target"][value="claude"]')).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Claude Code');
+  });
+
+  test('an agent that sends a bad choice is told why, and nothing changes', async ({ page }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<Answer>(page, 'skill_editor_set_field', {
+      key: 'interface.display_name',
+      value: 'Release notes',
+    });
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('set_target');
+    await expect(verdict(page)).toHaveText('Ready for Claude Code');
   });
 });

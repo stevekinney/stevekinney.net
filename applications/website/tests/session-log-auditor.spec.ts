@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { openExperiment } from './helpers/open-experiment';
+import { callTool, installModelContext, listTools } from './helpers/web-mcp';
 
 // The fixtures are synthetic Claude Code sessions: one response logged twice
 // with identical usage, a missing `timeout`, a quoted pathspec, a result whose
@@ -219,5 +220,116 @@ test.describe('at phone width', () => {
     await expect(page.getByTestId('cluster-details')).toBeVisible();
 
     expect(await horizontalOverflow(page)).toBe(0);
+  });
+});
+
+test.describe('as WebMCP tools', () => {
+  type Audit = { showing: string; sessions: number; floorShare: number | null };
+
+  const openWithTools = async (page: Page): Promise<void> => {
+    await installModelContext(page);
+    await openExperiment(page, path);
+    await expect.poll(async () => (await listTools(page)).length).toBe(5);
+  };
+
+  test('an agent reads the transcripts it is given and the page shows them', async ({ page }) => {
+    await openWithTools(page);
+
+    const result = await callTool<Audit & { ok: boolean }>(
+      page,
+      'session_log_auditor_load_transcripts',
+      {
+        files: readdirSync(fixtures, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
+          .map((entry) => ({
+            name: `${entry.parentPath}/${entry.name}`.slice(fixtures.length),
+            text: readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8'),
+          })),
+      },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.sessions).toBe(2);
+    await expect(dropZone(page)).toContainText(
+      'Read 3 files, 2 sessions, skipped 1 malformed line.',
+    );
+    await expect(page.getByTestId('sample-label')).toHaveCount(0);
+    await expect(page.getByTestId('floor-share')).toHaveText('60%');
+
+    await callTool(page, 'session_log_auditor_show_sample');
+    await expect(page.getByTestId('floor-share')).toHaveText('55%');
+  });
+
+  test('an agent reads the sample and one cluster', async ({ page }) => {
+    await openWithTools(page);
+
+    const audit = await callTool<Audit>(page, 'session_log_auditor_get_audit');
+    expect(audit.showing).toBe('sample');
+
+    const cluster = await callTool<{ verdict: string }>(page, 'session_log_auditor_get_cluster', {
+      signature: 'zsh: command not found: timeout',
+    });
+    expect(cluster.verdict).toBe('floor');
+  });
+
+  test('an agent cancels a read it started and the page keeps the sample', async ({ page }) => {
+    await openWithTools(page);
+
+    // Start the read from inside the page without waiting for it, then cancel from a second call.
+    await page.evaluate(() => {
+      const line = JSON.stringify({
+        type: 'assistant',
+        sessionId: 'big',
+        timestamp: '2026-09-01T00:00:00.000Z',
+        message: {
+          id: 'msg_0',
+          model: 'claude-opus-5-5',
+          content: [{ type: 'text', text: 'x'.repeat(120) }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      });
+      const text = `${Array.from({ length: 160_000 }, () => line).join('\n')}\n`;
+      const context = (
+        document as unknown as {
+          modelContext: { callTool: (name: string, input: object) => Promise<string> };
+        }
+      ).modelContext;
+
+      (window as unknown as { reading: Promise<string> }).reading = context.callTool(
+        'session_log_auditor_load_transcripts',
+        { files: [{ name: 'big.jsonl', text }] },
+      );
+    });
+    await expect(page.getByTestId('read-progress')).toBeVisible();
+
+    const cancelled = await callTool<{ cancelled: boolean; status: string }>(
+      page,
+      'session_log_auditor_cancel_read',
+    );
+    expect(cancelled.cancelled).toBe(true);
+    expect(cancelled.status).toBe('Cancelled. Nothing new was loaded.');
+
+    const reading = await page.evaluate(async () =>
+      JSON.parse(await (window as unknown as { reading: Promise<string> }).reading),
+    );
+    expect(reading.ok).toBe(false);
+    await expect(dropZone(page)).toContainText('Cancelled. Nothing new was loaded.');
+    await expect(page.getByTestId('sample-label')).toBeVisible();
+  });
+
+  test('an agent that sends text with no sessions is told why, and nothing changes', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const answer = await callTool<{ ok: boolean; error: string }>(
+      page,
+      'session_log_auditor_load_transcripts',
+      { files: [{ name: 'notes.jsonl', text: 'not json' }] },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(answer.error).toContain('Nothing in those files');
+    await expect(page.getByTestId('sample-label')).toBeVisible();
   });
 });

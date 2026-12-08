@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
-  import { formatCost } from '$lib/experiments/format';
   import LazySection from '$lib/experiments/lazy-section.svelte';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
@@ -13,13 +13,13 @@
   import { bodyClasses, headingClasses, panelClasses } from './field-styles';
   import { calibrationPatch, discardPatch, mergeBackup } from './import-state';
   import type { ImportedFields } from './import-state';
-  import { paybacks, PAYBACK_HORIZON, project } from './projection';
+  import { paybacks, project } from './projection';
   import RuleOfThumb from './rule-of-thumb.svelte';
   import { createScenario, findModel, switchModel, toProjectionInputs } from './scenario';
   import type { Scenario, ScenarioField } from './scenario';
   import ScenarioControls from './scenario-controls.svelte';
   import SpendChart from './spend-chart.svelte';
-  import { paybackPhrase, verdictSentence } from './verdict';
+  import { paybackSentences, verdictSentence } from './verdict';
 
   const { data } = $props();
 
@@ -46,6 +46,9 @@
   const projection = $derived(project(inputs));
   const payback = $derived(paybacks(inputs, projection));
   const verdict = $derived(verdictSentence(projection, scenario.turns, destination?.name ?? null));
+  const paybackText = $derived(
+    paybackSentences(projection, payback, scenario.turns, destination?.name ?? null),
+  );
 
   // The cache keeps aging while the page is open, so the assessment is measured against now, not
   // against the moment the files were read.
@@ -109,6 +112,25 @@
 
     return () => clearInterval(timer);
   });
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('compact-or-clear', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        pricing: data.pricing,
+        scenario: () => $state.snapshot(calculator.scenario),
+        calibration: () => $state.snapshot(calculator.calibration),
+        imported: () => $state.snapshot(calculator.imported),
+        assessment: () => assessment,
+        change,
+        applyCalibration,
+        discardImport,
+        settled: tick,
+      });
+    }),
+  );
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
@@ -149,22 +171,8 @@
           {verdict}
         </p>
         <p class={bodyClasses} data-testid="paybacks">
-          {#if projection.compactCannotPay}
-            Compacting can’t pay: the summary plus the baseline is no smaller than your context.
-          {:else}
-            Compacting costs {formatCost(projection.parts.total)} up front and {paybackPhrase(
-              payback.compact,
-              scenario.turns,
-              Math.max(scenario.turns, PAYBACK_HORIZON),
-            )}.
-          {/if}
-          {#if destination}
-            Switching to {destination.name} costs {formatCost(projection.switchCost)} up front and {paybackPhrase(
-              payback.switch,
-              scenario.turns,
-              Math.max(scenario.turns, PAYBACK_HORIZON),
-            )}.
-          {/if}
+          {paybackText.compact}
+          {#if paybackText.switch}{paybackText.switch}{/if}
         </p>
       </div>
     </div>

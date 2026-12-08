@@ -9,10 +9,15 @@ const foldersWith = (files: Record<string, unknown>): string[] =>
 
 const pageFolders = foldersWith(import.meta.glob('/src/routes/experiments/*/+page.svelte'));
 const metadataFolders = foldersWith(import.meta.glob('/src/routes/experiments/*/experiment.ts'));
+const toolFolders = foldersWith(import.meta.glob('/src/routes/experiments/*/web-mcp-tools.ts'));
 
 describe('experiment registry', () => {
   it('registers every experiment page through an experiment.ts beside it', () => {
     expect(metadataFolders).toEqual(pageFolders);
+  });
+
+  it('offers every experiment to browser agents through a web-mcp-tools.ts beside its page', () => {
+    expect(toolFolders).toEqual(pageFolders);
   });
 
   it.each(experiments)('$slug describes itself and has a real date', (experiment) => {

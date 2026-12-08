@@ -1,13 +1,22 @@
 <script lang="ts">
   import { Plus } from '@lucide/svelte';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import SEO from '$lib/components/seo.svelte';
   import Button from '$lib/components/button';
+  import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
-  import { compare, EXAMPLE, parseMinutes, readGrid, reportRows } from './compare';
+  import {
+    compare,
+    emptyVerdictMessage,
+    EXAMPLE,
+    MAX_ROWS,
+    parseMinutes,
+    readGrid,
+    reportRows,
+  } from './compare';
   import DotPlot from './dot-plot.svelte';
   import { experiment } from './experiment';
   import { bodyClasses, fieldClasses, headingClasses } from './field-styles';
@@ -20,8 +29,6 @@
     { name: 'Experiments', url: `${url}/experiments` },
     { name: experiment.title, url: `${url}/experiments/measurement-noise` },
   ]);
-
-  const MAX_ROWS = 30;
 
   let paired = $state(false);
   const example = $derived(compare(EXAMPLE.a, EXAMPLE.b, paired)!);
@@ -46,6 +53,30 @@
   };
 
   const sides = ['a', 'b'] as const;
+
+  // An agent in the browser gets the same actions a visitor has, as WebMCP tools.
+  onMount(() =>
+    connectWebMcpTools('measurement-noise', async () => {
+      const { createWebMcpTools } = await import('./web-mcp-tools');
+
+      return createWebMcpTools({
+        examplePaired: () => paired,
+        setExamplePaired: (next) => {
+          paired = next;
+        },
+        rows: () => $state.snapshot(rows),
+        gridPaired: () => gridPaired,
+        setGridPaired: (next) => {
+          gridPaired = next;
+        },
+        setCell: (index, side, text) => {
+          rows[index][side] = text;
+        },
+        addRow,
+        settled: tick,
+      });
+    }),
+  );
 
   const designs = [
     { paired: false, label: 'Ten different tasks' },
@@ -182,9 +213,7 @@
       <Verdict comparison={typed} testId="your-verdict" />
     {:else}
       <p class={bodyClasses} data-testid="your-verdict-empty">
-        {gridPaired
-          ? 'Fill in both times for at least two tasks to get a verdict.'
-          : 'Fill in at least two times on each side to get a verdict.'}
+        {emptyVerdictMessage(gridPaired)}
       </p>
     {/if}
   </section>

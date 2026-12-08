@@ -3,7 +3,7 @@
 
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
 
-  import { targetNames } from './skill-document';
+  import { targetNames, verdictHeadline, verdictSummary } from './skill-document';
   import type { SkillIssue, Target } from './skill-document';
 
   type Props = {
@@ -20,31 +20,9 @@
   const { target, issues, notWritten, kept, blank = false }: Props = $props();
 
   const errors = $derived(issues.filter((issue) => issue.severity === 'error').length);
-  const warnings = $derived(issues.length - errors);
 
-  const plural = (count: number, word: string): string =>
-    `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
-
-  const headline = $derived(
-    errors > 0
-      ? `${plural(errors, 'error')} to fix`
-      : blank
-        ? 'Nothing to check yet'
-        : `Ready for ${targetNames[target]}`,
-  );
-
-  const summary = $derived.by(() => {
-    const checked = `Checked against ${targetNames[target]}’s rules`;
-    if (blank && errors === 0)
-      return 'Add a name, a description, or a body to see what needs fixing.';
-    if (errors > 0) {
-      return `${checked}${warnings > 0 ? `, with ${plural(warnings, 'warning')} too` : ''}. You can still export it.`;
-    }
-
-    return warnings > 0
-      ? `${checked}, with ${plural(warnings, 'warning')} worth a look.`
-      : `${checked}: no errors or warnings.`;
-  });
+  const headline = $derived(verdictHeadline(target, issues, blank));
+  const summary = $derived(verdictSummary(target, issues, blank));
 
   /** Keys and file names as code: `a`, `b`, and `c`. */
   const asCode = (items: readonly string[]): string =>
