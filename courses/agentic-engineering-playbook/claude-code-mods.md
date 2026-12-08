@@ -76,7 +76,7 @@ A mod runs with your permissions inside Claude Code's process, so its mistakes c
 
 With several sessions running, you stop knowing which is doing what. Only a mod can draw a pane that answers that without a question. [Historian](https://github.com/stevekinney/historian) is a working example: its `plugin.json` declares an `open` command, `command.run` opens the pane, and `ui.render` draws it.
 
-The supervisor shows the active issue, worktree, revision, and latest verified result. Git supplies the worktree and revision. The issue and result come from a small status file the worker rewrites on each claim and evidence row: issue key, criterion, exit code, timestamp. Read it with `$.fs.read` (check its signature in `.claude-plugin/types/`) and treat it as data, not instructions. Open the pane in each session you watch.
+The supervisor shows the active issue, worktree, revision, and latest verified result. Git supplies the worktree and revision. The issue and result come from a small status file, which nothing has created yet. Ask each worker to rewrite an ignored file in its checkout, such as `.scratch/worker-status.json`, on every claim and evidence row, with the issue key, criterion, exit code, and timestamp. Read it with `$.fs.read` (check its signature in `.claude-plugin/types/`) and treat it as data, not instructions. Open the pane in each session you watch.
 
 ```ts
 export function register(on) {
@@ -197,3 +197,5 @@ Start with the built-in mods (`diff`, `agents-md`, `sec-default`, `telemetry`) i
 From the community, there's [OneWave's eleven example mods](https://github.com/OneWave-AI/claude-code-mods), and [paddo's ccseats write-up](https://paddo.dev/blog/claude-code-mods) on real-world gotchas.
 
 Treat every mod, including your own, as code with the keys to everything.
+
+Next, [Deploying an MCP Server with OAuth](deploying-an-mcp-server-with-oauth.md) gives an assistant its own door into Narrowleaf, with scopes on it.

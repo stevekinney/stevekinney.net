@@ -79,7 +79,9 @@ a disconnected grant is refused on the very next tool call, even if its token
 has not expired. Return the commands, the revision, and what you observed.
 ```
 
-Claude Code adds a remote server by name and URL. Replace the placeholder with your deployed origin.
+The change has to be live before any of the steps below work. Review it and release it through [the delivery loop](delivery-loop.md#close-out-with-evidence), then confirm the live version is the commit that added `/mcp`.
+
+Claude Code adds a remote server by name and URL. Replace the placeholder with your production origin, the one from the `private-list` release.
 
 ```sh
 claude mcp add --transport http narrowleaf https://<your-narrowleaf-origin>/mcp
@@ -131,3 +133,5 @@ what you observed.
 ```
 
 The demo scope is not the product scope. Reads change nothing, and capture only appends a row Alex can remove. Edit and delete let one wrong guess destroy what the product exists to protect. If a later slice needs them, they arrive as their own scope and consent line through the [delivery loop](delivery-loop.md#pick-one-unblocked-ready-issue).
+
+Next, a [retrospective](retrospectives.md) takes one failure from the build so far and turns it into a change to the system.

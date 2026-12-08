@@ -41,7 +41,7 @@ That pins a read-only shell sandbox (`--sandbox read-only`), runs one question w
 
 ## Hand an issue across harnesses
 
-A consult asks the other agent a question. A handoff gives it the work. Peanut Gallery's `second-opinion` skill (version 0.14.0 or later; `claude plugin list` shows what you have) is the consult. It is input, not evidence, and it never replaces a required reviewer. A handoff is different, because the receiver owns the next step.
+A consult asks the other agent a question. A handoff gives it the work. Peanut Gallery's `second-opinion` skill (version 0.14.0 or later; `claude plugin list` shows what you have) is the consult. It is input, not evidence, and it never replaces a required reviewer. A handoff is different, because the receiver owns the next step. For the exercise below, use the issue the delivery loop left next in your Narrowleaf queue, "Capture, Clarify, Focus as a real flow."
 
 Only four things cross the boundary: the issue, the revision, the evidence so far, and the next decision. Claude Code's memory and Codex's thread history do not travel with the work. If the handoff only works because of what the first session remembers, it has failed already. The coordinator posts the note on the issue, so the tracker holds it for whichever harness picks the work up next.
 
@@ -75,3 +75,5 @@ The trap is a note that reads fine to its author. A paraphrase that has quietly 
 - **Pin and probe**: Pin the model (`-m` or `--model` for Codex, `--model` for Claude Code), and rerun your first invocation by hand after you upgrade either CLI.
 
 The sandbox and credential issues here are the same ones that make [blast radius](the-enforcement-ladder.md#blast-radius) worth planning for. Give the second agent the narrowest permissions that still let it answer.
+
+Two harnesses also means more sessions than you can keep in your head. Next, [Claude Code Mods](claude-code-mods.md) builds a pane that shows what each one is working on.

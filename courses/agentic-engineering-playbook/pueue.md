@@ -34,17 +34,17 @@ The daemon runs the command in the directory where you queued it. It also captur
 
 If the task ID is `0`, `pueue follow 0` watches it and `pueue log 0` reads the saved output. Check `pueue status` for the result before calling the check green. A successful `add` only tells you the daemon accepted the command.
 
-Queue a second check from a different [Worktrunk checkout](worktrunk.md). Each entry in `pueue status` should show the checkout where you submitted it, and the second should wait for the first. To let two checks run at once, run `pueue parallel 2`. Lowering the number later doesn't stop tasks already running. `pueue wait` blocks until the queued tasks finish.
+Queue a second check from a different [Worktrunk checkout](worktrunk.md). Each entry in `pueue status` should show the checkout where you submitted it, and the second should wait for the first. To let two checks run at once, run `pueue parallel 2`. Lowering the number later doesn't stop tasks already running. A bare `pueue wait` blocks until every task in the default group finishes, whoever queued it. To wait on your own task, keep its ID: `id=$(pueue add --print-task-id -- pnpm test)`, then `pueue wait "$id"`.
 
 ## Serialize with lockf
 
 If all you need is for one heavy command to never overlap with itself, there's something simpler. On macOS and BSD, `lockf` takes an exclusive lock on a file, runs your command while it holds the lock, and releases the lock when the command exits.
 
 ```sh
-lockf -k -t 600 "${TMPDIR:-/tmp}/narrowleaf-test.lock" pnpm test
+lockf -k -t 600 /tmp/narrowleaf-test.lock pnpm test
 ```
 
-Put the lock file outside every checkout so every worktree sees the same path. `-k` keeps the file, which the man page recommends when many processes compete. `-t 600` waits up to 600 seconds for the lock. A second agent running the same line simply waits its turn.
+Put the lock file outside every checkout, at one fixed path every agent uses. Don't build the path from `$TMPDIR`: it can differ between sessions, and two agents locking two different files never wait for each other. `-k` keeps the file, which the man page recommends when many processes compete. `-t 600` waits up to 600 seconds for the lock. A second agent running the same line simply waits its turn.
 
 If the lock was taken, you get the command's own exit status. If it wasn't obtained in time, `lockf` exits with 75 and the tests never ran. That's a contention result, not a test failure.
 
@@ -91,7 +91,7 @@ The cap exists to stop oversubscription, never to hide a slow test: lowering it 
 
 ## Cancel what you queued
 
-Pueue's [README](https://github.com/Nukesor/pueue) lists the commands for stopping work. `pueue kill 3` stops a running task. `pueue remove 4` takes a task off the list, and a running one has to be killed first. `pueue clean` clears finished tasks, and its [`--successful-only`](https://github.com/Nukesor/pueue/blob/main/CHANGELOG.md) flag keeps the failures to read.
+Pueue's [README](https://github.com/Nukesor/pueue) lists the commands for stopping work. Every terminal on the machine talks to the same daemon and sees the same task list, so act on the ID `add` gave you, never on a number you guessed. `pueue kill "$id"` stops a running task. `pueue remove "$id"` takes a task off the list, and a running one has to be killed first. `pueue clean` clears every finished task from that shared list, not only yours, so read your logs first. Its [`--successful-only`](https://github.com/Nukesor/pueue/blob/main/CHANGELOG.md) flag keeps the failures to read.
 
 Give a kind of work its own group and limit, as on Pueue's [groups page](https://github.com/Nukesor/pueue/wiki/Groups):
 
@@ -112,12 +112,12 @@ My own preference: move load off the machine before you manage it on the machine
 Send it to CI, covered in [GitHub Actions for Agents](github-actions-for-agents.md#prove-the-revision-you-will-merge), or to a [Sprite](https://fly.io/sprites/), a disposable Linux machine you create, run commands on, and destroy. The `sprite` command line covers the lifecycle:
 
 ```sh
-sprite create --skip-console narrowleaf-check
-sprite exec -s narrowleaf-check -- <command>
-sprite destroy --force narrowleaf-check
+name="narrowleaf-check-$(git rev-parse --short HEAD)-$$"
+sprite create --skip-console "$name" && sprite exec -s "$name" -- <command>
+sprite destroy --force "$name"
 ```
 
-`--skip-console` stops `create` from opening an interactive console. `destroy` is irreversible, so name only a Sprite you made.
+`--skip-console` stops `create` from opening an interactive console. The name is unique to this run, so `exec` and `destroy` can only reach the Sprite this run made. `destroy` is irreversible, so never point it at a fixed name another run might share.
 
 A Sprite tests what you pushed, not your working tree. Commit and push first, check out that exact commit inside the Sprite, run the check there, and record the commit's SHA with the result. A run there never covers uncommitted edits.
 
@@ -146,4 +146,4 @@ Read the two results against this table.
 
 Never raise a timeout to turn red into green. A timeout that fires under load is a measurement, and a bigger number only hides it. Remove the load with a queue, a lock, a Sprite, or CI, or find out what the check is really waiting for.
 
-The machine isn't the only component that degrades under load; [so do you](verification-and-evidence.md#you-are-a-load-sensitive-component). Save the receipt with the checkpoint you're working toward.
+The machine isn't the only component that degrades under load; [so do you](verification-and-evidence.md#you-are-a-load-sensitive-component). Save the receipt with the issue you're working on. Next, [Visual Review with Galleries and Recordings](visual-review.md) puts the same flows in front of a reviewer.

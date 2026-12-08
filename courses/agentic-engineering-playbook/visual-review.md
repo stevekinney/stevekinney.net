@@ -24,7 +24,7 @@ Capture each at two widths: 1280 pixels for desktop and 390 for a phone. Pick on
 
 Write a small project skill (see [Skills](skills.md)) that drives [Playwright](https://playwright.dev/docs/screenshots) through those flows. Playwright can set the width with `page.setViewportSize` and the theme with the `colorScheme` option, and `page.screenshot` takes a `path`.
 
-The skill has one job and one refusal. The job is to start each flow from a named state and write one record per capture. The refusal is the important part: it must not capture from whatever state the dev server happens to be in. If it can't put the task store into the named starting state, it stops and says so.
+The skill has one job and one refusal. The job is to start each flow from a named state and write one record per capture. The refusal is the important part: it must not capture from whatever state the dev server happens to be in. If it can't put the task store into the named starting state, it stops and says so. It also must not trust a port it didn't open. Have it start the dev server from this checkout itself and stop if something already answers on that port, because a stale server from another branch would be recorded under this checkout's revision. Playwright's `webServer` block does both when [`reuseExistingServer` is off](portless.md#give-browser-tests-their-own-state).
 
 ```text
 Create a project skill called capture-flows. For each named flow and starting
@@ -97,3 +97,5 @@ claude plugin install loupe@stevekinney --scope project
 Loupe's report ends with what was not verified, and yours should too. When there are no captures for a design row, report that row as unverified. Never write that it looks right from the source, because the source can't show a wrapped title.
 
 When a ticket goes to [a reviewer](independent-code-review.md#give-the-reviewer-the-contract), hand it the gallery link along with the diff.
+
+Next, [GitHub Actions for Agents](github-actions-for-agents.md) puts the checks you can explain on every pull request.

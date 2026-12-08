@@ -23,13 +23,14 @@ Give each issue a visible outcome and a check, like [the first ticket](planning-
 
 ```text
 Read the Narrowleaf project, then show me the proposed issues before you write
-anything. Draft one issue per slice with a visible outcome, a check and a
-delivery boundary, with native blocked-by relations in the order shown. After I
-approve the write, read everything back and name the issues with no unresolved
-blocker.
+anything. Slice 1 already exists as "Add Inbox state to existing tasks," so
+reuse it. Draft one issue for each of the other slices with a visible outcome, a
+check and a delivery boundary. Chain them with native blocked-by relations in
+the order shown, each blocked by the one before it. After I approve the write,
+read everything back and name the issues with no unresolved blocker.
 ```
 
-You should see exactly one slice with no unresolved blocker. If the read-back names two, a relation is missing. The workshop can end with this queue and one shipped follow-up.
+You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The workshop's main line ends with this queue and one shipped upgrade. What comes after extends the system.
 
 ## Turn the loop into a skill
 
@@ -41,11 +42,11 @@ A [project skill](skills.md) is the right home for a procedure every session fol
 
 Anything that pushes, merges, or changes a setting must not start on the agent's say-so, so mark the skill invoke-only with `disable-model-invocation: true` ([Configuring Skills](skill-configuration.md#configuring-invocation) explains it).
 
-The next four sections are the skill's content. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)). Try `plan` first: against the queue it reports one eligible issue and changes nothing.
+The next three sections are the skill's content. `run` is a [Ralph loop](the-ralph-loop.md) with the tracker as its oracle, so write down what ends it first ([Goals and Loops](goals-and-loops.md)). Try `plan` first: against the queue it reports one eligible issue and changes nothing.
 
 ## Pick one unblocked Ready issue
 
-An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper, with the three issues that followed "Open the local Inbox." P is "A captured task survives reload," D is "Deploy a private task list," U is "Add Inbox state to existing tasks," with D blocked by P and U blocked by D.
+An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper, rewound to the day "Open the local Inbox" shipped, with the three issues that followed it. Two of them have shipped since, so this is practice, not the live queue. P is "A captured task survives reload," D is "Deploy a private task list," U is "Add Inbox state to existing tasks," with D blocked by P and U blocked by D.
 
 | Situation                                                        | Eligible | Why                             |
 | ---------------------------------------------------------------- | -------- | ------------------------------- |
@@ -99,6 +100,13 @@ Tell me what the previous version of the code would read on the upgraded data.
 | Total rows                           | 2            | 2                  | 2                  |
 
 The trap is an upgrade that looks right on screen. One that writes a new row per old task shows the same Inbox, and the row count of 4 and the changed IDs give it away. One that puts "Check the signup form" in the Inbox makes finished work reappear as unfinished. The second run catches an upgrade that duplicates on every pass. Green runs only prove the way forward, so watch the previous version read the upgraded data before you call a rollback safe.
+
+When both runs match the table and the upgrade has cleared the loop's gates, tag the commit the live version names and push the tag:
+
+```sh
+git tag first-upgrade <commit>
+git push origin first-upgrade
+```
 
 Save the fixture, the before and after rows, and the command you ran with the `first-upgrade` checkpoint ([the first upgrade](narrowleaf-steel-thread.md#the-first-upgrade), [rejoin](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint)). If a check fails, leave the checkpoint untagged and record which data failed.
 

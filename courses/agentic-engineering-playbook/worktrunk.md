@@ -25,7 +25,7 @@ You should see `inbox-capture` and a checkout path different from the one you st
 
 Run `wt list` to see each worktree's branch and location. Run `wt switch inbox-capture` to return to the checkout, or `wt switch -` to return to the worktree you were just in.
 
-After the pull request lands, check `git status --short` in the worktree and stop any server or job still using it. From another checkout, remove it with `wt remove --no-delete-branch inbox-capture`. Run `wt list` again to confirm the directory dropped out of the list. The flag keeps the branch available if you need to revisit the commit.
+After the branch is merged, check `git status --short` in the worktree and stop any server or job still using it. From another checkout, remove it with `wt remove --no-delete-branch inbox-capture`. Run `wt list` again to confirm the directory dropped out of the list. The flag keeps the branch available if you need to revisit the commit.
 
 ## Set up and tear down with hooks
 
@@ -107,3 +107,5 @@ Removal normally runs in the background, so `--foreground` makes the check wait 
 | A's inspector port      | Nothing listens on it (the [`lsof` check](portless.md#the-inspector-port-is-separate) shows it) |
 
 If B broke, the checkouts shared something the walk did not name. Start with the state folder: removal deleted A's ignored files, including its local task store, so nothing of B's should have lived there.
+
+Next, [Portless](portless.md) gives each checkout its own URL.

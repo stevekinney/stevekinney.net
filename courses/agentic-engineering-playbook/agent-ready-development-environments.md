@@ -44,7 +44,7 @@ Provisioning already knows the checkout's root, branch, URL, and state folder. I
 }
 ```
 
-The script gets `root` from `git rev-parse --show-toplevel`, the branch from `git branch --show-current`, and the revision from [`git merge-base origin/main HEAD`](https://git-scm.com/docs/git-merge-base). The identifier is the [worktree identifier](worktrees.md#make-a-fresh-checkout-runnable): the repository name, a hyphen, and the sanitized branch name.
+The script gets `root` from `git rev-parse --show-toplevel`, the branch from `git branch --show-current`, and the revision from [`git merge-base origin/main HEAD`](https://git-scm.com/docs/git-merge-base). The identifier is the [worktree identifier](worktrees.md#make-a-fresh-checkout-runnable): the repository name, a hyphen, and the sanitized branch name. On a detached HEAD, `git branch --show-current` prints nothing. Have the script exit non-zero there without writing a manifest, or every detached checkout shares the identifier `narrowleaf-`.
 
 > [!NOTE] Cloudflare-specific: the state directory
 > `.wrangler/state` is where simulated binding data lives, inside the checkout. The general idea is a manifest key for wherever your app keeps local data, such as a database file or name on a hosted Node.js server.
@@ -85,7 +85,7 @@ Make each step safe to repeat. Install with `pnpm install --frozen-lockfile`. Cr
 | Run it again                         | The same manifest, no errors, `.dev.vars` untouched |
 | Delete the manifest and run it again | It comes back with the same contents                |
 
-Teardown follows the same rule. `pnpm run environment:stop` exits successfully when nothing is running, so a `pre-remove` hook that calls it never blocks a removal.
+Teardown follows the same rule. `pnpm run environment:stop` exits successfully when nothing is running, so a `pre-remove` hook that calls it doesn't block removing an idle checkout. If the stop itself fails, the hook fails and the removal stops, which is right: something is still running.
 
 The last line provisioning prints is your service discovery: `web` and its URL, where the agent will read it. [Let an agent find the URL](portless.md#let-an-agent-find-the-url) covers what Portless offers beyond that. The provisioner, the doctor, and that line are the small versions in [Build the small ones first](tools-you-might-build.md#build-the-small-ones-first).
 
@@ -93,7 +93,7 @@ The last line provisioning prints is your service discovery: `web` and its URL, 
 
 The expensive failure is a forgotten server still holding a port. The script that starts a process records its process ID in a file under `.scratch`, and the stop script signals exactly those processes with `kill`.
 
-Stop by ownership, never by name. A pattern like `pkill node` also stops the other checkout's server. Before signalling a recorded process, confirm it is still this checkout's, because the operating system reuses process IDs. `lsof -a -p <pid> -d cwd` prints the working directory, which should be under `root`. [Stop processes and cancel jobs](resource-lifecycle.md#stop-processes-and-cancel-jobs) covers the general case.
+Stop by ownership, never by name. A pattern like `pkill node` also stops the other checkout's server. Before signalling a recorded process, confirm it is still this checkout's, because the operating system reuses process IDs. `lsof -a -p <pid> -d cwd` prints the working directory, which must equal `root` or start with `root/`, slash included, because `/work/narrowleaf-a2` starts with `/work/narrowleaf-a` and is another checkout. A recycled ID can also land on a shell opened in this checkout, so check that `ps -o command= -p <pid>` prints the command you started before you signal it. [Stop processes and cancel jobs](resource-lifecycle.md#stop-processes-and-cancel-jobs) covers the general case.
 
 After a session ends, run the doctor. A port this checkout uses that something still holds, with no record of who started it, is an orphan. Report it and let a person decide whether to kill it.
 

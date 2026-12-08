@@ -32,6 +32,8 @@ The selector takes a base revision and a candidate revision and prints the chang
 git diff --name-only "$BASE_SHA" "$CANDIDATE_SHA"
 ```
 
+Have the selector require both revisions to be non-empty and present in the checkout, which on a shallow clone means fetching more history first. If `git diff` exits non-zero, run the full set. Its empty output doesn't mean nothing changed.
+
 ## What Narrowleaf selects
 
 Before anyone opens a workflow file, predict what the selector does for three changes. Make three disposable branches from one base: one edits a Markdown note, one edits the code that saves a task or the fixture it reads, and one edits shared configuration.
@@ -114,7 +116,7 @@ concurrency:
   cancel-in-progress: true
 ```
 
-Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). From here, releases come from this workflow.
+Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). From here, releases come from this workflow, not from a laptop. Create a Cloudflare API token for it the way [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes, limited to the one account. Store it and the account ID as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on a GitHub [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers. Only a job that names that environment can read them, and only after a reviewer approves.
 
 ## Read merge policy from the base branch
 

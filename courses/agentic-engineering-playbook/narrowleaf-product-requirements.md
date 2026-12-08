@@ -104,3 +104,5 @@ The workshop can finish with this queue written down and the first upgrade shipp
 - Sharing lists with other people.
 - Custom fields, automation rules and advanced dependencies.
 - Automatic prioritization. Focus will not rank anything for you.
+
+Next, [Narrowleaf's First Release](narrowleaf-steel-thread.md) picks the one journey we ship before any of the rest.

@@ -90,9 +90,13 @@ A running export blocks other requests to the source, and export is not supporte
 The `.wrangler` folder goes with the worktree. Everything else the branch made is remote, and each piece needs an owner. The documentation describes no expiry for a Preview or a database, only that the least recently deployed Preview is deleted when a limit is reached. [Leases and expiration](resource-lifecycle.md#leases-and-expiration) covers not depending on someone remembering.
 
 ```sh
-pnpm exec wrangler preview delete --name narrowleaf-workshop-a --skip-confirmation
-pnpm exec wrangler d1 delete narrowleaf-workshop-a --skip-confirmation
+name=narrowleaf-workshop-a
+test -n "$name" || exit 1
+pnpm exec wrangler preview delete --name "$name" --skip-confirmation
+pnpm exec wrangler d1 delete "$name" --skip-confirmation
 ```
+
+The first line is the example. In a hook, derive the name from the branch the hook is handed, the way [the teardown script](resource-lifecycle.md#create-and-destroy-in-pairs) does, and let the guard stop a run with an empty name. Pass `--name` when you create a Preview too, since the default is the branch as Git spells it, which the identifier won't always match.
 
 Deleting a Preview removes its deployments, its Durable Object namespace, and that state. A D1 database is a separate resource with its own command. `--skip-confirmation` answers the prompt that a hook cannot, which is why each command names one exact resource. Run both from whatever owns the branch: the worktree's removal hook, or a job that runs when the pull request closes, as [Cloudflare's example](https://developers.cloudflare.com/workers/previews/examples/#delete-closed-pull-request-previews) does.
 
