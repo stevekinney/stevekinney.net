@@ -95,6 +95,8 @@ git diff --stat <anchor>..origin/main -- <path the ticket cites> <another path>
 
 [`git diff`](https://git-scm.com/docs/git-diff) with `--stat` summarizes which files changed and by how much. The `--` ends the revisions and starts the paths, so only the files the ticket names are compared. Empty output means nothing the ticket relies on has moved. Replace `main` with your base branch if it has another name.
 
+The summary says how much moved, not why. When it isn't empty, swap `diff --stat` for `log --oneline` with the same range and paths to see the commits, or ask the agent to read those commits and say what each one changed. That's the [history question](practical-tips-from-claude-codes-creator.md#ask-before-you-edit) pointed at one range.
+
 Sort each part of the plan into one of three piles.
 
 - **Unaffected**: The change touched a cited file, but not anything the plan depends on, such as a comment.

@@ -51,6 +51,8 @@ Now do what the last step was waiting for. Write [the starter `CLAUDE.md`](user-
 
 Read only these five. Each is where an agent goes wrong.
 
+Before you ask for any change, ask the agent two questions: how do I add a route in this project, and where do I read a binding? Then hold its answers against the last column. A session started now has read your `CLAUDE.md`, so they should match it. In a dry run on the bare scaffold, before any instruction file existed, the agent got both right from the code alone. Those two lines of `CLAUDE.md` are insurance against an older guide, not a correction. Asking first is the opening move in [Practical Tips from Claude Code's Creator](practical-tips-from-claude-codes-creator.md#ask-before-you-edit).
+
 | File                         | What it decides                                                      | The mistake an agent makes                                                                      |
 | ---------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `app/routes.ts`              | Which URLs exist                                                     | Adds a file under `app/routes/` and expects a route. Nothing is routed until it is listed here. |

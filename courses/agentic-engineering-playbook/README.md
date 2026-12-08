@@ -40,6 +40,8 @@ Cloudflare is where we deploy, not what the course is about. Wherever a step dep
   - [stevekinney/brain-jar](https://github.com/stevekinney/brain-jar)
   - [stevekinney/loupe](https://github.com/stevekinney/loupe)
 - [stevekinney/narrowleaf](https://github.com/stevekinney/narrowleaf) is the example application we'll build in the course.
+- [stevekinney/bucket-brigade](https://github.com/stevekinney/bucket-brigade) gives screenshots and recordings a permanent link, so a capture can sit in a pull request or an issue.
+- [stevekinney/turboflare](https://github.com/stevekinney/turboflare) is a Turborepo remote cache you run in your own Cloudflare account.
 
 ## Before you start
 

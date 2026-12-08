@@ -254,4 +254,9 @@ TURBO_SCM_BASE="$BASE_SHA" TURBO_SCM_HEAD="$VALIDATED_SHA" \
 
 To see the plan without running it, add `--dry=json` and read the task list. Root files such as the lockfile still need to be declared as task inputs, or your shared-configuration branch will select nothing.
 
+Turborepo's cache lives on the machine that ran the task. A [remote cache](https://turborepo.dev/docs/core-concepts/remote-caching) lets CI and every worktree restore each other's outputs. The rule from earlier still applies: don't let an untrusted pull request job write to a cache that a privileged job restores from.
+
+> [!NOTE] Cloudflare-specific: a remote cache you host yourself
+> [Turboflare](https://github.com/stevekinney/turboflare) is one Worker that serves Turborepo's cache API and keeps the artifacts in a private [R2](https://developers.cloudflare.com/r2/) bucket in your own account. The general idea is a shared store for task outputs, keyed by their inputs, that your runners and your laptop can both reach. Vercel's hosted remote cache does the same job.
+
 Before you move on, close the practice pull requests and delete their branches: the three demo branches and the one that fails on purpose. If the release workflow is waiting for a token, leave its pull request open. Next, [The Delivery Loop](delivery-loop.md) queues the next slices. The first upgrade is the first change you'll push through this gate.
