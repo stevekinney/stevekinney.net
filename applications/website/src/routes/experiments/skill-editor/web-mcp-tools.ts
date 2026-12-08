@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
 import { ruleIssues } from '$lib/experiments/tool-rules/tool-rules';
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool, InvalidInput } from '$lib/experiments/web-mcp/tools';
 
@@ -13,9 +14,8 @@ import {
   isBlankSkill,
   notWrittenFor,
   targetNames,
+  skillVerdict,
   unknownKeys,
-  verdictHeadline,
-  verdictSummary,
 } from './skill-document';
 import type { DraftKey, SkillDocument, SkillOptions, SkillResults, Target } from './skill-document';
 import {
@@ -60,6 +60,14 @@ export type SkillEditorPage = {
   startBlank: () => void;
   /** Reads files as a drop does, and shows what loading them did. */
   loadFiles: (files: { path: string; text: string }[]) => Promise<void>;
+  /** Reads pasted text as the page's paste box does: cleans it up, then loads it like a file. */
+  loadPasted: (text: string) => Promise<boolean>;
+  /** Whether Undo and Redo have a step to take. */
+  history: () => { canUndo: boolean; canRedo: boolean };
+  /** "Undo". Returns whether there was a step to undo. */
+  undo: () => boolean;
+  /** "Redo". Returns whether there was a step to redo. */
+  redo: () => boolean;
   /** The verdict and the export for the current skill and target, once the checker has loaded. */
   analyze: () => Promise<SkillResults>;
   /** Resolves once the page shows the latest state. */
@@ -176,9 +184,17 @@ const answer = async (page: SkillEditorPage): Promise<object> => {
   return {
     target,
     targetName: targetNames[target],
+    // The page's own words: headline, tone, detail, and next steps, then every issue behind them.
     verdict: {
-      headline: verdictHeadline(target, results.issues, blank),
-      summary: verdictSummary(target, results.issues, blank),
+      ...describeVerdict(
+        skillVerdict(
+          target,
+          results.issues,
+          blank,
+          effectiveDirectory(skill),
+          results.files.length,
+        ),
+      ),
       issues: results.issues,
     },
     fieldIssues: issuesByKey(page, results),
@@ -220,6 +236,8 @@ const inputs = (page: SkillEditorPage, issues: Record<string, FieldIssue[]>): ob
     ),
   };
 };
+
+const history = (page: SkillEditorPage): object => ({ history: page.history() });
 
 const settleAndAnswer = async (page: SkillEditorPage): Promise<object> => ({
   ok: true,
@@ -284,14 +302,20 @@ export const createWebMcpTools = (page: SkillEditorPage): ExperimentTool[] => [
     name: 'get_skill',
     title: 'Read the skill and its verdict',
     description:
-      'Returns everything the page shows: the target, every field the editor offers for it with its current value and its issues, the body, the verdict (headline, summary, and every error and warning), what the export leaves out, the keys kept as-is, and the full text of each file an export would write. Call it first to see which field keys exist.',
+      'Returns everything the page shows: the target, every field the editor offers for it with its current value and its issues, the body, the verdict (headline, tone, detail, what to do next, and every error and warning), whether Undo and Redo have a step to take, what the export leaves out, the keys kept as-is, and the full text of each file an export would write. Call it first to see which field keys exist.',
     input: z.object({}),
     readOnly: true,
     untrustedContent: true,
     run: async () => {
       const state = (await answer(page)) as { fieldIssues: Record<string, FieldIssue[]> };
 
-      return { ok: true, ...state, ...inputs(page, state.fieldIssues), load: page.load() };
+      return {
+        ok: true,
+        ...state,
+        ...inputs(page, state.fieldIssues),
+        load: page.load(),
+        history: page.history(),
+      };
     },
   }),
   defineTool({
@@ -582,6 +606,58 @@ export const createWebMcpTools = (page: SkillEditorPage): ExperimentTool[] => [
       if (error) return fail(error);
 
       return { status, notes, ...(await settleAndAnswer(page)) };
+    },
+  }),
+  defineTool({
+    name: 'paste_skill',
+    title: 'Load a skill from pasted text',
+    description:
+      'Reads the text of one SKILL.md as the page’s "Paste a SKILL.md instead" box does, and loads it as a file load does. It first drops a byte order mark, Windows line endings, and a Markdown code fence wrapped around the whole text, and the result lists notes about anything it changed or assumed. Text with no frontmatter loads as the body. Frontmatter that never closes, or YAML that does not parse, changes nothing and comes back as an error. Returns the new verdict and files. The text is read in the browser and is not uploaded.',
+    input: z.object({
+      text: z
+        .string()
+        .max(MAXIMUM_TEXT)
+        .describe('The whole SKILL.md as text, at most 1,000,000 characters.'),
+    }),
+    untrustedContent: true,
+    run: async ({ text }) => {
+      if (page.load().busy) return fail('The page is still reading files. Try again in a moment.');
+
+      await page.loadPasted(text);
+      await page.settled();
+
+      const { status, error, notes } = page.load();
+      if (error) return fail(error);
+
+      return { status, notes, ...(await settleAndAnswer(page)) };
+    },
+  }),
+  defineTool({
+    name: 'undo_edit',
+    title: 'Undo the last change',
+    description:
+      'Steps the document back one change, as the Undo button does. A change is one run of typing in a field, a field set, a sample or blank start, or a file load. Undoing a file load that changed the target puts the earlier target back; switching the target by hand is not a step. Returns the new verdict and files, and whether more can be undone or redone. Fails when there is nothing to undo.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      if (page.load().busy) return fail('The page is still reading files. Try again in a moment.');
+      if (!page.undo()) return fail('There is nothing to undo.');
+
+      return { ...history(page), ...(await settleAndAnswer(page)) };
+    },
+  }),
+  defineTool({
+    name: 'redo_edit',
+    title: 'Redo the change that was undone',
+    description:
+      'Steps the document forward one change after an undo, as the Redo button does. Returns the new verdict and files, and whether more can be undone or redone. Fails when there is nothing to redo, which includes after any new edit.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      if (page.load().busy) return fail('The page is still reading files. Try again in a moment.');
+      if (!page.redo()) return fail('There is nothing to redo.');
+
+      return { ...history(page), ...(await settleAndAnswer(page)) };
     },
   }),
   defineTool({

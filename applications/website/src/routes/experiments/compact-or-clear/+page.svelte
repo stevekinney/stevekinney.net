@@ -3,23 +3,36 @@
 
   import SEO from '$lib/components/seo.svelte';
   import LazySection from '$lib/experiments/lazy-section.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import { assessCache } from './calibrate';
   import type { Calibration } from './calibrate';
+  import ContextPaste from './context-paste.svelte';
+  import type { ContextReadout } from './context-readout';
   import { experiment } from './experiment';
   import { bodyClasses, headingClasses, panelClasses } from './field-styles';
   import { calibrationPatch, discardPatch, mergeBackup } from './import-state';
   import type { ImportedFields } from './import-state';
   import { paybacks, project } from './projection';
   import RuleOfThumb from './rule-of-thumb.svelte';
-  import { createScenario, findModel, switchModel, toProjectionInputs } from './scenario';
+  import {
+    clampTo,
+    createScenario,
+    findModel,
+    isDefaultScenario,
+    ranges,
+    switchModel,
+    toProjectionInputs,
+  } from './scenario';
   import type { Scenario, ScenarioField } from './scenario';
   import ScenarioControls from './scenario-controls.svelte';
   import SpendChart from './spend-chart.svelte';
-  import { paybackSentences, verdictSentence } from './verdict';
+  import { buildVerdict, paybackSentences } from './verdict';
 
   const { data } = $props();
 
@@ -45,10 +58,18 @@
   const inputs = $derived(toProjectionInputs(scenario, models));
   const projection = $derived(project(inputs));
   const payback = $derived(paybacks(inputs, projection));
-  const verdict = $derived(verdictSentence(projection, scenario.turns, destination?.name ?? null));
+  const verdict = $derived(buildVerdict(projection, scenario.turns, destination?.name ?? null));
   const paybackText = $derived(
     paybackSentences(projection, payback, scenario.turns, destination?.name ?? null),
   );
+
+  /** True while nothing has been changed, so the answer is about the example, not the reader. */
+  const showingExample = $derived(
+    calculator.calibration === null && isDefaultScenario(scenario, data.pricing),
+  );
+
+  let mounted = $state(false);
+  let startingMessage = $state<string | null>(null);
 
   // The cache keeps aging while the page is open, so the assessment is measured against now, not
   // against the moment the files were read.
@@ -69,6 +90,7 @@
 
   /** A person changed a control. */
   const change = (patch: Partial<Scenario>): void => {
+    startingMessage = null;
     Object.assign(calculator.scenario, patch);
     for (const field of Object.keys(patch) as ScenarioField[]) delete calculator.imported[field];
 
@@ -107,7 +129,25 @@
     calculator.calibration = null;
   };
 
+  /** Puts back the example numbers the page opened with. */
+  const loadSample = (): void => {
+    discardImport();
+    Object.assign(calculator.scenario, createScenario(data.pricing));
+    startingMessage = startingPointMessage('sample', 'scenario');
+  };
+
+  /** Numbers pasted from `/context`. They replace the two fields the readout measures. */
+  const applyReadout = (readout: ContextReadout): void => {
+    const patch: Partial<Scenario> = {
+      contextNow: clampTo(ranges.contextNow, readout.contextNow),
+    };
+    if (readout.baseline !== null) patch.baseline = clampTo(ranges.baseline, readout.baseline);
+
+    change(patch);
+  };
+
   onMount(() => {
+    mounted = true;
     const timer = setInterval(() => (now = Date.now()), 15_000);
 
     return () => clearInterval(timer);
@@ -125,6 +165,7 @@
         imported: () => $state.snapshot(calculator.imported),
         assessment: () => assessment,
         change,
+        applyReadout,
         applyCalibration,
         discardImport,
         settled: tick,
@@ -137,7 +178,7 @@
 
 <div class="space-y-12">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Keep going, compact, or switch models?
     </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
@@ -147,47 +188,39 @@
     </p>
   </header>
 
-  <RuleOfThumb pricing={data.pricing} />
-
-  <section aria-labelledby="scenario-heading" class={panelClasses}>
-    <div class="space-y-1">
-      <h2 id="scenario-heading" class={headingClasses}>Check it against your session</h2>
-      <p class={bodyClasses}>Change the scenario to match what you're doing.</p>
-    </div>
-    <ScenarioControls
-      {scenario}
-      {models}
-      switchId={destination?.id ?? null}
-      imported={calculator.imported}
-      onChange={change}
-    />
-  </section>
-
-  <section aria-labelledby="chart-heading" class="space-y-4">
-    <div class="max-w-3xl space-y-2">
-      <h2 id="chart-heading" class={headingClasses}>What each move costs from here</h2>
-      <div role="status" aria-atomic="true" data-testid="verdict-status" class="space-y-2">
-        <p class="text-lg font-semibold text-slate-900 dark:text-white" data-testid="verdict">
-          {verdict}
-        </p>
-        <p class={bodyClasses} data-testid="paybacks">
-          {paybackText.compact}
-          {#if paybackText.switch}{paybackText.switch}{/if}
-        </p>
-      </div>
-    </div>
-    <SpendChart {projection} turns={scenario.turns} />
+  <!-- The answer comes first. Until the reader brings their own numbers it is for an example,
+       and the line above it says so. -->
+  <section aria-labelledby="answer-heading" class="max-w-3xl space-y-3">
+    <h2 id="answer-heading" class="sr-only">The answer</h2>
+    {#if showingExample}
+      <p class={bodyClasses} data-testid="example-note">
+        This answer is for an example session. Drop a transcript, paste /context, or change the
+        scenario to get yours.
+      </p>
+    {/if}
+    <VerdictPanel {verdict} label="Answer" testId="verdict">
+      <p class={bodyClasses} data-testid="paybacks">
+        {paybackText.compact}
+        {#if paybackText.switch}{paybackText.switch}{/if}
+      </p>
+    </VerdictPanel>
   </section>
 
   <section aria-labelledby="calibrate-heading" class="space-y-4">
     <div class="max-w-3xl space-y-1">
       <h2 id="calibrate-heading" class={headingClasses}>Start from your own session</h2>
       <p class={bodyClasses}>
-        Optional. Drop a Claude Code transcript and the scenario fills in with your real context
-        size, turn sizes, model, cache state, and how much your compactions actually shrink the
-        context.
+        Drop a Claude Code transcript and the scenario fills in with your real context size, turn
+        sizes, model, cache state, and how much your compactions shrink the context. Or set the
+        numbers yourself below.
       </p>
     </div>
+    <StartingPoint
+      noun="scenario"
+      onSample={loadSample}
+      disabled={!mounted}
+      message={startingMessage}
+    />
     <LazySection
       name="the session reader"
       load={() => import('./calibration-panel.svelte')}
@@ -202,7 +235,29 @@
         onUseBaseline: (baseline: number) => change({ baseline }),
       }}
     />
+    <ContextPaste disabled={!mounted} onReadout={applyReadout} />
   </section>
+
+  <section aria-labelledby="scenario-heading" class={panelClasses}>
+    <div class="space-y-1">
+      <h2 id="scenario-heading" class={headingClasses}>Describe your session</h2>
+      <p class={bodyClasses}>Set these to match what you're doing.</p>
+    </div>
+    <ScenarioControls
+      {scenario}
+      {models}
+      switchId={destination?.id ?? null}
+      imported={calculator.imported}
+      onChange={change}
+    />
+  </section>
+
+  <section aria-labelledby="chart-heading" class="space-y-4">
+    <h2 id="chart-heading" class={headingClasses}>What each move costs from here</h2>
+    <SpendChart {projection} turns={scenario.turns} />
+  </section>
+
+  <RuleOfThumb pricing={data.pricing} />
 
   <section aria-labelledby="explanation-heading" class="space-y-6">
     <h2 id="explanation-heading" class={headingClasses}>How this is calculated</h2>

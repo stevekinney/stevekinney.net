@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
 import type { SourceFile } from '$lib/experiments/dropped-files';
+import { closeSentence } from '$lib/experiments/sentence';
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
-import { summarizeChecks } from './checks-headline';
+import { checksVerdict, summarizeChecks } from './checks-headline';
 import { generateCodexWorkflow, listClaudeModels } from './codex-export';
 import { codexSandboxModes, inheritedModelKey } from './codex-export-options';
 import type { CodexExportOptions } from './codex-export-options';
@@ -45,6 +47,10 @@ export type WorkflowVisualizerPage = {
   choose: (path: string) => Promise<void>;
   /** The "Load the sample" button. */
   useSample: () => void;
+  /** The "Start blank" button. */
+  startBlank: () => void;
+  /** The "Remove the code fence" button. Returns false when the script isn't one fenced block. */
+  removeCodeFence: () => boolean;
   /** The "Undo the last load" button. */
   undoLoad: () => void;
   /** Selects a line of the script, as clicking a node or a check's "Show line" does. */
@@ -115,7 +121,12 @@ const answer = (page: WorkflowVisualizerPage): object => {
     diagramIsStale: parseError !== null,
     workflow: diagram.header,
     summary: diagram.summary,
-    verdict: summarizeChecks(checks),
+    // The page's own words for the answer and what to do next, plus the counts behind them.
+    verdict: {
+      ...describeVerdict(checksVerdict(checks, page.checking(), diagram.steps.length > 0)),
+      errors: summarizeChecks(checks).errors,
+      warnings: summarizeChecks(checks).warnings,
+    },
     checks,
     agents: collectAgents(diagram.steps).map((agent) => ({
       line: agent.line,
@@ -149,7 +160,7 @@ export const createWebMcpTools = (page: WorkflowVisualizerPage): ExperimentTool[
     name: 'get_workflow',
     title: 'Read the workflow and its checks',
     description:
-      'Returns the script in the editor and everything the page shows about it: the workflow name, the counts of agent call sites, fan-outs, and phases, the verdict and every check with its line, the parse error if the script does not parse (the diagram then keeps the last version that did), a list of the agent calls, the load status, and the Codex export settings and notes. Use get_diagram for the full step tree and get_codex_script for the generated file.',
+      'Returns the script in the editor and everything the page shows about it: the workflow name, the counts of agent call sites, fan-outs, and phases, the verdict (headline, tone, detail, and what to do next, in the page’s words) and every check with its line, the parse error if the script does not parse (the diagram then keeps the last version that did), a list of the agent calls, the load status, and the Codex export settings and notes. Use get_diagram for the full step tree and get_codex_script for the generated file.',
     input: z.object({}),
     readOnly: true,
     untrustedContent: true,
@@ -196,11 +207,11 @@ export const createWebMcpTools = (page: WorkflowVisualizerPage): ExperimentTool[
 
         return result.ok
           ? { ok: true, fileName: result.fileName, text: result.text, notes: result.notes }
-          : { ok: false, error: `Can’t convert this script: ${result.error}` };
+          : { ok: false, error: `Can’t convert this script: ${closeSentence(result.error)}` };
       } catch (reason) {
         return {
           ok: false,
-          error: `Can’t convert this script: ${reason instanceof Error ? reason.message : String(reason)}`,
+          error: `Can’t convert this script: ${closeSentence(reason instanceof Error ? reason.message : String(reason))}`,
         };
       }
     },
@@ -295,10 +306,42 @@ export const createWebMcpTools = (page: WorkflowVisualizerPage): ExperimentTool[
     },
   }),
   defineTool({
+    name: 'start_blank',
+    title: 'Start a blank workflow',
+    description:
+      'Replaces the editor with a blank workflow that holds only the meta block Claude Code requires, as the "Start blank" button does, and keeps the replaced script so undo_load can bring it back. Returns the analysis the page then shows.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      page.startBlank();
+
+      return afterChange(page);
+    },
+  }),
+  defineTool({
+    name: 'remove_code_fence',
+    title: 'Remove a Markdown code fence',
+    description:
+      'When the whole script is wrapped in one Markdown code fence, as when it was copied from documentation or a chat, removes the fence, as the page’s "Remove the code fence" button does, and keeps the replaced script so undo_load can bring it back. Returns the analysis the page then shows, or an error when the script is not one fenced block.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      if (!page.removeCodeFence()) {
+        return {
+          ok: false,
+          error:
+            'The script is not wrapped in a single Markdown code fence, so there is nothing to remove.',
+        };
+      }
+
+      return { ok: true, ...(await afterChange(page)) };
+    },
+  }),
+  defineTool({
     name: 'undo_load',
     title: 'Undo the last load',
     description:
-      'Brings back the script that the last load_files, choose_file, or load_sample replaced, as "Undo the last load" does. Only available after one of those replaced a different script. Returns the analysis the page then shows.',
+      'Brings back the script that the last load_files, choose_file, load_sample, start_blank, or remove_code_fence replaced, as "Undo the last load" does. Only available after one of those replaced a different script. Returns the analysis the page then shows.',
     input: z.object({}),
     untrustedContent: true,
     run: async () => {

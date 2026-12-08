@@ -79,6 +79,96 @@ test.describe('without JavaScript', () => {
   });
 });
 
+test('says it starts with a sample and offers the sample, a blank start, and a file at the top', async ({
+  page,
+}) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  const intro = page.getByRole('heading', { level: 1, name: 'Workflow Visualizer' }).locator('..');
+  await expect(intro).toContainText('sample workflow');
+  await expect(intro.getByRole('group', { name: 'Starting point for the workflow' })).toBeVisible();
+  await expect(intro.getByRole('button', { name: 'Load the sample' })).toBeEnabled();
+  await expect(intro.getByRole('link', { name: 'load a file' })).toHaveAttribute(
+    'href',
+    '#load-heading',
+  );
+
+  // The controls come before the diagram.
+  const controlsBox = await intro.getByRole('button', { name: 'Start blank' }).boundingBox();
+  const diagramBox = await diagram(page).boundingBox();
+  expect(controlsBox?.y ?? Infinity).toBeLessThan(diagramBox?.y ?? 0);
+
+  await intro.getByRole('button', { name: 'Start blank' }).click();
+  await expect(page.getByText('Started a blank workflow.')).toBeVisible();
+  await expect(page.getByTestId('workflow-start')).toContainText('my-workflow');
+  await expect(page.getByTestId('summary-agents')).toHaveText('0');
+  // A script with nothing in it passes every check; green "Ready to run" would be wrong here.
+  await expect(verdict(page)).toHaveText('Nothing to run yet');
+
+  await intro.getByRole('button', { name: 'Undo the last load' }).click();
+  await expect(agentNode(page, 'List changed files')).toBeVisible();
+});
+
+test('keeps focus in the starting-point controls after undoing a load', async ({ page }) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  const startingPoint = page.getByRole('group', { name: 'Starting point for the workflow' });
+  const undo = startingPoint.getByRole('button', { name: 'Undo the last load' });
+  await expect(undo).toHaveCount(0);
+
+  await startingPoint.getByRole('button', { name: 'Start blank' }).click();
+  await expect(undo).toBeVisible();
+
+  // Undo from the keyboard. The button leaves the page as it runs, and focus has to go somewhere.
+  await undo.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(agentNode(page, 'List changed files')).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await expect(startingPoint).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await expect(
+    startingPoint
+      .locator('..')
+      .getByRole('status')
+      .filter({ hasText: 'Restored your previous script.' }),
+  ).toBeVisible();
+
+  // The next Tab lands on the first starting-point button, not back at the top of the page.
+  await page.keyboard.press('Tab');
+  await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeFocused();
+});
+
+test('puts the answer first, with what to do next', async ({ page }) => {
+  await openExperiment(page, path);
+  await scriptEditor(page);
+
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(page.getByTestId('verdict-steps')).toContainText('.claude/workflows/');
+  const verdictBox = await verdict(page).boundingBox();
+  const summaryBox = await page.getByTestId('summary').boundingBox();
+  expect(verdictBox?.y ?? Infinity).toBeLessThan(summaryBox?.y ?? 0);
+
+  await fileInput(page).setInputFiles(brokenFixture);
+  await expect(verdict(page)).toHaveText('2 errors to fix');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Start with the error on line');
+});
+
+test('offers to remove a Markdown code fence around a pasted script', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await replaceScript(page, `\`\`\`js\n${smallWorkflow}\`\`\``);
+  await expect(page.getByTestId('parse-error')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove the code fence' }).click();
+
+  await expect(page.getByTestId('parse-error')).toHaveCount(0);
+  await expect(agentNode(page, 'Count TODOs')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove the code fence' })).toHaveCount(0);
+});
+
 test('draws the sample once the page is interactive', async ({ page }) => {
   await openExperiment(page, path);
 
@@ -249,7 +339,7 @@ test.describe('as WebMCP tools', () => {
     ok?: boolean;
     error?: string;
     summary: { agentCalls: number };
-    verdict: { headline: string };
+    verdict: { headline: string; tone: string | null; steps: string[] };
     workflow: { name: string } | null;
     export: { options: { models: Record<string, string> } };
   };
@@ -258,7 +348,7 @@ test.describe('as WebMCP tools', () => {
     await installModelContext(page);
     await openExperiment(page, path);
     await scriptEditor(page);
-    await expect.poll(async () => (await listTools(page)).length).toBe(10);
+    await expect.poll(async () => (await listTools(page)).length).toBe(12);
   };
 
   test('an agent replaces the script and the page redraws it', async ({ page }) => {

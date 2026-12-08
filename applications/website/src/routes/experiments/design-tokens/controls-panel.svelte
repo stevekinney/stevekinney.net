@@ -1,8 +1,5 @@
 <script lang="ts">
-  import { RotateCcw } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
-
-  import Button from '$lib/components/button';
 
   import ColorField from './color-field.svelte';
   import { configurationLimits, harmonyNames } from './configuration';
@@ -22,9 +19,13 @@
     actions: ConfigurationActions;
     /** The live preview, which sits right after the brand color so a phone shows it next. */
     preview: Snippet;
+    /** A way to bring colors in from elsewhere. It closes the colors section. */
+    paste?: Snippet;
+    /** The way back to the page's sample theme. It closes the controls. */
+    start?: Snippet;
   };
 
-  const { configuration, theme, actions, preview }: Props = $props();
+  const { configuration, theme, actions, preview, paste, start }: Props = $props();
 
   const harmonyLabels: Record<Harmony, string> = {
     analogous: 'Analogous (30° either side)',
@@ -107,6 +108,7 @@
     </div>
 
     <SemanticOverrides {configuration} {theme} {actions} />
+    {@render paste?.()}
   </section>
 
   <div class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -194,6 +196,6 @@
       />
     </section>
 
-    <Button variant="secondary" icon={RotateCcw} onclick={actions.reset}>Reset to defaults</Button>
+    {@render start?.()}
   </div>
 </form>

@@ -34,6 +34,17 @@ describe('checkWorkflow', () => {
     ]);
   });
 
+  it('reports a script inside a Markdown code fence as one error', () => {
+    expect(checkWorkflow(`\`\`\`js\n${meta()}await agent('Go.');\n\`\`\``)).toEqual([
+      {
+        severity: 'error',
+        message:
+          'The script doesn’t parse at line 1: the whole script sits inside a Markdown code fence.',
+        line: 1,
+      },
+    ]);
+  });
+
   it('reports a meta block that isn’t first', () => {
     const [check] = checkWorkflow(`await agent('Go');\n${meta()}`);
 

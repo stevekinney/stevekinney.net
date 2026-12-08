@@ -291,6 +291,17 @@ export const codexValues = (document: AgentDocument): Record<string, unknown> =>
   return values;
 };
 
+const isUnset = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && value.trim() === '') ||
+  (Array.isArray(value) && value.length === 0);
+
+/** True for an agent with nothing written yet, so there is nothing to check or to call ready. */
+export const isBlankAgent = (document: AgentDocument): boolean =>
+  [document.name, document.description, document.body, document.model].every(isUnset) &&
+  [document.claude, document.codex].every((values) => Object.values(values).every(isUnset));
+
 export const blankDocument = (): AgentDocument => ({
   fileName: null,
   name: '',

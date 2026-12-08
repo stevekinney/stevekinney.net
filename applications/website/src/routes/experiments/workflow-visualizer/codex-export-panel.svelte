@@ -5,6 +5,7 @@
   import Button from '$lib/components/button';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
+  import { closeSentence } from '$lib/experiments/sentence';
 
   import {
     codexSandboxModes,
@@ -285,7 +286,7 @@
       aria-live="polite"
       data-testid="codex-export-error"
     >
-      Can’t convert this script: {result.error}
+      Can’t convert this script: {closeSentence(result.error)}
     </p>
   {/if}
 

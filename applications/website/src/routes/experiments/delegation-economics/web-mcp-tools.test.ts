@@ -19,6 +19,7 @@ type Result = {
   inputs: Scenario;
   preset: PresetId | null;
   model: { id: string };
+  verdict: { headline: string; tone: string | null; toneLabel: string | null; steps: string[] };
   answer: {
     headline: string;
     detail: string;
@@ -48,6 +49,10 @@ const setUp = (): {
     handoff: () => state.handoff,
     change: (patch) => {
       state.scenario = { ...state.scenario, ...patch };
+      state.preset = null;
+    },
+    loadSample: () => {
+      state.scenario = defaultScenario(state.scenario.modelId);
       state.preset = null;
     },
     selectPreset: (id) => {
@@ -86,6 +91,34 @@ describe('delegation economics WebMCP tools', () => {
     expect(result.curve).toHaveLength(32);
     expect(result.handoff).toMatchObject({ style: 'barrier', minutes: 20 });
     expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+  });
+
+  it('returns the verdict the page shows, in the page’s own words', async () => {
+    const { call } = setUp();
+
+    const result = (await call('get_scenario')) as Result;
+
+    expect(result.verdict).toMatchObject({
+      headline: 'Faster, but not worth the cost: 1.33× faster for 1.53× the cost.',
+      tone: null,
+      toneLabel: null,
+    });
+    expect(result.verdict.steps.length).toBeGreaterThan(0);
+
+    const files = (await call('choose_preset', { preset: 'ten-files' })) as Result;
+
+    expect(files.verdict.headline).toMatch(/^Worth fanning out/);
+  });
+
+  it('loads the sample, keeping the model and clearing the preset', async () => {
+    const { call, state } = setUp();
+
+    await call('set_inputs', { modelId: 'haiku', workers: 9 });
+    const result = (await call('load_sample')) as Result;
+
+    expect(state.scenario).toEqual(defaultScenario('haiku'));
+    expect(result.preset).toBeNull();
+    expect(result.answer.workers).toBe(4);
   });
 
   it('sets only the inputs it is given and returns the new answer', async () => {

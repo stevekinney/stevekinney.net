@@ -6,6 +6,7 @@ import { defaultConfiguration } from './configuration';
 import type { Configuration } from './configuration';
 import { generateTheme, safeGenerateTheme } from './generate-theme';
 import type { Theme } from './generate-theme';
+import { applyThemeInput, parseThemeInput } from './theme-input';
 import { buildOutputFiles } from './output-files';
 import type { ThemeMode } from './roles';
 import type { StylesheetOptions } from './stylesheet';
@@ -48,6 +49,12 @@ const setUp = (): {
       previewMode: () => state.previewMode,
       stylesheetOptions: () => state.stylesheetOptions,
       commit,
+      applyPastedTheme: (text) => {
+        const parsed = parseThemeInput(text);
+        if (!parsed.ok) return parsed.message;
+
+        return commit(applyThemeInput(state.configuration, parsed.patch));
+      },
       reset: () => {
         commit(defaultConfiguration);
       },
@@ -103,6 +110,35 @@ describe('design tokens WebMCP tools', () => {
     expect(result).toMatchObject({ ok: true, previewMode: 'light' });
     expect(result.brand).toMatchObject({ hex: '#4f46e5' });
     expect(state.configuration).toEqual(defaultConfiguration);
+  });
+
+  it('answers with the same verdict words the page shows', async () => {
+    const { call } = setUp();
+
+    const result = await call('get_theme');
+
+    expect(result.verdict).toEqual({
+      headline: 'Every required contrast check passes in light and dark mode.',
+      tone: 'good',
+      toneLabel: 'Looks good',
+      detail: 'Borders and inputs are advisory, and they stay quiet the way shadcn draws them.',
+      steps: ['Download app.css or the token files under Files.'],
+    });
+  });
+
+  it('applies pasted colors, and refuses text it cannot read', async () => {
+    const { call, state } = setUp();
+
+    const applied = await call('apply_pasted_theme', { text: '#0d9488 #f59e0b' });
+
+    expect(applied).toMatchObject({ ok: true });
+    expect(state.configuration.brand).toBe('#0d9488');
+    expect(state.configuration.secondary).toEqual({ mode: 'hand-picked', color: '#f59e0b' });
+
+    const refused = await call('apply_pasted_theme', { text: 'no colors here' });
+
+    expect(refused).toMatchObject({ ok: false });
+    expect(state.configuration.brand).toBe('#0d9488');
   });
 
   it('reads each output file by name', async () => {

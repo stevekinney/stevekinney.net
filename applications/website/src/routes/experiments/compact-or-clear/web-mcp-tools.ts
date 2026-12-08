@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
 import { formatCompactTokenCount as formatTokens } from '$lib/experiments/format';
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
 import type { CacheAssessment, Calibration } from './calibrate';
+import { parseContextReadout } from './context-readout';
+import type { ContextReadout } from './context-readout';
 import type { ImportedFields } from './import-state';
 import { modelLabel } from './pricing';
 import type { SessionPricing } from './pricing';
@@ -13,7 +16,7 @@ import { isTranscript, NO_TRANSCRIPTS_MESSAGE, readSessionFiles } from './read-s
 import { ruleOfThumbRows, turnsLabel } from './rule-of-thumb';
 import { findModel, ranges, summaryNote, switchModel, toProjectionInputs } from './scenario';
 import type { Scenario } from './scenario';
-import { cheapest, paybackSentences, verdictSentence } from './verdict';
+import { buildVerdict, cheapest, paybackSentences } from './verdict';
 
 /** What the tools need from the page: its state, and the actions a visitor has. */
 export type CompactOrClearPage = {
@@ -26,6 +29,8 @@ export type CompactOrClearPage = {
   assessment: () => CacheAssessment | null;
   /** A visitor changed a control. */
   change: (patch: Partial<Scenario>) => void;
+  /** Numbers read from a pasted `/context` readout. */
+  applyReadout: (readout: ContextReadout) => void;
   /** Fills the scenario in from a session, as dropping its files does. */
   applyCalibration: (calibration: Calibration) => void;
   /** "Discard import". */
@@ -83,7 +88,7 @@ const report = (page: CompactOrClearPage): object => {
     values === null ? null : roundCost(values.at(-1) ?? 0);
 
   return {
-    verdict: verdictSentence(projection, scenario.turns, destinationName),
+    verdict: describeVerdict(buildVerdict(projection, scenario.turns, destinationName)),
     cheapest: cheapest(projection),
     paybacks: [sentences.compact, sentences.switch].filter(Boolean).join(' '),
     currency: 'USD',
@@ -137,7 +142,7 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
       name: 'get_answer',
       title: 'Read the answer',
       description:
-        'Returns what the page shows now: the verdict (keep going, compact, or switch), what each costs after the turns ahead, the up-front cost and payback turn of compacting and switching, every input in the scenario, and the summary of the loaded session if there is one. Costs are US dollars.',
+        'Returns what the page shows now: the verdict (its headline, tone, detail, and next steps: keep going, compact, or switch), what each costs after the turns ahead, the up-front cost and payback turn of compacting and switching, every input in the scenario, and the summary of the loaded session if there is one. Costs are US dollars.',
       input: z.object({}),
       readOnly: true,
       untrustedContent: true,
@@ -362,6 +367,25 @@ export const createWebMcpTools = (page: CompactOrClearPage): ExperimentTool[] =>
           status: `Read ${transcripts.length === 1 ? '1 file' : `${transcripts.length} files`}.`,
           ...report(page),
         };
+      },
+    }),
+    defineTool({
+      name: 'load_context_readout',
+      title: 'Use a pasted /context readout',
+      description:
+        'Reads the text Claude Code prints for /context and sets Context now to the tokens in the window and the baseline prefix to the system prompt, tools, memory, skills, and agents in it, as pasting it on the page does. Returns the new answer. The text is read in the browser and is not uploaded.',
+      input: z.object({
+        text: z.string().min(1).max(100_000).describe('Everything /context printed.'),
+      }),
+      untrustedContent: true,
+      run: async ({ text }) => {
+        const result = parseContextReadout(text);
+        if (!result.ok) return { ok: false, error: result.error };
+
+        page.applyReadout(result.readout);
+        await page.settled();
+
+        return { status: result.readout.summary, ...report(page) };
       },
     }),
     defineTool({

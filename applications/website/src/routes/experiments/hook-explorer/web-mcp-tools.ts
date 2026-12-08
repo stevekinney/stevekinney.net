@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
 import type { HookShapes } from './build-shapes';
 import type { CheckResult, PayloadKind } from './check';
+import { buildCheckVerdict } from './check-verdict';
 import { exitCodes, factsFor, toolLabels, verifiedVersions } from './facts';
 import type { Tool } from './facts';
 
@@ -22,6 +24,12 @@ export type HookExplorerState = {
   checkerFailed: boolean;
   /** What "Check it" last found, or `null` when nothing has been checked since the payload changed. */
   result: CheckResult | null;
+  /** The example tool calls the page offers for this event and payload, by id. Empty when none. */
+  toolExampleIds: string[];
+  /** Another event the pasted stdin payload says it is for, or `null`. */
+  detectedEvent: string | null;
+  /** The line under the sample, load, and own-payload buttons. */
+  startMessage: string | null;
   /** The events the event list shows, after the filter. */
   listedEvents: string[];
 };
@@ -42,6 +50,10 @@ export type HookExplorerPage = {
   setDraft: (text: string) => void;
   /** Presses "Reset to the sample". */
   resetDraft: () => void;
+  /** Presses a "Fill in a tool call" button. `false` when the page doesn't offer that example. */
+  useToolExample: (id: string) => boolean;
+  /** Presses "Switch to" an event a pasted payload names. `false` when it names none. */
+  useDetectedEvent: () => Promise<boolean>;
   /** Presses "Check it". */
   check: () => Promise<void>;
   /** Resolves once the page shows the latest state. */
@@ -93,6 +105,12 @@ const answer = (page: HookExplorerPage): object => {
     payload: state.draft,
     status: state.status,
     check: checkAnswer(state),
+    verdict: describeVerdict(
+      buildCheckVerdict({ tool: state.tool, event: state.event, kind: state.kind }, state.result),
+    ),
+    toolExamples: state.toolExampleIds,
+    detectedEvent: state.detectedEvent,
+    message: state.startMessage,
     checkerFailed: state.checkerFailed,
   };
 };
@@ -102,7 +120,7 @@ export const createWebMcpTools = (page: HookExplorerPage): ExperimentTool[] => [
     name: 'get_explorer_state',
     title: 'Read the explorer',
     description:
-      'Returns what the page shows: the selected tool and event (when it fires, what its matcher matches, whether it can block), the event list after the filter, which payload is selected and the text in the payload box, the result of the last check (or null if the payload changed since), the exit-code notes for both tools, and the versions the facts were checked against. Use read_event for an event’s field lists and samples.',
+      'Returns what the page shows: the answer to the last check in plain words with what to do next (`verdict`), the selected tool and event (when it fires, what its matcher matches, whether it can block), the event list after the filter, which payload is selected and the text in the payload box, the result of the last check (or null if the payload changed since), the exit-code notes for both tools, and the versions the facts were checked against. Use read_event for an event’s field lists and samples.',
     input: z.object({}),
     readOnly: true,
     untrustedContent: true,
@@ -299,10 +317,55 @@ export const createWebMcpTools = (page: HookExplorerPage): ExperimentTool[] => [
     },
   }),
   defineTool({
+    name: 'use_tool_example',
+    title: 'Fill in a tool call',
+    description:
+      'Puts an example tool call into the stdin payload, as the “Fill in a tool call” buttons do. It replaces `tool_name` and `tool_input` (and `tool_response` where the payload has one) and keeps every other field. Only events with a `tool_input` offer it, and only for stdin; `toolExamples` in the page’s state lists the ids on offer. Returns the page’s state.',
+    input: z.object({
+      example: z
+        .enum(['bash', 'edit', 'write', 'read', 'mcp'])
+        .describe('`bash` for Claude Code or Codex; the others are for Claude Code only.'),
+    }),
+    untrustedContent: true,
+    run: async ({ example }) => {
+      const offered = page.state().toolExampleIds;
+
+      if (!page.useToolExample(example)) {
+        return {
+          ok: false,
+          error: offered.includes(example)
+            ? 'The payload box holds text that isn’t a JSON object, so it was left alone. Fix the JSON or load the sample first.'
+            : offered.length === 0
+              ? 'This event has no tool call to fill in, or the payload box is showing stdout.'
+              : `Not offered here. Use one of: ${offered.join(', ')}.`,
+        };
+      }
+      await page.settled();
+
+      return answer(page);
+    },
+  }),
+  defineTool({
+    name: 'switch_to_detected_event',
+    title: 'Switch to the pasted payload’s event',
+    description:
+      'When the stdin payload says it is for a different event (its `hook_event_name`), moves the payload to that event and selects it, as the “Switch to” link does. `detectedEvent` in the page’s state names the event. Returns the page’s state.',
+    input: z.object({}),
+    untrustedContent: true,
+    run: async () => {
+      if (!(await page.useDetectedEvent())) {
+        return { ok: false, error: 'The payload names no other event this tool has.' };
+      }
+      await page.settled();
+
+      return answer(page);
+    },
+  }),
+  defineTool({
     name: 'reset_payload',
     title: 'Reset to the sample',
     description:
-      'Throws away the edit for the selected tool, event, and payload kind, and puts the sample back in the payload box, as “Reset to the sample” does. Clears the last check result. Returns the page’s state.',
+      'Throws away the edit for the selected tool, event, and payload kind, and puts the sample back in the payload box, as “Load the sample” does. Clears the last check result. Returns the page’s state.',
     input: z.object({}),
     untrustedContent: true,
     run: async () => {

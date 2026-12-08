@@ -34,6 +34,13 @@ const brandField = (page: Page): Locator =>
 const previewModeButton = (page: Page, name: 'Light' | 'Dark'): Locator =>
   page.getByRole('group', { name: 'Preview mode' }).getByRole('button', { name, exact: true });
 
+/** Opens the folded paste box in the colors section and returns its text box. */
+const openPasteBox = async (page: Page): Promise<Locator> => {
+  await page.getByTestId('paste-theme').locator('summary').click();
+
+  return page.getByLabel('A :root block or a list of hex colors');
+};
+
 /** The top edge of an element on the page, whatever the scroll position. */
 const pageTop = (locator: Locator): Promise<number> =>
   locator.evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
@@ -506,6 +513,73 @@ test('a link that cannot be read shows a notice and the defaults', async ({ page
   await expect(brandField(page)).toHaveValue('#4f46e5');
 });
 
+test('states the verdict in words and changes it for a pale brand color', async ({ page }) => {
+  await openGenerator(page);
+
+  await expect(page.getByTestId('verdict')).toHaveText(
+    'Every required contrast check passes in light and dark mode.',
+  );
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+
+  await brandField(page).fill('#ffff99');
+
+  await expect(page.getByTestId('verdict')).toContainText('Primary buttons will not stand out');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+  await expect(page.getByTestId('verdict-steps')).toContainText('darker brand color');
+});
+
+test('the first screen holds the brand color and the start of the preview', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGenerator(page);
+
+  // A paste box and an answer panel once filled this screen, with the brand color 1,050 pixels
+  // down. The paste box is folded into the colors section now.
+  expect(await pageTop(brandField(page))).toBeLessThan(800);
+  expect(await pageTop(page.getByRole('heading', { name: 'Live preview' }))).toBeLessThan(800);
+  await expect(page.getByLabel('A :root block or a list of hex colors')).toBeHidden();
+});
+
+test('pasted hex colors set the brand and the extra colors', async ({ page }) => {
+  await openGenerator(page);
+
+  await (await openPasteBox(page)).fill('#0d9488 #f59e0b');
+  await page.getByRole('button', { name: 'Apply to the theme' }).click();
+
+  await expect(brandField(page)).toHaveValue('#0d9488');
+  await expect(page.getByRole('switch', { name: 'Second brand color' })).toBeChecked();
+  await expect(page.getByTestId('paste-message')).toContainText('Applied brand color');
+});
+
+test('a pasted :root block sets the brand color and the radius', async ({ page }) => {
+  await openGenerator(page);
+
+  await (await openPasteBox(page)).fill(':root { --primary: #0d9488; --radius: 0.25rem; }');
+  await page.getByRole('button', { name: 'Apply to the theme' }).click();
+
+  await expect(brandField(page)).toHaveValue('#0d9488');
+  await expect.poll(() => appliedVariable(page, '--radius')).toContain('0.25');
+});
+
+test('a paste that cannot be read says so and keeps the theme', async ({ page }) => {
+  await openGenerator(page);
+
+  await (await openPasteBox(page)).fill('no colors here');
+  await page.getByRole('button', { name: 'Apply to the theme' }).click();
+
+  await expect(page.getByTestId('paste-error')).toContainText('Nothing in that could be read');
+  await expect(brandField(page)).toHaveValue('#4f46e5');
+});
+
+test('loading the sample puts the default theme back', async ({ page }) => {
+  await openGenerator(page, '?brand=0d9488');
+  await expect(brandField(page)).toHaveValue('#0d9488');
+
+  await page.getByRole('button', { name: 'Load the sample' }).click();
+
+  await expect(brandField(page)).toHaveValue('#4f46e5');
+  await expect(page.getByText('Loaded the sample theme.')).toBeVisible();
+});
+
 test('the default theme has no failing contrast row, in either mode', async ({ page }) => {
   await openGenerator(page);
   // The report opens on the pairs that fall short. This test reads every pair.
@@ -536,7 +610,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openGenerator(page);
-    await expect.poll(async () => (await listTools(page)).length).toBe(13);
+    await expect.poll(async () => (await listTools(page)).length).toBe(14);
   };
 
   test('lists the tools, and at least one only reads', async ({ page }) => {

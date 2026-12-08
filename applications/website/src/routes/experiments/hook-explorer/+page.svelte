@@ -1,23 +1,30 @@
 <script lang="ts">
-  import { CircleCheck, RotateCcw, ShieldCheck } from '@lucide/svelte';
+  import { ShieldCheck } from '@lucide/svelte';
   import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
   import SEO from '$lib/components/seo.svelte';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import TargetToggle from '$lib/experiments/editor-fields/target-toggle.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import type { CheckResult, PayloadKind } from './check';
+  import { buildCheckVerdict } from './check-verdict';
   import { experiment } from './experiment';
   import { createDraftStore } from './draft-store';
   import { exitCodes, factsFor, groups, toolLabels, verifiedVersions } from './facts';
   import type { Tool } from './facts';
   import FieldTree from './field-tree.svelte';
+  import { cleanPayload, detectEvent } from './pasted-payload';
   import SampleBlock from './sample-block.svelte';
   import type { EventShape } from './shapes';
+  import { applyToolExample, toolExamplesFor } from './tool-examples';
 
   type Checker = typeof import('./check');
 
@@ -61,11 +68,30 @@
   const drafts = createDraftStore(sampleFor);
   let draft = $state(untrack(() => sampleFor('claude', defaultEvent, 'input')));
   let status = $state('');
+  let startMessage = $state<string | null>(null);
 
   const event = $derived(eventIn(tool, selected) ?? shapes.events[0]);
   const fact = $derived(event ? factsFor[tool][event.name] : undefined);
   const inOther = $derived(event ? eventIn(otherTool, event.name) !== undefined : false);
   const comparison = $derived(event ? data.shapes.comparisons[event.name] : undefined);
+
+  const checkVerdict = $derived(
+    buildCheckVerdict({ tool, event: event?.name ?? selected, kind }, result),
+  );
+  const toolExamples = $derived(
+    kind === 'input' && event?.input.some((field) => field.name === 'tool_input')
+      ? toolExamplesFor[tool]
+      : [],
+  );
+  const detectedEvent = $derived(
+    kind === 'input'
+      ? detectEvent(
+          draft,
+          shapes.events.map((candidate) => candidate.name),
+          event?.name ?? selected,
+        )
+      : null,
+  );
 
   const matches = (name: string): boolean => {
     const query = filter.trim().toLowerCase();
@@ -106,11 +132,13 @@
   const showDraft = (): void => {
     draft = drafts.get(tool, selected, kind);
     result = null;
+    startMessage = null;
   };
 
   const resetDraft = (): void => {
     draft = drafts.reset(tool, selected, kind);
     result = null;
+    startMessage = startingPointMessage('sample', 'payload');
   };
 
   const compactLayout = (): boolean =>
@@ -149,11 +177,40 @@
   const editDraft = (text: string): void => {
     drafts.edit(tool, selected, kind, text);
     result = null;
+    startMessage = null;
   };
 
   const setDraft = (text: string): void => {
     draft = text;
     editDraft(text);
+  };
+
+  const useToolExample = (id: string): boolean => {
+    const example = toolExamples.find((candidate) => candidate.id === id);
+    if (!example) return false;
+
+    const next = applyToolExample(draft, sampleFor(tool, selected, 'input'), example);
+    if (next === null) {
+      startMessage = 'Fix the JSON first, then fill in a tool call.';
+      return false;
+    }
+
+    setDraft(next);
+
+    return true;
+  };
+
+  /** Moves a pasted payload to the event it says it is for, and keeps its text. */
+  const useDetectedEvent = async (): Promise<boolean> => {
+    const name = detectedEvent;
+    if (!name) return false;
+
+    const text = draft;
+    drafts.move(tool, selected, name, kind, text);
+    await selectEvent(name);
+    setDraft(text);
+
+    return true;
   };
 
   const check = async (): Promise<void> => {
@@ -162,7 +219,7 @@
     try {
       const module = checker ?? (await import('./check'));
       checker = module;
-      result = module.checkPayload(tool, event.name, kind, draft);
+      result = module.checkPayload(tool, event.name, kind, cleanPayload(draft));
     } catch {
       checkerFailed = true;
     } finally {
@@ -186,6 +243,9 @@
           status,
           checkerFailed,
           result,
+          toolExampleIds: toolExamples.map((example) => example.id),
+          detectedEvent,
+          startMessage,
           listedEvents: listedGroups.flatMap((group) => group.events),
         }),
         setFilter: (query) => {
@@ -196,6 +256,8 @@
         changeKind,
         setDraft,
         resetDraft,
+        useToolExample,
+        useDetectedEvent,
         check,
         settled: tick,
       });
@@ -205,9 +267,9 @@
   const payloadKinds: readonly PayloadKind[] = ['input', 'output'];
   const tools: readonly Tool[] = ['claude', 'codex'];
 
-  const kindLabels: Record<PayloadKind, string> = {
-    input: 'stdin (what it receives)',
-    output: 'stdout (what it prints)',
+  const kindLabels: Record<PayloadKind, { name: string; gloss: string }> = {
+    input: { name: 'stdin', gloss: '(what it receives)' },
+    output: { name: 'stdout', gloss: '(what it prints)' },
   };
 
   const optionClasses = (chosen: boolean): string =>
@@ -226,21 +288,23 @@
     {#if input.length === 0 && output.length === 0}
       nothing.
     {:else}
-      {#if input.length > 0}stdin <CodeText
-          text={names(input)}
-        />{/if}{#if input.length > 0 && output.length > 0};
-      {/if}{#if output.length > 0}stdout <CodeText text={names(output)} />{/if}.
+      {#if input.length > 0}stdin <CodeText text={names(input)} />{/if}{input.length > 0 &&
+      output.length > 0
+        ? '; '
+        : ''}{#if output.length > 0}stdout <CodeText text={names(output)} />{/if}.
     {/if}
   </li>
 {/snippet}
 
 <div class="space-y-10">
   <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Hook Explorer</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
+      Hook Explorer
+    </h1>
     <p class="text-lg text-slate-600 dark:text-slate-300">
       A hook is a command Claude Code or Codex runs at a set point in a session. It gets a JSON
       payload on stdin and can answer with JSON on stdout. Pick an event to see both shapes, then
-      break a payload and watch the check catch it.
+      break a payload and watch the check catch it, or paste one from your own hook.
     </p>
   </header>
 
@@ -255,7 +319,10 @@
   <div class="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
     <nav aria-labelledby="events-heading" class="min-w-0 space-y-4">
       <div class="space-y-2">
-        <h2 id="events-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+        <h2
+          id="events-heading"
+          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+        >
           {shapes.events.length} events
         </h2>
         <label
@@ -314,10 +381,11 @@
 
     {#if event && fact}
       <section aria-labelledby="event-heading" data-testid="event-detail" class="min-w-0 space-y-8">
+        <!-- With nothing to say it leaves the flow, so the heading below lines up with the list's. -->
         <p
           role="status"
           data-testid="event-status"
-          class="text-sm text-slate-600 dark:text-slate-300"
+          class="text-sm text-slate-600 empty:sr-only dark:text-slate-300"
         >
           {status}
         </p>
@@ -377,25 +445,195 @@
           {/if}
         </div>
 
+        <section aria-labelledby="check-heading" class="space-y-4">
+          <div class="space-y-1">
+            <h3
+              id="check-heading"
+              class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+            >
+              Check a payload
+            </h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+              Paste a payload from your own hook, or start from the sample. Delete a required field,
+              change a value, or add a key, then check it against <code>{event.name}</code>
+              in {toolLabels[tool]}.
+            </p>
+          </div>
+
+          <StartingPoint
+            noun="payload"
+            onSample={resetDraft}
+            disabled={!interactive}
+            message={startMessage}
+          />
+
+          <fieldset class="min-w-0 space-y-1.5">
+            <legend class="text-sm font-semibold text-slate-800 dark:text-slate-100">Check</legend>
+            <div
+              class="grid max-w-full grid-cols-2 overflow-hidden rounded-md border border-slate-300 sm:inline-grid dark:border-slate-600"
+            >
+              {#each payloadKinds as option (option)}
+                <label
+                  class="has-focus-visible:outline-primary-600 relative flex cursor-pointer flex-col items-center justify-center gap-x-1 px-3 py-1.5 text-center text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-disabled:cursor-not-allowed sm:flex-row {optionClasses(
+                    kind === option,
+                  )}"
+                >
+                  <input
+                    type="radio"
+                    name="payload-kind"
+                    value={option}
+                    checked={kind === option}
+                    disabled={!interactive}
+                    onchange={() => changeKind(option)}
+                    class="sr-only"
+                  />
+                  <span>{kindLabels[option].name}</span>
+                  <span class="font-normal">{kindLabels[option].gloss}</span>
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+
+          {#if toolExamples.length > 0}
+            <div role="group" aria-label="Example tool call" class="space-y-1.5">
+              <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                Fill in a tool call
+              </p>
+              <div class="flex flex-wrap gap-2">
+                {#each toolExamples as example (example.id)}
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    disabled={!interactive}
+                    onclick={() => useToolExample(example.id)}
+                  >
+                    {example.label}
+                  </Button>
+                {/each}
+              </div>
+              <p class="text-sm text-slate-600 dark:text-slate-300">
+                Replaces <code>tool_name</code> and <code>tool_input</code> and leaves your other fields
+                alone. The values are examples; a real call depends on the tool.
+              </p>
+            </div>
+          {/if}
+
+          <div class="space-y-1.5">
+            <label
+              for="payload"
+              class="block text-sm font-semibold text-slate-800 dark:text-slate-100"
+            >
+              Payload
+            </label>
+            <textarea
+              id="payload"
+              bind:value={draft}
+              oninput={(event) => {
+                // Read the element, not `draft`: the binding may not have updated yet.
+                editDraft(event.currentTarget.value);
+              }}
+              rows={12}
+              spellcheck="false"
+              disabled={!interactive}
+              class="focus-visible:outline-primary-600 block w-full rounded-md border border-slate-300 bg-white p-3 font-mono text-sm text-slate-900 focus-visible:outline-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            ></textarea>
+          </div>
+
+          {#if detectedEvent}
+            <p
+              data-testid="detected-event"
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700 dark:text-slate-200"
+            >
+              <span>
+                This payload says it is for <code>{detectedEvent}</code>, not
+                <code>{event.name}</code>.
+              </span>
+              <button
+                type="button"
+                disabled={!interactive}
+                onclick={useDetectedEvent}
+                class="text-primary-700 dark:text-primary-300 focus-visible:outline-primary-600 cursor-pointer font-semibold underline underline-offset-2 focus-visible:outline-2 disabled:cursor-default"
+              >
+                Switch to {detectedEvent}
+              </button>
+            </p>
+          {/if}
+
+          <!-- The result sits under the button that produces it. Until there is one, a single
+               quiet line beside the button says so, in place of a panel with nothing to report. -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              icon={ShieldCheck}
+              disabled={!interactive || checking}
+              loading={checking}
+              onclick={check}
+            >
+              Check it
+            </Button>
+            {#if result === null}
+              <p
+                role="status"
+                data-testid="check-verdict"
+                class="text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+              >
+                {checkVerdict.headline}
+              </p>
+            {/if}
+          </div>
+
+          <div data-testid="check-result">
+            {#if result !== null}
+              <VerdictPanel
+                verdict={checkVerdict}
+                label="Payload check"
+                testId="check-verdict"
+                busy={checking}
+              >
+                {#if result && !result.ok && !result.syntaxError}
+                  <ul class="space-y-1.5 text-sm text-red-800 dark:text-red-300">
+                    {#each result.issues as issue, index (index)}
+                      <li class="[overflow-wrap:anywhere]" data-testid="issue">
+                        <span class="font-semibold">Error in</span>
+                        {#if issue.path}
+                          <code class="font-mono font-semibold" data-testid="issue-path"
+                            >{issue.path}</code
+                          >:
+                        {:else}
+                          <span class="font-semibold" data-testid="issue-path"
+                            >the whole payload</span
+                          >:
+                        {/if}
+                        {issue.message}
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </VerdictPanel>
+            {/if}
+          </div>
+
+          {#if checkerFailed}
+            <p role="alert" class="text-sm text-red-700 dark:text-red-400">
+              The checker couldn’t load. Reload the page to try again.
+            </p>
+          {/if}
+        </section>
+
         <section aria-labelledby="stdin-heading" class="space-y-4">
-          <h3 id="stdin-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+          <h3
+            id="stdin-heading"
+            class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+          >
             What it receives on stdin
           </h3>
           <FieldTree fields={event.input} {notes} testId="input-fields" />
           {#if shapes.commonInput.length > 0}
-            <details
-              class="rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700"
-              data-testid="common-input"
+            <Disclosure
+              summary="Fields every event gets ({shapes.commonInput.length})"
+              testId="common-input"
             >
-              <summary
-                class="focus-visible:outline-primary-600 cursor-pointer text-sm font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
-              >
-                Fields every event gets ({shapes.commonInput.length})
-              </summary>
-              <div class="mt-3">
-                <FieldTree fields={shapes.commonInput} {notes} />
-              </div>
-            </details>
+              <FieldTree fields={shapes.commonInput} {notes} />
+            </Disclosure>
           {/if}
           <SampleBlock
             label="Sample stdin"
@@ -406,7 +644,7 @@
           {#if event.input.some((field) => field.name === 'tool_input')}
             <p class="text-sm text-slate-600 dark:text-slate-300">
               <CodeText
-                text={'Strings in angle brackets are placeholders, and `tool_input` is `{}` here. A real one depends on the tool.'}
+                text={'Strings in angle brackets are placeholders, and `tool_input` is `{}` here. A real one depends on the tool; “Fill in a tool call” under “Check a payload” adds one.'}
               />
             </p>
           {:else}
@@ -417,23 +655,19 @@
         </section>
 
         <section aria-labelledby="stdout-heading" class="space-y-4">
-          <h3 id="stdout-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+          <h3
+            id="stdout-heading"
+            class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+          >
             What it can print on stdout
           </h3>
           {#if shapes.commonOutput.length > 0}
-            <details
-              class="rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700"
-              data-testid="common-output"
+            <Disclosure
+              summary="Fields every event can print ({shapes.commonOutput.length})"
+              testId="common-output"
             >
-              <summary
-                class="focus-visible:outline-primary-600 cursor-pointer text-sm font-semibold text-slate-800 focus-visible:outline-2 dark:text-slate-100"
-              >
-                Fields every event can print ({shapes.commonOutput.length})
-              </summary>
-              <div class="mt-3">
-                <FieldTree fields={shapes.commonOutput} />
-              </div>
-            </details>
+              <FieldTree fields={shapes.commonOutput} />
+            </Disclosure>
           {/if}
           {#if event.outputAny}
             <p class="text-slate-700 dark:text-slate-200">
@@ -465,126 +699,15 @@
             testId="sample-output"
           />
         </section>
-
-        <section aria-labelledby="check-heading" class="space-y-4">
-          <div class="space-y-1">
-            <h3 id="check-heading" class="text-xl font-bold text-slate-900 dark:text-white">
-              Check a payload
-            </h3>
-            <p class="text-sm text-slate-600 dark:text-slate-300">
-              It starts as the sample. Delete a required field, change a value, or add a key, then
-              check it against <code>{event.name}</code> in {toolLabels[tool]}.
-            </p>
-          </div>
-
-          <fieldset class="min-w-0 space-y-1.5">
-            <legend class="text-sm font-semibold text-slate-800 dark:text-slate-100">Check</legend>
-            <div
-              class="inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-slate-300 dark:border-slate-600"
-            >
-              {#each payloadKinds as option (option)}
-                <label
-                  class="has-focus-visible:outline-primary-600 relative cursor-pointer px-3 py-1.5 text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-disabled:cursor-not-allowed {optionClasses(
-                    kind === option,
-                  )}"
-                >
-                  <input
-                    type="radio"
-                    name="payload-kind"
-                    value={option}
-                    checked={kind === option}
-                    disabled={!interactive}
-                    onchange={() => changeKind(option)}
-                    class="sr-only"
-                  />
-                  {kindLabels[option]}
-                </label>
-              {/each}
-            </div>
-          </fieldset>
-
-          <div class="space-y-1.5">
-            <label
-              for="payload"
-              class="block text-sm font-semibold text-slate-800 dark:text-slate-100"
-            >
-              Payload
-            </label>
-            <textarea
-              id="payload"
-              bind:value={draft}
-              oninput={(event) => {
-                // Read the element, not `draft`: the binding may not have updated yet.
-                editDraft(event.currentTarget.value);
-              }}
-              rows={12}
-              spellcheck="false"
-              disabled={!interactive}
-              class="focus-visible:outline-primary-600 block w-full rounded-md border border-slate-300 bg-white p-3 font-mono text-sm text-slate-900 focus-visible:outline-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-            ></textarea>
-          </div>
-
-          <div class="flex flex-wrap gap-3">
-            <Button
-              icon={ShieldCheck}
-              disabled={!interactive || checking}
-              loading={checking}
-              onclick={check}
-            >
-              Check it
-            </Button>
-            <Button
-              variant="secondary"
-              icon={RotateCcw}
-              disabled={!interactive}
-              onclick={resetDraft}
-            >
-              Reset to the sample
-            </Button>
-          </div>
-
-          <div aria-live="polite" data-testid="check-result">
-            {#if result?.ok}
-              <p class="flex items-start gap-1.5 text-emerald-800 dark:text-emerald-300">
-                <CircleCheck aria-hidden="true" class="mt-0.5 size-4 flex-none" />
-                <span class="[overflow-wrap:anywhere]">
-                  Valid {kind === 'input' ? 'stdin' : 'stdout'} for <code>{event.name}</code> in
-                  {toolLabels[tool]}.
-                </span>
-              </p>
-            {:else if result && result.syntaxError}
-              <p class="[overflow-wrap:anywhere] text-red-700 dark:text-red-400">
-                That isn’t valid JSON: {result.syntaxError}
-              </p>
-            {:else if result}
-              <div class="space-y-2">
-                <p class="font-semibold text-red-700 dark:text-red-400">
-                  {result.issues.length === 1 ? '1 problem' : `${result.issues.length} problems`}
-                </p>
-                <ul class="space-y-1 text-sm text-slate-700 dark:text-slate-200">
-                  {#each result.issues as issue, index (index)}
-                    <li class="[overflow-wrap:anywhere]">
-                      <code class="font-mono font-semibold" data-testid="issue-path"
-                        >{issue.path || '(the whole payload)'}</code
-                      >: {issue.message}
-                    </li>
-                  {/each}
-                </ul>
-              </div>
-            {/if}
-          </div>
-          {#if checkerFailed}
-            <p role="alert" class="text-sm text-red-700 dark:text-red-400">
-              The checker couldn’t load. Reload the page to try again.
-            </p>
-          {/if}
-        </section>
       </section>
     {/if}
   </div>
 
-  <section aria-labelledby="exit-codes-heading" class="max-w-4xl space-y-4">
-    <h2 id="exit-codes-heading" class="text-xl font-bold text-slate-900 dark:text-white">
+  <section aria-labelledby="exit-codes-heading" class="space-y-4">
+    <h2
+      id="exit-codes-heading"
+      class="text-xl font-bold text-balance text-slate-900 dark:text-white"
+    >
       Exit codes
     </h2>
     <p class="text-sm text-slate-600 dark:text-slate-300" data-testid="verified-versions">

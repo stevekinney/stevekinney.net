@@ -7,6 +7,7 @@ import { analyzeWorkflow } from './analyze-workflow';
 import { defaultCodexExportOptions } from './codex-export-options';
 import type { CodexExportOptions } from './codex-export-options';
 import sample from './sample.workflow.js?raw';
+import { blankWorkflow, stripCodeFence } from './workflow-input';
 import { checkWorkflow } from './workflow-checks';
 import type { ParseError, WorkflowCheck, WorkflowDiagram } from './workflow-model';
 import { createWebMcpTools } from './web-mcp-tools';
@@ -34,7 +35,15 @@ type Answer = {
   diagramIsStale: boolean;
   workflow: { name: string } | null;
   summary: { agentCalls: number; fanOuts: number };
-  verdict: { headline: string; errors: number };
+  verdict: {
+    headline: string;
+    tone: string | null;
+    toneLabel: string | null;
+    detail: string | null;
+    steps: string[];
+    errors: number;
+    warnings: number;
+  };
   checks: WorkflowCheck[];
   agents: { line: number; title: string; model: string | null }[];
   selectedLine: number | null;
@@ -116,6 +125,14 @@ const setUp = (): {
       if (choice) replace(await choice.file.text(), `Loaded ${choice.path}.`);
     },
     useSample: () => replace(sample, 'Loaded the sample workflow.'),
+    startBlank: () => replace(blankWorkflow, 'Started a blank workflow.'),
+    removeCodeFence: () => {
+      const text = stripCodeFence(state.script);
+      if (text === null) return false;
+      replace(text, 'Removed the code fence around the script.');
+
+      return true;
+    },
     undoLoad: () => {
       if (state.replaced === null) return;
       state.script = state.replaced;
@@ -169,7 +186,15 @@ describe('workflow visualizer WebMCP tools', () => {
     expect(result.script).toBe(sample);
     expect(result.workflow?.name).toBe('review-changed-files');
     expect(result.summary).toMatchObject({ agentCalls: 4, fanOuts: 2 });
-    expect(result.verdict.headline).toBe('Ready to run');
+    expect(result.verdict).toMatchObject({
+      headline: 'Ready to run',
+      tone: 'good',
+      toneLabel: 'Looks good',
+      detail: null,
+      errors: 0,
+      warnings: 0,
+    });
+    expect(result.verdict.steps.join(' ')).toContain('.claude/workflows/');
     expect(result.agents.map((agent) => agent.title)).toContain('List changed files');
     expect(result.export.file).toMatchObject({
       ok: true,
@@ -290,6 +315,38 @@ describe('workflow visualizer WebMCP tools', () => {
     expect(result.load).toMatchObject({ message: 'Loaded the sample workflow.', canUndo: true });
   });
 
+  it('starts blank, says what to do about the errors, and undo brings the script back', async () => {
+    const { call, state } = setUp();
+
+    const blank = await call('start_blank');
+
+    expect(state.script).toBe(blankWorkflow);
+    expect(blank.verdict).toMatchObject({ headline: 'Nothing to run yet', tone: null });
+    expect(blank.load).toMatchObject({ message: 'Started a blank workflow.', canUndo: true });
+
+    const broken = await call('set_script', { script: `${small}const broken = ;\n` });
+
+    expect(broken.verdict).toMatchObject({ tone: 'problem', toneLabel: 'Needs a fix', errors: 1 });
+    expect(broken.verdict.steps[0]).toContain('line 5');
+
+    await call('undo_load');
+    expect(state.script).toBe(sample);
+  });
+
+  it('removes a code fence around the script, and says when there is none', async () => {
+    const { call, state } = setUp();
+
+    await expect(call('remove_code_fence')).resolves.toMatchObject({ ok: false });
+
+    await call('set_script', { script: `\`\`\`js\n${small}\`\`\`` });
+    const result = await call('remove_code_fence');
+
+    expect(result.ok).toBe(true);
+    expect(state.script).toBe(small);
+    expect(result.parseError).toBeNull();
+    expect(result.workflow?.name).toBe('count-todos');
+  });
+
   it('reveals a line, and refuses one past the end of the script', async () => {
     const { call, state } = setUp();
 
@@ -358,5 +415,7 @@ describe('workflow visualizer WebMCP tools', () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Can’t convert this script');
+    // The parser's words stop at a bracket, and the sentence still has to end.
+    expect(result.error).toMatch(/\.$/);
   });
 });

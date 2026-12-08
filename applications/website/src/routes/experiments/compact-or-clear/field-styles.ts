@@ -9,7 +9,7 @@ export const hintClasses = 'text-sm text-slate-500 dark:text-slate-400';
 export const panelClasses =
   'space-y-4 rounded-lg border border-slate-200 p-4 sm:p-6 dark:border-slate-700';
 
-export const headingClasses = 'text-xl font-bold text-slate-900 dark:text-white';
+export const headingClasses = 'text-xl font-bold text-balance text-slate-900 dark:text-white';
 
 export const bodyClasses = 'text-sm text-slate-600 dark:text-slate-300';
 

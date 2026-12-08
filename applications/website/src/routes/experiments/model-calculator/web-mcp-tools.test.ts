@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { ModelPricing } from '$lib/experiments/model-pricing';
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
 
+import { buildCostVerdict } from './cost-verdict';
+import { sampleSessionText } from './sample-session';
+import { readSessionFiles } from './session-files';
 import type { SessionUsage } from './session-usage';
 import type { TokenUsage } from './token-usage';
 import { createWebMcpTools } from './web-mcp-tools';
@@ -39,6 +42,7 @@ const example: TokenUsage = {
 
 type Comparison = {
   tokenCounts: TokenUsage;
+  verdict: { headline: string; tone: string | null; steps: string[] };
   models: { id: string; cost: number; usedInSession: boolean }[];
   session: { requests: number } | null;
 };
@@ -54,6 +58,7 @@ const setUp = (): {
   const page: ModelCalculatorPage = {
     models,
     pricesUpdated: '2026-11-28',
+    verdict: () => buildCostVerdict({ models, usage: state.usage, session: state.session }),
     usage: () => state.usage,
     session: () => state.session,
     setUsage: (usage) => {
@@ -62,6 +67,21 @@ const setUp = (): {
     showSession: (session) => {
       state.session = session;
       state.usage = { ...session.total };
+    },
+    showUsage: (usage) => {
+      state.session = null;
+      state.usage = usage;
+    },
+    loadSample: async () => {
+      const session = await readSessionFiles([
+        { file: new File([sampleSessionText], 'sample.jsonl'), path: 'sample.jsonl' },
+      ]);
+      state.session = session;
+      state.usage = { ...session.total };
+    },
+    startBlank: () => {
+      state.session = null;
+      state.usage = { uncachedInput: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, output: 0 };
     },
     clearSession: () => {
       state.session = null;
@@ -105,6 +125,9 @@ describe('model calculator WebMCP tools', () => {
       ['costly', 60],
     ]);
     expect(result.session).toBeNull();
+    expect(result.verdict.headline).toBe(
+      'Cheap is the cheapest model, at $3.00 for these token counts.',
+    );
   });
 
   it('sets the counts it is given, keeps the rest, and prices them', async () => {
@@ -151,5 +174,44 @@ describe('model calculator WebMCP tools', () => {
       call('price_session', { files: [{ name: 'notes.jsonl', text: '{"hello":"world"}\n' }] }),
     ).resolves.toMatchObject({ ok: false });
     expect(state.session).toBeNull();
+  });
+
+  it('prices usage pasted from an API response and drops a loaded session', async () => {
+    const { call, state } = setUp();
+
+    await call('price_session', {
+      files: [{ name: 'session.jsonl', text: `${claudeCodeLine}\n` }],
+    });
+
+    const result = (await call('price_pasted_text', {
+      text: '{"usage":{"input_tokens":2000,"output_tokens":500}}',
+    })) as Comparison;
+
+    expect(state.session).toBeNull();
+    expect(state.usage).toMatchObject({ uncachedInput: 2000, output: 500 });
+    expect(result.session).toBeNull();
+  });
+
+  it('says so, and changes nothing, when pasted text holds no usage', async () => {
+    const { call, state } = setUp();
+
+    await expect(call('price_pasted_text', { text: 'hello' })).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(state.usage).toEqual(example);
+  });
+
+  it('loads the sample session and starts blank, with the page’s own answer for each', async () => {
+    const { call, state } = setUp();
+
+    const sample = (await call('load_sample_session')) as Comparison;
+
+    expect(state.session?.requests).toBe(3);
+    expect(sample.verdict.headline).toContain('for this session');
+
+    const blank = (await call('start_blank')) as Comparison;
+
+    expect(state.session).toBeNull();
+    expect(blank.verdict.headline).toBe('Enter token counts to see which model is cheapest.');
   });
 });

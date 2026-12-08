@@ -15,7 +15,7 @@ const fixtures = fileURLToPath(new URL('./fixtures/skill-editor/', import.meta.u
 const path = '/experiments/skill-editor';
 
 const dropZone = (page: Page): Locator =>
-  page.getByRole('group', { name: 'Drop a SKILL.md or a skill folder here' });
+  page.getByRole('group', { name: 'Drop a skill file or folder here' });
 
 const chooseFile = (page: Page, file: string): Promise<void> =>
   dropZone(page).locator('input[type="file"]:not([webkitdirectory])').setInputFiles(file);
@@ -68,6 +68,144 @@ test('does not call a blank skill ready', async ({ page }) => {
   await page.getByRole('button', { name: 'Start blank' }).click();
 
   await expect(verdict(page)).toHaveText('Nothing to check yet');
+  // Warnings about an empty form, listed under "Nothing to check yet", would say two things.
+  await expect(page.getByTestId('verdict-issues')).toHaveCount(0);
+});
+
+test('says how it went and what to do next, in words as well as color', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Looks good');
+  await expect(page.getByTestId('verdict-steps')).toContainText(
+    'save it as .claude/skills/release-notes/SKILL.md',
+  );
+
+  await page.locator('#skill-name').fill('Release Notes');
+  await expect(page.getByTestId('verdict-tone')).toHaveText('Needs a fix');
+  await expect(page.getByTestId('verdict-steps')).toContainText('Fix the error listed below');
+
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
+  await expect(page.getByTestId('verdict-steps')).toContainText('paste a SKILL.md');
+});
+
+test('puts the starting point, the target and the verdict above the settings', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const startingPoint = page.getByRole('group', { name: 'Starting point for the skill' });
+  await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeVisible();
+  // The loader sits below the export, as it does on the agent editor, with a link to it up here.
+  await expect(page.getByRole('link', { name: 'load or paste its file' })).toHaveAttribute(
+    'href',
+    '#load-heading',
+  );
+  await expect(dropZone(page).getByRole('button', { name: 'Choose a file' })).toBeVisible();
+
+  const order = await page.evaluate(() => {
+    const position = (element: Element | null): number =>
+      element ? [...document.querySelectorAll('*')].indexOf(element) : Number.POSITIVE_INFINITY;
+    const settings = document.querySelector('section[aria-label="Skill settings"]');
+    return {
+      starting: position(document.querySelector('[aria-label="Starting point for the skill"]')),
+      target: position(document.querySelector('input[name="skill-target"]')),
+      verdict: position(document.querySelector('[data-testid="verdict"]')),
+      settings: position(settings),
+    };
+  });
+  expect(order.starting).toBeLessThan(order.settings);
+  expect(order.target).toBeLessThan(order.settings);
+  expect(order.verdict).toBeLessThan(order.settings);
+});
+
+test.describe('undo and redo', () => {
+  const undo = (page: Page): Locator => page.getByRole('button', { name: 'Undo', exact: true });
+  const redo = (page: Page): Locator => page.getByRole('button', { name: 'Redo', exact: true });
+
+  test('steps a field edit back and forward', async ({ page }) => {
+    await openExperiment(page, path);
+    await expect(undo(page)).toBeDisabled();
+    await expect(redo(page)).toBeDisabled();
+
+    await page.locator('#skill-name').fill('changelog-entry');
+    await expect(undo(page)).toBeEnabled();
+
+    await undo(page).click();
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(page.getByText('Undid the last change.')).toBeVisible();
+    await expect(redo(page)).toBeEnabled();
+
+    await redo(page).click();
+    await expect(page.locator('#skill-name')).toHaveValue('changelog-entry');
+  });
+
+  test('brings back the skill that Start blank replaced', async ({ page }) => {
+    await openExperiment(page, path);
+
+    await page.getByRole('button', { name: 'Start blank' }).click();
+    await expect(page.getByText('Started a blank skill.')).toBeVisible();
+    await expect(verdict(page)).toHaveText('Nothing to check yet');
+
+    await undo(page).click();
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(verdict(page)).toHaveText('Ready for Claude Code');
+  });
+
+  test('undoes from the keyboard outside a text box', async ({ page }) => {
+    await openExperiment(page, path);
+    await page.locator('#skill-name').fill('changelog-entry');
+
+    await page.getByRole('heading', { level: 1, name: 'Skill Editor' }).click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(page.locator('#skill-name')).toHaveValue('changelog-entry');
+  });
+});
+
+test.describe('pasting a SKILL.md', () => {
+  const paste = async (page: Page, text: string): Promise<void> => {
+    await page.getByLabel('Or paste a SKILL.md').fill(text);
+    await page.getByRole('button', { name: 'Load pasted text' }).click();
+  };
+
+  test('loads a skill pasted inside a code fence and says it removed the fence', async ({
+    page,
+  }) => {
+    await openExperiment(page, path);
+    const text = readFileSync(`${fixtures}format-sql/SKILL.md`, 'utf8');
+
+    await paste(page, `\`\`\`markdown\n${text}\n\`\`\``);
+
+    await expect(page.locator('#skill-name')).toHaveValue('format-sql');
+    // What a paste did is said under the paste box, not up in the drop zone.
+    await expect(page.getByTestId('paste-message')).toContainText(
+      'Loaded SKILL.md for Claude Code.',
+    );
+    await expect(dropZone(page)).not.toContainText('Loaded SKILL.md');
+    await expect(page.getByText('Removed the code fence around what you pasted.')).toBeVisible();
+    await expect(page.getByTestId('verdict-tone')).toHaveText('Worth a look');
+    await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('');
+  });
+
+  test('reports frontmatter that never closes and keeps the current skill', async ({ page }) => {
+    await openExperiment(page, path);
+
+    await paste(page, '---\nname: broken\n');
+
+    await expect(page.getByTestId('paste-error')).toContainText('never closes');
+    await expect(page.getByTestId('drop-error')).toHaveCount(0);
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(page.getByLabel('Or paste a SKILL.md')).toHaveValue('---\nname: broken\n');
+  });
+
+  test('asks for text when the box is empty', async ({ page }) => {
+    await openExperiment(page, path);
+
+    await page.getByRole('button', { name: 'Load pasted text' }).click();
+
+    await expect(page.getByTestId('paste-error')).toHaveText('Paste a SKILL.md first.');
+  });
 });
 
 test('updates the preview, the verdict, and the field as a field changes', async ({ page }) => {
@@ -232,6 +370,9 @@ test.describe('loading from disk', () => {
       readFileSync(`${fixtures}pdf-forms/SKILL.md`, 'utf8'),
     );
     await expect(verdict(page)).toHaveText('Ready for Codex');
+    await expect(page.getByTestId('verdict-steps')).toContainText(
+      'save SKILL.md and agents/openai.yaml together in .agents/skills/pdf-forms/',
+    );
   });
 
   test('reads a Claude Code SKILL.md and keeps a key neither tool reads', async ({ page }) => {
@@ -256,12 +397,57 @@ test.describe('loading from disk', () => {
     await expect(page.getByTestId('verdict-issues')).toContainText('x-owner');
   });
 
+  test('undoing a load that switched the tool switches it back, and redo switches it again', async ({
+    page,
+  }) => {
+    await openExperiment(page, path);
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    const redo = page.getByRole('button', { name: 'Redo', exact: true });
+    const claude = page.locator('input[name="skill-target"][value="claude"]');
+    const codex = page.locator('input[name="skill-target"][value="codex"]');
+
+    await chooseFolder(page, `${fixtures}pdf-forms`);
+    await expect(codex).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Codex');
+
+    // The sample comes back with the tool it was written for, not the one the load chose.
+    await undo.click();
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(claude).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Claude Code');
+    await expect(page.getByTestId('verdict-steps')).toContainText(
+      'save it as .claude/skills/release-notes/SKILL.md',
+    );
+    await expect(preview(page, 'release-notes/SKILL.md')).toBeVisible();
+
+    await redo.click();
+    await expect(page.locator('#skill-name')).toHaveValue('pdf-forms');
+    await expect(codex).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Codex');
+  });
+
+  test('undoing a load that moved from Codex to Claude Code goes back to Codex', async ({
+    page,
+  }) => {
+    await openExperiment(page, path);
+    await chooseTarget(page, 'codex');
+    await chooseFile(page, `${fixtures}format-sql/SKILL.md`);
+    await expect(page.locator('input[name="skill-target"][value="claude"]')).toBeChecked();
+    await expect(page.locator('#skill-name')).toHaveValue('format-sql');
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+    await expect(page.locator('input[name="skill-target"][value="codex"]')).toBeChecked();
+    await expect(verdict(page)).toHaveText('Ready for Codex');
+  });
+
   test('reports a SKILL.md that doesn’t parse and keeps the current skill', async ({ page }) => {
     await openExperiment(page, path);
     await chooseFile(page, `${fixtures}broken/SKILL.md`);
 
-    await expect(page.getByRole('alert')).toContainText('valid YAML');
-    await expect(page.getByRole('alert')).toContainText('Nothing was changed.');
+    await expect(page.getByTestId('drop-error')).toContainText('valid YAML');
+    await expect(page.getByTestId('drop-error')).toContainText('Nothing was changed.');
+    await expect(page.getByTestId('paste-error')).toHaveCount(0);
     await expect(page.locator('#skill-name')).toHaveValue('release-notes');
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
   });
@@ -332,7 +518,7 @@ test.describe('as WebMCP tools', () => {
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
     await openExperiment(page, path);
-    await expect.poll(async () => (await listTools(page)).length).toBe(13);
+    await expect.poll(async () => (await listTools(page)).length).toBe(16);
   };
 
   test('an agent sets a field and the page shows the verdict and the file', async ({ page }) => {
@@ -370,6 +556,23 @@ test.describe('as WebMCP tools', () => {
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
   });
 
+  test('an agent pastes a skill, undoes it, and reads the verdict’s next steps', async ({
+    page,
+  }) => {
+    await openWithTools(page);
+
+    const pasted = await callTool<Answer & { verdict: { tone: string; steps: string[] } }>(
+      page,
+      'skill_editor_paste_skill',
+      { text: readFileSync(`${fixtures}format-sql/SKILL.md`, 'utf8') },
+    );
+    expect(pasted.verdict.steps.length).toBeGreaterThan(0);
+    await expect(page.locator('#skill-name')).toHaveValue('format-sql');
+
+    await callTool<Answer>(page, 'skill_editor_undo_edit', {});
+    await expect(page.locator('#skill-name')).toHaveValue('release-notes');
+  });
+
   test('an agent that sends a bad choice is told why, and nothing changes', async ({ page }) => {
     await openWithTools(page);
 
@@ -382,4 +585,26 @@ test.describe('as WebMCP tools', () => {
     expect(answer.error).toContain('set_target');
     await expect(verdict(page)).toHaveText('Ready for Claude Code');
   });
+});
+
+test('the example scopes sit apart from each other', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const examples = page.getByRole('list', { name: 'Example scopes' }).getByRole('button');
+  await expect(examples).toHaveCount(3);
+  const boxes = [];
+  for (let index = 0; index < 3; index += 1) {
+    const box = await examples.nth(index).boundingBox();
+    if (!box) throw new Error('An example has no box.');
+    boxes.push(box);
+  }
+  for (let index = 1; index < boxes.length; index += 1) {
+    const sameRow = Math.abs(boxes[index].y - boxes[index - 1].y) < 4;
+    if (sameRow) {
+      expect(boxes[index].x - (boxes[index - 1].x + boxes[index - 1].width)).toBeGreaterThanOrEqual(
+        12,
+      );
+    }
+    expect(boxes[index].height).toBeGreaterThanOrEqual(24);
+  }
 });

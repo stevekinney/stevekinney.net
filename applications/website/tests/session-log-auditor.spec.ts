@@ -43,13 +43,37 @@ test.describe('on load', () => {
       'Is it the model, or your machine?',
     );
     await expect(page.getByTestId('sample-label')).toHaveText('Sample data');
-    await expect(page.getByTestId('floor-share')).toHaveText('55%');
-    await expect(page.getByTestId('headline-live')).toHaveAttribute('aria-live', 'polite');
-    await expect(page.getByRole('heading', { level: 2 }).first()).toContainText(
-      'of failed tool calls came from your environment, not the model.',
+    await expect(page.getByTestId('verdict')).toHaveText(
+      '55% of failed tool calls came from your environment, not the model.',
     );
+    // The sample's sessions are made up, so its answer is not dressed as the visitor's fault.
+    await expect(page.getByRole('region', { name: 'Answer' })).toHaveAttribute(
+      'data-verdict-tone',
+      'neutral',
+    );
+    await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Answer' }).getByRole('status')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+
+    // The answer names what to fix first, in sessions order, with each fix in words.
+    const steps = page.getByTestId('verdict-steps').getByRole('listitem');
+    await expect(page.getByText('What to do next')).toBeVisible();
+    await expect(steps).toHaveCount(3);
+    await expect(steps.first()).toContainText(
+      'A dependency or its types are missing (10 sessions hit).',
+    );
+    await expect(steps.nth(1)).toContainText('A command the agent expected isn’t there');
+
+    const startingPoint = page.getByRole('group', { name: 'Starting point for the audit' });
+    await expect(startingPoint.getByRole('button', { name: 'Load the sample' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show the sample again' })).toHaveCount(0);
     await expect(page.getByTestId('sample-notice')).toContainText('Twenty-four made-up sessions');
-    await expect(page.getByText('Everything stays on your machine.')).toBeVisible();
+    // The page says once that nothing is uploaded, in the drop zone that takes the files.
+    await expect(
+      page.getByText('Files are read in your browser. Nothing is uploaded.'),
+    ).toHaveCount(1);
 
     await expect(clusterRows(page)).toHaveCount(9);
     await expect(page.getByTestId('timeline-chart')).toBeVisible();
@@ -91,9 +115,18 @@ test.describe('your own sessions', () => {
       'Read 3 files, 2 sessions, skipped 1 malformed line.',
     );
     await expect(page.getByTestId('sample-label')).toHaveCount(0);
-    await expect(page.getByTestId('floor-share')).toHaveText('60%');
-    await expect(page.getByTestId('headline-live')).toContainText('60%');
-    await expect(page.getByTestId('verdict')).toContainText('3 failed tool calls out of 5');
+    await expect(page.getByTestId('verdict')).toContainText('60%');
+    // The visitor's own sessions do get the tone: more than half the failures are theirs to fix.
+    await expect(page.getByRole('region', { name: 'Answer' })).toHaveAttribute(
+      'data-verdict-tone',
+      'problem',
+    );
+    await expect(page.getByRole('region', { name: 'Answer' })).toContainText(
+      '3 failed tool calls out of 5',
+    );
+    await expect(page.getByTestId('verdict-steps').getByRole('listitem').first()).toContainText(
+      'A command the agent expected isn’t there (2 sessions hit).',
+    );
 
     const timeout = clusterRow(page, 'zsh: command not found: timeout');
     await expect(clusterRows(page).first()).toContainText('zsh: command not found: timeout');
@@ -107,8 +140,40 @@ test.describe('your own sessions', () => {
     await expect(details).toContainText('aaaaaaaa-0000-4000-8000-000000000001.jsonl:3');
     await expect(details).toContainText('Exit code: 1');
 
-    await page.getByRole('button', { name: 'Show the sample again' }).click();
-    await expect(page.getByTestId('floor-share')).toHaveText('55%');
+    await page.getByRole('button', { name: 'Load the sample' }).click();
+    await expect(page.getByTestId('verdict')).toContainText('55%');
+    await expect(page.getByTestId('sample-label')).toBeVisible();
+    await expect(page.getByText('Loaded the sample audit.')).toBeVisible();
+  });
+
+  test('announces “Load the sample” again when the sample is already showing', async ({ page }) => {
+    await openExperiment(page, path);
+    const startingPoint = page.getByRole('group', { name: 'Starting point for the audit' });
+    const status = startingPoint.locator('..').getByRole('status');
+    const loadSample = startingPoint.getByRole('button', { name: 'Load the sample' });
+
+    await loadSample.click();
+    await expect(status).toHaveText('Loaded the sample audit.');
+
+    // A screen reader speaks a live region when its text changes, and the DOM is all a spec can
+    // see of that, so count the changes to the region's text on the second press.
+    await status.evaluate((element) => {
+      const changes: string[] = [];
+      new MutationObserver((records) => {
+        for (const record of records) changes.push(record.type);
+      }).observe(element, { characterData: true, childList: true, subtree: true });
+      Object.assign(window, { liveRegionChanges: changes });
+    });
+
+    await loadSample.press('Enter');
+
+    await expect(status).toHaveText('Loaded the sample audit.');
+    const changes = await page.evaluate(
+      () => (window as unknown as { liveRegionChanges: string[] }).liveRegionChanges,
+    );
+    // The text is cleared, then set again: two changes. Setting the same text twice makes none.
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+    await expect(loadSample).toBeFocused();
   });
 
   test('cancels a large read and keeps what was there', async ({ page }, testInfo) => {
@@ -224,7 +289,12 @@ test.describe('at phone width', () => {
 });
 
 test.describe('as WebMCP tools', () => {
-  type Audit = { showing: string; sessions: number; floorShare: number | null };
+  type Audit = {
+    showing: string;
+    sessions: number;
+    floorShare: number | null;
+    answer: { headline: string; tone: string | null; toneLabel: string | null; steps: string[] };
+  };
 
   const openWithTools = async (page: Page): Promise<void> => {
     await installModelContext(page);
@@ -254,10 +324,10 @@ test.describe('as WebMCP tools', () => {
       'Read 3 files, 2 sessions, skipped 1 malformed line.',
     );
     await expect(page.getByTestId('sample-label')).toHaveCount(0);
-    await expect(page.getByTestId('floor-share')).toHaveText('60%');
+    await expect(page.getByTestId('verdict')).toContainText('60%');
 
     await callTool(page, 'session_log_auditor_show_sample');
-    await expect(page.getByTestId('floor-share')).toHaveText('55%');
+    await expect(page.getByTestId('verdict')).toContainText('55%');
   });
 
   test('an agent reads the sample and one cluster', async ({ page }) => {
@@ -265,6 +335,13 @@ test.describe('as WebMCP tools', () => {
 
     const audit = await callTool<Audit>(page, 'session_log_auditor_get_audit');
     expect(audit.showing).toBe('sample');
+    // The tool carries the page's own words.
+    await expect(page.getByTestId('verdict')).toHaveText(audit.answer.headline);
+    expect(audit.answer.tone).toBeNull();
+    await expect(page.getByTestId('verdict-tone')).toHaveCount(0);
+    await expect(page.getByTestId('verdict-steps').getByRole('listitem')).toHaveText(
+      audit.answer.steps,
+    );
 
     const cluster = await callTool<{ verdict: string }>(page, 'session_log_auditor_get_cluster', {
       signature: 'zsh: command not found: timeout',
@@ -329,7 +406,18 @@ test.describe('as WebMCP tools', () => {
     );
 
     expect(answer.ok).toBe(false);
-    expect(answer.error).toContain('Nothing in those files');
+    // One file was sent, so the sentence says "that file", and says what happened to the results.
+    expect(answer.error).toBe(
+      'Nothing in that file looked like a Claude Code session, so the results below are unchanged.',
+    );
     await expect(page.getByTestId('sample-label')).toBeVisible();
   });
+});
+
+test('draws the examples in the rules as code, with no stray backticks', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const rules = page.getByTestId('rules-list');
+  await expect(rules).not.toContainText('`');
+  await expect(rules.locator('code', { hasText: 'nomatch' })).toBeVisible();
 });

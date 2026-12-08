@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { describeVerdict } from '$lib/experiments/verdict';
+
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
@@ -14,14 +16,10 @@ import {
 } from './budget';
 import type { Scenario } from './budget';
 import { presets, toolSearchComparison } from './presets';
-import {
-  applyReadout,
-  assumedReservedOutput,
-  describeReadoutResult,
-  parseReadout,
-  scenarioFromReadout,
-} from './readout-parser';
+import { assumedReservedOutput } from './readout-parser';
 import type { ReadoutRow } from './readout-parser';
+import { evaluateReadout } from './readout-verdict';
+import { sampleReadout } from './sample-readout';
 
 /** What the tools need from the page: the pasted text, and the action a visitor has. */
 export type UsableEvidenceBudgetPage = {
@@ -55,15 +53,10 @@ const rowsOf = (rows: ReadoutRow[]): { label: string; tokens: number }[] =>
 /** Everything the page shows: the five bars, the headline, and the result of the paste. */
 const answer = (page: UsableEvidenceBudgetPage): object => {
   const text = page.readout();
-  const parsed = parseReadout(text);
-  const applied = parsed.form === 'none' ? null : applyReadout(parsed);
-  const yours = applied ? scenarioFromReadout(applied) : null;
-  const result = applied && yours ? describeReadoutResult(applied, yours) : null;
-
-  const status =
-    text.trim() === '' ? 'empty' : !applied ? 'no-category-rows' : !yours ? 'no-header' : 'ok';
+  const { status, parsed, applied, yours, result, verdict } = evaluateReadout(text);
 
   return {
+    verdict: describeVerdict(verdict),
     presets: presets.map((preset) => ({
       id: preset.id,
       name: preset.name,
@@ -96,7 +89,7 @@ export const createWebMcpTools = (page: UsableEvidenceBudgetPage): ExperimentToo
     name: 'get_context_budget',
     title: 'Read the budgets',
     description:
-      'Reads everything the page shows: the five preset context-window bars (what each claims and leaves free, in tokens), the tool-search headline, and the "Yours" bar with its summary built from the pasted /context readout, if any. Changes nothing.',
+      'Reads everything the page shows: the five preset context-window bars (what each claims and leaves free, in tokens), the tool-search headline, the verdict in plain words, and the "Yours" bar with its summary built from the pasted /context readout, if any. Changes nothing.',
     input: z.object({}),
     readOnly: true,
     untrustedContent: true,
@@ -106,7 +99,7 @@ export const createWebMcpTools = (page: UsableEvidenceBudgetPage): ExperimentToo
     name: 'set_readout',
     title: 'Paste a /context readout',
     description:
-      'Replaces the paste box with the output of Claude Code\'s /context (the interactive "label: 3.2k tokens (1.6%)" lines under a "190k/1000k tokens" header, or print mode\'s Markdown table) and returns what the page now shows, including the "Yours" bar. The status is "ok", "no-header" (add the header line), or "no-category-rows" (the text is not a readout).',
+      'Replaces the paste box with the output of Claude Code\'s /context (the interactive "label: 3.2k tokens (1.6%)" lines under a "190k/1000k tokens" header, or print mode\'s Markdown table) and returns what the page now shows, including the verdict (the plain answer and what to do next) and the "Yours" bar. The status is "ok", "no-header" (add the header line), or "no-category-rows" (the text is not a readout).',
     input: z.object({
       text: z
         .string()
@@ -119,6 +112,19 @@ export const createWebMcpTools = (page: UsableEvidenceBudgetPage): ExperimentToo
     untrustedContent: true,
     run: async ({ text }) => {
       page.setReadout(text);
+      await page.settled();
+
+      return { ok: true, ...answer(page) };
+    },
+  }),
+  defineTool({
+    name: 'load_sample_readout',
+    title: 'Load the sample readout',
+    description:
+      'Fills the paste box with the page\'s sample /context readout, as the "Load the sample" button does, and returns what the page now shows, including the verdict and the "Yours" bar.',
+    input: z.object({}),
+    run: async () => {
+      page.setReadout(sampleReadout);
       await page.settled();
 
       return { ok: true, ...answer(page) };

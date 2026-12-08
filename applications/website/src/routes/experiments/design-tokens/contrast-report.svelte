@@ -2,10 +2,10 @@
   import { Check, X } from '@lucide/svelte';
 
   import Button from '$lib/components/button';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import { formatOklch } from './color-math';
   import CodeText from './code-text.svelte';
-  import Disclosure from './disclosure.svelte';
   import { contrastRowDetail, contrastVerdict, groupContrast, summarizeContrast } from './display';
   import { bodyClasses, headingClasses, measureClasses } from './field-styles';
   import type { Theme } from './generate-theme';

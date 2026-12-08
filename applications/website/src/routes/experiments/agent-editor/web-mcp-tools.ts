@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { FieldIssue } from '$lib/experiments/editor-fields/field-issue';
 import { accessIssues, accessPresets } from '$lib/experiments/tool-rules/tool-rules';
 import type { ToolAccess } from '$lib/experiments/tool-rules/tool-rules';
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
@@ -17,6 +18,7 @@ import {
 import {
   fileExtension,
   installFolders,
+  isBlankAgent,
   keptAsIs,
   notWrittenFor,
   readValue,
@@ -26,7 +28,7 @@ import {
 import type { AgentDocument, FieldPath, Target } from './document';
 import { fieldDefinitions } from './fields';
 import type { FieldDefinition, OptionsKey } from './fields';
-import { verdictHeadline } from './verdict-headline';
+import { agentVerdict, orderIssues } from './verdict-headline';
 import { parseStructured } from './workbench';
 import type { AgentReport } from './workbench';
 
@@ -50,6 +52,12 @@ export type AgentEditorPage = {
     choices: string[];
     loading: boolean;
   };
+  /** Whether Undo and Redo have a step to go to. */
+  history: () => { canUndo: boolean; canRedo: boolean };
+  /** Steps back one change, as the Undo button does. False when there is nothing to undo. */
+  undo: () => boolean;
+  /** Steps forward one change, as the Redo button does. False when there is nothing to redo. */
+  redo: () => boolean;
   /** Resolves true once the checks and the file reader have loaded, false if they failed to. */
   ready: () => Promise<boolean>;
   /** Replaces the document, as typing in a field does. */
@@ -119,12 +127,21 @@ const answer = (page: AgentEditorPage): Record<string, unknown> => {
     ok: true,
     target,
     targetLabel: targetLabels[target],
+    // The panel's own words, then the counts and the issues behind them, errors first.
     verdict: {
-      headline: verdictHeadline(target, report.issues),
+      ...describeVerdict(
+        agentVerdict(target, report.issues, {
+          notWritten: notWrittenFor(document, target),
+          fileName: report.fileName,
+          blank: isBlankAgent(document),
+          unparsed: Object.keys(page.draftErrors()).length,
+        }),
+      ),
       errors: report.issues.filter((issue) => issue.severity === 'error').length,
       warnings: report.issues.filter((issue) => issue.severity === 'warning').length,
-      issues: report.issues,
+      issues: orderIssues(report.issues),
     },
+    history: page.history(),
     fieldIssues: issuesByField(page),
     file: {
       name: report.fileName,
@@ -228,7 +245,7 @@ export const createWebMcpTools = (page: AgentEditorPage): ExperimentTool[] => [
     name: 'get_agent',
     title: 'Read the agent being edited',
     description:
-      'Returns everything the page shows: the agent document (name, file name, description, model, system prompt or developer instructions, and every Claude Code and Codex setting), the chosen tool, the verdict with every error and warning, the issues under each field, the exported file text and name, which settings the export leaves out or keeps as-is, the Claude Code tool access, and the status of the last file load.',
+      'Returns everything the page shows: the agent document (name, file name, description, model, system prompt or developer instructions, and every Claude Code and Codex setting), the chosen tool, the verdict (its headline, tone, detail, and next steps, in the page’s own words, with every error and warning, errors first), the issues under each field, the exported file text and name, which settings the export leaves out or keeps as-is, the Claude Code tool access, and the status of the last file load.',
     input: z.object({}),
     readOnly: true,
     untrustedContent: true,
@@ -610,10 +627,38 @@ export const createWebMcpTools = (page: AgentEditorPage): ExperimentTool[] => [
     },
   }),
   defineTool({
+    name: 'undo',
+    title: 'Undo the last change',
+    description:
+      'Steps back one change to the agent, as the Undo button does. Edits to one field made close together count as one change. Loading a sample, a blank agent, or a file, and switching tools, are each a change of their own. Returns the verdict and the exported file, and history says whether more can be undone or redone.',
+    input: z.object({}),
+    run: async () => {
+      if (!(await page.ready())) return notReady;
+      if (!page.undo()) return fail('There is nothing to undo.');
+      await page.settled();
+
+      return answer(page);
+    },
+  }),
+  defineTool({
+    name: 'redo',
+    title: 'Redo the change that was undone',
+    description:
+      'Steps forward one change after an undo, as the Redo button does. Any new edit clears what redo would bring back. Returns the verdict and the exported file.',
+    input: z.object({}),
+    run: async () => {
+      if (!(await page.ready())) return notReady;
+      if (!page.redo()) return fail('There is nothing to redo.');
+      await page.settled();
+
+      return answer(page);
+    },
+  }),
+  defineTool({
     name: 'start_blank',
     title: 'Start a blank agent',
     description:
-      'Replaces the document with an empty agent, as the Start blank button does, discarding every setting for both tools. Returns the verdict (which flags what is missing) and the exported file.',
+      'Replaces the document with an empty agent, as the Start blank button does, replacing every setting for both tools. Undo brings it back. Returns the verdict (which flags what is missing) and the exported file.',
     input: z.object({}),
     run: async () => {
       if (!(await page.ready())) return notReady;
@@ -626,9 +671,9 @@ export const createWebMcpTools = (page: AgentEditorPage): ExperimentTool[] => [
   }),
   defineTool({
     name: 'use_sample',
-    title: 'Reset to the sample reviewer',
+    title: 'Load the sample reviewer',
     description:
-      'Replaces the document with the sample read-only code reviewer, as the Use the sample button does, discarding every change. Use it to reset. Returns the verdict and the exported file.',
+      'Replaces the document with the sample read-only code reviewer, as the Load the sample button does, replacing every change. Undo brings the earlier document back. Returns the verdict and the exported file.',
     input: z.object({}),
     run: async () => {
       if (!(await page.ready())) return notReady;

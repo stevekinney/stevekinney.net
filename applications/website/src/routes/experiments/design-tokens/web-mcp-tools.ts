@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { describeVerdict } from '$lib/experiments/verdict';
 import { defineTool } from '$lib/experiments/web-mcp/tools';
 import type { ExperimentTool } from '$lib/experiments/web-mcp/tools';
 
@@ -11,6 +12,7 @@ import type { Theme } from './generate-theme';
 import { outputFileIds } from './output-files';
 import type { OutputFile, OutputFileId } from './output-files';
 import type { ThemeMode } from './roles';
+import { themeVerdict } from './theme-verdict';
 import type { StylesheetOptions } from './stylesheet';
 
 /** What the tools need from the page: its state, and the actions a visitor has. */
@@ -28,6 +30,11 @@ export type DesignTokensPage = {
    * sentence saying what was wrong, or `null` when the change was applied.
    */
   commit: (candidate: unknown) => string | null;
+  /**
+   * Reads pasted CSS variables or hex colors and applies them over the current theme. Returns a
+   * sentence saying what was wrong, or `null` when it was applied.
+   */
+  applyPastedTheme: (text: string) => string | null;
   /** Puts the default configuration back, as the reset button does. */
   reset: () => void;
   /** Switches the preview between light and dark. The site's own theme does not change. */
@@ -75,6 +82,7 @@ const summary = (page: DesignTokensPage): object => {
   );
 
   return {
+    verdict: describeVerdict(themeVerdict(theme)),
     configuration: page.configuration(),
     previewMode: mode,
     stylesheetOptions: page.stylesheetOptions(),
@@ -172,7 +180,7 @@ export const createWebMcpTools = (page: DesignTokensPage): ExperimentTool[] => [
     name: 'get_theme',
     title: 'Read the theme',
     description:
-      'Returns the configuration the page is using, the brand color and its scale step, the scale names, the main light and dark roles, contrast totals for both modes, the generator’s notes, and the list of output files.',
+      'Returns the page’s plain verdict and next steps, the configuration the page is using, the brand color and its scale step, the scale names, the main light and dark roles, contrast totals for both modes, the generator’s notes, and the list of output files.',
     input: z.object({}),
     readOnly: true,
     // Font lists are text a visitor typed.
@@ -397,6 +405,22 @@ export const createWebMcpTools = (page: DesignTokensPage): ExperimentTool[] => [
         overrideNeutral: values.overrideNeutral ?? current.overrideNeutral,
         includeNamedPalette: values.includeNamedPalette ?? current.includeNamedPalette,
       });
+      await page.settled();
+
+      return { ok: true, ...summary(page) };
+    },
+  }),
+  defineTool({
+    name: 'apply_pasted_theme',
+    title: 'Apply pasted colors',
+    description:
+      'Reads a pasted block of CSS variables (a shadcn :root with --primary, and optionally --destructive and --radius, in hex, oklch, rgb, or hsl) or a list of hex colors, and applies it to the page. In a list, the first color is the brand color and the next two become the second and third brand colors. Nothing it cannot read changes the theme.',
+    input: z.object({
+      text: z.string().min(1).max(20_000).describe('The pasted CSS variables or hex colors.'),
+    }),
+    run: async ({ text }: { text: string }) => {
+      const error = page.applyPastedTheme(text);
+      if (error) return { ok: false, error };
       await page.settled();
 
       return { ok: true, ...summary(page) };

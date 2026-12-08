@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { toModelContextTools } from '$lib/experiments/web-mcp/tools';
 
 import { sampleSkill } from './sample-skill';
-import { blankDocument, pickSkillFiles } from './skill-document';
+import { blankDocument, normalizePastedSkill, pickSkillFiles } from './skill-document';
 import type { DraftKey, SkillDocument, SkillOptions, Target } from './skill-document';
 import { applyDraft } from './skill-fields';
 import { analyzeSkill, parseDraft, readSkillFiles } from './workbench';
@@ -34,7 +34,15 @@ type Answer = {
   index?: number;
   status?: string;
   notes?: string[];
-  verdict: { headline: string; issues: { message: string }[] };
+  verdict: {
+    headline: string;
+    tone: string | null;
+    toneLabel: string | null;
+    detail: string | null;
+    steps: string[];
+    issues: { message: string }[];
+  };
+  history: { canUndo: boolean; canRedo: boolean };
   fieldIssues: Record<string, { message: string }[]>;
   files: { path: string; fileName: string; text: string }[];
   fields: { key: string; value: unknown; options?: string[] }[];
@@ -55,6 +63,8 @@ const setUp = (): {
   let status: string | null = null;
   let error: string | null = null;
   let notes: string[] = [];
+  const undoStack: SkillDocument[] = [];
+  const redoStack: SkillDocument[] = [];
 
   const page: SkillEditorPage = {
     options,
@@ -63,6 +73,8 @@ const setUp = (): {
     draftErrors: () => state.draftErrors,
     load: () => ({ busy: false, status, error, notes }),
     update: (next) => {
+      undoStack.push(state.skill);
+      redoStack.length = 0;
       state.skill = next;
     },
     updateDraft: (key, text) => {
@@ -109,6 +121,35 @@ const setUp = (): {
       state.skill = result.document;
       status = 'Loaded.';
       notes = picked.otherFiles > 0 ? [`${picked.otherFiles} other file`] : [];
+    },
+    loadPasted: async (text) => {
+      const pasted = normalizePastedSkill(text);
+      if (pasted.error) {
+        error = pasted.error;
+
+        return false;
+      }
+      await page.loadFiles([{ path: 'SKILL.md', text: pasted.text }]);
+      notes = [...pasted.notes, ...notes];
+
+      return error === null;
+    },
+    history: () => ({ canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 }),
+    undo: () => {
+      const previous = undoStack.pop();
+      if (!previous) return false;
+      redoStack.push(state.skill);
+      state.skill = previous;
+
+      return true;
+    },
+    redo: () => {
+      const next = redoStack.pop();
+      if (!next) return false;
+      undoStack.push(state.skill);
+      state.skill = next;
+
+      return true;
     },
     analyze: () => Promise.resolve(analyzeSkill(state.skill, state.target)),
     settled: () => Promise.resolve(),
@@ -359,5 +400,67 @@ describe('skill editor WebMCP tools', () => {
 
     const missing = await call('get_export_file', { fileName: 'openai.yaml' });
     expect(missing).toMatchObject({ ok: false, error: expect.stringContaining('SKILL.md') });
+  });
+
+  it('answers with the page’s own words: tone, detail, and what to do next', async () => {
+    const { call } = setUp();
+
+    const ready = await call('get_skill');
+    expect(ready.verdict).toMatchObject({ tone: 'good', toneLabel: 'Looks good' });
+    expect(ready.verdict.steps[0]).toBe(
+      'Copy or download SKILL.md below and save it as .claude/skills/release-notes/SKILL.md.',
+    );
+
+    const bad = await call('set_field', { key: 'name', value: 'Release Notes' });
+    expect(bad.verdict).toMatchObject({ tone: 'problem', toneLabel: 'Needs a fix' });
+    expect(bad.verdict.steps[0]).toContain('the error');
+
+    const blank = await call('start_blank');
+    expect(blank.verdict.tone).toBeNull();
+    expect(blank.verdict.steps[0]).toContain('paste a SKILL.md');
+  });
+
+  it('loads pasted text, cleaning up a code fence and saying so', async () => {
+    const { call, state } = setUp();
+
+    const result = await call('paste_skill', {
+      text: '```markdown\n---\nname: pdf-forms\ndescription: Fills PDF forms. Use when someone mentions a PDF form.\n---\n\nBody.\n```',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.notes).toEqual(['Removed the code fence around what you pasted.']);
+    expect(state.skill.frontmatter.name).toBe('pdf-forms');
+  });
+
+  it('refuses empty or unclosed pasted text and keeps the current skill', async () => {
+    const { call, state } = setUp();
+    const before = state.skill;
+
+    await expect(call('paste_skill', { text: '  \n' })).resolves.toMatchObject({
+      ok: false,
+      error: 'Paste a SKILL.md first.',
+    });
+    await expect(call('paste_skill', { text: '---\nname: x\n' })).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining('never closes'),
+    });
+    expect(state.skill).toBe(before);
+  });
+
+  it('undoes and redoes, and says when there is nothing to do', async () => {
+    const { call, state } = setUp();
+
+    await expect(call('undo_edit')).resolves.toMatchObject({ ok: false });
+    await call('set_field', { key: 'name', value: 'changed' });
+    expect(state.skill.frontmatter.name).toBe('changed');
+
+    const undone = await call('undo_edit');
+    expect(undone.history).toEqual({ canUndo: false, canRedo: true });
+    expect(state.skill.frontmatter.name).toBe('release-notes');
+
+    const redone = await call('redo_edit');
+    expect(redone.history).toEqual({ canUndo: true, canRedo: false });
+    expect(state.skill.frontmatter.name).toBe('changed');
+    await expect(call('redo_edit')).resolves.toMatchObject({ ok: false });
   });
 });

@@ -7,9 +7,14 @@
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
   import LazySection from '$lib/experiments/lazy-section.svelte';
+  import PasteBox from '$lib/experiments/paste-box.svelte';
+  import StartingPoint from '$lib/experiments/starting-point.svelte';
+  import { startingPointMessage } from '$lib/experiments/starting-point';
+  import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { url } from '$lib/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
+  import Disclosure from '$lib/experiments/disclosure.svelte';
 
   import ControlsPanel from './controls-panel.svelte';
   import { defaultConfiguration } from './configuration';
@@ -24,6 +29,8 @@
   import Preview from './preview.svelte';
   import type { ThemeMode } from './roles';
   import type { StylesheetOptions } from './stylesheet';
+  import { applyThemeInput, describeThemeInput, parseThemeInput } from './theme-input';
+  import { themeVerdict } from './theme-verdict';
   import { configurationFromSearch, mergeSearch } from './url-state';
 
   const { data } = $props();
@@ -47,10 +54,14 @@
   let copyStatus = $state<string | null>(null);
   let linkNotice = $state<string | null>(null);
   let announcement = $state('');
+  let startingMessage = $state<string | null>(null);
+  let pasteMessage = $state<string | null>(null);
+  let pasteError = $state<string | null>(null);
   // Set once the address has been read, so a prerendered page never writes to it first.
   let ready = $state(false);
 
   const files = $derived(buildOutputFiles(theme, stylesheetOptions));
+  const verdict = $derived(themeVerdict(theme));
 
   /** Drops the `fonts.sans:` path zod puts in front of a message, which a field does not need. */
   const readable = (message: string): string => message.replace(/^[\w.-]+: /, '');
@@ -96,6 +107,38 @@
       commit(defaultConfiguration);
       announcement = 'Reset to the default theme.';
     },
+  };
+
+  /**
+   * Reads pasted CSS variables or hex colors and applies them over the current theme. Returns a
+   * sentence when it cannot, and leaves the theme as it was.
+   */
+  const applyPastedTheme = (text: string): string | null => {
+    const parsed = parseThemeInput(text);
+    if (!parsed.ok) return parsed.message;
+
+    const error = commit(applyThemeInput(configuration, parsed.patch));
+    if (error) return error;
+
+    announcement = describeThemeInput(parsed.found);
+
+    return null;
+  };
+
+  /** Applies what was pasted. The text stays in the box either way, so it can be corrected. */
+  const usePaste = (text: string): boolean => {
+    pasteError = applyPastedTheme(text);
+    pasteMessage = pasteError ? null : announcement;
+    startingMessage = null;
+
+    return false;
+  };
+
+  const loadSample = (): void => {
+    actions.reset();
+    pasteMessage = null;
+    pasteError = null;
+    startingMessage = startingPointMessage('sample', 'theme');
   };
 
   const setPreviewMode = (mode: ThemeMode): void => {
@@ -157,6 +200,7 @@
         previewMode: () => previewMode,
         stylesheetOptions: () => $state.snapshot(stylesheetOptions),
         commit,
+        applyPastedTheme,
         reset: actions.reset,
         setPreviewMode,
         setStylesheetOptions,
@@ -200,11 +244,7 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<!--
-  The site doesn't set `color-scheme`, so a native checkbox or select would keep its light drawing
-  on the dark theme and glare. This page sets it for itself.
--->
-<div class="space-y-12 [color-scheme:light] dark:[color-scheme:dark]">
+<div class="space-y-12">
   <header class="max-w-3xl space-y-3">
     <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
       Design Token Generator
@@ -225,6 +265,8 @@
     </p>
   </header>
 
+  <VerdictPanel {verdict} label="Contrast verdict" testId="verdict" />
+
   {#if linkNotice}
     <p
       role="status"
@@ -238,6 +280,38 @@
   <ControlsPanel {configuration} {theme} {actions}>
     {#snippet preview()}
       <Preview {theme} mode={previewMode} onmodechange={setPreviewMode} />
+    {/snippet}
+    {#snippet paste()}
+      <!-- Folded, because most people start from one color. Someone with a theme already opens it. -->
+      <Disclosure summary="Paste colors you already have" testId="paste-theme">
+        <PasteBox
+          id="paste-theme"
+          label="A :root block or a list of hex colors"
+          action="Apply to the theme"
+          rows={4}
+          placeholder={':root {\n  --primary: oklch(0.205 0 0);\n  --radius: 0.5rem;\n}'}
+          disabled={!ready}
+          onSubmit={usePaste}
+          message={pasteMessage}
+          error={pasteError}
+        >
+          {#snippet help()}
+            From a <code class="whitespace-nowrap">:root</code> block it reads
+            <code class="whitespace-nowrap">--primary</code> as the brand color, plus
+            <code class="whitespace-nowrap">--destructive</code> and
+            <code class="whitespace-nowrap">--radius</code>. From a list of hex colors, the first is
+            the brand color and the next two become the second and third.
+          {/snippet}
+        </PasteBox>
+      </Disclosure>
+    {/snippet}
+    {#snippet start()}
+      <StartingPoint
+        noun="theme"
+        onSample={loadSample}
+        disabled={!ready}
+        message={startingMessage}
+      />
     {/snippet}
   </ControlsPanel>
 

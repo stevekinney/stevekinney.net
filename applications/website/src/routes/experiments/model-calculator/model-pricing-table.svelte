@@ -21,7 +21,8 @@
 
   const { models, usage, usedModelIds = new Set(), largestPrompt = null }: Props = $props();
 
-  let sortKey = $state<SortKey | null>(null);
+  // Cheapest first, so the top row answers the page's question.
+  let sortKey = $state<SortKey | null>('cost');
   let sortDirection = $state<SortDirection>('ascending');
 
   const rows = $derived(
@@ -125,6 +126,7 @@
         class="border-b border-slate-300 text-slate-600 dark:border-slate-600 dark:text-slate-300"
       >
         {@render sortableHeader('name', 'Model', 'left')}
+        {@render sortableHeader('cost', 'Cost', 'right')}
         {@render sortableHeader('input', 'Uncached input', 'right')}
         {@render sortableHeader('cachedInput', 'Cached input', 'right')}
         <th scope="col" class="px-3 py-2 text-right font-semibold">
@@ -133,7 +135,6 @@
         </th>
         {@render sortableHeader('output', 'Output', 'right')}
         {@render sortableHeader('blended', '1M in + 1M out', 'right')}
-        {@render sortableHeader('cost', 'Cost', 'right')}
       </tr>
     </thead>
     <tbody>
@@ -185,6 +186,18 @@
               {row.model.provider}
             </span>
           </th>
+          <td class="{numericCell} w-40 align-top">
+            <span class="font-semibold text-slate-900 dark:text-white">{formatCost(row.cost)}</span>
+            <span
+              aria-hidden="true"
+              class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            >
+              <span
+                class="bg-primary-500 dark:bg-primary-400 block h-full rounded-full"
+                style:width="{maximumCost > 0 ? (row.cost / maximumCost) * 100 : 0}%"
+              ></span>
+            </span>
+          </td>
           <td class={numericCell}>{formatPrice(row.model.input)}</td>
           <td class={numericCell}>{formatPrice(row.model.cachedInput)}</td>
           <td class={numericCell}>
@@ -199,18 +212,6 @@
           </td>
           <td class={numericCell}>{formatPrice(row.model.output)}</td>
           <td class={numericCell}>{formatPrice(row.blended)}</td>
-          <td class="{numericCell} w-40 align-top">
-            <span class="font-semibold text-slate-900 dark:text-white">{formatCost(row.cost)}</span>
-            <span
-              aria-hidden="true"
-              class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
-            >
-              <span
-                class="bg-primary-500 dark:bg-primary-400 block h-full rounded-full"
-                style:width="{maximumCost > 0 ? (row.cost / maximumCost) * 100 : 0}%"
-              ></span>
-            </span>
-          </td>
         </tr>
       {/each}
     </tbody>

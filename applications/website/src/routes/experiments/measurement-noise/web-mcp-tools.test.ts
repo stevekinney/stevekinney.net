@@ -7,12 +7,21 @@ import { createWebMcpTools } from './web-mcp-tools';
 import type { MeasurementNoisePage, TaskRow } from './web-mcp-tools';
 
 type Answer = {
-  example: { paired: boolean; verdict: string; tasksQuickerUnderB?: number };
+  example: {
+    paired: boolean;
+    verdict: string;
+    tasksQuickerUnderB?: number;
+    answer?: { headline: string; tone: string | null };
+  };
   yours: {
     rows: { task: number; a: string; b: string }[];
     summary: string | null;
     rowNotes: string[];
-    result: { verdict: string; minutesBSaves: number } | null;
+    result: {
+      verdict: string;
+      minutesBSaves: number;
+      answer: { headline: string; tone: string | null; toneLabel: string | null };
+    } | null;
     noVerdictBecause: string | null;
   };
 };
@@ -43,6 +52,31 @@ const setUp = (): {
       state.rows.push({ a: '', b: '' });
 
       return Promise.resolve();
+    },
+    loadSample: () => {
+      state.rows = [
+        { a: '40', b: '35' },
+        { a: '55', b: '46' },
+        { a: '30', b: '26' },
+        { a: '70', b: '60' },
+        { a: '45', b: '38' },
+      ];
+      state.gridPaired = true;
+    },
+    startBlank: () => {
+      state.rows = Array.from({ length: 5 }, () => ({ a: '', b: '' }));
+    },
+    pasteTimings: (text) => {
+      state.rows = text
+        .trim()
+        .split('\n')
+        .map((line) => {
+          const [a = '', b = ''] = line.split('\t');
+
+          return { a, b };
+        });
+
+      return `Filled ${state.rows.length} tasks from your paste.`;
     },
     settled: () => Promise.resolve(),
   };
@@ -176,5 +210,58 @@ describe('measurement noise WebMCP tools', () => {
 
     await expect(call('add_task')).resolves.toMatchObject({ ok: false });
     expect(state.rows).toHaveLength(MAX_ROWS);
+  });
+
+  it('pastes timings, refuses text with none, and uses the page words in its answer', async () => {
+    const { call, state } = setUp();
+
+    const result = (await call('paste_timings', { text: '40\t35\n55\t46\n30\t26' })) as Answer & {
+      pasteResult: string;
+    };
+    expect(state.rows).toHaveLength(3);
+    expect(result.pasteResult).toBe('Filled 3 tasks from your paste.');
+    expect(result.yours.result?.answer).toMatchObject({ tone: null, toneLabel: null });
+
+    const before = state.rows.length;
+    await expect(call('paste_timings', { text: '   \n  ' })).resolves.toMatchObject({ ok: false });
+    expect(state.rows).toHaveLength(before);
+  });
+
+  it('refuses a paste that holds words and no numbers, and leaves the grid alone', async () => {
+    const { call, state } = setUp();
+    const before = structuredClone(state.rows);
+
+    const result = (await call('paste_timings', { text: 'review\tslow\ndeploy\tfast' })) as {
+      ok: boolean;
+      error: string;
+    };
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('None of that reads as a number of minutes');
+    expect(state.rows).toEqual(before);
+  });
+
+  it('loads the sample and starts blank', async () => {
+    const { call, state } = setUp();
+
+    const sample = (await call('load_sample')) as Answer;
+    expect(sample.yours.result?.verdict).toBe('distinguishable');
+    expect(sample.yours.result?.answer.headline).toBe(
+      'B is 3.83–10.17 minutes faster per task than A.',
+    );
+
+    const blank = (await call('start_blank')) as Answer;
+    expect(blank.yours.result).toBeNull();
+    expect(state.rows.every((row) => row.a === '' && row.b === '')).toBe(true);
+  });
+
+  it('reports the same next steps the page shows for a can’t tell verdict', async () => {
+    const { call } = setUp();
+
+    const result = (await call('get_comparison')) as Answer;
+
+    expect(result.example).toMatchObject({
+      answer: { tone: null, headline: 'Can’t tell yet whether B is faster.' },
+    });
   });
 });
