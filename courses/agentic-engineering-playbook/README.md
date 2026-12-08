@@ -6,7 +6,7 @@ date: '2026-10-04'
 
 You ask an agent to build one screen. It comes back with three new abstractions, a button you wouldn't click, and a green check you can't explain. Start a second agent and now both dev servers want the same port. How do you get from there to an app you'd trust with your own work?
 
-Narrowleaf is the app we'll build to find out. It's a personal task app: you get whatever has your attention out of your head and into an Inbox, decide later what each thing means, and work from a list of what you can do now.
+Narrowleaf is the app we'll build to find out. It's a personal task app: you get whatever has your attention out of your head and into an Inbox, decide later what each thing means, and work from a list of what you can do now. The [Narrowleaf prototype](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw) draws the whole thing, screen by screen, if you'd like to look around before we start.
 
 We're going to build it from an empty checkout to a private Inbox people can use. Alex adds "Organize a meetup," reloads, and completes it. We'll do that first with a seeded local user, then with real sign-in at the production URL. That one journey is the first release, and the course calls it the **steel thread**: the smallest journey that reaches the running system. Each stage is a Git tag: `local-list` at step 8, `persistent-list` at step 10, and `private-list`, the release itself, at step 12. Once that works, we'll build the system for changing it safely, queue the rest of the product in Linear, and take the first upgrade through that system. The upgrade gives existing tasks an Inbox state, so the app can tell a capture from an action without losing a task you already added. We tag it `first-upgrade` at step 19.
 
@@ -67,7 +67,7 @@ The workshop runs in 24 steps, and the sidebar follows the same order. Steps 1 t
 2. Start the second brain and give the agent a place to look. [Where State Lives](where-state-lives.md) covers the vault and decision records, and [User and Project Instructions](user-and-project-instructions.md) covers what goes in the repository.
 3. Settle the stack and get one route running with [The Stack and the First Route](narrowleaf-stack.md). [How Cloudflare Workers Run Your Code](cloudflare-workers.md) and [D1, Durable Objects, and Realtime State](durable-objects-and-d1.md) go deeper.
 4. Define the design language before asking for screens, in [Design Language and the Inbox Prototype](design-language-and-prototype.md).
-5. Read the Inbox boards of the prototype and [walk through their states](design-language-and-prototype.md#walk-the-states-together) with the agent.
+5. Read the Inbox boards of the [Narrowleaf prototype](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw) and [walk through their states](design-language-and-prototype.md#walk-the-states-together) with the agent.
 6. Turn the first checkpoints into a Linear project of four ordered issues with [Planning and Task Contracts](planning-and-task-contracts.md). [Jev](jev.md) is the optional triage helper.
 7. Hand one Ready issue to a fresh session, following [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md). When the agent wanders, [The Enforcement Ladder](the-enforcement-ladder.md) helps you pick what would have stopped it.
 8. Build the local Inbox with [A Seeded Development User](seeded-development-user.md), and tag it `local-list`.
