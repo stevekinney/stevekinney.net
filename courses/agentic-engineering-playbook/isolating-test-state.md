@@ -8,7 +8,7 @@ Two agents run the browser suite at once. One attaches to a development server t
 > [!NOTE] Cloudflare-specific: local storage and the Workers test pool
 > The general idea is a disposable store and server per test run. On a hosted Node.js server that is a scratch database plus a dev server on its own port. The Cloudflare parts below are `persistState`, [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/), and the Workers Vitest integration.
 
-[Portless](portless.md#give-browser-tests-their-own-state) covers the first move: a run gets its own server and state folder. This lesson adds migrations, the browser, artifacts, and what a test does when the machine is busy. When we deploy, [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) draws the same split with production beside it.
+[Portless](portless.md#give-browser-tests-their-own-state) covers the first move: a run gets its own server and state folder. This lesson adds migrations, the browser, artifacts, and what a test does when the machine is busy. At the deployment step, [Separate development state from test state](cloudflare-wrangler.md#separate-development-state-from-test-state) drew the same split with production beside it.
 
 ## Three kinds of state
 
@@ -141,7 +141,7 @@ Inside one file, delete the rows a test created, give each test unique keys, or 
 
 ## Isolate the browser
 
-Every Playwright test gets a fresh [browser context](https://playwright.dev/docs/browser-contexts), so cookies and storage never leak between tests. A test that needs two people, such as Sam trying to open Alex's task, can create a second context.
+Every Playwright test gets a fresh [browser context](https://playwright.dev/docs/browser-contexts), so cookies and storage never leak between tests. A test that needs two people, such as Sam trying to open Alex's task, can create a second context. [Test with Alex and Sam](sign-in-and-authorization.md#test-with-alex-and-sam) is the same pair at the handler level.
 
 Playwright's [authentication guide](https://playwright.dev/docs/auth) saves signed-in state with `storageState` and warns that the file can hold sensitive cookies, so keep it out of Git. For tests that change server-side state it describes one account per parallel worker, keyed on `testInfo.parallelIndex`.
 

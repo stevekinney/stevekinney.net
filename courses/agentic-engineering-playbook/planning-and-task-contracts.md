@@ -97,11 +97,12 @@ Create a [team](https://linear.app/docs/teams) and a project in [Linear](https:/
 - **Dependencies**: Use native [blocked by and blocking relations](https://linear.app/docs/issue-properties-home), not a sentence an agent can misread.
 - **Updates**: Comment on an issue when its status changes. A [project update](https://linear.app/docs/initiative-and-project-updates) reports progress with a health of On track, At risk, or Off track.
 
-The project starts with three issues, in this order:
+The project starts with four issues, in this order:
 
 | Issue                             | Blocked by                      | Closes with                                                              |
 | --------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
-| A captured task survives reload   | Nothing                         | A focused check on local persistence and an independent review           |
+| Open the local Inbox              | Nothing                         | The design rows walked by keyboard and an owner test                     |
+| A captured task survives reload   | Open the local Inbox            | A focused check on local persistence and an independent review           |
 | Deploy a private task list        | A captured task survives reload | Owner isolation on the candidate and a live smoke check on that revision |
 | Add Inbox state to existing tasks | Deploy a private task list      | An upgrade fixture that preserves existing task IDs and completion       |
 
@@ -109,30 +110,44 @@ Have the agent show its changes before applying them, then read every issue and 
 
 ## Write the first ticket
 
-Here is the first ticket, exactly as we'll file it. Each field answers a question a cold reader would otherwise guess.
+Here is the first ticket, exactly as we'll file it. It's the local Inbox, and it ends at the `local-list` tag. Each field answers a question a cold reader would otherwise guess.
 
 ```text
-Title: A captured task survives reload
-Caller: Alex, using the local Inbox in a fresh browser profile.
-Starting state: The task store contains no task named "Organize a meetup."
-User action: Capture "Organize a meetup" and reload the page.
-Expected observation: The new row appears on capture and exactly one matching
-  row remains after reload.
-Check: Launch the local app against an empty disposable store. Follow the
-  browser steps above and count the matching rows before capture, after capture,
-  and after reload. Record the exact dev command and URL with the result. The
-  implementation adds an automated case for those same observations.
-Failure witness: The in-memory variant shows the row on capture and loses it on reload.
-Delivery boundary: Local behavior demonstrated on the candidate and
-  independently reviewed. Hosted accounts and deployment are separate work.
+Title: Open the local Inbox
+Caller: Alex, the seeded development user, in a fresh browser profile.
+Starting state: The Inbox is empty.
+User action: Open the app and add "Organize a meetup." Tab to its completion
+  control and complete it from the keyboard. Then add the long community-center
+  title at 390 px.
+Expected observation: Alex's Inbox opens with no sign-in screen, and the four
+  design rows hold.
+  Row 1: On an empty Inbox, the capture field is the first control reached and
+    the empty message is visible.
+  Row 2: Pressing Return with a non-blank title adds one row, clears the field,
+    and leaves focus in the field.
+  Row 3: At 390 px, the long community-center title wraps, the completion
+    control stays aligned with the start of the title, and the page does not
+    scroll horizontally.
+  Row 4: A keyboard user can reach the completion control, activate it, and see
+    a visible focus ring before and after.
+Check: Start the app with the development identity set and follow the browser
+  steps above at 390 px and at desktop width. Record the exact dev command and
+  URL with the result. The implementation adds an automated case for the same
+  steps, and a test that a request claiming another owner is still Alex and
+  gets no owner once the setting is removed.
+Failure witness: A completion control that works with a click and is skipped by
+  Tab. The desktop screenshot looks right and the keyboard walk fails.
+Delivery boundary: Local behavior demonstrated on the candidate and tagged
+  `local-list`. Tasks live in the page, so a reload empties the list. Storage,
+  hosted accounts, and deployment are separate work.
 ```
 
-- **Caller and starting state**: Who does this, and from what. The row must be _absent_.
-- **Action, observation and check**: One action, something you can count, and the steps that produce it.
-- **Failure witness**: A plausible wrong implementation, and what the check shows against it. People skip this field, and it's the one that makes the check worth running. If you can't name a wrong implementation your check would catch, you haven't written a check yet. [A Persistence Check That Can Fail](persistence-check.md) runs it for real.
-- **Delivery boundary**: Where the work stops. Sign-in isn't in this ticket.
+- **Caller and starting state**: Who does this, and from what. The Inbox must be _empty_.
+- **Action, observation and check**: What Alex does, what you can see afterward, and the steps that produce it. The observations are the [design rows](design-language-and-prototype.md#carry-the-states-into-tickets), pasted in.
+- **Failure witness**: A plausible wrong implementation, and what the check shows against it. People skip this field, and it's the one that makes the check worth running. If you can't name a wrong implementation your check would catch, you haven't written a check yet. The next ticket's witness, a list that lives in memory, gets run for real in [A Persistence Check That Can Fail](persistence-check.md).
+- **Delivery boundary**: Where the work stops. Storage isn't in this ticket, and neither is sign-in.
 
-Every ticket gets a narrow scope, observable acceptance criteria, a verification command, and a delivery boundary.
+The second ticket, "A captured task survives reload," is written out in [A Persistence Check That Can Fail](persistence-check.md#start-from-zero). Every ticket gets a narrow scope, observable acceptance criteria, a verification command, and a delivery boundary.
 
 ## Build a grooming skill and a reviewer
 
@@ -207,7 +222,7 @@ git rev-parse HEAD
 
 Write `Anchor: <that commit>` and the date on the ticket. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
 
-Here's the demonstration. After you groom the first ticket, one of two changes lands:
+Here's the demonstration, on the second ticket. After you groom it, one of two changes lands:
 
 | Change                                                                                                  | What it does to the ticket                                                                                                    |
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |

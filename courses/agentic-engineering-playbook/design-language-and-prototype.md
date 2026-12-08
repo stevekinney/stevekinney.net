@@ -7,7 +7,7 @@ Ask an agent for an Inbox screen with no design language and you get a screen. A
 
 The second problem is quieter. A prototype that shows only a populated list on a wide monitor hides the decisions that bite once the code exists: what an empty list says, what a blank submit does, where focus goes after you add something, how a long title wraps on a phone. Those decisions get made anyway, by whichever agent session happens to write the component.
 
-So before any app code, we decide the look once, build four small pieces once, and read the prototype out loud with the agent until its assumptions are on the table.
+So before any screen, we decide the look once, build four small pieces once, and read the prototype out loud with the agent until its assumptions are on the table.
 
 ## Set the tokens before the screens
 
@@ -46,7 +46,7 @@ Tailwind reads CSS, not the JSON file, so copying each token into `@theme` is a 
 
 ## Build four primitives
 
-A **primitive** is a small component every screen reuses. We need four, each built once and then used by the prototype and the real app. The interface kit that supplies the underlying buttons and inputs is set up in [Add the interface kit](narrowleaf-stack.md#add-the-interface-kit). It is [shadcn/ui](https://ui.shadcn.com/) components on top of [Base UI](https://base-ui.com/), and the primitives compose from it rather than replace it.
+A **primitive** is a small component every screen reuses. We need four, each built once and then used by the prototype and the real app. The interface kit that supplies the underlying buttons and inputs came in with [Add the interface kit](narrowleaf-stack.md#add-the-interface-kit). It is [shadcn/ui](https://ui.shadcn.com/) components on top of [Base UI](https://base-ui.com/), and the primitives compose from it rather than replace it.
 
 | Primitive          | What it is                                   | States it must have                                                              |
 | ------------------ | -------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ A **primitive** is a small component every screen reuses. We need four, each bui
 | Completion control | The checkbox that completes a task           | Unchecked, checked, focus, disabled while saving, a target at least 44 px square |
 | Empty state        | The message when the Inbox has nothing in it | Shown with the capture field still present and first in tab order                |
 
-Build all four on a scratch page that shows every state side by side. One screenshot of it covers the whole design language. Resist variants: the first release needs one of each.
+Build all four on a scratch page, a route of its own in `app/routes.ts`, that shows every state side by side. One screenshot of it covers the whole design language. Resist variants: the first release needs one of each. The Inbox in the first ticket is assembled from these four.
 
 ## Prototype the Inbox
 

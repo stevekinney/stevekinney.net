@@ -1,6 +1,6 @@
 ---
 title: A Seeded Development User
-description: Open Narrowleaf as Alex with no sign-in screen, resolve that identity on the server, and prove the deployed app refuses the shortcut.
+description: Build the local Inbox and open it as Alex with no sign-in screen, resolve that identity on the server, and prove the deployed app refuses the shortcut.
 ---
 
 Put sign-in first and every local run, every test and every agent session starts at a login screen. Nobody builds the Inbox, because everybody is busy getting past the door.
@@ -9,17 +9,36 @@ Skip identity entirely and you get the opposite problem. Every query gets writte
 
 The cheap way out is a seeded development user. Local development opens straight into Alex's Inbox, but the code underneath already works the way it will with real accounts.
 
+This is where the first issue, [Open the local Inbox](planning-and-task-contracts.md#write-the-first-ticket), gets built. The fresh session from [the hand-off](handing-off-a-ready-issue.md) has the packet and has already said the job back. The issue has two halves: the screen, and who it belongs to.
+
+## Build the Inbox
+
+Start with the screen. It's assembled from the four pieces in [Build four primitives](design-language-and-prototype.md#build-four-primitives), and the design rows in the ticket say what done looks like.
+
+```text
+Build the screen for the issue in the packet. Make the Inbox the index route in
+app/routes.ts, and compose it from the four existing primitives: the capture
+field, the task row, the completion control, and the empty state. Keep the tasks
+in page state. Do not add a loader, an action, or any storage for them. Leave
+out the controls the prototype shows for later features. Give me the dev command
+and the URL when it runs.
+```
+
+Check it yourself before you read any evidence: at 390 px and at desktop width, with the keyboard alone. When a design row fails, say what's wrong on the screen, the way [Make one visible correction](design-language-and-prototype.md#make-one-visible-correction) does.
+
+Now reload. The list is empty, because the tasks live in the page. That's on purpose. Storage is [the next ticket](persistence-check.md), and its check needs a list that forgets.
+
 ## Open the app as Alex
 
-Start the app locally and open it. You land in Alex's Inbox with no sign-in screen, because the server already knows who Alex is.
+Now the second half. When it's done, you start the app locally, open it, and land in Alex's Inbox with no sign-in screen, because the server already knows who Alex is.
 
-| Step                                          | What you should see                                                |
-| --------------------------------------------- | ------------------------------------------------------------------ |
-| Open the local URL in a fresh browser profile | Alex's Inbox, with no sign-in screen                               |
-| Add "Organize a meetup"                       | One row, owned by Alex                                             |
-| Open the same URL in a second fresh profile   | The same Inbox and the same row, because it's the same seeded user |
+| Step                                          | What you should see                                          |
+| --------------------------------------------- | ------------------------------------------------------------ |
+| Open the local URL in a fresh browser profile | Alex's Inbox, with no sign-in screen                         |
+| Add "Organize a meetup"                       | One row                                                      |
+| Open the same URL in a second fresh profile   | Alex's Inbox again, with no sign-in screen and an empty list |
 
-The seeded user belongs to the server, not to your browser.
+The seeded user belongs to the server, not to your browser. The tasks still belong to the page, which is why the second profile starts empty.
 
 ## Resolve the identity on the server
 
@@ -35,19 +54,34 @@ Add a development identity to Narrowleaf. Resolve the current owner on the
 server, in one function, from a local-only setting that names the seeded user
 Alex. Do not read the owner from the request body, the URL, a header, a cookie
 the client can edit, or a query parameter. If the setting is absent, the
-function must report "no owner" instead of falling back to Alex. Seed Alex's
-record the first time the app starts locally. Add a test that sends a request
-carrying a header and a query parameter that claim another owner, and expect the
-owner to stay Alex. Return the exact command and its output.
+function must report "no owner" instead of falling back to Alex. Have the Inbox
+route's loader call that function, show the owner's name on the page, and refuse
+the request when there is no owner. Add a test that sends a request carrying a
+header and a query parameter that claim another owner, and expect the owner to
+stay Alex. Return the exact command and its output.
 ```
 
 The check is the test in that prompt. With the setting present, a request that claims to be someone else is still Alex. With the setting removed, the same request gets no owner at all. You want to see both.
 
-## One ownership rule for both paths
+## Save the checkpoint
+
+Walk the table above on the candidate, and run the owner test. When both pass, the first issue is done. Tag that commit:
+
+```sh
+git tag local-list
+```
+
+Nobody has reviewed this checkpoint independently. Review starts with the next ticket, in [Independent Code Review](independent-code-review.md). Next, [make the list survive a reload](persistence-check.md).
+
+## Keep the shortcut honest
+
+A shortcut needs three more things to stay safe as the app grows, and none of them can happen yet. Come back to each section at the step that needs it: the ownership rule when tasks move to the server, the real sign-in mode when [sign-in](sign-in-and-authorization.md) exists, and the refusal before you [deploy](cloudflare-wrangler.md).
+
+### One ownership rule for both paths
 
 The seeded user and a hosted session must produce the same kind of owner value, and every task operation takes that owner. There is one rule, in one place, and no code path reads tasks without an owner.
 
-The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Everything downstream (list, add, complete, read one, update one) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
+The seeded user isn't a mock of authentication. It's one input to the same function that a verified session feeds later. Once [tasks are stored on the server](persistence-check.md), everything downstream (list, add, complete, read one, update one) takes an owner as a required argument and filters on it. A function that can read a task without one is the bug, and it's the one an agent writes when the demo only has one user.
 
 Ask the agent to prove it:
 
@@ -58,13 +92,13 @@ and any place that builds an owner other than through the single resolver.
 Change nothing.
 ```
 
-Every owner should trace back to the one resolver. Anything else is the work for this step.
+Every owner should trace back to the one resolver. Anything else is work for the step you're on.
 
-## Exercise real sign-in locally
+### Exercise real sign-in locally
 
 A shortcut you can never turn off is a shortcut you'll ship. So add a separate, deliberate way to run the real sign-in flow on your own machine: a second run mode where the development identity is off and the app behaves like production.
 
-Use `localhost` for this, not an IP address. A passkey is bound to a domain name, which an IP address is not, and browsers treat `localhost` as a secure context even over plain HTTP; [Enroll a passkey](sign-in-and-authorization.md#enroll-a-passkey) covers what that means. If a tool such as [Portless](https://portless.sh/) gives each worktree its own name, the expected origin has to be that name instead.
+Use `localhost` for this, not an IP address. A passkey is bound to a domain name, which an IP address is not, and browsers treat `localhost` as a secure context even over plain HTTP; [Enroll a passkey](sign-in-and-authorization.md#enroll-a-passkey) covers what that means. If a tool such as [Portless](https://portless.sh/) gives each checkout its own name, the expected origin has to be that name instead.
 
 | Step                                   | What you should see                                 |
 | -------------------------------------- | --------------------------------------------------- |
@@ -74,7 +108,7 @@ Use `localhost` for this, not an IP address. A passkey is bound to a domain name
 
 Now the hosted path is exercised on your laptop, not first in production.
 
-## Refuse the shortcut in production
+### Refuse the shortcut in production
 
 The deployed app has to refuse the development identity. You prove it from outside: ask the deployed URL without a session and expect the sign-in screen, not Alex's Inbox.
 
@@ -86,5 +120,3 @@ The trap is a switch that defaults to on, or a check that only reads a value an 
 > A Worker can't refuse to boot, so the refusal is a check at the top of every request. On a Node.js server you can exit at startup instead. Either way the effect is the same: a build that is misconfigured can't serve.
 
 Do the live version against the real URL as part of the [live smoke check](cloudflare-wrangler.md#run-the-live-smoke-check). Real credentials belong to the deployment, not to the agent's session; [Secrets](the-enforcement-ladder.md#secrets) explains why.
-
-Save the commit that passes both checks, then add [real sign-in](sign-in-and-authorization.md).

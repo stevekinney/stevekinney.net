@@ -25,7 +25,7 @@ We carry that task through three checkpoints, each a Git tag. A fourth, `first-u
 | `persistent-list` | Starts with no tasks, adds "Organize a meetup" once, reloads         | The task store: one row survives the reload, on the reviewed build | Other users, sign-in, a live URL                                 |
 | `private-list`    | Signs in at the live URL, adds, reloads, completes                   | Owner isolation, real sign-in, a deployed revision                 | Clarify and Focus (the later screens), anything beyond the Inbox |
 
-The first release ships at `private-list`. The three issues after the local list each end at a checkpoint: "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Decide when an issue is Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready) shows how to write that boundary down.
+The first release ships at `private-list`. Four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Decide when an issue is Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready) shows how to write that boundary down.
 
 ## Why the thread is this small
 
@@ -59,7 +59,9 @@ Type, press Return, see the row, tab to the completion control, complete it. The
 - An empty list, where the first action is the capture field.
 - A populated list, where completing one task leaves the others alone.
 
-The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we walk them on the prototype.
+The wrong result looks fine in a desktop screenshot and breaks on a phone. [Walk the states together](design-language-and-prototype.md#walk-the-states-together) is where we walk them on the prototype, and [Build the Inbox](seeded-development-user.md#build-the-inbox) is where the screen gets built.
+
+Tasks live in the page at this checkpoint, so a reload empties the list. Tag the build that passes the walk `local-list`.
 
 ### Persistent list
 
@@ -79,7 +81,7 @@ The planned continuation, saved as `first-upgrade`, changes data that already ex
 
 It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
 
-After the upgrade, Alex opens the original "Organize a meetup" capture, confirms "Draft the venue shortlist" as its next action, and completes that action from Focus.
+After the upgrade, Alex can tell a capture from an action: "Organize a meetup" sits in the Inbox, still open. Turning it into a next action and completing that from Focus is the next slice, and it waits in [the queue](delivery-loop.md#queue-the-next-slices).
 
 ## Rejoin at any checkpoint
 

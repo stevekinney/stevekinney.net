@@ -96,4 +96,4 @@ claude plugin install loupe@stevekinney --scope project
 
 Loupe's report ends with what was not verified, and yours should too. When there are no captures for a design row, report that row as unverified. Never write that it looks right from the source, because the source can't show a wrapped title.
 
-Next, [give the ticket to a reviewer](independent-code-review.md#give-the-reviewer-the-contract) and hand it the gallery link along with the diff.
+When a ticket goes to [a reviewer](independent-code-review.md#give-the-reviewer-the-contract), hand it the gallery link along with the diff.

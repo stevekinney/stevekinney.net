@@ -114,7 +114,7 @@ concurrency:
   cancel-in-progress: true
 ```
 
-Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job.
+Release from a separate protected workflow that serializes writes to the same production target, because a migration has a much longer memory than a cancelled test job. The first deployment went out by hand, from a reviewed commit, in [Cloudflare Wrangler](cloudflare-wrangler.md#match-the-deployed-revision). From here, releases come from this workflow.
 
 ## Read merge policy from the base branch
 
@@ -150,7 +150,7 @@ gh run download "$RUN_ID" --dir ./ci-evidence
 
 Check it by breaking a harmless test on a practice branch and handing a fresh reviewer only the run ID. It should find the failing assertion and open the trace without rerunning anything.
 
-For the release, preserve the build output and generated deployment configuration from the verified build, record the source SHA, and verify the artifact's checksum before deploying it from the privileged job. Smoke test the hosted app and record the deployed version next to the artifact identity. [Wrangler's deployment walkthrough](cloudflare-wrangler.md#deploy-and-check-the-result) covers the runtime checks.
+For each release from here on, preserve the build output and generated deployment configuration from the verified build, record the source SHA, and verify the artifact's checksum before deploying it from the privileged job. Smoke test the hosted app and record the deployed version next to the artifact identity. [Wrangler's deployment walkthrough](cloudflare-wrangler.md#deploy-and-check-the-result) covers the runtime checks.
 
 > [!NOTE] Cloudflare-specific: what the release artifact contains
 > On Workers the verified build produces a Worker bundle, static assets, and a generated deployment configuration, and the privileged job deploys exactly those files. The general idea is to deploy the artifact you tested rather than rebuilding it. On a hosted Node.js server the equivalent is a container image or build directory, identified by digest or checksum.
@@ -170,4 +170,4 @@ TURBO_SCM_BASE="$BASE_SHA" TURBO_SCM_HEAD="$VALIDATED_SHA" \
 
 To see the plan without running it, add `--dry=json` and read the task list. Root files such as the lockfile still need to be declared as task inputs, or your shared-configuration branch will select nothing.
 
-Next, [sign-in and authorization](sign-in-and-authorization.md) is the first change you'll push through this gate.
+Next, [The Delivery Loop](delivery-loop.md) queues the next slices. The first upgrade is the first change you'll push through this gate.

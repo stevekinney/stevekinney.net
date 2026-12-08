@@ -45,7 +45,7 @@ The next four sections are the skill's content. `run` is a [Ralph loop](the-ralp
 
 ## Pick one unblocked Ready issue
 
-An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper. P is "A captured task survives reload," D is "Deploy a private task list," U is "Add Inbox state to existing tasks," with D blocked by P and U blocked by D.
+An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper, with the three issues that followed "Open the local Inbox." P is "A captured task survives reload," D is "Deploy a private task list," U is "Add Inbox state to existing tasks," with D blocked by P and U blocked by D.
 
 | Situation                                                        | Eligible | Why                             |
 | ---------------------------------------------------------------- | -------- | ------------------------------- |
@@ -102,7 +102,7 @@ The trap is an upgrade that looks right on screen. One that writes a new row per
 
 Save the fixture, the before and after rows, and the command you ran with the `first-upgrade` checkpoint ([the first upgrade](narrowleaf-steel-thread.md#the-first-upgrade), [rejoin](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint)). If a check fails, leave the checkpoint untagged and record which data failed.
 
-Then the continuation. Alex opens the original "Organize a meetup" capture, confirms "Draft the venue shortlist" as its next action, and completes that action from Focus.
+Then the continuation. The next eligible issue in the queue is "Capture, Clarify, Focus as a real flow," where Alex turns the "Organize a meetup" capture into a next action and completes it from Focus. It was blocked until the Inbox state shipped.
 
 ## Compare with Peanut Gallery
 
