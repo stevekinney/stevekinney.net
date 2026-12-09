@@ -104,12 +104,12 @@ Create a [team](https://linear.app/docs/teams) and a project in [Linear](https:/
 
 The project starts with four issues, in this order:
 
-| Issue                             | Blocked by                      | Closes with                                                                             |
-| --------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
-| Open the local Inbox              | Nothing                         | The design rows walked by keyboard and an owner test                                    |
-| A captured task survives reload   | Open the local Inbox            | A focused check on local persistence and an independent review                          |
-| Deploy a private task list        | A captured task survives reload | Real sign-in, owner isolation on the candidate, and a live smoke check on that revision |
-| Add Inbox state to existing tasks | Deploy a private task list      | An upgrade fixture that preserves existing task IDs and completion                      |
+| Issue                            | Blocked by                      | Closes with                                                                             |
+| -------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
+| Open the local Inbox             | Nothing                         | The design rows walked by keyboard and an owner test                                    |
+| A captured task survives reload  | Open the local Inbox            | A focused check on local persistence and an independent review                          |
+| Deploy a private task list       | A captured task survives reload | Real sign-in, owner isolation on the candidate, and a live smoke check on that revision |
+| Prepare storage for next actions | Deploy a private task list      | An additive migration that preserves Inbox and Done rows and leaves the new table empty |
 
 Each of the first three gets its full text in the step that builds it. The fourth stays a title, a blocker, and its closing evidence until [the first upgrade](delivery-loop.md#ship-the-first-upgrade-twice) gives it a check.
 

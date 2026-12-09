@@ -15,8 +15,8 @@ Start from the running app. The [product requirements](narrowleaf-product-requir
 
 | Order after the first release | Slice                                             | Waits for                                                                                   |
 | ----------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1                             | First upgrade: an Inbox state on existing tasks   | The private list                                                                            |
-| 2                             | Capture, Clarify, Focus as a real flow            | The Inbox state                                                                             |
+| 1                             | First upgrade: storage for next actions           | The private list                                                                            |
+| 2                             | Capture, Clarify, Focus as a real flow            | The first upgrade                                                                           |
 | 3                             | Projects, People, Waiting For                     | Clarify and Focus                                                                           |
 | 4                             | Search, weekly review, planning                   | Stable actions, projects and commitments                                                    |
 | 5                             | Mobile capture, scheduling, optional integrations | The private list and reliable capture receipts (integrations also need a scoped connection) |
@@ -25,7 +25,7 @@ Give each issue a visible outcome and a check, like [the first ticket](planning-
 
 ```text
 Read the Narrowleaf project, then show me the proposed issues before you write
-anything. Slice 1 already exists as "Add Inbox state to existing tasks," so
+anything. Slice 1 already exists as "Prepare storage for next actions," so
 reuse it. Draft one issue for each slice below, with a visible outcome, a check
 and a delivery boundary.
 
@@ -42,11 +42,11 @@ one before it. After I approve the write, read everything back and name the
 issues with no unresolved blocker.
 ```
 
-You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The four new issues are drafts, and they stay drafts until each one's turn comes. That's where our main line ends: this queue and one shipped upgrade. What comes after extends the system.
+You should see exactly one issue with no unresolved blocker: the first upgrade. If the read-back names two, a relation is missing. The table's last column says why each slice waits, and the chain is what the tracker enforces. The four new issues are drafts, and they stay drafts until each one's turn comes. Start by shipping the upgrade through the loop. Clarify is the next slice you take from the queue.
 
 ## Turn the loop into a skill
 
-A [project skill](skills.md) is the right home for a procedure every session follows the same way. Call it `delivery-loop`, in `.claude/skills/delivery-loop/SKILL.md` beside the grooming skill, and give it three modes:
+Build this skill in your workshop repository. A [project skill](skills.md) is the right home for a procedure every session follows the same way. Call it `delivery-loop`, in `.claude/skills/delivery-loop/SKILL.md` beside the grooming skill, and give it three modes:
 
 - `plan`: report what could run, in waves, and change nothing.
 - `next`: take one eligible issue through the whole loop.
@@ -60,7 +60,7 @@ The next three sections are the skill's content, and [Write the skill](#write-th
 
 ## Pick one unblocked Ready issue
 
-An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper, rewound to the day "Open the local Inbox" shipped, with the three issues that followed it. Two of them have shipped since, so this is practice, not the live queue. P is "A captured task survives reload," D is "Deploy a private task list," U is "Add Inbox state to existing tasks," with D blocked by P and U blocked by D.
+An issue is **eligible** when it is Ready, every issue blocking it is done, and nobody holds a claim on it. Try it on paper, rewound to the day "Open the local Inbox" shipped, with the three issues that followed it. Two of them have shipped since, so this is practice, not the live queue. P is "A captured task survives reload," D is "Deploy a private task list," U is "Prepare storage for next actions," with D blocked by P and U blocked by D.
 
 | Situation                                                        | Eligible | Why                             |
 | ---------------------------------------------------------------- | -------- | ------------------------------- |
@@ -139,47 +139,43 @@ Whoever starts a server stops it before reporting, by its process ID, never by
 name.
 ```
 
-Read what it wrote, commit it, and merge it like any other change. The mode is the skill's argument, so you type `/delivery-loop plan`. Try that first. Against the queue it reports nothing eligible and changes nothing: the first upgrade has no open blocker, but it's still a draft. None is the right answer here. A skill that offers the first upgrade anyway has dropped the Ready rule, so fix the skill before you go on.
+Read what it wrote, commit it, and merge it like any other change. The mode is the skill's argument, so you type `/delivery-loop plan`. Try that first on your workshop queue while the upgrade is still a draft. It should report nothing eligible and leave the queue alone. A skill that offers the draft has dropped the Ready rule.
 
 ## Ship the first upgrade twice
 
-Run the first Inbox upgrade through the loop. It changes rows that already exist, so judge it by what happens to them, not by the new screen.
+Run the first storage upgrade through the loop. The Inbox already knows which tasks are open or done. The [next-action storage decision](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/decisions/0033-link-next-actions-to-original-captures.md) adds an empty `next_actions` table in each person's SQLite Durable Object. Every future action links to its original capture. Alex sees the same Inbox and Done screens at this checkpoint.
 
-The issue "Add Inbox state to existing tasks" is still a draft: a title, a blocker, and its closing evidence. The prompt and the table below are its check, so write them into the issue and take it through [both readiness gates](planning-and-task-contracts.md#build-a-grooming-skill-and-a-reviewer). Expect the reviewer to ask what an Inbox state is, whether the screen changes, and what the previous version has to read. Those answers change what gets built, so they're yours to give. Give it a live delivery boundary too: the upgrade applied to the live data, the commit deployed, and the smoke check passing on the live URL. Once the issue is Ready, `/delivery-loop plan` reports it as the one eligible issue, and `/delivery-loop next` takes it.
+Write the prompt and the checks below into the upgrade issue, then take it through [both readiness gates](planning-and-task-contracts.md#build-a-grooming-skill-and-a-reviewer). Once it's Ready in your workshop queue, `/delivery-loop plan` should show it as eligible and `/delivery-loop next` can take it.
 
-The check needs a fixture: two tasks written by the old version. "Organize a meetup" is open, with no Inbox state yet. "Check the signup form" is completed. Build it from the old schema and two rows with fixed IDs, so a changed ID shows up as a difference. Keep the original untouched and work on copies.
+Build a fixture using the old schema with fixed IDs and completion timestamps. Put "Organize a meetup" in the Inbox and two completed tasks in Done, including "Check the signup form." Keep the original snapshot and run both passes against the same populated copy.
 
 ```text
-Inspect how tasks are stored and read in this repository. Add the smallest
-additive change that lets a task show an Inbox state, and preserve existing
-tasks, their IDs and their completion. Apply the repository's own upgrade
-procedure to a disposable copy of the two-task fixture, then apply it again.
-After each run, report every task's ID, title and state and the total row count.
-Tell me what the previous version of the code would read on the upgraded data.
+Append a transactional migration to the User Durable Object. Create an empty
+next_actions table with a unique source_task_id referencing tasks(id). Keep
+the existing tasks table, Inbox and Done statuses, and completion history.
+
+Upgrade the populated fixture, then run the upgrade again on the same object.
+Compare full task snapshots and owner data versions with the original. Check
+that only the schema version advances on the first run and that a fresh
+object gets the same schema. In an isolated fixture, prove a failed statement
+rolls back its step, leaves the schema version unchanged, and emits
+migration_failed with a request ID. Keep the failing fixture out of the deploy.
 ```
 
-| Check                                | Old fixture  | First run          | Second run         |
-| ------------------------------------ | ------------ | ------------------ | ------------------ |
-| "Organize a meetup" ID and title     | Known values | Same               | Same               |
-| "Organize a meetup" state            | Open         | Open, in the Inbox | Open, in the Inbox |
-| "Check the signup form" ID and title | Known values | Same               | Same               |
-| "Check the signup form" state        | Completed    | Completed          | Completed          |
-| Total rows                           | 2            | 2                  | 2                  |
+| Check               | Old fixture                                 | First run                                        | Second run               |
+| ------------------- | ------------------------------------------- | ------------------------------------------------ | ------------------------ |
+| Inbox task snapshot | One open row                                | Identical                                        | Identical                |
+| Done task snapshot  | Two completed rows with recorded timestamps | Identical                                        | Identical                |
+| `next_actions`      | Table absent                                | Empty table                                      | Same empty table         |
+| Versions            | Recorded schema and owner data versions     | Schema advances, owner data version is unchanged | Both match the first run |
 
-The trap is an upgrade that looks right on screen. One that writes a new row per old task shows the same Inbox, and the row count of 4 and the changed IDs give it away. One that puts "Check the signup form" in the Inbox makes finished work reappear as unfinished. The second run catches an upgrade that duplicates on every pass.
+The second pass proves that the migration runner can reopen an already upgraded object safely. [Narrowleaf’s migration decision](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/decisions/0017-additive-transactional-schema-migrations.md) explains where the schema version advances. A fresh object checks the other direction. It has to arrive at the same schema without any old tasks.
 
-> [!NOTE] Cloudflare-specific: what the second run proves
-> On D1 the second `wrangler d1 migrations apply` prints "No migrations to apply!", because D1 [records the migrations it has applied](https://developers.cloudflare.com/d1/reference/migrations/). So the second run shows the procedure is safe to repeat. It doesn't show the SQL is. A backfill you run by hand has no such record, and on a host without one the second run executes every statement again.
+Rehearse rollback on a separate preview Worker with its own objects. Deploy the revision recorded on your first release card there, using the commit SHA or your `private-list` tag, and seed it through a synthetic account. Deploy the candidate, sign in as the same account, and read the original Inbox and Done rows. Roll preview back to its recorded Worker version and use the old code to capture and complete a task. Redeploy the candidate and confirm those writes survive. Record each revision and Worker version ID. An older version still has to work with the table the upgrade added.
 
-Green runs only prove the way forward, so watch the previous version read the upgraded data before you call a rollback safe. The `private-list` tag is the previous version. Check it out in its own worktree, start it on the upgraded copy, read the list, and complete "Organize a meetup" there. The new code has to show that row as completed and out of the Inbox, whatever the old code left in the new column.
+Before production, set up the [Workers Logs alert](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#alert-on-application-events) for `migration_failed` on the production Worker. Use a disposable Worker to prove a synthetic failure reaches the chosen notification destination. After deployment, the first request to a person's object applies its pending SQLite migration. Use the [live revision check](cloudflare-wrangler.md#match-the-deployed-revision) and sign in with the existing synthetic account to confirm its known Inbox and Done rows. Keep the release open until the alert and the signed-in smoke check both have evidence.
 
-In a dry run the agent started that server and then stopped it with `pkill` and a name that matched nothing. Two servers were still listening afterwards. A name can also match a server that isn't yours. That's why the skill's prompt ends with the line about process IDs.
-
-The loop's gates earn their keep on this change. In a dry run the worker's tests passed, the coordinator's reruns passed, the reviewer passed every criterion it could check, and two review bots found nothing. Then the required check failed on the first push. The browser check that [counts rows](persistence-check.md#count-the-rows) saw zero after capture, because the new "In the Inbox" label sat inside the title's element. The selector would have picked that check before anyone pushed, and nobody had asked for its checks, which is why the prompt does now. When a gate fails, paste the failure back and let the loop send it to the worker. The fix belongs in the code unless the check itself is wrong.
-
-Shipping is the same two steps as [the first release](cloudflare-wrangler.md#match-the-deployed-revision), and the order matters: apply the upgrade to the live data, then deploy the code that reads it. In between, the live site is the previous version reading upgraded data, which is the case you just watched. An additive column with a default survives that gap. A renamed or rebuilt table doesn't.
-
-When both runs match the table and the upgrade has cleared the loop's gates, tag the commit the live version names and push the tag:
+When both runs match the table and the upgrade has cleared the loop's gates, tag the commit the live version names and push the tag.
 
 ```sh
 git tag first-upgrade <commit>
@@ -190,9 +186,11 @@ Save the fixture, the before and after rows, and the command you ran with the `f
 
 ## Take on Clarify
 
-The first upgrade makes Clarify possible. Start with the "Capture, Clarify, Focus as a real flow" draft. Walk the [Clarify screen](narrowleaf-product-requirements.md#the-whole-product-at-a-glance) and prototype just the journey where Alex turns "Organize a meetup" into a next action and completes it from Focus. Reopen [the task-store decision](narrowleaf-stack.md#where-the-task-store-lives) long enough to settle what happens to the original capture and what the store has to preserve. Capture those choices and the prototype's design rows in the issue, then run it through the two [readiness gates](planning-and-task-contracts.md#decide-when-an-issue-is-ready).
+The first upgrade makes Clarify possible. Start with the "Capture, Clarify, Focus as a real flow" draft. Use the [Clarify screen](narrowleaf-product-requirements.md#the-whole-product-at-a-glance) for the design rows and the [next-action storage decision](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/decisions/0033-link-next-actions-to-original-captures.md) for what the issue must preserve. Then run the issue through the two [readiness gates](planning-and-task-contracts.md#decide-when-an-issue-is-ready).
 
-Once Clarify is Ready, take it through the loop. At the live revision, Alex should see the new action in Focus, be able to finish it there, and still be able to recover the capture's original wording. Then move on to [MCP capture and the live Inbox](deploying-an-mcp-server-with-oauth.md#prove-capture-in-an-open-inbox).
+Walk the deployed revision as Alex. Open Clarify on "Organize a meetup" and save "Email the venue about dates" as its next action. The original drops out of the Inbox and exactly one action appears in Focus, even if you submit twice. Complete it from Focus, then open `Original capture` on the Done row and check that it shows "Organize a meetup" after reload. An ordinary completed task keeps its existing Done row. Check that a temporary save failure keeps the draft available to retry.
+
+The workshop proves Clarify live before the [MCP walkthrough](deploying-an-mcp-server-with-oauth.md). In the delivery queue, Clarify and MCP authorization can both start after the upgrade. The open Inbox walkthrough needs both slices deployed.
 
 ## Compare with Peanut Gallery
 
@@ -201,7 +199,7 @@ Once Clarify is Ready, take it through the loop. At the live revision, Alex shou
 - **Atomic claims**: a single write that a second worker cannot also win.
 - **A guarded merge**: it merges only when the required checks passed on the exact commit, every review thread is resolved, and nothing moved since.
 
-Its policy (base branch, merge method, required checks) lives in one optional file, and it is tracker-neutral, with Linear as one adapter. We leave out its `migrations` skill, which covers far more than a two-row fixture, along with the second-opinion skill and typed judgments.
+Its policy (base branch, merge method, required checks) lives in one optional file, and it is tracker-neutral, with Linear as one adapter. We leave out its `migrations` skill, which covers far more than the populated fixture in this exercise, along with the second-opinion skill and typed judgments.
 
 We don't install it in this course. Read it after you have built your own, and you'll know what each part is doing for you.
 

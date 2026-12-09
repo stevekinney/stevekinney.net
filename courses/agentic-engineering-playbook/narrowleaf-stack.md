@@ -207,7 +207,7 @@ A **SQLite-backed Durable Object** per owner gives each person a small database 
 | Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
 | A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
 
-The agent can recommend one, but the choice is yours. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. Read it before the interview, so you know why you're agreeing or why you're not. Whichever you pick, know what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy.
+The agent can recommend one, but the choice is yours. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) walks through the workshop choice and its trade-offs. Read it before the interview, so you know why you're agreeing or why you're not. Whichever you pick, know what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy.
 
 > [!NOTE] Cloudflare-specific: D1 and Durable Objects
 > The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
@@ -268,7 +268,7 @@ Answer by number: "1 yes, 2 yes, 3 no, because ..." When you disagree, say what 
 > [!WARNING] "You decide" is not a decision
 > Say it to every question and you get a document of the agent's guesses that looks like your decisions. If you truly have no opinion on one, say so for that one. The prompt keeps it marked unconfirmed in the playback and in the note, so it stays visible as a call nobody has made yet.
 
-Later lessons build on [a D1 store](durable-objects-and-d1.md), [one server-side owner resolver that reads a local-only setting](seeded-development-user.md#resolve-the-identity-on-the-server), and [passkey sign-in](sign-in-and-authorization.md#enroll-a-passkey). In rehearsal, the agent recommended building password sign-in by hand until I asked for passkeys. If it goes that way in your interview, say which sign-in method the first release uses.
+Later lessons build on [a SQLite-backed Durable Object per owner](durable-objects-and-d1.md#pick-the-owner-of-the-data), [one server-side owner resolver that reads a local-only setting](seeded-development-user.md#resolve-the-identity-on-the-server), and [passkey sign-in](sign-in-and-authorization.md#enroll-a-passkey). In the reference build the application class is `User`. The Worker still exports it as `OwnerStore` and Wrangler binds it as `OWNER_STORE`, keeping existing objects addressable. In rehearsal, the agent recommended building password sign-in by hand until I asked for passkeys. If it goes that way in your interview, say which sign-in method the first release uses.
 
 When the playback comes, read it as a list of things you're about to sign. It should cover all five topics; if one is missing, ask for it. Before you confirm, `git status --short` should print nothing, because so far the agent has only read and asked.
 
@@ -277,14 +277,14 @@ When the playback comes, read it as a list of things you're about to sign. It sh
 Once you confirm, the agent writes `docs/architecture-decisions.md`. Each decision gets a heading that states it as a sentence, then the fields of a [decision record](where-state-lives.md#write-a-decision-record), minus "What changed my mind," because nothing has changed it yet. Here's a prepared example of one entry, not the output of a run:
 
 ```markdown
-## Tasks live in one D1 database, filtered by owner
+## Each person's tasks live in their own SQLite Durable Object
 
 - Date: <the day you decided>
 - Commit: <the output of git rev-parse HEAD>
-- Current choice: One D1 database. Every task query takes the owner from the server's one resolver and filters by it.
-- Evidence: Later slices query projects and follow-ups together with the Inbox. `wrangler.jsonc` declares no storage binding yet, so nothing has to move.
-- Where it applies: `wrangler.jsonc`, the Inbox loader and action, the task functions, the store each test creates.
-- Reopen when: A migration can't be rehearsed on a copy of the data, or one owner's writes need coordinating in one place.
+- Current choice: One SQLite-backed Durable Object per person. The server resolves the owner before handing the Inbox route a reference to that person's object.
+- Evidence: The Inbox only queries one person's tasks. Sam's object has no Alex rows, and a later update can notify the same person's open Inbox.
+- Where it applies: `wrangler.jsonc`, the owner resolver, the Inbox loader and action, and the store each test creates.
+- Reopen when: A feature needs queries across people, or a per-owner migration can't be rehearsed on a populated copy.
 ```
 
 Run `git rev-parse HEAD` yourself and check that the `Commit` lines match. Read the note, then commit it and push it. Keep it: when we start the vault, it becomes the first decision record, and the vault version adds the field the note left out.

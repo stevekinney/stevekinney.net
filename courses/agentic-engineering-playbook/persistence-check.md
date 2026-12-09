@@ -47,7 +47,7 @@ the failure. Report the commands, the counts you saw, and the revision.
 Tasks move to the server in this ticket, so the ownership rule starts here: every task function takes its owner from the one resolver. [One ownership rule for both paths](seeded-development-user.md#one-ownership-rule-for-both-paths) has the audit prompt.
 
 > [!NOTE] Cloudflare-specific: local binding state
-> [Wrangler](https://developers.cloudflare.com/workers/wrangler/) and the Cloudflare Vite plugin keep local binding state under `.wrangler/state`, so deleting that folder resets the store, and the plugin's `persistState` option takes a `path` to move it. With D1 the schema goes with the folder, so run `pnpm exec wrangler d1 migrations apply <database name> --local` before you start the dev server again. Skip it and the Inbox answers "no such table." On a hosted Node.js server the same idea is a scratch database file or schema created for each test run.
+> [Wrangler](https://developers.cloudflare.com/workers/wrangler/) and the Cloudflare Vite plugin keep local binding state under `.wrangler/state`, so deleting that folder resets the store, and the plugin's `persistState` option takes a `path` to move it. Narrowleaf’s User Durable Object creates its schema when it first opens the fresh store. If you chose D1 for a different project, reapply that database’s local migrations after resetting its state. On a hosted Node.js server the same idea is a scratch database file or schema created for each test run.
 
 ## Watch it fail against memory
 
@@ -109,7 +109,7 @@ Save the result: the revision, the command, the three counts, the completed stat
 
 Send the candidate through [the independent review](independent-code-review.md#give-the-reviewer-the-contract) you set up before the first build, with this ticket as the issue and the saved result in the check results. Fix what it confirms, and [write the record on the issue](independent-code-review.md#record-what-changed-after-review).
 
-Then save the checkpoint [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
+Then save the checkpoint in your workshop repository [the way the first one was saved](seeded-development-user.md#save-the-checkpoint). If the final revision sits on a branch, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
 
 ```sh
 git push origin main
