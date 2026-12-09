@@ -178,9 +178,22 @@ These proofs show that the route renders and the tools agree about types. They d
 
 `pnpm test` exists now, so take "once the stack step has added it" off its line in `CLAUDE.md`. Then commit what this step added and push it with `git push origin main`. Do the same after every step that adds files. Later steps start fresh sessions and new worktrees from `origin/main`, and work that was never pushed isn't there for them. Pushing a tag doesn't move `main`. Once [branch protection](github-actions-for-agents.md#prove-the-revision-you-will-merge) is on, the same work lands through a pull request instead.
 
-## Where the task store lives
+## Agree on the architecture
 
-The first release has to prove three things: a task survives a reload, each owner sees only their own rows, and a test can get a disposable copy of the store. Cloudflare gives you two serious ways to do that, and [D1 and Durable Objects](durable-objects-and-d1.md) goes deeper.
+The table above settles the tools. It doesn't settle how Narrowleaf uses them: where a task is kept, how the server knows a request is Alex's, which route reads and which one writes. Skip this and the agent working the first ticket makes each of those calls mid-build, one at a time, and you find out which ones it made by reading the diff.
+
+So before any feature code, I have the agent interview me about the architecture until we agree, and then write down what we agreed. The habit is Boris Cherny's [plan before code](practical-tips-from-claude-codes-creator.md#plan-first-then-let-it-check-its-own-work): nothing gets edited until I've approved the plan. The shape comes from Matt Pocock's [grill-me skill](https://github.com/mattpocock/skills), where the agent keeps asking until every branch of the design is resolved. Left alone, though, a grilling agent asks about things it could have read, and asks questions whose answers depend on ones I haven't given yet. Four rules fix that:
+
+- **Read before asking**: The agent reads the repository first and says what it already settles. What's in `wrangler.jsonc` is a fact, not a question for you.
+- **Recommend an answer**: Every question carries a recommended answer and the reason, so agreeing takes one word and your attention goes to the ones you'd change.
+- **Hold back what depends on an open answer**: How a test gets a fresh copy of the store depends on what the store is. Asked early, it makes you guess.
+- **Biggest first, four at a time**: The question that constrains the rest goes first, because its answer reshapes the others.
+
+It stops when no remaining question could change what gets built, plays the decisions back as one list, and edits nothing until you confirm.
+
+### Where the task store lives
+
+That first question is almost always this one. The first release has to prove three things: a task survives a reload, each owner sees only their own rows, and a test can get a disposable copy of the store. Cloudflare gives you two serious ways to do that, and [D1 and Durable Objects](durable-objects-and-d1.md) goes deeper.
 
 **D1** is one managed SQLite database with SQL migrations, the closest thing here to the database you would use on any other host. Isolation is a rule in every query: filter by the owner from the verified session.
 
@@ -194,9 +207,88 @@ A **SQLite-backed Durable Object** per owner gives each person a small database 
 | Each owner sees only their rows | Every query filters by owner, and the isolation check proves it | The owner picks the object, so there is nothing to filter |
 | A disposable copy for tests     | A fresh local database per run                                  | A fresh local state per run                               |
 
-Choose one before you leave this lesson. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. This is the first decision worth writing down. Note the choice, the evidence, and what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy. Keep the note: it becomes the first [decision record](where-state-lives.md#write-a-decision-record) when we start the vault.
+The agent can recommend one, but the choice is yours. [Pick the owner of the data](durable-objects-and-d1.md#pick-the-owner-of-the-data) has my lean and the reasons for it. Read it before the interview, so you know why you're agreeing or why you're not. Whichever you pick, know what would reopen it. For an object per owner, that might be a need to query across owners. For D1, it might be a migration you cannot rehearse on a copy.
 
 > [!NOTE] Cloudflare-specific: D1 and Durable Objects
 > The general idea is one shared database filtered by owner, or a separate unit of state per owner. On a hosted Node.js server the first is Postgres or SQLite behind a database URL, and the second is rare.
+
+### Run the interview
+
+Open a fresh session in the repository. The agent can't see this page or the product requirements, so the prompt opens with a brief: only the parts of [the requirements](narrowleaf-product-requirements.md) and [the first release](narrowleaf-steel-thread.md) that the architecture depends on. I'd rather paste a dozen lines I chose than hand it the URL of the whole product, because every later slice it reads is something it might try to design for now.
+
+```text
+The brief: Narrowleaf is a personal Getting Things Done task app. Its first
+release is one journey: Alex adds "Organize a meetup" to the Inbox, reloads,
+and completes it. It ships in three checkpoints. local-list: the Inbox works,
+tasks live in the page, and Alex is a seeded development user the server
+resolves, with no sign-in screen. persistent-list: exactly one row survives a
+reload, proven by a check that fails against an in-memory variant.
+private-list: real sign-in at a live URL, and Sam, a second user, cannot see
+or change Alex's tasks even with a valid task ID. Next, an upgrade gives
+existing tasks an Inbox state without losing their IDs or completion. Later
+slices add projects and follow-ups that are queried with the Inbox, and a task
+is one record everywhere it appears. Email sign-in and integrations come
+later. Shared lists and automatic prioritization are left out.
+
+Agree a basic architecture with me before any code. First read CLAUDE.md,
+package.json, wrangler.jsonc, workers/app.ts, app/routes.ts, vitest.config.ts
+and the React Router skill in .agents/skills, and tell me what they already
+settle. The stack is settled: what package.json holds, plus Playwright, which
+comes later. Reopen a choice only with evidence for its own switch condition:
+the scaffold cannot typecheck, a route cannot be a loader and an action,
+generated components fail keyboard and focus checks, the private journey
+fails live in a reproducible way, a check cannot run in the Workers runtime
+under Vitest, browser checks stay flaky with isolated state, or install fails.
+
+Then question me in rounds: at most four numbered questions a round, the one
+that constrains the rest most first, each with your recommended answer and
+why. Hold back any question that depends on one still open. Cover at least:
+where the task store lives, how a request finds its owner before sign-in
+exists and after, where the Inbox reads and writes (its loader and action),
+what the first release deliberately does not build, and how a test gets a
+disposable copy of the store. If I answer "you decide", that is not my
+decision: keep it as your recommendation, marked unconfirmed, in the playback
+and in the note. A blanket "confirmed" does not clear the mark; only my
+naming that decision does.
+
+Stop when no remaining question could change what gets built. Play every
+decision back as one list and wait for my confirmation. Edit nothing until I
+confirm. Then write docs/architecture-decisions.md: one "## " heading per
+decision, phrased as a sentence, then the lines Date, Commit (the output of
+git rev-parse HEAD), Current choice, Evidence (the file, requirement or answer
+that settled it), Where it applies, and Reopen when. Do not commit it. Then
+make an artifact that shows the same decisions. If you cannot publish one from
+this session, say so and stop. Do not write a substitute file.
+```
+
+It's a long prompt, and two parts carry most of the weight. The stack paragraph lists each choice's switch condition from the table at the top of this page, because the agent can't see the table. Without them, it will cheerfully reopen a choice you made an hour ago. The five topics are a floor, not a script. The agent should find questions of its own, and it should still raise all five even when it thinks the answer is obvious.
+
+Answer by number: "1 yes, 2 yes, 3 no, because ..." When you disagree, say what you want and why, then read the next round. A question that depended on that answer should come back changed, not as if you'd agreed.
+
+> [!WARNING] "You decide" is not a decision
+> Say it to every question and you get a document of the agent's guesses that looks like your decisions. If you truly have no opinion on one, say so for that one. The prompt keeps it marked unconfirmed in the playback and in the note, so it stays visible as a call nobody has made yet.
+
+Later lessons build on [a D1 store](durable-objects-and-d1.md), [one server-side owner resolver that reads a local-only setting](seeded-development-user.md#resolve-the-identity-on-the-server), and [passkey sign-in](sign-in-and-authorization.md#enroll-a-passkey). In rehearsal, the agent recommended building password sign-in by hand until I asked for passkeys. If it goes that way in your interview, say which sign-in method the first release uses.
+
+When the playback comes, read it as a list of things you're about to sign. It should cover all five topics; if one is missing, ask for it. Before you confirm, `git status --short` should print nothing, because so far the agent has only read and asked.
+
+### Keep the decisions
+
+Once you confirm, the agent writes `docs/architecture-decisions.md`. Each decision gets a heading that states it as a sentence, then the fields of a [decision record](where-state-lives.md#write-a-decision-record), minus "What changed my mind," because nothing has changed it yet. Here's a prepared example of one entry, not the output of a run:
+
+```markdown
+## Tasks live in one D1 database, filtered by owner
+
+- Date: <the day you decided>
+- Commit: <the output of git rev-parse HEAD>
+- Current choice: One D1 database. Every task query takes the owner from the server's one resolver and filters by it.
+- Evidence: Later slices query projects and follow-ups together with the Inbox. `wrangler.jsonc` declares no storage binding yet, so nothing has to move.
+- Where it applies: `wrangler.jsonc`, the Inbox loader and action, the task functions, the store each test creates.
+- Reopen when: A migration can't be rehearsed on a copy of the data, or one owner's writes need coordinating in one place.
+```
+
+Run `git rev-parse HEAD` yourself and check that the `Commit` lines match. Read the note, then commit it and push it. Keep it: when we start the vault, it becomes the first decision record, and the vault version adds the field the note left out.
+
+Ask for a [Claude Code artifact](https://code.claude.com/docs/en/artifacts) in plain language. It's a page with the same decisions and starts private to you until you share it. To publish from the terminal, use an interactive session signed in to Claude with a supported paid plan. Artifact publishing is off by default in headless `claude -p` runs, the Agent SDK, and the GitHub Action. Keep the repository note as the record either way.
 
 Next comes [the design language](design-language-and-prototype.md): tokens and four small components on this scaffold, before any screen.
