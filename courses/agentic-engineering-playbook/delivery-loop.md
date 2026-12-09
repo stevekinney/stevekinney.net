@@ -7,6 +7,8 @@ Every step so far works when you drive it. Tell an agent "do the next ticket," a
 
 Each is a missing fact: which issues are free, who holds one, and when one is done, which is its [delivery boundary](planning-and-task-contracts.md#decide-when-an-issue-is-ready). So we write the loop down once, as a skill, and run the first upgrade through it.
 
+Use the [Linear habits skill](planning-and-task-contracts.md#turn-the-linear-habits-into-a-skill) for the tracker writes the coordinator makes along the way.
+
 ## Queue the next slices
 
 Start from the running app. The [product requirements](narrowleaf-product-requirements.md#what-ships-in-what-order) already give the order. Put it in Linear as native `blocked by` relations, so an agent reads it back instead of guessing.
