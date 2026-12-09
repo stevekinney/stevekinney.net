@@ -37,7 +37,9 @@ Add one MCP endpoint at /mcp, on the same deployment as the app. Accept
 independent scopes mcp:read for list_inbox and mcp:capture for capture_to_inbox.
 Bind pending consent to the signed-in browser session and issue a grant only
 after an explicit Allow with a nonempty subset of the requested scopes. Show
-the client name and let Alex clear either requested scope. Deny issues no code.
+the client name and let Alex clear either requested scope. An empty Allow
+returns 422 with "Select at least one permission." and issues no grant or code.
+Deny also issues no grant or code.
 Resolve ownership from the verified grant. Check the specific app grant and
 scope inside the same per-user Durable Object operation that reads or writes.
 Show each approval separately under Profile > Connected apps. Disconnect only
@@ -64,7 +66,7 @@ codex mcp login narrowleaf --scopes mcp:read,mcp:capture
 codex mcp list
 ```
 
-The consent page starts with the requested supported scopes selected. Alex can clear either one, or decline the connection entirely.
+The consent page starts with the requested supported scopes selected. Alex can clear either one. Clear both and choose Allow to check that the page says "Select at least one permission." No approval appears in Profile, and Alex can correct the selection or choose Deny.
 
 ## Walk through consent, denial, and revocation
 
