@@ -272,13 +272,19 @@ Afterward, compare yours with [Peanut Gallery](https://github.com/stevekinney/pe
 
 ## Record the anchor commit
 
-When you groom a ticket, write down what you checked it against: the **anchor commit**, the commit its research was done against, and the date.
+When you groom a ticket, write down what you checked it against: the **anchor commit**, the commit its research was done against, and the date. It goes on one line, the last line of the description, always in this form:
 
-```sh
-git rev-parse HEAD
+```text
+Anchor: <full commit hash> <YYYY-MM-DD> -- <path> <path>
 ```
 
-Write `Anchor: <that commit>`, the date, and the paths the ticket leans on, because the recheck at the claim compares only those paths. Do that for the first ticket now: commit the grooming skill and the reviewer and push, run the ticket through both gates, answer whatever lands in the third pile, add the anchor line, and move it to Ready. Its paths are `app/routes.ts` and `app/components`. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
+The paths are the ones the ticket leans on, because the recheck at the claim compares only those. The `--` is the separator `git diff` puts before paths, so everything after it pastes straight into that recheck. Let the shell fill in the hash and the date, so nobody copies a hash by hand:
+
+```sh
+printf 'Anchor: %s %s -- app/routes.ts app/components\n' "$(git rev-parse HEAD)" "$(date +%F)"
+```
+
+Do that for the first ticket now: commit the grooming skill and the reviewer and push, run the ticket through both gates, answer whatever lands in the third pile, print the anchor line and add it, and move the ticket to Ready. Its paths are `app/routes.ts` and `app/components`, which is why they're already in the command. At the claim, compare the anchor with the current base, limited to the paths the ticket cites, and sort each part of the plan as unaffected, still true, or needs revisiting. [Handing a Ready Issue to a Fresh Session](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) covers that other half.
 
 Here's the demonstration, on the second ticket. After you groom it, one of two changes lands:
 
@@ -288,5 +294,88 @@ Here's the demonstration, on the second ticket. After you groom it, one of two c
 | B: The save action now calls a different storage implementation, and the test still mocks the old call. | The verification premise reopens: the check no longer exercises the real save. Alex's expectation hasn't changed, so keep it. |
 
 Ask a reviewer to cite each change since the anchor and say whether the work is still Ready, the verification needs refreshing, or the owner needs to decide again. Change B is the dangerous one: the ticket still reads fine and the test still passes, and neither tells you the check stopped checking.
+
+## Turn the Linear habits into a skill
+
+The grooming skill gets an issue to Ready. After that, the issue gets claimed, built, reviewed, and closed, often by four different sessions, and every one of them writes to Linear. Left to guess, each session invents its own habits. The worst guess is the one that feels tidiest: ticking off criteria inside the description as the work goes. The next session reads a contract that says the work is half done, and nothing says who changed it or why.
+
+So write the habits down once, as rules an agent can follow without a judgment call. There are four.
+
+- **Description and comments**: The description is the contract, and it has one current version. Comments are the running log: claims, progress, evidence, blockers, and handoffs. A change of plan is the only thing that edits the description, and it leaves a comment saying what changed and why.
+- **Anchor**: Every time an issue or the project is groomed, it gets a fresh anchor line. A recheck that finds nothing to change isn't a groom, so it leaves the anchor alone and records what it checked in a comment.
+- **Statuses**: Each move has one trigger, and only the coordinating session makes it. A blocked issue keeps its status and says why in a comment, because a status says where the work is and a blocker says why it stopped.
+- **Project updates**: One at the end of any session that moved a status or changed the project's health. The health follows from the work that started and then got stuck, so two sessions looking at the same board report the same thing. An issue waiting its turn in the queue doesn't count.
+
+Under all four, every write gets read back. A write the agent didn't read back is a write it hopes happened.
+
+Linear's MCP server shows up with different tool names in different clients, so the skill names outcomes—"post a comment," "move the issue to Done"—and never a tool.
+
+```text
+Write a project skill named linear-habits, in
+.claude/skills/linear-habits/SKILL.md beside the grooming skill, with the same
+frontmatter: a name, and a description that says to use it before any write
+to Linear. State each rule as an outcome ("post a comment", "move the issue to
+Done"), never as a tool name, because each client names the Linear MCP
+server's tools differently. Put these rules in it:
+
+- Writers: only the coordinating session writes to Linear. Workers and
+  reviewers propose. Read every write back and compare it with what you meant
+  to write. If they differ, fix it and read it back again.
+- The description is the contract: the seven grooming fields, with the anchor
+  line last. Claims, progress, evidence, blockers and handoffs are comments,
+  and none of them edits the description.
+- A change of plan edits the description, replaces the anchor line, and then
+  posts a comment with what changed, why, and the old and new anchor. If any
+  of the seven fields changed, the issue goes back to Backlog until both
+  grooming gates pass again. A recheck that changes nothing leaves the
+  description and its anchor alone, and posts a comment naming the commit it
+  checked.
+- The anchor line has exactly this form:
+  Anchor: <full commit hash> <YYYY-MM-DD> -- <path> <path>
+  The commit is a pushed commit whose code you read, the date is the day you
+  read it, and the paths are the ones the issue leans on. A groomed project
+  carries the same line in its description, with every path its issues cite.
+- Statuses: Backlog to Ready once both gates pass and I approve. Ready to In
+  Progress at the claim, with the issue assigned and a comment naming the
+  worker and the anchor. In Progress to Done after the evidence comment. Back
+  to Backlog when a recheck or a plan change reopens it. A blocked issue keeps
+  its status and gets a comment naming the blocker and the next step, plus a
+  blocked-by relation when the blocker is another issue. Every move gets a
+  comment saying why.
+- Post a project update at the end of every session that moved a status or
+  changed the project's health. Health counts only issues that were started
+  and then got stuck. An issue waiting its turn behind another issue is not
+  blocked. Health is On track when no started issue is stuck, At risk when
+  every stuck issue has a next step, and Off track when one doesn't. The body
+  names the commit main is at, then Done, Next and Blocked, each a list of
+  issue keys or "None". Blocked lists only the stuck issues.
+
+Write only that file and do not contact Linear. Show me the file, then list
+every status name you assumed that a Linear team might not have.
+```
+
+Claude Code asks before it writes anything under `.claude/`, so approve that write when it asks. Then check what it wrote against the four habits, and pay attention to the last part of its answer. Linear teams don't all use the same statuses. Ready is the one you may have added by hand when you [set up the project](#set-up-the-linear-project). If your team's names differ, change the names in the skill and keep the rules.
+
+Leave this one model-invocable. It doesn't do anything on its own: it's the rules an agent reads right before it writes, so it has to load when the agent is about to write, not when you remember to type it. The delivery loop you'll write later is the opposite case: it pushes and merges, so it's [marked invoke-only](skill-configuration.md#configuring-invocation).
+
+A skill only helps once it's loaded. Without it, the habit an agent most often gets wrong is the description, so put that rule where every session reads it. Add a second line to `CLAUDE.md`, under the one you added when you set up the project:
+
+```markdown
+## Where things are tracked
+
+- Work from a Linear issue takes its scope and criteria from the issue. Do not widen it.
+- An issue's description is its contract: report progress, evidence and handoffs in comments, never by editing it. Follow the `linear-habits` skill for every Linear write.
+```
+
+Commit the skill and the line together. Then use the skill once for real. The project needs its own anchor, and it hasn't had an update yet.
+
+```text
+Use the linear-habits skill. Add the anchor line to the Narrowleaf project's
+description, with every path its groomed issues cite, and post the project's
+first update. Show me both before you write them. Then write them, read them
+back, and show me what Linear returned.
+```
+
+The update should say On track, because one issue is Ready and nothing that started is stuck. If it says At risk because the other three issues are waiting behind the first, the health rule in your skill still leaves room to guess, so fix the skill before you go on. When you [turn the delivery loop into a skill](delivery-loop.md#turn-the-loop-into-a-skill), its claim and closeout are the status moves you just wrote down.
 
 The first ticket is Ready and anchored. Before anyone builds it, [set up the review](independent-code-review.md) its candidate will face. Then [hand it to a fresh session](handing-off-a-ready-issue.md).

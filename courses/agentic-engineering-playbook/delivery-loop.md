@@ -7,17 +7,19 @@ Every step so far works when you drive it. Tell an agent "do the next ticket," a
 
 Each is a missing fact: which issues are free, who holds one, and when one is done, which is its [delivery boundary](planning-and-task-contracts.md#decide-when-an-issue-is-ready). So we write the loop down once, as a skill, and run the first upgrade through it.
 
+Use the [Linear habits skill](planning-and-task-contracts.md#turn-the-linear-habits-into-a-skill) for the tracker writes the coordinator makes along the way.
+
 ## Queue the next slices
 
 Start from the running app. The [product requirements](narrowleaf-product-requirements.md#what-ships-in-what-order) already give the order. Put it in Linear as native `blocked by` relations, so an agent reads it back instead of guessing.
 
-| Order | Slice                                             | Waits for                                                                                   |
-| ----- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1     | First upgrade: an Inbox state on existing tasks   | The private list                                                                            |
-| 2     | Capture, Clarify, Focus as a real flow            | The Inbox state                                                                             |
-| 3     | Projects, People, Waiting For                     | Clarify and Focus                                                                           |
-| 4     | Search, weekly review, planning                   | Stable actions, projects and commitments                                                    |
-| 5     | Mobile capture, scheduling, optional integrations | The private list and reliable capture receipts (integrations also need a scoped connection) |
+| Order after the first release | Slice                                             | Waits for                                                                                   |
+| ----------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1                             | First upgrade: an Inbox state on existing tasks   | The private list                                                                            |
+| 2                             | Capture, Clarify, Focus as a real flow            | The Inbox state                                                                             |
+| 3                             | Projects, People, Waiting For                     | Clarify and Focus                                                                           |
+| 4                             | Search, weekly review, planning                   | Stable actions, projects and commitments                                                    |
+| 5                             | Mobile capture, scheduling, optional integrations | The private list and reliable capture receipts (integrations also need a scoped connection) |
 
 Give each issue a visible outcome and a check, like [the first ticket](planning-and-task-contracts.md#write-the-first-ticket). "Alex can turn a capture into a next action and find it in Focus" is an outcome; "Build Clarify" is a topic. The agent can't see this page, so the slices go in the prompt:
 
@@ -186,7 +188,11 @@ git push origin first-upgrade
 
 Save the fixture, the before and after rows, and the command you ran with the `first-upgrade` checkpoint ([the first upgrade](narrowleaf-steel-thread.md#the-first-upgrade), [rejoin](narrowleaf-steel-thread.md#rejoin-at-any-checkpoint)). If a check fails, leave the checkpoint untagged and record which data failed.
 
-Then the continuation. The next issue in line is the one for the "Capture, Clarify, Focus as a real flow" slice, where Alex turns the "Organize a meetup" capture into a next action and completes it from Focus. It was blocked until the Inbox state shipped. It's still a draft, so `plan` reports nothing eligible until you groom it.
+## Take on Clarify
+
+The first upgrade makes Clarify possible. Start with the "Capture, Clarify, Focus as a real flow" draft. Walk the [Clarify screen](narrowleaf-product-requirements.md#the-whole-product-at-a-glance) and prototype just the journey where Alex turns "Organize a meetup" into a next action and completes it from Focus. Reopen [the task-store decision](narrowleaf-stack.md#where-the-task-store-lives) long enough to settle what happens to the original capture and what the store has to preserve. Capture those choices and the prototype's design rows in the issue, then run it through the two [readiness gates](planning-and-task-contracts.md#decide-when-an-issue-is-ready).
+
+Once Clarify is Ready, take it through the loop. At the live revision, Alex should see the new action in Focus, be able to finish it there, and still be able to recover the capture's original wording. Then move on to [MCP capture and the live Inbox](deploying-an-mcp-server-with-oauth.md#prove-capture-in-an-open-inbox).
 
 ## Compare with Peanut Gallery
 

@@ -99,9 +99,128 @@ TypeSafe's own list of Jev's jagged edges:
 - **Agentic Jev**: Give the agent an `ask_jev` tool and let it write its own questions.
 - **Observability**: Rerun questions and shuffle the option order to check consistency, and record a receipt for every decision.
 
+## Screen a ticket before the gates
+
+When we take on a ticket, two questions come up before anyone builds. Does the draft meet our [Definition of Ready](planning-and-task-contracts.md#decide-when-an-issue-is-ready)? And has the code moved under it since it was groomed? Jev can screen both. Jev screens, and the gates decide.
+
+Here's the split. Jev answers small yes-or-no questions about the ticket, and code turns the answers into an outcome. The two gates from [Build a grooming skill and a reviewer](planning-and-task-contracts.md#build-a-grooming-skill-and-a-reviewer), the structure script and the `ready-reviewer` subagent, still decide Ready, and then you do. A yes from Jev never moves an issue. The screen is there so you don't spend a reviewer on a draft with an obvious hole, and so a Ready ticket whose code moved gets noticed.
+
+If you don't have a TypeSafe key, skip this section. You lose nothing the gates need.
+
+### The ready screen
+
+Run it on a draft before the reviewer. The state is the ticket's seven fields as named fields, `ticket.caller` through `ticket.delivery_boundary`, and one request asks seven Noul questions, one per field. Each asks something a person could judge at a glance, phrased so yes is the good answer, with a line for what yes and no look like. They're written out once, in the prompt below.
+
+Code holds the decision. A probability of 0.7 or more reads as yes, 0.3 or less as no, and anything between is unsettled.
+
+| Outcome     | Condition                                                       | Exit code |
+| ----------- | --------------------------------------------------------------- | --------- |
+| Passed      | Every answer is yes                                             | 0         |
+| Fix first   | At least one answer is no                                       | 1         |
+| Unsettled   | No answer is no, and at least one is unsettled                  | 2         |
+| Call failed | No key, a network error, an error response, or a missing answer | 3         |
+
+Passed means run both gates. Fix first means fix the named field before a reviewer sees it. Unsettled means let the reviewer look, and tell it which field. A failed call is never a no. It's an error, and you run the gates exactly as you would have without Jev. The weak draft from the grooming section should stop at fix first, with at least its witness ("None.") and its boundary ("Saving works.") named.
+
+### The staleness screen
+
+Run this one at the claim, or whenever `main` moves under a Ready ticket. Git computes what changed, with the comparison [the recheck at the claim](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim) uses, minus `--stat`: `git diff <anchor>..origin/main -- <paths>`. If the diff is empty, code says unaffected and Jev is never called. Don't ask a model what git already knows.
+
+Otherwise the state is the ticket's fields plus the diff, and three Nouls ask whether the diff changes the code `ticket.check` exercises, whether it changes what a person would observe in `ticket.expected_observation`, and whether it leaves behavior the same. The ticket needs a recheck unless the first two are no and the third is yes.
+
+This screen leans toward the recheck. An unsettled answer asks for one, and so does a failed call. That's the [Thresholds](#best-practices) bullet at work: a wrong "fine" costs a build against a stale plan, and a wrong "recheck" costs a few minutes. It doesn't contradict the Failure modes bullet, either. Without Jev, every non-empty diff gets a recheck. Jev can only waive it when it's confident, so a failed call changes nothing and the default stands.
+
+The [Change A and Change B table](planning-and-task-contracts.md#record-the-anchor-commit) is the worked example. Change A adds a comment and leaves the save function and its test alone. Change B points the save action at a different storage implementation while the check still relies on the old call. One yes on the first two questions is enough to send the issue back for a recheck.
+
+I tried both on a small rehearsal fixture with `jev-1.14.0`. For Change A, the three yes probabilities were 0.12, 0.07, and 0.91. It exited 0. For Change B, they were 0.82, 0.65, and 0.03. It exited 1 and asked for a recheck. The middle answer was unsettled even though Alex's expectation hadn't changed. The changed save path was enough to make the call.
+
+### Mark it in Linear
+
+Create an [issue label](https://linear.app/docs/issue-properties-home) called "Needs recheck." In Views, make a new [issue view](https://linear.app/docs/custom-views) and apply both filters: status is Ready and label includes Needs recheck. Save it as "Ready issues to recheck." Open it before choosing your next ticket.
+
+The label and view setup comes from the documentation. The screen itself was tested without a Linear project.
+
+When the staleness screen asks for a recheck, the coordinating session adds the label and a comment with the receipt: the model version the response reports, each question's probability, and the commit range. Then a reviewer does the real recheck and sorts the plan into [the three piles](handing-off-a-ready-issue.md#recheck-the-plan-at-the-claim), and the session that posts the recheck's comment removes the label in the same step. Jev never edits the description and never changes a status. The script never touches Linear at all.
+
+### Write the screen
+
+Ask the agent for the script. The questions are in the prompt, so the wording lives here and the script can't drift from it.
+
+```text
+Add .claude/skills/groom-workshop-issue/scripts/screen-ticket.ts beside
+check-structure.ts, with no new dependency. Node.js 24 runs it directly; use
+the global fetch. Read TypeSafe's documentation for the System One request and
+response shape instead of guessing it, and send the model ID jev-1.14.0, not
+jev-latest. Read the key from TYPESAFE_API_KEY and never print it.
+
+Parse the draft with the same seven labels as check-structure.ts, where an
+indented line continues the field above it. The state is { ticket: { caller,
+starting_state, user_action, expected_observation, check, failure_witness,
+delivery_boundary } }. Put every question and both thresholds in one exported
+object at the top of the file. Each subcommand asks its Noul questions in one
+request, each with instructions and yes and no criteria:
+
+ready <draft file>
+- caller: Does `ticket.caller` name a specific person or role who performs the
+  action? Yes: Alex, the seeded development user. No: "a user" or "someone."
+- starting_state: Does `ticket.starting_state` describe a state someone could
+  set up and confirm before the action? Yes: an empty Inbox. No: "the usual
+  data."
+- user_action: Does `ticket.user_action` give steps a person could follow
+  without making a choice the ticket leaves open? Yes: each step says what to
+  do and with what. No: "add some tasks," where the person picks which.
+- expected_observation: Does `ticket.expected_observation` describe something
+  a person could see or measure after the action? Yes: a row, a count, a
+  message. No: "it works as expected."
+- check: Does `ticket.check` produce the result by performing
+  `ticket.user_action` from `ticket.starting_state`? Yes: it starts from the
+  starting state and walks the action. No: the result is in place before the
+  check starts, such as a task seeded into the store before the app opens.
+- failure_witness: Does `ticket.failure_witness` describe a wrong
+  implementation and what the check shows against it? Yes: a control that
+  works with a click and is skipped by Tab, caught by the keyboard walk. No:
+  "None."
+- delivery_boundary: Does `ticket.delivery_boundary` name at least one thing
+  this ticket leaves out? Yes: "Storage and deployment are separate work." No:
+  a goal with nothing excluded, such as "Saving works."
+
+0.7 or more is yes, 0.3 or less is no, anything between is unsettled. Exit 0
+when all are yes; 1 when any is no, naming those fields; 2 when none is no and
+some are unsettled, naming those; 3 when the call fails: no key, a network
+error, a non-2xx response, or an answer without its noul number.
+
+stale <draft file> <anchor> <path>...
+Run git diff <anchor>..origin/main -- <paths>, without fetching. If it is
+empty, print "unaffected" and exit 0 without the key or a call. Otherwise add
+the diff to the state as diff and ask:
+- check_code: Does `diff` change code that `ticket.check` exercises? Yes: a
+  changed save function, or a test that now mocks a different call. No: every
+  changed line is outside what the check runs.
+- observation: Does `diff` change what a person would observe in
+  `ticket.expected_observation`? Yes: different text, count, or layout. No:
+  everything the observation names looks the same.
+- behavior_same: Does `diff` leave the program's behavior the same? Yes: only
+  comments, formatting, and renames. No: the code now does something
+  different, such as calling another storage implementation.
+Exit 0 only when check_code and observation are no and behavior_same is yes.
+Otherwise print "recheck": exit 1 when an answer settles it, 2 when it is
+unsettled, 3 when the call fails. Print the commit range.
+
+Both: print the model version from the response with each probability.
+--show-request prints the exact request body, without the key, and makes no
+call. Run ready --show-request on a draft and show me the body.
+```
+
+Then the two commands, from the first ticket's draft and its paths:
+
+```sh
+node .claude/skills/groom-workshop-issue/scripts/screen-ticket.ts ready draft.txt
+node .claude/skills/groom-workshop-issue/scripts/screen-ticket.ts stale draft.txt <anchor> app/routes.ts app/components
+```
+
 ## Triage a Linear intake queue
 
-This is the optional, bounded use in the Narrowleaf workshop. The [Linear project](planning-and-task-contracts.md#set-up-the-linear-project) has an intake queue for unsorted requests, and each request needs a few quick calls before anyone reads it closely.
+This is a third use in the Narrowleaf workshop, and like the two screens above, it's optional and bounded. The [Linear project](planning-and-task-contracts.md#set-up-the-linear-project) has an intake queue for unsorted requests, and each request needs a few quick calls before anyone reads it closely.
 
 Ask about one incoming request at a time. The state is the request's text plus the team's label list. The questions are ones you can enumerate before the call, in one batch:
 
