@@ -192,25 +192,7 @@ The record on the issue doesn't change, and its verdict counts come straight fro
 
 What you just built is the small version. The [stickler in Exemplar Subagents](exemplar-subagents.md#stickler) adds a step worth stealing later: it writes its checklist from the requirements before it sees the code, so the code can't shape the list. The [referee](exemplar-subagents.md#referee) hands down a verdict each round instead of once. Peanut Gallery's `review` skill, its `stickler` reviewer and its `/peanut-gallery:review-change` workflow are the grown-up version, so read [Peanut Gallery](https://github.com/stevekinney/peanut-gallery) after you've built the small one.
 
-## Add pull request reviewers
-
-If the candidate is on a pull request, the review has a home there. [Request a review](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/requesting-a-pull-request-review) from a person or team in the Reviewers sidebar, and use the re-request icon after you push a fix. A review is a comment, an approval, or a request for changes, and administrators can [require approvals before merging](https://docs.github.com/en/pull-requests/reference/pull-request-reviews). Automated reviewers, such as GitHub Copilot code review, are requested the same way and need a plan that includes them.
-
-One rule matters more than the setup. If the issue says a reviewer is required, no other reviewer stands in for it. When it can't run, the gate holds. Another model approving in its place is a different gate, and you've quietly changed the contract.
-
-## Triage bot comments
-
-For each comment, ask which acceptance criterion or concrete behavior it affects.
-
-| The comment says                          | It affects                            | Do this                                                  |
-| ----------------------------------------- | ------------------------------------- | -------------------------------------------------------- |
-| Reload could duplicate the row            | The "exactly one row" criterion       | Fix it, add the case to the check, reply with the commit |
-| Old tasks are deleted on load             | Stored data the issue never mentioned | Fix it, reply with the commit                            |
-| The test never counts rows before capture | The starting-state criterion          | Add the count, reply with the commit                     |
-| Rename `data` to something clearer        | No criterion or behavior              | Reply with the reason, resolve it                        |
-| Add retry logic to the save               | Nothing the issue asked for           | Reply that it's out of scope, resolve it                 |
-
-Every comment gets a reply and ends resolved. A reply such as "Fixed in `a1b2c3d`" or "Out of scope: the issue covers local behavior only" tells the next reader the comment was read.
+When the candidate is on a pull request, people and bots review it there too. [Code Review on a Pull Request](pull-request-review.md) holds each comment against the same criteria.
 
 ## Record what changed after review
 
