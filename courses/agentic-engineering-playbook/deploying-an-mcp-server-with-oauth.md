@@ -16,38 +16,38 @@ The [MCP authorization specification](https://modelcontextprotocol.io/specificat
 The [protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728) tells the client which issuer protects the MCP URL. The client gets a client ID by a Client ID Metadata Document, pre-registration, or dynamic registration, whichever your issuer and target clients support. [PKCE](https://www.rfc-editor.org/rfc/rfc7636) ties the authorization code to the client that began the flow, and the canonical resource carried through both requests makes the token usable only at this endpoint.
 
 > [!NOTE] Cloudflare-specific: the library that plays the issuer
-> The general idea is one service that serves the discovery documents, the authorization and token endpoints, and the MCP endpoint, while your application owns sign-in and consent. Use an established OAuth library rather than writing these checks yourself. On Workers, Cloudflare's [OAuth provider library](https://github.com/cloudflare/workers-oauth-provider) supplies the protocol and `createMcpHandler` serves a stateless [Streamable HTTP](https://developers.cloudflare.com/agents/model-context-protocol/guides/remote-mcp-server/) endpoint from the same Worker. The library keeps its clients, grants, and tokens in a [Workers KV](https://developers.cloudflare.com/kv/) namespace, a key-value store in your account that the Worker reaches through a binding named `OAUTH_KV`. Give the binding no ID and `wrangler deploy` [provisions a namespace](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) on its own. To keep the commit you reviewed the one that ships, create it yourself before the pull request merges: in the branch's checkout, run `pnpm exec wrangler kv namespace create <any name> --binding OAUTH_KV`. In a dry run, Wrangler wrote the `kv_namespaces` entry into the Wrangler file itself. Commit that edit. On a hosted Node.js server, use any OAuth library that supports resource-bound tokens and mount the MCP handler beside it.
+> Use an established OAuth provider for discovery, client registration, and token validation. On Workers, Cloudflare's [OAuth provider library](https://github.com/cloudflare/workers-oauth-provider) handles that part, and `createMcpHandler` serves [Streamable HTTP](https://developers.cloudflare.com/agents/model-context-protocol/guides/remote-mcp-server/) from the same Worker. Give preview and production their own canonical HTTPS resource URLs and [Workers KV](https://developers.cloudflare.com/kv/) namespaces bound as `OAUTH_KV`. Narrowleaf's passkey session handles sign-in, and the application owns consent and the final permission check.
 
 ## Decide what a tool may do
 
-![A column of steps runs top to bottom. A bearer-authenticated tool call passes three gates in order. First, is the token valid for this endpoint and the grant still active; a no returns a 401 bearer challenge. Second, is the tool scope granted; a no returns a 403 insufficient scope. Third, does the grant's owner own this record; a no denies record access. Only a call that passes all three runs the same task operation the app runs.](assets/deploying-an-mcp-server-with-oauth-tool-call-checks.svg)
+![A bearer-authenticated tool call passes three checks. The endpoint checks the token and active approval. The handler selects the owner from the verified grant. That owner's Durable Object checks the grant and scope as part of the task operation. A revoked grant or missing scope stops the operation.](assets/deploying-an-mcp-server-with-oauth-tool-call-checks.svg)
 
-The product's first integration has two scopes and no more. `narrowleaf.read` lets a client read the owner's Inbox. `narrowleaf.capture` lets it add one plain-text item to that Inbox. Neither edits, completes or deletes anything.
+`mcp:read` allows `list_inbox` with the same paging rules as the app. `mcp:capture` allows `capture_to_inbox` with a new UUID from the client and a plain-text title. Passing the same UUID again for the same capture returns the original result. Each scope can be granted on its own. The tool arguments never choose the owner.
 
-Validate the token's authenticity, issuer, expiry and resource at the MCP boundary, then the tool's scope, then the owner. Derive the owner from the grant, never from an argument. A task ID the client supplies is a lookup key that still needs the app's ownership check. Hiding a tool is a courtesy; enforce the scope on invocation.
+The provider validates the token and resource. The app uses the verified grant to find the owner's Durable Object, where it checks revocation and scope in the same operation that touches the tasks. [Narrowleaf's grant decision](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/decisions/0034-scope-and-revoke-mcp-client-grants.md) keeps this check beside the data so a disconnect takes effect as soon as the app records it, even while the provider still recognizes the bearer token.
 
-> [!NOTE] Cloudflare-specific: advertising scopes
-> In Cloudflare's split-server example, `OAuthResourceServer.requiredScopes` advertises scope requirements, and the handler still checks the verified scopes. The general idea is that the metadata helps clients ask for the right thing, and the check on each call is what enforces it. See [Cloudflare MCP authorization](https://developers.cloudflare.com/agents/model-context-protocol/protocol/authorization/).
+An invalid or already revoked token before dispatch gets an HTTP 401. When the tool runs and the scope is missing, it returns an MCP error with `insufficient_scope` and status 403 in the result. If revocation wins during dispatch, the tool returns `invalid_token` with status 401 and performs no work. The [error decision](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/decisions/0035-preserve-clarify-drafts-and-structure-mcp-errors.md) gives callers a stable error code and request ID.
 
 ## Connect Claude Code or Codex
 
 Hand the agent the contract, then connect [Claude Code](https://code.claude.com/docs/en/overview) or [Codex](https://learn.chatgpt.com/docs/codex/cli) to the deployed URL.
 
 ```text
-Add one MCP endpoint at /mcp to Narrowleaf, served from the same deployment as
-the app, with its own OAuth authorization in front of it. Two scopes only:
-narrowleaf.read and narrowleaf.capture. Tools: one that lists the signed-in
-owner's Inbox or, given a task ID, reads that one task, and one that adds a
-single plain-text item to it. Both call the same task operations the app uses,
-with the owner taken from the grant. The consent page must show the client's
-name, always grant read, and leave capture unticked. Consent is recorded only
-when the person submits, never on page load. Declining issues no authorization
-code. Every grant is listed in the app's settings with a disconnect control, and
-a disconnected grant is refused on the very next tool call, even if its token
-has not expired. Return the commands, the revision, and what you observed.
+Add one MCP endpoint at /mcp, on the same deployment as the app. Accept
+independent scopes mcp:read for list_inbox and mcp:capture for capture_to_inbox.
+Bind pending consent to the signed-in browser session and issue a grant only
+after an explicit Allow with a nonempty subset of the requested scopes. Show
+the client name and let Alex clear either requested scope. An empty Allow
+returns 422 with "Select at least one permission." and issues no grant or code.
+Deny also issues no grant or code.
+Resolve ownership from the verified grant. Check the specific app grant and
+scope inside the same per-user Durable Object operation that reads or writes.
+Show each approval separately under Profile > Connected apps. Disconnect only
+the selected approval and deny its next tool call even if the bearer token
+still looks valid to the provider. Report verification on the deployed revision.
 ```
 
-The change has to be live before any of the steps below work. File it as its own issue in the Narrowleaf project first. Everything it depends on has shipped, so it has no blocker. Then review it and release it through [the delivery loop](delivery-loop.md#close-out-with-evidence), and confirm the live version is the commit that added `/mcp`.
+File the connection and the live Inbox as separate issues. The connection waits for the first upgrade. The live Inbox waits for both the connection and Clarify. In the workshop, finish [Clarify](delivery-loop.md#take-on-clarify) before walking through the connection, and confirm the [live revision](cloudflare-wrangler.md#match-the-deployed-revision) before trying the client commands.
 
 Claude Code adds a remote server by name and URL. Replace the placeholder with your production origin, the one from the release you tagged `private-list`.
 
@@ -58,44 +58,39 @@ claude mcp list
 
 Inside Claude Code, run `/mcp`, select `narrowleaf`, and follow the browser login. Per the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp), `claude mcp login narrowleaf` starts the same flow from the shell, and `--no-browser` prints the URL instead of opening it.
 
-Codex takes the same URL, and per its [MCP documentation](https://learn.chatgpt.com/docs/extend/mcp) its login command accepts a comma-separated `--scopes` list. For step 5 below, log in again with `--scopes narrowleaf.read,narrowleaf.capture`.
+Codex takes the same URL, and its [CLI reference](https://learn.chatgpt.com/docs/developer-commands#codex-mcp) shows how to request scopes as a comma-separated list. Request both, then choose the subset you want to verify on the consent page.
 
 ```sh
 codex mcp add narrowleaf --url https://<your-narrowleaf-origin>/mcp
-codex mcp login narrowleaf --scopes narrowleaf.read
+codex mcp login narrowleaf --scopes mcp:read,mcp:capture
 codex mcp list
 ```
 
-The person decides on the consent page: a client that requests both scopes still gets only what Alex ticks.
+The consent page starts with the requested supported scopes selected. Alex can clear either one. Clear both and choose Allow to check that the page says "Select at least one permission." No approval appears in Profile, and Alex can correct the selection or choose Deny.
 
 ## Walk through consent, denial, and revocation
 
 Run these in order against the deployed URL with practice accounts. In Alex's Inbox, capture "Check the venue calendar." and leave it unclarified. Check that no row reads "Confirm the meetup start time." before you start. This gives the read check a fresh capture even if you already moved "Organize a meetup" to Focus. Sign out before the first step.
 
-| Step | What you do                                                                                                                   | What you should see                                                                                                                                                                        |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | Connect a client while signed out of Narrowleaf                                                                               | The browser sends you to sign in with the passkey, then returns to the consent page                                                                                                        |
-| 2    | Decline once                                                                                                                  | The client reports that authorization failed. Settings lists no connection                                                                                                                 |
-| 3    | Connect again and approve read only                                                                                           | The client lists the tools. Asking it to list the Inbox includes "Check the venue calendar." Settings shows one connection with read. On Cloudflare it can take a minute or more to appear |
-| 4    | Ask the assistant to add "Confirm the meetup start time."                                                                     | The call is refused for insufficient scope (HTTP 403); Claude Code reports that it needs additional permissions. Reload the Inbox: no new row                                              |
-| 5    | Reconnect and also tick capture, then ask again                                                                               | The call succeeds. Reload the Inbox: exactly one "Confirm the meetup start time." row                                                                                                      |
-| 6    | In another browser profile, enroll Sam with the first-enrollment secret, add a task of Sam's own, and connect a second client | Sam's grant lists only Sam's task. Asking it to read Alex's task by ID is refused, and Alex's task is unchanged on reread                                                                  |
-| 7    | In Settings, disconnect Alex's grant                                                                                          | The next call from Alex's client is refused as unauthenticated (HTTP 401), though the token had not expired. Sam's grant keeps working                                                     |
+| Step | What you do                                                                                                       | What you should see                                                                                                            |
+| ---- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | Connect while signed out of Narrowleaf                                                                            | Passkey sign-in returns you to the consent page for that client                                                                |
+| 2    | Deny once                                                                                                         | The authorization attempt ends without creating a Connected apps entry                                                         |
+| 3    | Restart consent and clear Capture                                                                                 | `list_inbox` shows "Check the venue calendar." Profile lists a read-only approval                                              |
+| 4    | Ask that client to capture "Confirm the meetup start time."                                                       | The tool reports `insufficient_scope` with status 403. A reload shows no new row                                               |
+| 5    | Approve only Capture on a new connection and try again                                                            | A reload shows exactly one matching row. Replaying the capture UUID adds no duplicate. Listing fails with `insufficient_scope` |
+| 6    | Approve Read and Capture together, then connect separately as Sam in another browser profile                      | Alex's new approval can do both. Sam can read Sam's own Inbox, which contains none of Alex's items                             |
+| 7    | Under Profile → Connected apps, disconnect Alex's capture-only approval and retry it with its existing credential | The next call is refused. Alex's other approval and Sam's approval still work                                                  |
 
-Step 6 needs the [positive control](sign-in-and-authorization.md#prove-the-denial-is-about-ownership): Sam's token must succeed at listing Sam's own tasks before its refusal on Alex's task means anything. Record what you saw as [Verification and Evidence](verification-and-evidence.md#match-the-evidence-to-the-claim) describes, without saving tokens.
-
-The trap in step 7 is the client's own logout. `claude mcp logout narrowleaf` clears the credentials on your machine, and only asks the issuer to revoke them if it supports revocation, so a copied token may keep working. Revocation is real only when the server refuses the next call from the client you disconnected.
-
-A second trap is a consent page that records the grant on load: a prefetch would approve access nobody saw.
-
-> [!NOTE] Cloudflare-specific: a grant list that lags
-> Workers KV is [eventually consistent](https://developers.cloudflare.com/kv/concepts/how-kv-works/): a write can take a while to show up in a read. The library lists a person's grants from it. In a dry run against the deployed Worker, a new grant took about 30 seconds to appear on the Settings page, though its token worked at once. If step 3 shows no connection, wait a minute and reload Settings before you blame the build. Disconnecting was immediate: the next call got its 401 and the row was gone within a second. That walk ran from one machine, and Cloudflare says a change can take 60 seconds or more to reach its other locations, so a client somewhere else may get a few more calls in. On any host, a grant list and a revocation are only as fresh as the store they are read from.
+Test step 7 without asking the client to log out or clearing its credential. Otherwise the client can refuse locally before Narrowleaf sees the call. A second approval for the same registered client should have its own row, so confirm that the one you kept still works. Record the live version and the observed results without saving credentials. [Match the evidence to the claim](verification-and-evidence.md#match-the-evidence-to-the-claim) shows what to keep.
 
 ## Prove capture in an open Inbox
 
-Start after the Clarify journey works. Pass the walk above first, including the reload in step 5. That gives you a baseline for storage and scopes. Step 7 revoked Alex's grant. Reconnect Alex's client and approve both read and capture. Open Alex's Inbox and check that "Ask about Friday availability." starts out absent. Capture it through the connected assistant and see exactly one matching item in that open tab without refreshing.
+Start with Clarify live and the reload check passing. Keep Alex and Sam signed in with two separate browser contexts, each on the first page of their own Inbox. In Alex's browser, type an unsent draft in the capture field and leave the caret there. Now use Alex's authorized client to capture "Ask about Friday availability." with a fresh UUID.
 
-Keep the saved rows in D1. Use the [Durable Object subscription design](durable-objects-and-d1.md) to send an invalidation after the write, and have the browser refetch through its normal authenticated route. Run the check with Sam's Inbox open in another browser context. Sam should see none of Alex's data. Disconnect Alex's capture grant again and try a different title. The assistant should report a refusal and neither Inbox should gain a row.
+Exactly one matching row should appear in Alex's open Inbox. The draft, caret, and focus should stay put. Sam's Inbox stays unchanged. Prove Sam's Inbox is connected by making a separate authorized capture as Sam and watching it appear there. Replay Alex's original UUID, then disconnect Alex's approval and try a different title. The replay creates no second row, and the disconnected client's call is refused without changing either Inbox.
+
+The [live Inbox decision](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/decisions/0036-refresh-the-open-inbox-after-remote-capture.md) keeps task rows in the owner's SQLite Durable Object. A successful new capture sends the new version over the same-origin WebSocket for that owner’s authenticated Inbox. The browser uses it as a signal to refetch through the normal Inbox route. Drop the connection, capture again, then reconnect to prove the Inbox catches up. Record both browsers against the same deployed revision.
 
 ## A disposable task round trip
 

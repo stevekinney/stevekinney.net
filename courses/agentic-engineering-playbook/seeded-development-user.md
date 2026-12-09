@@ -66,7 +66,7 @@ The check is the test in that prompt. With the setting present, a request that c
 
 ## Save the checkpoint
 
-Walk the ticket's four design rows and the table above on the candidate, and run the owner test. When all three pass, the first issue is done. The worker committed on the branch its packet names. If that branch isn't `main`, merge it: `git switch main`, then `git merge <branch>`. Then push `main`, tag the commit, and push the tag:
+Walk the ticket's four design rows and the table above on the candidate, and run the owner test. When all three pass, the first issue is done. The worker committed on the branch its packet names. If that branch isn't `main`, merge it: `git switch main`, then `git merge <branch>`. Then push `main` in your workshop repository, tag the commit, and push the tag.
 
 ```sh
 git push origin main

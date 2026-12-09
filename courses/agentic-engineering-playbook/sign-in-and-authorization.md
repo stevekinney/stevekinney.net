@@ -31,7 +31,7 @@ Check: An integration case with Alex and Sam through the real handlers and a
 Failure witness: A handler that trusts the task ID the caller supplies, so Sam
   completes Alex's task by sending its ID.
 Delivery boundary: The reviewed commit is the live version, the live smoke
-  check passes at the production URL, and that commit is tagged `private-list`.
+  check passes at the production URL, and you tag that commit `private-list` in your workshop repository.
   The issue stays open until then.
 ```
 

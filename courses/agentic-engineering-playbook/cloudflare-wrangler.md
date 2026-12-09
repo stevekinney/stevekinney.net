@@ -74,7 +74,7 @@ An address bar gives you the origin. You can be at the right address and still b
 
 ![Three stacked stages. First, deploy from a clean checkout of the reviewed commit: git status prints nothing, with D1 the schema is applied from that checkout, then one chained command builds and deploys with the commit as the message, and the live version carries it. Second, read it back with wrangler deployments status and wrangler versions list. Third, the reviewed revision and the live version message must both say Commit C, beside the replaced version: on a first deploy nothing with a commit, at most a placeholder Worker, and after that an older one from commit B.](assets/cloudflare-wrangler-reviewed-commit-to-live.svg)
 
-First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. With D1, apply the schema from that same checkout now: `pnpm exec wrangler d1 migrations apply <name> --remote` runs every migration the real database hasn't seen, the sign-in tables included. Then build and deploy in one chained command, instead of the scaffold's `pnpm run deploy`, so a failed build stops before anything uploads and the deployment carries the commit:
+First, deploy from a clean checkout of that commit. `git status --short` prints nothing, and `git rev-parse HEAD` prints the reviewed commit. Narrowleaf’s SQLite-backed Durable Objects apply their pending schema steps when they open. If you are adapting this exercise to a D1 app, apply the schema from that same checkout now. `pnpm exec wrangler d1 migrations apply <name> --remote` runs every migration the real database hasn't seen, the sign-in tables included. Then build and deploy in one chained command, instead of the scaffold's `pnpm run deploy`, so a failed build stops before anything uploads and the deployment carries the commit:
 
 ```sh
 pnpm run build && pnpm exec wrangler deploy --message "$(git rev-parse HEAD)"
@@ -145,7 +145,7 @@ If a step fails, say which one. With no prior verified version, stay on the last
 
 ## Save the checkpoint
 
-When every row passes, save the checkpoint. The commit is the one the live version's message names, not whatever happens to be checked out. If it sits on a branch, merge it into `main`. Push `main`, tag that commit, and push the tag.
+When every row passes, save the checkpoint in your workshop repository. The [reference build’s production record](https://github.com/stevekinney/narrowleaf/blob/8abd99e848d38189c51f05d9dcf00b2363f07db8/documentation/steel-thread-in-production.md) can give you an exact deployed revision and its evidence if you are following the reference build. Use the revision recorded there, with the checks that ran on it. The [post-merge receipt](https://github.com/stevekinney/narrowleaf/pull/37#issuecomment-7555206597) records the signed-out result and the remaining checks. Your checkpoint needs its own signed-in result. The commit is the one the live version's message names, not whatever happens to be checked out. If it sits on a branch, merge it into `main`. Push `main`, tag that commit, and push the tag.
 
 ```sh
 git push origin main
@@ -153,6 +153,6 @@ git tag private-list <commit>
 git push origin private-list
 ```
 
-Write `Rejoin Cards/private-list.md` in [the vault](where-state-lives.md#start-a-fresh-vault). Record the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. Link the new card from `Narrowleaf.md`. Last, mark "Deploy a private task list" Done in Linear with those results. That unblocks "Add Inbox state to existing tasks."
+Write `Rejoin Cards/private-list.md` in [the vault](where-state-lives.md#start-a-fresh-vault). Record the repository and the `private-list` tag, the launch command (`pnpm run dev`), and the starting data, which is either empty or how to seed it. Add the live URL, the deployed version ID, and the results of this check. Link the new card from `Narrowleaf.md`. Last, mark "Deploy a private task list" Done in Linear with those results. That unblocks "Prepare storage for next actions."
 
 That's the first release: one journey, live, on a revision you can name. The next problem is a second agent in the same repository, and it starts with [Worktrees](worktrees.md).

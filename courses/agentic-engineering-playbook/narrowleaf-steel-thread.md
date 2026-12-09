@@ -15,9 +15,9 @@ Our thread is this. Alex adds "Organize a meetup" to the Inbox, reloads the page
 
 ## One task, three checkpoints
 
-We carry that task through three checkpoints, each a Git tag. A fourth, `first-upgrade`, is the planned continuation.
+We carry that task through three checkpoints. You tag each verified revision in your workshop repository. A fourth tag, `first-upgrade`, marks the continuation after the release.
 
-![Four rows from top to bottom, each pairing an issue with the Git tag where it ends. Open the local Inbox ends at local-list. A captured task survives reload ends at persistent-list. Deploy a private task list ends at private-list, marked Ship, the first release. Add Inbox state to existing tasks ends at first-upgrade, drawn dashed as planned.](assets/narrowleaf-steel-thread-checkpoints.svg)
+![Four rows pair each exercise with the tag you create. Open the local Inbox ends at local-list. A captured task survives reload ends at persistent-list. Deploy a private task list ends at private-list, the first release. Prepare storage for next actions ends at first-upgrade.](assets/narrowleaf-steel-thread-checkpoints.svg)
 
 | Checkpoint        | What Alex does                                                       | What is real underneath                                            | What is still missing                                            |
 | ----------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -25,13 +25,13 @@ We carry that task through three checkpoints, each a Git tag. A fourth, `first-u
 | `persistent-list` | Starts with no tasks, adds "Organize a meetup" once, reloads         | The task store: one row survives the reload, on the reviewed build | Other users, sign-in, a live URL                                 |
 | `private-list`    | Signs in at the live URL, adds, reloads, completes                   | Owner isolation, real sign-in, a deployed revision                 | Clarify and Focus (the later screens), anything beyond the Inbox |
 
-The first release ships at the `private-list` checkpoint. When we write the work down in Linear, four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Add Inbox state to existing tasks" at `first-upgrade`. [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket) shows how to write that boundary down.
+The first release ships at the `private-list` checkpoint. When we write the work down in Linear, four issues carry the thread, and each ends at a checkpoint: "Open the local Inbox" at `local-list`, "A captured task survives reload" at `persistent-list`, "Deploy a private task list" at `private-list`, and "Prepare storage for next actions" at `first-upgrade`. [Write the first ticket](planning-and-task-contracts.md#write-the-first-ticket) shows how to write that boundary down.
 
 ## Why the thread is this small
 
 The first release needs six things: a polished Inbox, quick capture, completion, persistence, private accounts, and a live URL. The first three are a screen; the other three are production concerns.
 
-Alex never chooses a project, sets a due date, or clarifies anything. Clarify is where you decide what a capture means; Focus is the list of what you can do now. In the first release an Inbox item is a plain task you can check off. The full product treats a capture and an action as different things. We skip that on purpose, and the first upgrade introduces that difference.
+Alex never chooses a project, sets a due date, or clarifies anything. Clarify is where you decide what a capture means; Focus is the list of what you can do now. In the first release an Inbox item is a plain task you can check off. The full product treats a capture and an action as different things. The first upgrade prepares the storage. Clarify gives Alex the first way to turn a capture into a separate action.
 
 In the room, I ask people to sort five plausible requests into "first visible screen," "needed for production," or "later."
 
@@ -79,13 +79,13 @@ The `private-list` checkpoint takes three checks:
 
 ## The first upgrade
 
-The planned continuation, the `first-upgrade` checkpoint, changes data that already exists. Existing tasks gain an Inbox state, and this is where a capture first becomes different from an action.
+The `first-upgrade` checkpoint changes the schema around data that already exists. Open tasks are already in the Inbox. Add an empty `next_actions` table with a link back to the original capture, and keep the task rows as they are.
 
-![A before and after on existing data. On the left, a copy of the data holds an open task and Check the signup form, already completed. Two stacked arrows, run 1 and run 2, both lead to one panel on the right, the migrated data, where open tasks land in the Inbox still open while Check the signup form stays completed. A teal bar says task IDs and completion survive. A red strip warns that copying every old task into the Inbox is the failure.](assets/narrowleaf-steel-thread-migration-rows.svg)
+![A populated copy contains an open Inbox task and a completed task. Two upgrade runs leave both rows unchanged and add an empty next_actions table. A warning shows how duplicate rows would expose a broken migration.](assets/narrowleaf-steel-thread-migration-rows.svg)
 
-It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
+Run the upgrade twice against the same populated copy. The task rows must match the original snapshot, including IDs, status, and completion timestamps. The new table stays empty both times. Rehearse the previous Worker against that upgraded schema in preview before you tag the live revision. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
 
-After the upgrade, Alex can tell a capture from an action: "Organize a meetup" sits in the Inbox, still open. Turning it into a next action and completing that from Focus is the next slice, and it waits in [the queue](delivery-loop.md#queue-the-next-slices). Once that journey works, add [MCP capture](deploying-an-mcp-server-with-oauth.md#decide-what-a-tool-may-do) and prove that an open Inbox shows the new item without a reload.
+After the upgrade, "Organize a meetup" is still open in the Inbox, and Alex sees the same screens. Turning it into a next action and completing that from Focus is the next slice, and it waits in [the queue](delivery-loop.md#queue-the-next-slices). Once that journey works, add [MCP capture](deploying-an-mcp-server-with-oauth.md#decide-what-a-tool-may-do) and prove that an open Inbox shows the new item without a reload.
 
 ## Rejoin at any checkpoint
 
@@ -98,7 +98,7 @@ If you fall behind, each checkpoint has a **rejoin card** so you can pick the wo
 | Launch   | The command and URL we just used. The scaffold's launch command is `pnpm run dev` |
 | Data     | Whether the list starts empty, or how to load the starting tasks                  |
 
-Check out the tag, run the launch command, and confirm the starting data matches the card. Keep the early cards with your workshop notes. Once [the vault](where-state-lives.md#start-a-fresh-vault) exists, save them under `Rejoin Cards/` and link the latest verified one from `Narrowleaf.md`. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md), which we get to later in the workshop.
+Check out the tag from the repository on the card, or use the verified commit recorded there. Run the launch command and confirm the starting data matches the card. If you are coming from the reference repository, use a revision whose evidence matches the checkpoint you need. Keep the early cards with your workshop notes. Once [the vault](where-state-lives.md#start-a-fresh-vault) exists, save them under `Rejoin Cards/` and link the latest verified one from `Narrowleaf.md`. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md), which we get to later in the workshop.
 
 If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).
 
