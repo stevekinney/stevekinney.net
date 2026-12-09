@@ -60,7 +60,7 @@ If it catches the first and flags the second, it is too broad. If it misses the 
 
 ## Have a fresh session recover it
 
-Write the decision record, then open a session that was not there, with only the repository and the vault. Tell it where the vault is, then paste this:
+Write the retrospective record in `Retrospectives/` in [the vault](where-state-lives.md#start-a-fresh-vault). Include the failure, earliest check, prevention, both replay results, baseline, and review date. If you made an architectural decision, keep its record in `Decisions/` and link it from the retrospective. Open a fresh session in the repository so it finds the vault from `CLAUDE.md`, then paste this:
 
 ```text
 We are about to change how persistence cases set up their starting state. What

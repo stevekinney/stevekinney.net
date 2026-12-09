@@ -241,18 +241,59 @@ For each release from here on, preserve the build output and generated deploymen
 
 ## When Turborepo earns its place
 
-[Turborepo](https://turborepo.dev/) is a task runner that knows which packages changed and can skip work whose inputs haven't. Narrowleaf starts as one package with a handful of scripts. There, plain `pnpm run` scripts and your own selector are enough, and Turborepo would be machinery without a job.
+[Turborepo](https://turborepo.dev/) can skip a task when it has already seen the same inputs. One package is enough to use that cache. I'd start with plain `pnpm run` scripts and the selector you already have, then time the work you keep repeating in CI or in fresh worktrees.
 
-Add it when you can name the repeated work it would remove: a second workspace package, or a task that runs again with unchanged inputs in CI, in each worktree, or both. Time the plain scripts first. If you notice the wait and the inputs really didn't change, it's earned. Otherwise, wait.
+Try it in a scratch directory with one `package.json`. These scripts make the cache easy to see. The build writes a file and the other two scripts print one line each.
 
-Once it's in, [`--affected`](https://turborepo.dev/docs/reference/run#--affected) starts from the declared workspace graph, at package granularity: if any file in a package changed, all of that package's selected tasks run. Give the runner full history, because on a shallow checkout every package counts as changed. Set the base and head explicitly when the event's defaults differ from the comparison you need. Here's a workspace that already has `lint`, `check`, `test:unit`, and `build` tasks:
+```json
+{
+  "name": "turbo-single",
+  "private": true,
+  "packageManager": "pnpm@10.30.3",
+  "scripts": {
+    "build": "node -e \"require('node:fs').mkdirSync('build', { recursive: true }); require('node:fs').writeFileSync('build/out.txt', 'built')\"",
+    "typecheck": "node -e \"console.log('types ok')\"",
+    "test": "node -e \"console.log('tests ok')\""
+  }
+}
+```
+
+Put `node_modules/`, `.turbo/`, and `build/` on separate lines in `.gitignore`. Save this as `turbo.json`. The build's `outputs` entry tells Turborepo which files to restore from the cache.
+
+```json
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "tasks": {
+    "build": { "outputs": ["build/**"] },
+    "typecheck": {},
+    "test": {}
+  }
+}
+```
+
+Run the same tasks twice with the same inputs. Delete the build output between runs so you can see it come back.
+
+```sh
+git init -q
+pnpm add --save-dev --save-exact turbo@2.11.14
+git add package.json pnpm-lock.yaml .gitignore turbo.json
+git commit -qm 'Stage the single-package cache fixture'
+pnpm exec turbo run build typecheck test
+node -e "require('node:fs').unlinkSync('build/out.txt')"
+pnpm exec turbo run build typecheck test
+test "$(cat build/out.txt)" = built
+```
+
+The first run reports `0 cached, 3 total`. The second reports `3 cached, 3 total` and restores `build/out.txt`, so the final check passes.
+
+If you later add workspace packages, [`--affected`](https://turborepo.dev/docs/reference/run#--affected) starts from the declared workspace graph, at package granularity: if any file in a package changed, all of that package's selected tasks run. Give the runner full history, because on a shallow checkout every package counts as changed. Set the base and head explicitly when the event's defaults differ from the comparison you need. Here's a workspace that already has `lint`, `check`, `test:unit`, and `build` tasks:
 
 ```sh
 TURBO_SCM_BASE="$BASE_SHA" TURBO_SCM_HEAD="$VALIDATED_SHA" \
   pnpm exec turbo run lint check test:unit build --affected
 ```
 
-To see the plan without running it, add `--dry=json` and read the task list. Root files such as the lockfile still need to be declared as task inputs, or your shared-configuration branch will select nothing.
+To see the plan without running it, add `--dry=json` and read the task list. The root lockfile already counts. List other root-level files every task consumes, such as a shared `tsconfig.json`, under [`globalDependencies`](https://turborepo.dev/docs/reference/configuration#globaldependencies), then try the shared-configuration branch against the dry plan.
 
 Turborepo's cache lives on the machine that ran the task. A [remote cache](https://turborepo.dev/docs/core-concepts/remote-caching) lets CI and every worktree restore each other's outputs. The rule from earlier still applies: don't let an untrusted pull request job write to a cache that a privileged job restores from.
 

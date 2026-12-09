@@ -85,7 +85,7 @@ The planned continuation, the `first-upgrade` checkpoint, changes data that alre
 
 It's the first change to existing rows, and a migration is judged by what happens to them, not by the new screen. So it runs twice against a copy of the data, and the results have to match: task IDs and completion survive, open tasks land in the Inbox, and "Check the signup form," which was already completed, stays completed. A migration that copies every old task into the Inbox looks fine on screen. Row counts and IDs expose it. [Ship the first upgrade twice](delivery-loop.md#ship-the-first-upgrade-twice) has the fixture and the two runs.
 
-After the upgrade, Alex can tell a capture from an action: "Organize a meetup" sits in the Inbox, still open. Turning it into a next action and completing that from Focus is the next slice, and it waits in [the queue](delivery-loop.md#queue-the-next-slices).
+After the upgrade, Alex can tell a capture from an action: "Organize a meetup" sits in the Inbox, still open. Turning it into a next action and completing that from Focus is the next slice, and it waits in [the queue](delivery-loop.md#queue-the-next-slices). Once that journey works, add [MCP capture](deploying-an-mcp-server-with-oauth.md#decide-what-a-tool-may-do) and prove that an open Inbox shows the new item without a reload.
 
 ## Rejoin at any checkpoint
 
@@ -98,7 +98,7 @@ If you fall behind, each checkpoint has a **rejoin card** so you can pick the wo
 | Launch   | The command and URL we just used. The scaffold's launch command is `pnpm run dev` |
 | Data     | Whether the list starts empty, or how to load the starting tasks                  |
 
-Check out the tag, run the launch command, and confirm the starting data matches the card. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md), which we get to later in the workshop.
+Check out the tag, run the launch command, and confirm the starting data matches the card. Keep the early cards with your workshop notes. Once [the vault](where-state-lives.md#start-a-fresh-vault) exists, save them under `Rejoin Cards/` and link the latest verified one from `Narrowleaf.md`. [Save the checkpoint](cloudflare-wrangler.md#save-the-checkpoint) shows the card being filled in for `private-list`. To keep your own work, use a separate [worktree](worktrees.md), which we get to later in the workshop.
 
 If hosting stalls, rejoin from the last verified local checkpoint, and keep the release open until the live smoke check passes. A local pass is worth saving, but it ships nothing. See [Deploy and check the result](cloudflare-wrangler.md#deploy-and-check-the-result).
 
