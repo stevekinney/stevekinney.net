@@ -107,8 +107,9 @@ criterion. Number them in the order the issue gives them.
 
 Give each criterion exactly one of four verdicts:
 
-- met: a check result on the candidate shows it holds, or the criterion is
-  about the code itself and a line of the diff shows it.
+- met: a check result on the candidate shows it holds, a verified failure
+  witness proves the required check catches the named defect, or the criterion
+  is about the code itself and a line of the diff shows it.
 - not met: the evidence shows it does not hold.
 - unverifiable: nothing shows either way. Name the observation that would.
 - due later: it belongs to another issue, or to a step after this review.
@@ -117,9 +118,15 @@ Cite what each verdict rests on: a check result, a file and line of the diff,
 or the missing observation. A passing suite is evidence only for what its
 tests assert.
 
-If a check result names a different revision than the candidate, or names
-none, write a line that starts with "Revision mismatch:" and give both
-revisions. That result is evidence for nothing on the candidate.
+For a check of the candidate's behavior, require the candidate revision. If
+the result names another revision or names none, write "Revision mismatch:"
+and give both revisions. That result cannot establish candidate behavior.
+
+A failure witness is a separate, labelled result. Require the variant's
+revision, the diff from the candidate to that variant, and the same check and
+fixture. Use it only to judge whether the check catches the named defect.
+If the diff changes the check or adds an unrelated change, or the check
+fails for a different reason, that run does not establish the witness.
 
 Then list each change in the diff that affects behavior the issue did not ask
 for, with its file and line. Rank only findings that could change the decision
@@ -137,7 +144,7 @@ Stickler: <n> met, <n> not met, <n> unverifiable, <n> due later at <hash>
 Four choices in there carry the weight.
 
 - **Tools**: `Read, Grep, Glob`, the same allowlist as the ready reviewer. There's no `Edit`, no `Write`, and no `Bash`, because [a shell can write files](subagent-configuration.md#gotchas). The allowlist is what stops it from writing, not the paragraph that asks it not to. The price is that it can't run `git diff`, so the session that calls it pastes the diff in.
-- **The diff as the record**: `Read` sees the working tree, which may not be the candidate. A criterion about behavior needs a check result on the candidate. A line of code that looks right isn't one.
+- **The diff as the record**: `Read` sees the working tree, which may be at a different revision. A criterion about the candidate's behavior needs a check result on the candidate. The deliberately broken variant has its own revision and proves what the check catches.
 - **Model and effort**: A verdict is judging work, where [nothing checks the checker](subagent-configuration.md#choosing-a-model-per-stage), so it gets `opus`. It gets `effort: high` because the input is narrow and the reading has to be careful. The `model` line is only [the second place Claude Code looks](subagent-configuration.md#which-model-a-subagent-runs-on), so check `/tasks` the first time it runs.
 - **The last line**: It's fixed so you can see that your stickler answered. If the main agent writes a review itself instead of delegating, or a different agent named stickler answers—one in your user folder or a plugin, say—the line won't be there.
 
@@ -154,8 +161,10 @@ Issue: <the full text of "A captured task survives reload", with every
 acceptance criterion and the delivery boundary>
 Base revision: <full commit the branch started from>
 Candidate revision: <full commit under review>
-Check results: <for each check: the exact command, the revision it ran at, its
-exit code and output, plus the same check against the in-memory variant>
+Candidate check results: <for each check: its command, revision, exit code
+and output>
+Failure witness: <the in-memory variant's revision, its diff from the
+candidate, the fixture, and the same check's command, exit code and output>
 
 For the diff, run `git diff <base>..<candidate>` and pass its complete output.
 Run nothing else. Show me the stickler's report unedited, down to its last
