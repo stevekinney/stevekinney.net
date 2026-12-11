@@ -3,7 +3,10 @@ import type { Page } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { ANALYTICS_SCRIPT_ORIGIN } from '@stevekinney/utilities/response-headers';
+import {
+  ANALYTICS_REPORTING_ORIGIN,
+  ANALYTICS_SCRIPT_ORIGIN,
+} from '@stevekinney/utilities/response-headers';
 
 import { openExperiment } from './helpers/open-experiment';
 import { installModelContext, listTools, toolRefusals } from './helpers/web-mcp';
@@ -21,25 +24,18 @@ const slugs = readdirSync(experimentsDirectory, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
-/**
- * A build made with an analytics token carries the Cloudflare beacon, which reports to an origin
- * that refuses the test host, and the browser logs that refusal as an error. The beacon script is
- * answered with an empty one, so a test run reports nothing and logs nothing. This is set up
- * before a test opens any page: a beacon loaded by an earlier page reports when that page is left,
- * and the refusal would be logged against the page that follows.
- */
-test.beforeEach(async ({ page }) => {
-  await page.route(`${ANALYTICS_SCRIPT_ORIGIN}/**`, (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: '' }),
-  );
-});
-
 /** Collects console errors and uncaught exceptions for the rest of the test. */
 const watchForErrors = (page: Page): string[] => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+    if (message.type() !== 'error') return;
+    // Cloudflare injects its analytics beacon into pages it serves from the proxied zone. It
+    // reports to an origin that refuses a test host, and the browser logs the refusal. The beacon
+    // is not the page under test, so its errors are not the page's.
+    if (message.location().url.startsWith(ANALYTICS_REPORTING_ORIGIN)) return;
+    if (message.location().url.startsWith(ANALYTICS_SCRIPT_ORIGIN)) return;
+    errors.push(`console: ${message.text()}`);
   });
 
   return errors;
