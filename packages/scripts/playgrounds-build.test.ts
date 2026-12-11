@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { PlaygroundDefinition } from '@stevekinney/utilities/tailwind-playground-types';
-import { buildPlaygrounds } from './playgrounds-build.ts';
+import { buildPlaygrounds, hasDarkStyles } from './playgrounds-build.ts';
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -27,6 +27,20 @@ const example = (overrides: Partial<PlaygroundDefinition> = {}): PlaygroundDefin
   title: 'Example',
   css: '',
   ...overrides,
+});
+
+describe('dark styles', () => {
+  test('marks examples that use the dark variant as the frame color scheme sets it', () => {
+    expect(hasDarkStyles({ candidates: ['bg-white', 'dark:bg-black'], css: '' })).toBe(true);
+    expect(hasDarkStyles({ candidates: ['md:dark:hover:text-white'], css: '' })).toBe(true);
+    expect(hasDarkStyles({ candidates: ['bg-white', 'dark'], css: '' })).toBe(false);
+    expect(
+      hasDarkStyles({
+        candidates: ['dark:bg-black'],
+        css: "@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));",
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('playground artifact build', () => {

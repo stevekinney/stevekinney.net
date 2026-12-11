@@ -6,12 +6,44 @@ type Playground = {
   viewport: HTMLElement;
   frame: HTMLIFrameElement;
   size: HTMLElement;
+  /** The frame's authored `color-scheme`, put back on destroy. */
+  colorScheme: string;
+  toggle?: HTMLButtonElement;
+};
+
+/** True when the frame would render dark as authored: pinned dark, or following a dark reader. */
+const rendersDark = (colorScheme: string): boolean => {
+  const schemes = colorScheme.split(/\s+/);
+  if (!schemes.includes('dark')) return false;
+  return !schemes.includes('light') || matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
+/**
+ * The document inside a frame takes `prefers-color-scheme` from the frame's `color-scheme`, so
+ * switching that property shows an example's `dark:` styles without reloading it. Only examples
+ * marked as having dark styles get the switch; on the others it would only darken the page behind
+ * text that was never styled for it.
+ */
+const createColorSchemeToggle = (frame: HTMLIFrameElement): HTMLButtonElement => {
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'tailwind-playground__scheme';
+  toggle.textContent = 'Dark';
+  toggle.title = 'Show this example in dark mode';
+  toggle.setAttribute('aria-pressed', String(rendersDark(frame.style.colorScheme)));
+  toggle.addEventListener('click', () => {
+    const dark = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', String(dark));
+    frame.style.colorScheme = dark ? 'dark' : 'light';
+  });
+  return toggle;
 };
 
 /**
  * Playground frames resize with CSS alone, but only inside the text column: CSS cannot tell how
  * far the column is from the window's edge. This lets each frame grow to that edge, which is what
  * the wider breakpoints need, keeps the caption as wide as the frame, and shows the frame's width.
+ * Examples with dark styles also get a switch between light and dark.
  */
 export function enhanceTailwindPlaygrounds(root: HTMLElement): { destroy: () => void } {
   const playgrounds: Playground[] = [];
@@ -25,7 +57,12 @@ export function enhanceTailwindPlaygrounds(root: HTMLElement): { destroy: () => 
     size.className = 'tailwind-playground__size';
     size.title = 'The width of this example. Drag the corner of the frame to resize it.';
     links.prepend(size);
-    playgrounds.push({ figure, viewport, frame, size });
+    const colorScheme = frame.style.colorScheme;
+    const toggle = figure.hasAttribute('data-tailwind-playground-dark-styles')
+      ? createColorSchemeToggle(frame)
+      : undefined;
+    if (toggle) size.after(toggle);
+    playgrounds.push({ figure, viewport, frame, size, colorScheme, toggle });
   }
 
   const byViewport = new Map(playgrounds.map((playground) => [playground.viewport, playground]));
@@ -71,8 +108,10 @@ export function enhanceTailwindPlaygrounds(root: HTMLElement): { destroy: () => 
       window.removeEventListener('resize', onWindowResize);
       cancelAnimationFrame(frameRequest);
       observer.disconnect();
-      for (const { figure, viewport, size } of playgrounds) {
+      for (const { figure, viewport, frame, size, colorScheme, toggle } of playgrounds) {
         size.remove();
+        toggle?.remove();
+        frame.style.colorScheme = colorScheme;
         viewport.style.removeProperty('--tailwind-playground-max-width');
         figure.style.removeProperty('--tailwind-playground-frame-width');
         figure.removeAttribute('data-tailwind-playground-widened');

@@ -138,6 +138,7 @@ describe('remarkTailwindPlayground', () => {
       'src="/generated/playgrounds/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html"',
     );
     expect(opening.value).toContain('sandbox="allow-forms"');
+    expect(opening.value).not.toContain('data-tailwind-playground-dark-styles');
     expect(opening.value).toMatch(
       /<\/figcaption><div class="tailwind-playground__viewport"><iframe [^>]+><\/iframe><span class="tailwind-playground__grip" aria-hidden="true"><\/span><\/div>$/,
     );
@@ -146,6 +147,17 @@ describe('remarkTailwindPlayground', () => {
     expect(opening.value).toContain('--tailwind-playground-height:192px');
     expect(opening.value).not.toContain('>CSS</a>');
     expect(closing.value).toBe('</figure>');
+  });
+
+  it('marks a figure whose example has dark styles', async () => {
+    const code = '<button class="bg-white dark:bg-black">Save</button>';
+    await writeManifest([example(0, code, { hasDarkStyles: true })]);
+    const tree = run(makeTree('html', 'tailwind height=192', code));
+
+    const [opening] = htmlNodes(tree);
+    expect(opening.value).toContain(
+      '<figure class="tailwind-playground not-prose" data-tailwind-playground data-tailwind-playground-dark-styles>',
+    );
   });
 
   it('renders an embedded playground using the embedded source with the host VFile', async () => {

@@ -253,7 +253,7 @@ const buildOpeningFigure = (
     : '';
 
   return [
-    `<figure class="tailwind-playground not-prose" data-tailwind-playground>`,
+    `<figure class="tailwind-playground not-prose" data-tailwind-playground${entry.hasDarkStyles ? ' data-tailwind-playground-dark-styles' : ''}>`,
     `<figcaption class="tailwind-playground__caption">`,
     `<span class="tailwind-playground__title">${title}</span>`,
     `<span class="tailwind-playground__links">`,
