@@ -1,4 +1,12 @@
 [[recording]]
+title = "Personal Agents with OpenClaw"
+slug = "openclaw"
+description = "Install OpenClaw, connect it to Telegram, and build a useful personal AI assistant with carefully scoped access and custom automations you can use from anywhere!"
+href = "https://master.dev/courses/openclaw/"
+duration = "2h 35m"
+imageSource = "https://cdn.master.dev/assets/courses/2026-11-10-openclaw/posterframe.jpg"
+
+[[recording]]
 title = "Deploying Web Applications on AWS, v3"
 slug = "aws-v3"
 description = "Confidently navigate the AWS console and ship real apps. Scaffold lightning fast infrastructure with S3 static hosting and CloudFront global CDN caching."
