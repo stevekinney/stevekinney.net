@@ -399,6 +399,36 @@ test.describe('dark mode switch for Tailwind playground frames', () => {
     await expect.poll(background).toBe(lightBackground);
   });
 
+  test('follows the reader theme until pressed on an example that follows it', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/dark-mode.md', 0);
+    expect(entry.theme).toBe('system');
+    expect(entry.hasDarkStyles).toBe(true);
+
+    // Once a test emulates a theme, Playwright pins every frame's preference to it, so this test
+    // reads the color scheme the switch sets on the iframe rather than the frame's own preference.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const iframe = page.locator(iframeSelector(entry));
+    const toggle = playgroundFigure(page, entry).getByRole('button', { name: 'Dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(iframe).toHaveCSS('color-scheme', 'light');
+
+    // Once pressed, the example stays where the reader put it.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(iframe).toHaveCSS('color-scheme', 'light');
+  });
+
   test('appears only on examples whose dark styles it can reach', async ({ page }) => {
     const plain = manifestEntry('courses/tailwind/building-a-button.md', 0);
     const ownVariant = manifestEntry('courses/tailwind/user-preference-variants.md', 1);
