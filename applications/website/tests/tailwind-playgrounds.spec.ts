@@ -255,8 +255,9 @@ const dragFrameCorner = async (page: Page, entry: PlaygroundManifestEntry, dista
   await viewport.scrollIntoViewIfNeeded();
   const box = await viewport.boundingBox();
   if (!box) throw new Error(`No frame to resize for ${entry.sourcePath}#${entry.ordinal}`);
+  // The strip below the iframe holds the corner, so the drag stays clear of the iframe.
   const x = box.x + box.width - 3;
-  const y = box.y + box.height - 3;
+  const y = box.y + box.height - 5;
   const session = await page.context().newCDPSession(page);
   const send = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased', left: number) =>
     session.send('Input.dispatchMouseEvent', {
