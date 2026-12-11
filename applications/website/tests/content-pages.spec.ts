@@ -261,11 +261,11 @@ test('project pages link package-backed projects to npm', async ({ page }) => {
 test('course recording links include affiliate parameters', async ({ page }) => {
   await page.goto('/courses');
 
-  await expect(page.getByRole('link', { name: 'Master.dev' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Master.dev', exact: true })).toHaveAttribute(
     'href',
     'https://master.dev/?utm_source=kinney&utm_medium=social&code=kinney',
   );
-  await expect(page.getByRole('link', { name: 'here' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'here', exact: true })).toHaveAttribute(
     'href',
     'https://master.dev/teachers/steve-kinney/?utm_source=kinney&utm_medium=social&code=kinney',
   );
