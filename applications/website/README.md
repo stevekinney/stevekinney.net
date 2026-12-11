@@ -63,7 +63,7 @@ The build writes plain files to `build/`; nothing in `src/` can answer a request
 - **Headers** are defined once in `packages/utilities/response-headers.ts`. `response-headers-build` writes `build/_headers` from that policy at the end of the build and fails on an extensionless file with no Content-Type rule. Never hand-write a `_headers` file.
 - **Redirects** live in `static/_redirects`. The host serves `x.html` at `/x`; the last rule rewrites playground documents so they still answer at the `.html` URL the pages embed.
 - **Open Graph images** are rendered before the build into `.generated/open-graph/<hash>.jpg` and emitted at `<page path>/open-graph.jpg`. The hash covers the title, the description, and everything that affects rendering, so only missing images are rendered.
-- **Analytics** is the Cloudflare Web Analytics beacon, prerendered into every page when `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` is set at build time and omitted otherwise. See `.env.example` in the repository root.
+- **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for the proxied zone. The build emits no beacon of its own; the Content Security Policy allows the beacon's origins.
 - **Content images** are served from the R2 bucket `stevekinney-net-assets`. `image-manifest.json` stores no URLs; `IMAGE_HOST` in `packages/utilities/image-manifest.ts` is the only place the host is written down.
 
 ## What's shared from where

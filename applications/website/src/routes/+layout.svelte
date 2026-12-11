@@ -15,7 +15,6 @@
   import Navigation from '$lib/components/navigation.svelte';
 
   import SocialLink from '$lib/components/social-link.svelte';
-  import CloudflareAnalytics from '$lib/components/cloudflare-analytics.svelte';
   import { onMount } from 'svelte';
   // Import styles
   import '../app.css';
@@ -73,13 +72,6 @@
     <script type="module" src="/@vite/client"></script>
   {/if}
 </svelte:head>
-
-<!--
-  Site-wide analytics. The component emits the Cloudflare Web Analytics beacon into
-  `<svelte:head>`, so it prerenders correctly on `csr = false` content pages and
-  still loads on hydrating routes — no per-route wiring needed.
--->
-<CloudflareAnalytics />
 
 <!-- Skip navigation link for keyboard users -->
 <a

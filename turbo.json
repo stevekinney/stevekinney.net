@@ -165,7 +165,6 @@
         "!test-results/**",
         "!playwright-report/**"
       ],
-      "env": ["PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN"],
       "outputs": ["build/**", ".svelte-kit/output/**"]
     },
     "@stevekinney/website#build:stats": {
