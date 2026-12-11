@@ -244,6 +244,120 @@ test.describe('static Tailwind playground iframes', () => {
   });
 });
 
+/**
+ * Drags the bottom-right corner of an example's frame by `distance` pixels to the right. This
+ * sends the mouse events through the Chrome DevTools Protocol: Playwright's own mouse waits for
+ * an acknowledgement that never comes once a held button crosses into a sandboxed iframe, so a
+ * drag that narrows the frame would stall the test.
+ */
+const dragFrameCorner = async (page: Page, entry: PlaygroundManifestEntry, distance: number) => {
+  const viewport = page.locator(iframeSelector(entry)).locator('xpath=..');
+  await viewport.scrollIntoViewIfNeeded();
+  const box = await viewport.boundingBox();
+  if (!box) throw new Error(`No frame to resize for ${entry.sourcePath}#${entry.ordinal}`);
+  const x = box.x + box.width - 3;
+  const y = box.y + box.height - 3;
+  const session = await page.context().newCDPSession(page);
+  const send = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased', left: number) =>
+    session.send('Input.dispatchMouseEvent', {
+      type,
+      x: left,
+      y,
+      button: 'left',
+      buttons: type === 'mouseMoved' && left === x ? 0 : 1,
+      clickCount: 1,
+    });
+  await send('mouseMoved', x);
+  await send('mousePressed', x);
+  for (let step = 1; step <= 10; step += 1) await send('mouseMoved', x + (distance * step) / 10);
+  await send('mouseReleased', x + distance);
+  await session.detach();
+  return viewport;
+};
+
+const gridColumnCount = (frame: ReturnType<typeof playgroundFrame>) =>
+  frame
+    .locator('.grid')
+    .first()
+    .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+
+test.describe('resizable Tailwind playground frames', () => {
+  test('grow past the column to reach the lg breakpoint and report their width', async ({
+    page,
+  }) => {
+    const entry = manifestEntry('courses/tailwind/breakpoint-utilities.md', 0);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const frame = await openPlaygroundFrame(page, entry);
+    const figure = page.locator('[data-tailwind-playground]').first();
+    const size = figure.locator('.tailwind-playground__size');
+    const columnWidth = (await figure.boundingBox())!.width;
+
+    expect(columnWidth).toBeLessThan(1024);
+    expect(await gridColumnCount(frame)).toBe(2);
+    await expect(size).toHaveText(`${Math.round(columnWidth) - 2}px`);
+
+    const viewport = await dragFrameCorner(page, entry, 300);
+    const widened = (await viewport.boundingBox())!;
+
+    expect(widened.width).toBeGreaterThan(columnWidth + 250);
+    await expect.poll(() => gridColumnCount(frame)).toBe(3);
+    await expect(size).toHaveText(`${Math.round(widened.width) - 2}px`);
+    expect(Math.round((await figure.locator('figcaption').boundingBox())!.width)).toBe(
+      Math.round(widened.width),
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  });
+
+  // Playwright's mouse never finishes a drag on a page without JavaScript, so this blocks the
+  // enhancement script instead: what a reader sees when it does not run.
+  test('resize only within the column without the enhancement script', async ({ page }) => {
+    await page.route('**/generated/content-enhancements/**', (route) => route.abort());
+    const entry = manifestEntry('courses/tailwind/breakpoint-utilities.md', 0);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(courseRoute(entry.sourcePath));
+    await openPlaygroundFrame(page, entry);
+    const figure = page.locator('[data-tailwind-playground]').first();
+    const columnWidth = (await figure.boundingBox())!.width;
+
+    const widened = await dragFrameCorner(page, entry, 300);
+    expect(Math.round((await widened.boundingBox())!.width)).toBe(Math.round(columnWidth));
+
+    const narrowed = await dragFrameCorner(page, entry, -300);
+    expect((await narrowed.boundingBox())!.width).toBeLessThan(columnWidth - 250);
+  });
+
+  test('stop at the edge of the window', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/breakpoint-utilities.md', 0);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    await openPlaygroundFrame(page, entry);
+
+    const viewport = await dragFrameCorner(page, entry, 1000);
+    const widened = (await viewport.boundingBox())!;
+
+    expect(widened.x + widened.width).toBeLessThanOrEqual(1280 - widened.x + 1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  });
+});
+
 test.describe('static Tailwind playground native behavior without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
