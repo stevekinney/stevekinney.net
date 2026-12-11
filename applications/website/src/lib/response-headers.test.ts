@@ -156,9 +156,11 @@ describe('playground response headers', () => {
     );
   });
 
-  // A hashed URL that is a 404 now can be published by the next deployment.
-  it('never lets a browser keep a playground response without revalidating', () => {
-    expect(PLAYGROUND_CACHE_CONTROL).toBe('public, max-age=0, must-revalidate');
+  // A hashed URL that is a 404 now can be published by the next deployment, so a browser may
+  // keep a playground response for minutes, never for the year an immutable asset gets.
+  it('lets a browser keep a playground response only briefly', () => {
+    expect(PLAYGROUND_CACHE_CONTROL).toBe('public, max-age=300, must-revalidate');
+    expect(PLAYGROUND_CACHE_CONTROL).not.toContain('immutable');
     for (const pathname of [
       ...playgroundDocumentPaths,
       playgroundStylesheetPath,

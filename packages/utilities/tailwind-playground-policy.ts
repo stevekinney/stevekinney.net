@@ -19,10 +19,12 @@ export const PLAYGROUND_CONTENT_SECURITY_POLICY = [
 /**
  * Playground files are content-hashed, but they are not sent as immutable. Cloudflare applies a
  * path's headers to its 404 as well, and a hashed URL can be missing one moment and published the
- * next: a browser that kept that 404 for a year would show a broken example for a year. Each file
- * carries an ETag, so revalidating costs one 304.
+ * next: a browser that kept that 404 for a year would show a broken example for a year. Five
+ * minutes bounds that to one short wait, and it should be long enough for a lesson's frames to
+ * share one stylesheet request and for the next lesson to reuse it. With no lifetime at all, a
+ * lesson with 22 examples was measured revalidating the same stylesheet 21 times.
  */
-export const PLAYGROUND_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+export const PLAYGROUND_CACHE_CONTROL = 'public, max-age=300, must-revalidate';
 
 /**
  * Apply to every response under the playground prefix, in every environment. The stylesheet

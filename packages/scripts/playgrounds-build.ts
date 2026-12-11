@@ -3,6 +3,7 @@ import { readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { compile, optimize } from '@tailwindcss/node';
 import { z } from 'zod';
 
 import {
@@ -13,16 +14,11 @@ import type {
   PlaygroundDefinition,
   PlaygroundManifest,
 } from '@stevekinney/utilities/tailwind-playground-types';
-import { hashArtifact, readCache, verifyArtifact, writeArtifact } from './build-artifacts.ts';
-import { compilerDependencyFingerprint } from './build-dependencies.ts';
+import { hashArtifact, writeArtifact } from './build-artifacts.ts';
 import { generatedContentDirectory, repositoryRoot } from './content-paths.ts';
 import { renderPlaygroundDocument } from './playground-document.ts';
 
 const scriptsDirectory = path.dirname(fileURLToPath(import.meta.url));
-const cacheEntrySchema = z.object({
-  filename: z.string().regex(/^[a-f0-9]{64}\.css$/),
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
-});
 const definitionSchema = z.object({
   sourcePath: z.string(),
   ordinal: z.number().int().nonnegative(),
@@ -52,12 +48,32 @@ export type PlaygroundBuildMetrics = {
 
 type BuildOptions = {
   outputDirectory: string;
-  cacheDirectory: string;
   baseStylesheetPath?: string;
   retainPreviousAssets?: boolean;
 };
 
-/** Compile only changed configurations, then publish a complete manifest last. */
+/**
+ * Compile one stylesheet per configuration from its candidate list. Nothing is scanned from disk:
+ * the base stylesheet turns source detection off, and the examples' classes are handed over
+ * directly.
+ */
+const compileStylesheet = async (
+  baseStylesheetPath: string,
+  css: string,
+  candidates: string[],
+): Promise<string> => {
+  const compiler = await compile(`@import ${JSON.stringify(baseStylesheetPath)};\n${css}\n`, {
+    base: path.dirname(baseStylesheetPath),
+    onDependency: () => {},
+  });
+  return optimize(compiler.build(candidates), { minify: true }).code;
+};
+
+/**
+ * Compile every configuration, then publish a complete manifest last. Compiling all of them takes
+ * a fraction of a second, so there is no compiler cache: an artifact is rewritten only when its
+ * bytes differ, which also repairs a missing or damaged file.
+ */
 export const buildPlaygrounds = async (
   examples: PlaygroundDefinition[],
   options: BuildOptions,
@@ -65,24 +81,6 @@ export const buildPlaygrounds = async (
   const started = performance.now();
   const baseStylesheetPath =
     options.baseStylesheetPath ?? path.join(scriptsDirectory, 'tailwind-playground.css');
-  const compiler = compilerDependencyFingerprint();
-  const nodeVersion = Bun.spawnSync(['node', '--version']);
-  if (nodeVersion.exitCode !== 0)
-    throw new Error('Node is required to run the pinned Tailwind CLI.');
-  const recipeFiles = ['playgrounds-build.ts', 'build-dependencies.ts', 'build-artifacts.ts'];
-  const recipe = hashArtifact(
-    JSON.stringify({
-      files: await Promise.all(
-        recipeFiles.map((filename) => readFile(path.join(scriptsDirectory, filename), 'utf8')),
-      ),
-      base: await readFile(baseStylesheetPath, 'utf8'),
-      compiler: compiler.fingerprint,
-      bun: Bun.version,
-      node: nodeVersion.stdout.toString().trim(),
-      platform: process.platform,
-      architecture: process.arch,
-    }),
-  );
   const metrics: PlaygroundBuildMetrics = {
     compilations: 0,
     writes: 0,
@@ -107,56 +105,19 @@ export const buildPlaygrounds = async (
   for (const [configuration, group] of [...groups.entries()].sort(([left], [right]) =>
     left.localeCompare(right),
   )) {
-    const candidates = [...group.candidates].sort().join('\n');
-    const key = hashArtifact(JSON.stringify({ recipe, css: group.css, candidates }));
-    const cachePath = path.join(options.cacheDirectory, `${key}.json`);
-    const cached = cacheEntrySchema.safeParse(await readCache(cachePath));
-    let filename: string;
-    let digest: string;
-    if (
-      cached.success &&
-      (await verifyArtifact(
-        path.join(options.outputDirectory, cached.data.filename),
-        cached.data.digest,
-      ))
-    ) {
-      ({ filename, digest } = cached.data);
-    } else {
-      const workingDirectory = path.join(options.cacheDirectory, key);
-      const inputPath = path.join(workingDirectory, 'input.css');
-      const outputPath = path.join(workingDirectory, 'output.css');
-      const relativeBase = path
-        .relative(workingDirectory, baseStylesheetPath)
-        .split(path.sep)
-        .join('/');
-      await writeArtifact(path.join(workingDirectory, 'candidates.txt'), `${candidates}\n`);
-      await writeArtifact(
-        inputPath,
-        `@import ${JSON.stringify(relativeBase)};\n@source "./candidates.txt";\n${group.css}\n`,
+    let css: string;
+    try {
+      css = await compileStylesheet(baseStylesheetPath, group.css, [...group.candidates].sort());
+    } catch (error) {
+      throw new Error(
+        `Tailwind configuration ${configuration} failed: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
       );
-      const child = Bun.spawn(
-        ['node', compiler.cliPath, '-i', inputPath, '-o', outputPath, '--minify'],
-        {
-          cwd: scriptsDirectory,
-          stdout: 'pipe',
-          stderr: 'pipe',
-        },
-      );
-      const [exitCode, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      if (exitCode !== 0)
-        throw new Error(`Tailwind configuration ${configuration} failed:\n${stdout}${stderr}`);
-      const css = await readFile(outputPath);
-      digest = hashArtifact(css);
-      filename = `${digest}.css`;
-      metrics.compilations += 1;
-      if (await writeArtifact(path.join(options.outputDirectory, filename), css))
-        metrics.writes += 1;
-      await writeArtifact(cachePath, `${JSON.stringify({ filename, digest })}\n`);
     }
+    const digest = hashArtifact(css);
+    const filename = `${digest}.css`;
+    metrics.compilations += 1;
+    if (await writeArtifact(path.join(options.outputDirectory, filename), css)) metrics.writes += 1;
     stylesheets.set(configuration, filename);
     files[filename] = digest;
   }
@@ -230,7 +191,6 @@ if (import.meta.main) {
     .parse(JSON.parse(await readFile(inputPath, 'utf8')));
   const { metrics } = await buildPlaygrounds(input.examples, {
     outputDirectory: path.join(generatedContentDirectory, 'playgrounds'),
-    cacheDirectory: path.join(generatedContentDirectory, 'playground-cache'),
     retainPreviousAssets: process.argv.includes('--development'),
   });
   await writeArtifact(

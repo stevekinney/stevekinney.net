@@ -3,12 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { compile } from '@tailwindcss/node';
+import { Scanner } from '@tailwindcss/oxide';
 import type { PlaygroundDefinition } from '@stevekinney/utilities/tailwind-playground-types';
 import { loadMarkdownSource, updateMarkdownSource } from './content-repository/markdown.ts';
 import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normalization';
 import { repositoryRoot } from './content-paths.ts';
 import { buildPlaygrounds } from './playgrounds-build.ts';
-import { compilerDependencyFingerprint } from './build-dependencies.ts';
 
 const temporaryDirectories: string[] = [];
 const arbitraryPlaygroundSentinel = 'bg-[rgb(13_37_99)]';
@@ -43,26 +44,19 @@ const playground = (overrides: Partial<PlaygroundDefinition> = {}): PlaygroundDe
   ...overrides,
 });
 
-const compileStylesheet = async (inputPath: string, outputPath: string): Promise<string> => {
-  const compiler = compilerDependencyFingerprint();
-  const child = Bun.spawn(
-    ['node', compiler.cliPath, '-i', inputPath, '-o', outputPath, '--minify'],
-    {
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
-  );
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-
-  if (exitCode !== 0) {
-    throw new Error(`Tailwind compilation failed:\n${stdout}${stderr}`);
-  }
-
-  return readFile(outputPath, 'utf8');
+/** Compile the website stylesheet the way its build does: scan its sources, then build. */
+const compileWebsiteStylesheet = async (inputPath: string): Promise<string> => {
+  const base = path.dirname(inputPath);
+  const compiler = await compile(await readFile(inputPath, 'utf8'), {
+    base,
+    from: inputPath,
+    onDependency: () => {},
+  });
+  const root =
+    compiler.root === 'none'
+      ? []
+      : [{ ...(compiler.root ?? { base, pattern: '**/*' }), negated: false }];
+  return compiler.build(new Scanner({ sources: [...root, ...compiler.sources] }).scan());
 };
 
 describe('Tailwind playground compiler isolation', () => {
@@ -108,9 +102,8 @@ describe('Tailwind playground compiler isolation', () => {
 
   test('keeps website theme tokens out of playground utility compilation', async () => {
     const directory = await createTemporaryDirectory('playground-theme-isolation-');
-    const siteCss = await compileStylesheet(
+    const siteCss = await compileWebsiteStylesheet(
       path.join(repositoryRoot, 'applications/website/src/app.css'),
-      path.join(directory, 'site.css'),
     );
 
     expect(siteCss).toContain('--color-black-pearl-50');
@@ -126,7 +119,6 @@ describe('Tailwind playground compiler isolation', () => {
       ],
       {
         outputDirectory: path.join(directory, 'playgrounds'),
-        cacheDirectory: path.join(directory, 'cache'),
       },
     );
     const playgroundCss = await readFile(
@@ -143,7 +135,6 @@ describe('Tailwind playground compiler isolation', () => {
     const directory = await createTemporaryDirectory('playground-source-isolation-');
     const options = {
       outputDirectory: path.join(directory, 'playgrounds'),
-      cacheDirectory: path.join(directory, 'cache'),
     };
     const examples = [
       playground({
@@ -187,7 +178,6 @@ describe('Tailwind playground compiler isolation', () => {
       manifest: (await stat(manifestPath)).mtimeMs,
     };
 
-    expect(warm.metrics.compilations).toBe(0);
     expect(warm.metrics.writes).toBe(0);
     expect(warm.manifest).toEqual(first.manifest);
     expect(after).toEqual(before);
@@ -236,7 +226,6 @@ describe('Tailwind playground compiler isolation', () => {
 
     const built = await buildPlaygrounds(source.tailwindPlaygrounds, {
       outputDirectory: path.join(directory, 'playgrounds'),
-      cacheDirectory: path.join(directory, 'cache'),
     });
     const cssPath = path.join(
       directory,
@@ -250,7 +239,6 @@ describe('Tailwind playground compiler isolation', () => {
     const directory = await createTemporaryDirectory('markdown-invalidation-sequence-');
     const markdownPath = path.join(directory, 'sequence.md');
     const outputDirectory = path.join(directory, 'playgrounds');
-    const cacheDirectory = path.join(directory, 'cache');
     const writeFixture = (body: string): Promise<void> =>
       writeFile(
         markdownPath,
@@ -259,10 +247,7 @@ describe('Tailwind playground compiler isolation', () => {
       );
     const buildFixture = async () => {
       const source = await loadMarkdownSource(markdownPath);
-      const built = await buildPlaygrounds(source.tailwindPlaygrounds, {
-        outputDirectory,
-        cacheDirectory,
-      });
+      const built = await buildPlaygrounds(source.tailwindPlaygrounds, { outputDirectory });
       return { source, built };
     };
     await writeFixture('Prose only.');
@@ -275,7 +260,6 @@ describe('Tailwind playground compiler isolation', () => {
     const initial = await buildFixture();
     await writeFixture('```html tailwind height=120\n<div class="p-4">After</div>\n```');
     const textChanged = await buildFixture();
-    expect(textChanged.built.metrics.compilations).toBe(0);
     expect(textChanged.built.manifest.examples[0]!.src).not.toBe(
       initial.built.manifest.examples[0]!.src,
     );
@@ -284,7 +268,6 @@ describe('Tailwind playground compiler isolation', () => {
     );
     await writeFixture('```html tailwind height=120\n<div class="p-4 p-4">After</div>\n```');
     const repeatedClass = await buildFixture();
-    expect(repeatedClass.built.metrics.compilations).toBe(0);
     expect(repeatedClass.built.manifest.examples[0]!.cssSrc).toBe(
       textChanged.built.manifest.examples[0]!.cssSrc,
     );
@@ -292,7 +275,6 @@ describe('Tailwind playground compiler isolation', () => {
       '```html tailwind height=120\n<div class="p-4 text-red-500">After</div>\n```',
     );
     const newClass = await buildFixture();
-    expect(newClass.built.metrics.compilations).toBe(1);
     expect(newClass.built.manifest.examples[0]!.cssSrc).not.toBe(
       repeatedClass.built.manifest.examples[0]!.cssSrc,
     );
@@ -300,7 +282,9 @@ describe('Tailwind playground compiler isolation', () => {
       '```css playground=brand\n@theme { --color-brand: #123456; }\n```\n\n```html tailwind height=120 css=brand\n<div class="p-4">After</div>\n```',
     );
     const linkedCss = await buildFixture();
-    expect(linkedCss.built.metrics.compilations).toBe(1);
+    expect(linkedCss.built.manifest.examples[0]!.cssSrc).not.toBe(
+      newClass.built.manifest.examples[0]!.cssSrc,
+    );
     expect(linkedCss.source.tailwindPlaygrounds[0]!.cssName).toBe('brand');
   });
 });

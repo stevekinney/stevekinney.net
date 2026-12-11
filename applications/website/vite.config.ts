@@ -117,7 +117,6 @@ const enhancementDependencyPaths = [
 const playgroundDependencyPaths = [
   playgroundsBuildScriptPath,
   path.join(scriptsDirectory, 'playground-document.ts'),
-  path.join(scriptsDirectory, 'build-dependencies.ts'),
   path.join(scriptsDirectory, 'tailwind-playground.css'),
   path.join(utilitiesDirectory, 'tailwind-playground-policy.ts'),
 ];

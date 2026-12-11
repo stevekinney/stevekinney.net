@@ -250,7 +250,7 @@ describe('regenerateGeneratedContent', () => {
       enhancementDependencies: [path.join(root, 'packages/scripts/content-enhancements-build.ts')],
       playgroundDependencies: [
         path.join(root, 'packages/scripts/playgrounds-build.ts'),
-        path.join(root, 'packages/scripts/build-dependencies.ts'),
+        path.join(root, 'packages/scripts/playground-document.ts'),
         path.join(root, 'packages/scripts/tailwind-playground.css'),
       ],
       sharedBuildDependencies: [
@@ -279,7 +279,7 @@ describe('regenerateGeneratedContent', () => {
     expect(tasks(path.join(root, 'packages/scripts/playgrounds-build.ts'))).toEqual([
       'playgrounds',
     ]);
-    expect(tasks(path.join(root, 'packages/scripts/build-dependencies.ts'))).toEqual([
+    expect(tasks(path.join(root, 'packages/scripts/playground-document.ts'))).toEqual([
       'playgrounds',
     ]);
     expect(tasks(path.join(root, 'packages/scripts/content-repository/markdown.ts'))).toEqual([
