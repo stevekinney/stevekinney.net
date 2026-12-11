@@ -244,6 +244,212 @@ test.describe('static Tailwind playground iframes', () => {
   });
 });
 
+/**
+ * Drags the bottom-right corner of an example's frame by `distance` pixels to the right. This
+ * sends the mouse events through the Chrome DevTools Protocol: Playwright's own mouse waits for
+ * an acknowledgement that never comes once a held button crosses into a sandboxed iframe, so a
+ * drag that narrows the frame would stall the test.
+ */
+const dragFrameCorner = async (page: Page, entry: PlaygroundManifestEntry, distance: number) => {
+  const viewport = page.locator(iframeSelector(entry)).locator('xpath=..');
+  await viewport.scrollIntoViewIfNeeded();
+  const box = await viewport.boundingBox();
+  if (!box) throw new Error(`No frame to resize for ${entry.sourcePath}#${entry.ordinal}`);
+  // The strip below the iframe holds the corner, so the drag stays clear of the iframe.
+  const x = box.x + box.width - 3;
+  const y = box.y + box.height - 5;
+  const session = await page.context().newCDPSession(page);
+  const send = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased', left: number) =>
+    session.send('Input.dispatchMouseEvent', {
+      type,
+      x: left,
+      y,
+      button: 'left',
+      buttons: type === 'mouseMoved' && left === x ? 0 : 1,
+      clickCount: 1,
+    });
+  await send('mouseMoved', x);
+  await send('mousePressed', x);
+  for (let step = 1; step <= 10; step += 1) await send('mouseMoved', x + (distance * step) / 10);
+  await send('mouseReleased', x + distance);
+  await session.detach();
+  return viewport;
+};
+
+const gridColumnCount = (frame: ReturnType<typeof playgroundFrame>) =>
+  frame
+    .locator('.grid')
+    .first()
+    .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+
+test.describe('resizable Tailwind playground frames', () => {
+  test('grow past the column to reach the lg breakpoint and report their width', async ({
+    page,
+  }) => {
+    const entry = manifestEntry('courses/tailwind/breakpoint-utilities.md', 0);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const frame = await openPlaygroundFrame(page, entry);
+    const figure = page.locator('[data-tailwind-playground]').first();
+    const size = figure.locator('.tailwind-playground__size');
+    const columnWidth = (await figure.boundingBox())!.width;
+
+    expect(columnWidth).toBeLessThan(1024);
+    expect(await gridColumnCount(frame)).toBe(2);
+    await expect(size).toHaveText(`${Math.round(columnWidth) - 2}px`);
+
+    const viewport = await dragFrameCorner(page, entry, 300);
+    const widened = (await viewport.boundingBox())!;
+
+    expect(widened.width).toBeGreaterThan(columnWidth + 250);
+    await expect.poll(() => gridColumnCount(frame)).toBe(3);
+    await expect(size).toHaveText(`${Math.round(widened.width) - 2}px`);
+    expect(Math.round((await figure.locator('figcaption').boundingBox())!.width)).toBe(
+      Math.round(widened.width),
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  });
+
+  // Playwright's mouse never finishes a drag on a page without JavaScript, so this blocks the
+  // enhancement script instead: what a reader sees when it does not run.
+  test('resize only within the column without the enhancement script', async ({ page }) => {
+    await page.route('**/generated/content-enhancements/**', (route) => route.abort());
+    const entry = manifestEntry('courses/tailwind/breakpoint-utilities.md', 0);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(courseRoute(entry.sourcePath));
+    await openPlaygroundFrame(page, entry);
+    const figure = page.locator('[data-tailwind-playground]').first();
+    const columnWidth = (await figure.boundingBox())!.width;
+
+    const widened = await dragFrameCorner(page, entry, 300);
+    expect(Math.round((await widened.boundingBox())!.width)).toBe(Math.round(columnWidth));
+
+    const narrowed = await dragFrameCorner(page, entry, -300);
+    expect((await narrowed.boundingBox())!.width).toBeLessThan(columnWidth - 250);
+  });
+
+  test('stop at the edge of the window', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/breakpoint-utilities.md', 0);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    await openPlaygroundFrame(page, entry);
+
+    const viewport = await dragFrameCorner(page, entry, 1000);
+    const widened = (await viewport.boundingBox())!;
+
+    expect(widened.x + widened.width).toBeLessThanOrEqual(1280 - widened.x + 1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  });
+});
+
+const playgroundFigure = (page: Page, entry: PlaygroundManifestEntry) =>
+  page.locator('figure[data-tailwind-playground]', { has: page.locator(iframeSelector(entry)) });
+
+const prefersDarkInFrame = (frame: ReturnType<typeof playgroundFrame>) =>
+  frame.locator('html').evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+
+test.describe('dark mode switch for Tailwind playground frames', () => {
+  // Playwright pins every frame's color scheme unless told not to, which would hide the one the
+  // switch sets on the iframe.
+  test.use({ colorScheme: null });
+
+  test('shows a light example in dark mode and back', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/dark-mode.md', 2);
+    expect(entry.hasDarkStyles).toBe(true);
+
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const frame = await openPlaygroundFrame(page, entry);
+    const toggle = playgroundFigure(page, entry).getByRole('button', { name: 'Dark' });
+    const button = frame.getByRole('button', { name: 'Button', exact: true });
+    const background = () =>
+      button.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const lightBackground = await background();
+
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await prefersDarkInFrame(frame)).toBe(false);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => prefersDarkInFrame(frame)).toBe(true);
+    await expect.poll(background).not.toBe(lightBackground);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => prefersDarkInFrame(frame)).toBe(false);
+    await expect.poll(background).toBe(lightBackground);
+  });
+
+  test('follows the reader theme until pressed on an example that follows it', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/dark-mode.md', 0);
+    expect(entry.theme).toBe('system');
+    expect(entry.hasDarkStyles).toBe(true);
+
+    // Once a test emulates a theme, Playwright pins every frame's preference to it, so this test
+    // reads the color scheme the switch sets on the iframe rather than the frame's own preference.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const iframe = page.locator(iframeSelector(entry));
+    const toggle = playgroundFigure(page, entry).getByRole('button', { name: 'Dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(iframe).toHaveCSS('color-scheme', 'light');
+
+    // Once pressed, the example stays where the reader put it.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(iframe).toHaveCSS('color-scheme', 'light');
+  });
+
+  test('appears only on examples whose dark styles it can reach', async ({ page }) => {
+    const plain = manifestEntry('courses/tailwind/building-a-button.md', 0);
+    const ownVariant = manifestEntry('courses/tailwind/user-preference-variants.md', 1);
+    expect(plain.hasDarkStyles).toBeUndefined();
+    expect(ownVariant.hasDarkStyles).toBeUndefined();
+
+    for (const entry of [plain, ownVariant]) {
+      await page.goto(courseRoute(entry.sourcePath));
+      await expect(
+        page.locator('[data-content-document][data-content-enhanced="true"]'),
+      ).toBeVisible();
+      await expect(
+        playgroundFigure(page, entry).locator('.tailwind-playground__size'),
+      ).toBeVisible();
+      await expect(playgroundFigure(page, entry).getByRole('button', { name: 'Dark' })).toHaveCount(
+        0,
+      );
+    }
+  });
+});
+
 test.describe('static Tailwind playground native behavior without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 

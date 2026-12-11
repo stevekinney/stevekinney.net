@@ -11,8 +11,6 @@ import { contentDevelopmentPlugins } from './plugins/vite/content-development-pl
 import { workspaceRootDefine } from './plugins/vite/workspace-root.ts';
 
 const enableBundleStats = process.env.BUNDLE_STATS === '1';
-// The Web Analytics site token is public. Unset, the site emits no beacon at all.
-const cloudflareAnalyticsToken = process.env.PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN?.trim() ?? '';
 const workspaceRoot = searchForWorkspaceRoot(process.cwd());
 
 const readContentEnhancementsBuildHash = (): string => {
@@ -132,7 +130,6 @@ export default defineConfig({
     // The same digest the image generator hashes with, so `<SEO>` can rebuild
     // each page's image hash for its `?v=` value without shipping the manifest.
     __OPEN_GRAPH_RENDER_DIGEST__: JSON.stringify(computeOpenGraphRenderDigest()),
-    __CLOUDFLARE_ANALYTICS_TOKEN__: JSON.stringify(cloudflareAnalyticsToken),
   },
   plugins: [
     sveltekit(),

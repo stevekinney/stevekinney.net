@@ -15,8 +15,6 @@
 - `bun images:sync` - Upload new content images to R2 through `wrangler` and rewrite `image-manifest.json`
 - `bun run figures:check <id>` - Draw a course figure from its source into `tmp/figures/` and check its layout (`figures:build` writes it beside its lessons, `figures:verify` proves every source still rebuilds its published file; macOS and `uv` only, see `packages/scripts/figures/README.md`)
 
-Set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` (the Cloudflare Web Analytics site token, which is public) when building to emit the analytics beacon on every page. Unset, the build emits no beacon. Turbo keys the website build on it.
-
 ### Turborepo remote cache
 
 The remote cache credential is **not ambient**. Prefix with the wrapper to get it:
@@ -78,9 +76,9 @@ runtime routes. Anything that needs a server is produced at build time or does n
 - **`build/_headers` is generated.** `response-headers-build` writes it at the end of the build
   from the one policy in `packages/utilities/response-headers.ts`. Never hand-write a
   `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`.
-- **Analytics** is the Cloudflare Web Analytics beacon. It is prerendered into every page only
-  when `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` is set at build time (see `.env.example`); CI reads
-  it from a repository variable of the same name.
+- **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for pages served
+  from the proxied `stevekinney.com` zone. The build emits no beacon and needs no token, so the
+  `*.workers.dev` URL reports nothing. The Content Security Policy allows the beacon's origins.
 
 ## Images
 

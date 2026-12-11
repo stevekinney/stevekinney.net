@@ -138,11 +138,44 @@ describe('remarkTailwindPlayground', () => {
       'src="/generated/playgrounds/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html"',
     );
     expect(opening.value).toContain('sandbox="allow-forms"');
+    expect(opening.value).not.toContain('data-tailwind-playground-dark-styles');
+    expect(opening.value).toMatch(
+      /<\/figcaption><div class="tailwind-playground__viewport"><iframe [^>]+><\/iframe><span class="tailwind-playground__grip" aria-hidden="true"><\/span><\/div>$/,
+    );
     expect(opening.value).toContain('height="192"');
     expect(opening.value).toContain('loading="eager"');
     expect(opening.value).toContain('--tailwind-playground-height:192px');
     expect(opening.value).not.toContain('>CSS</a>');
+    expect(opening.value).toMatch(
+      /<a class="tailwind-playground__control" href="[^"]+" target="_blank" rel="noopener noreferrer" aria-label="Open example" title="[^"]+"><svg aria-hidden="true"/,
+    );
     expect(closing.value).toBe('</figure>');
+  });
+
+  it('keeps the example number apart from the heading in the caption', async () => {
+    const code = '<button>Save</button>';
+    const title = 'Stacking <Variants> — Example 3';
+    const meta = `tailwind height=192 title="${title}"`;
+    await writeManifest([example(0, code, { computedTitle: title, meta })]);
+    const tree = run(makeTree('html', meta, code));
+
+    const [opening] = htmlNodes(tree);
+    expect(opening.value).toContain(
+      '<span class="tailwind-playground__title" title="Stacking &lt;Variants&gt; — Example 3">' +
+        '<span class="tailwind-playground__heading">Stacking &lt;Variants&gt;</span>' +
+        '<span class="tailwind-playground__number">— Example 3</span></span>',
+    );
+  });
+
+  it('marks a figure whose example has dark styles', async () => {
+    const code = '<button class="bg-white dark:bg-black">Save</button>';
+    await writeManifest([example(0, code, { hasDarkStyles: true })]);
+    const tree = run(makeTree('html', 'tailwind height=192', code));
+
+    const [opening] = htmlNodes(tree);
+    expect(opening.value).toContain(
+      '<figure class="tailwind-playground not-prose" data-tailwind-playground data-tailwind-playground-dark-styles>',
+    );
   });
 
   it('renders an embedded playground using the embedded source with the host VFile', async () => {

@@ -92,8 +92,6 @@ Two files in the build tell Cloudflare how to serve it. `_headers` is generated 
 
 Open Graph images are rendered at build time, one JPEG per page, into `applications/website/.generated/open-graph/`. Each file is named by a hash of the page's title and description and of everything that affects rendering, so an image is rendered only when its file is missing. CI keeps that directory between runs with `actions/cache`.
 
-Cloudflare Web Analytics is on only when `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` is set at build time. Copy `.env.example` to `.env.local` in the repository root to set it locally; CI reads a repository variable of the same name.
-
 ## Running individual tests
 
 - **Website unit tests (Vitest):** `bunx vitest run src/path/to/file.test.ts` from `applications/website/`

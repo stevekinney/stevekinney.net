@@ -25,7 +25,12 @@ export type PlaygroundInputs = { version: 1; examples: PlaygroundDefinition[] };
 export type PlaygroundManifestEntry = Pick<
   PlaygroundDefinition,
   'sourcePath' | 'ordinal' | 'sourceFingerprint' | 'height' | 'theme' | 'title' | 'cssAnchor'
-> & { src: string; cssSrc: string };
+> & {
+  src: string;
+  cssSrc: string;
+  /** Present when the example styles itself for dark mode, so a reader may switch it. */
+  hasDarkStyles?: true;
+};
 
 export type PlaygroundManifest = {
   version: 1;
