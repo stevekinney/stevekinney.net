@@ -40,7 +40,5 @@ declare module 'sharp' {
 declare const __CONTENT_ENHANCEMENTS_BUILD_HASH__: string;
 /** Injected at build time by Vite define — digest of the Open Graph template, fonts, and renderer. */
 declare const __OPEN_GRAPH_RENDER_DIGEST__: string;
-/** Injected at build time by Vite define — the Cloudflare Web Analytics site token, or '' when unset. */
-declare const __CLOUDFLARE_ANALYTICS_TOKEN__: string;
 /** Only defined by the dev server. Read it behind `import.meta.env.DEV`. */
 declare const __WORKSPACE_ROOT__: string;

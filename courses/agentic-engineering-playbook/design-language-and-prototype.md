@@ -91,7 +91,7 @@ The kit's checkbox is 16 px square, and its input and button are 32 px high, whi
 
 ## Prototype the Inbox
 
-The prototype already exists, so you read it here instead of building one. The [Narrowleaf prototype](https://claude.ai/artifact/KY9SzZcW2AUH8U3h2cc3GC) covers the whole product, not just our slice. Start with the boards titled "2. Inbox", "32. Inbox: all clear", and "43. Phone width: Inbox". The Inbox board carries controls for later features, such as Clarify. Ignore them: the first release has a capture field, rows, and a completion control.
+The prototype already exists, so you read it here instead of building one. The [Narrowleaf prototype](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw) covers the whole product, not just our slice. Start with the boards titled "[2. Inbox](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Inbox)", "[32. Inbox: all clear](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-InboxEmpty)", and "[43. Phone width: Inbox](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-NarrowInbox)". The Inbox board carries controls for later features, such as Clarify. Ignore them: the first release has a capture field, rows, and a completion control. The boards leave two things for us to decide: the rows have no completion control, and the all-clear board has no capture field.
 
 Before we call the Inbox ready, it has to show:
 

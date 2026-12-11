@@ -71,8 +71,6 @@ jobs:
 
       - name: Build website
         env:
-          # The Web Analytics site token is public: the beacon sends it from every page.
-          PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN }}
           TURBO_TEAM: ${{ vars.TURBO_TEAM }}
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
         run: bun run continuous-integration:build
@@ -154,8 +152,6 @@ jobs:
       - name: Run integration tests
         env:
           PLAYWRIGHT_BROWSER_CHANNEL: chrome
-          # Matches the build job, so Turbo restores that build instead of making another.
-          PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN }}
           TURBO_TEAM: ${{ vars.TURBO_TEAM }}
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
         run: bun run test:integration
