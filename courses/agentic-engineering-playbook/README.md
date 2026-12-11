@@ -57,6 +57,58 @@ Have these installed and signed in before we start. Each one comes with a comman
 
 The rest arrive when a step needs them: Playwright at step 12, Worktrunk, Portless, and Pueue at step 20, and Codex after the last step if you want to try the handoff.
 
+## How work moves through Narrowleaf
+
+Every change in the workshop follows the same path. A request lands in Linear's Backlog, gets groomed until a smaller model could build it without asking anyone, and only then becomes **Ready**. From there an agent builds it, a reviewer checks it against the issue, and it merges. Agents merge into project branches. Only you merge into `main`.
+
+The first diagram covers intake and grooming. The fast path is for small issues you approve yourself. Everything else goes through the junior engineer, a read-only reviewer that asks the questions the builder would otherwise have to guess at.
+
+```mermaid
+flowchart TD
+  intake["Intake<br/>owner's request"] --> plan["plan-work<br/>contract, project, issues"]
+  intake -.->|"a single issue"| backlog
+  plan --> backlog[("Backlog<br/>Linear")]
+  backlog --> groom["groom-backlog<br/>research, ask the owner"]
+  groom --> classify{"Classify size<br/>Jev proposes"}
+  classify -->|"fast"| fast["Fast path<br/>owner approves"]
+  classify -->|"full"| junior{{"Junior engineer<br/>up to 5 rounds"}}
+  junior -->|"questions answered in the issue"| junior
+  fast --> ready(["Ready<br/>the owner says so"])
+  junior -->|"passes"| ready
+
+  classDef skill fill:#eeedfe,stroke:#534ab7,color:#3c3489
+  classDef gate fill:#e1f5ee,stroke:#0f6e56,color:#085041
+  classDef state fill:#f1efe8,stroke:#5f5e5a,color:#444441
+  class plan,groom,classify,fast skill
+  class junior gate
+  class intake,backlog,ready state
+```
+
+The second covers delivery. Stickler checks the diff against what the issue promised, not for general bugs, because CI and review bots already read every diff. Merging to `main` deploys to production.
+
+```mermaid
+flowchart TD
+  ready(["Ready"]) --> pickup["Pickup check<br/>blocked? stale?"]
+  pickup --> build["Build<br/>branch, tests, checks"]
+  build --> stickler{{"Stickler<br/>max 3 rounds"}}
+  stickler -->|"departures"| build
+  stickler -->|"conforms"| pr["Pull request<br/>checks must pass"]
+  build -.->|"fast path skips Stickler"| pr
+  pr -->|"in a project"| agent["Agent merges<br/>into project branch"]
+  agent --> done["All issues Done<br/>open PR to main"]
+  done --> owner{{"Owner merges<br/>into main"}}
+  pr -->|"no project"| owner
+  owner --> live(["Live<br/>deploys on merge"])
+  owner -.->|"projects only"| retro["Retrospective<br/>if warranted"]
+
+  classDef skill fill:#eeedfe,stroke:#534ab7,color:#3c3489
+  classDef gate fill:#e1f5ee,stroke:#0f6e56,color:#085041
+  classDef state fill:#f1efe8,stroke:#5f5e5a,color:#444441
+  class pickup,build,agent,done,retro skill
+  class stickler,owner gate
+  class ready,pr,live state
+```
+
 ## Follow the workshop
 
 We'll work through 25 steps, and the sidebar follows the same order. Steps 1 to 19 take one journey to production: set up the repository, design the Inbox, put the work in Linear, build it, review it, and ship it. Steps 20 to 23 build the system for changing it safely and ship the first upgrade through it. Steps 24 and 25 extend that system. Each step names the lesson to keep open while we do it.
