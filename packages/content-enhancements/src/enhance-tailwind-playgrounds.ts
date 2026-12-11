@@ -27,9 +27,12 @@ const rendersDark = (colorScheme: string): boolean => {
 const createColorSchemeToggle = (frame: HTMLIFrameElement): HTMLButtonElement => {
   const toggle = document.createElement('button');
   toggle.type = 'button';
-  toggle.className = 'tailwind-playground__scheme';
-  toggle.textContent = 'Dark';
+  toggle.className = 'tailwind-playground__control';
+  toggle.setAttribute('aria-label', 'Dark mode');
   toggle.title = 'Show this example in dark mode';
+  // A constant crescent moon; nothing from the page reaches this markup.
+  toggle.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
   toggle.setAttribute('aria-pressed', String(rendersDark(frame.style.colorScheme)));
   toggle.addEventListener('click', () => {
     const dark = toggle.getAttribute('aria-pressed') !== 'true';
@@ -53,15 +56,16 @@ export function enhanceTailwindPlaygrounds(root: HTMLElement): { destroy: () => 
     const links = figure.querySelector('.tailwind-playground__links');
     if (!viewport || !frame || !links) continue;
 
+    // The width sits in the strip below the frame, beside the corner a reader drags to change it.
     const size = document.createElement('span');
     size.className = 'tailwind-playground__size';
-    size.title = 'The width of this example. Drag the corner of the frame to resize it.';
-    links.prepend(size);
+    size.setAttribute('aria-hidden', 'true');
+    viewport.append(size);
     const colorScheme = frame.style.colorScheme;
     const toggle = figure.hasAttribute('data-tailwind-playground-dark-styles')
       ? createColorSchemeToggle(frame)
       : undefined;
-    if (toggle) size.after(toggle);
+    if (toggle) links.lastElementChild?.before(toggle);
     playgrounds.push({ figure, viewport, frame, size, colorScheme, toggle });
   }
 
