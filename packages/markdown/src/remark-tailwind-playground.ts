@@ -234,6 +234,26 @@ const assertPlaygroundEntryFiles = (
   }
 };
 
+/** An arrow leaving a box, for the link that opens an example on its own. */
+const OPEN_EXAMPLE_ICON =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+
+/**
+ * A generated title ends in its example number. That part stays whole while the heading before it
+ * is shortened, so a narrow caption still says which example it is.
+ */
+const captionTitle = (title: string): string => {
+  const numbered = /^(.+) (— Example \d+)$/.exec(title);
+  if (!numbered) return `<span class="tailwind-playground__title">${escapeAttribute(title)}</span>`;
+  const [, heading, number] = numbered;
+  return [
+    `<span class="tailwind-playground__title" title="${escapeAttribute(title)}">`,
+    `<span class="tailwind-playground__heading">${escapeAttribute(heading)}</span>`,
+    `<span class="tailwind-playground__number">${escapeAttribute(number)}</span>`,
+    `</span>`,
+  ].join('');
+};
+
 const buildOpeningFigure = (
   entry: PlaygroundManifest['examples'][number],
   manifestFiles: PlaygroundManifest['files'],
@@ -253,12 +273,12 @@ const buildOpeningFigure = (
     : '';
 
   return [
-    `<figure class="tailwind-playground not-prose" data-tailwind-playground>`,
+    `<figure class="tailwind-playground not-prose" data-tailwind-playground${entry.hasDarkStyles ? ' data-tailwind-playground-dark-styles' : ''}>`,
     `<figcaption class="tailwind-playground__caption">`,
-    `<span class="tailwind-playground__title">${title}</span>`,
+    captionTitle(entry.title),
     `<span class="tailwind-playground__links">`,
-    `<a class="tailwind-playground__link" href="${iframeSource}" target="_blank" rel="noopener noreferrer">Open example</a>`,
     cssLink,
+    `<a class="tailwind-playground__control" href="${iframeSource}" target="_blank" rel="noopener noreferrer" aria-label="Open example" title="Open this example in a new tab">${OPEN_EXAMPLE_ICON}</a>`,
     `</span>`,
     `</figcaption>`,
     // The viewport is resizable with CSS alone, so a reader can narrow an example to watch its

@@ -359,6 +359,97 @@ test.describe('resizable Tailwind playground frames', () => {
   });
 });
 
+const playgroundFigure = (page: Page, entry: PlaygroundManifestEntry) =>
+  page.locator('figure[data-tailwind-playground]', { has: page.locator(iframeSelector(entry)) });
+
+const prefersDarkInFrame = (frame: ReturnType<typeof playgroundFrame>) =>
+  frame.locator('html').evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+
+test.describe('dark mode switch for Tailwind playground frames', () => {
+  // Playwright pins every frame's color scheme unless told not to, which would hide the one the
+  // switch sets on the iframe.
+  test.use({ colorScheme: null });
+
+  test('shows a light example in dark mode and back', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/dark-mode.md', 2);
+    expect(entry.hasDarkStyles).toBe(true);
+
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const frame = await openPlaygroundFrame(page, entry);
+    const toggle = playgroundFigure(page, entry).getByRole('button', { name: 'Dark' });
+    const button = frame.getByRole('button', { name: 'Button', exact: true });
+    const background = () =>
+      button.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const lightBackground = await background();
+
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await prefersDarkInFrame(frame)).toBe(false);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => prefersDarkInFrame(frame)).toBe(true);
+    await expect.poll(background).not.toBe(lightBackground);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => prefersDarkInFrame(frame)).toBe(false);
+    await expect.poll(background).toBe(lightBackground);
+  });
+
+  test('follows the reader theme until pressed on an example that follows it', async ({ page }) => {
+    const entry = manifestEntry('courses/tailwind/dark-mode.md', 0);
+    expect(entry.theme).toBe('system');
+    expect(entry.hasDarkStyles).toBe(true);
+
+    // Once a test emulates a theme, Playwright pins every frame's preference to it, so this test
+    // reads the color scheme the switch sets on the iframe rather than the frame's own preference.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(courseRoute(entry.sourcePath));
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeVisible();
+    const iframe = page.locator(iframeSelector(entry));
+    const toggle = playgroundFigure(page, entry).getByRole('button', { name: 'Dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(iframe).toHaveCSS('color-scheme', 'light');
+
+    // Once pressed, the example stays where the reader put it.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(iframe).toHaveCSS('color-scheme', 'light');
+  });
+
+  test('appears only on examples whose dark styles it can reach', async ({ page }) => {
+    const plain = manifestEntry('courses/tailwind/building-a-button.md', 0);
+    const ownVariant = manifestEntry('courses/tailwind/user-preference-variants.md', 1);
+    expect(plain.hasDarkStyles).toBeUndefined();
+    expect(ownVariant.hasDarkStyles).toBeUndefined();
+
+    for (const entry of [plain, ownVariant]) {
+      await page.goto(courseRoute(entry.sourcePath));
+      await expect(
+        page.locator('[data-content-document][data-content-enhanced="true"]'),
+      ).toBeVisible();
+      await expect(
+        playgroundFigure(page, entry).locator('.tailwind-playground__size'),
+      ).toBeVisible();
+      await expect(playgroundFigure(page, entry).getByRole('button', { name: 'Dark' })).toHaveCount(
+        0,
+      );
+    }
+  });
+});
+
 test.describe('static Tailwind playground native behavior without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 

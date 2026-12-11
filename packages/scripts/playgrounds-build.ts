@@ -188,6 +188,7 @@ export const buildPlaygrounds = async (
       ...(example.cssAnchor ? { cssAnchor: example.cssAnchor } : {}),
       src: `${PLAYGROUND_URL_PREFIX}${filename}`,
       cssSrc,
+      ...(hasDarkStyles(example) ? { hasDarkStyles: true as const } : {}),
     });
   }
   manifest.examples.sort(
@@ -222,6 +223,18 @@ export const buildPlaygrounds = async (
   metrics.durationMilliseconds = performance.now() - started;
   return { manifest, metrics };
 };
+
+/**
+ * True when an example uses Tailwind's `dark:` variant as the media query the frame's color scheme
+ * controls. An example that redefines the variant (to a class or attribute, say) is left out:
+ * switching the frame's color scheme would not reach it.
+ */
+export function hasDarkStyles(example: Pick<PlaygroundDefinition, 'candidates' | 'css'>): boolean {
+  return (
+    example.candidates.some((candidate) => /(?:^|:)dark:/.test(candidate)) &&
+    !/@custom-variant\s+dark\b/.test(example.css)
+  );
+}
 
 if (import.meta.main) {
   const inputPath = path.join(generatedContentDirectory, 'playground-inputs.json');
