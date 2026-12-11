@@ -202,7 +202,9 @@
 /*
  * Drag the bottom-right corner to resize an example. Without JavaScript it can only shrink inside
  * the column; the browser enhancer sets `--tailwind-playground-max-width` so it can grow toward
- * the window's edge, over the sidebar, far enough to reach the wider breakpoints.
+ * the window's edge, over the sidebar, far enough to reach the wider breakpoints. The corner sits
+ * in a strip below the frame, so a sideways drag never passes over the iframe, which would
+ * otherwise receive the pointer events in some browsers.
  */
 .tailwind-playground__viewport {
   position: relative;
@@ -211,9 +213,10 @@
   width: 100%;
   min-width: min(100%, 20rem);
   max-width: var(--tailwind-playground-max-width, 100%);
+  padding-bottom: 0.875rem;
   overflow: hidden;
   resize: horizontal;
-  background: canvas;
+  background: var(--color-slate-50);
   border: 1px solid var(--color-slate-200);
   border-radius: 0 0 0.75rem 0.75rem;
 }
@@ -230,6 +233,7 @@
 
 @variant dark {
   .tailwind-playground__viewport {
+    background: var(--color-slate-900);
     border-color: var(--color-slate-700);
   }
 }
@@ -246,7 +250,7 @@
 .tailwind-playground__grip {
   position: absolute;
   right: 0.25rem;
-  bottom: 0.25rem;
+  bottom: 0.125rem;
   width: 0.625rem;
   height: 0.625rem;
   color: var(--color-slate-400);
