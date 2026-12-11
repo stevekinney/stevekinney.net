@@ -261,7 +261,12 @@ const buildOpeningFigure = (
     cssLink,
     `</span>`,
     `</figcaption>`,
+    // The viewport is resizable with CSS alone, so a reader can narrow an example to watch its
+    // breakpoints change. The browser enhancer lets it grow past the column too.
+    `<div class="tailwind-playground__viewport">`,
     `<iframe class="tailwind-playground__frame" title="${title}" src="${iframeSource}" sandbox="allow-forms" loading="${loading}" height="${entry.height}" style="--tailwind-playground-height:${entry.height}px;color-scheme:${colorScheme}"></iframe>`,
+    `<span class="tailwind-playground__grip" aria-hidden="true"></span>`,
+    `</div>`,
   ].join('');
 };
 

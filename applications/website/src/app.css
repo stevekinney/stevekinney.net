@@ -144,14 +144,18 @@
 }
 
 .tailwind-playground__caption {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
   display: flex;
+  width: var(--tailwind-playground-frame-width, auto);
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 0.75rem;
   color: var(--color-slate-600);
   font-size: 0.875rem;
-  background: color-mix(in oklch, var(--color-slate-50) 92%, transparent);
+  background: var(--color-slate-50);
   border: 1px solid var(--color-slate-200);
   border-bottom: 0;
   border-radius: 0.75rem 0.75rem 0 0;
@@ -160,7 +164,7 @@
 @variant dark {
   .tailwind-playground__caption {
     color: var(--color-slate-300);
-    background: color-mix(in oklch, var(--color-slate-900) 92%, transparent);
+    background: var(--color-slate-900);
     border-color: var(--color-slate-700);
   }
 }
@@ -195,19 +199,80 @@
   }
 }
 
+/*
+ * Drag the bottom-right corner to resize an example. Without JavaScript it can only shrink inside
+ * the column; the browser enhancer sets `--tailwind-playground-max-width` so it can grow toward
+ * the window's edge, over the sidebar, far enough to reach the wider breakpoints. The corner sits
+ * in a strip below the frame, so a sideways drag never passes over the iframe, which would
+ * otherwise receive the pointer events in some browsers.
+ */
+.tailwind-playground__viewport {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: min(100%, 20rem);
+  max-width: var(--tailwind-playground-max-width, 100%);
+  padding-bottom: 0.875rem;
+  overflow: hidden;
+  resize: horizontal;
+  background: var(--color-slate-50);
+  border: 1px solid var(--color-slate-200);
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+/* A frame wider than the column lies over the sidebar, so it is lifted off the page. */
+[data-tailwind-playground-widened] .tailwind-playground__viewport {
+  box-shadow: 0 12px 24px -12px rgb(15 23 42 / 0.35);
+}
+
+/* Chromium paints its own grip and WebKit paints none, so both show this one instead. */
+.tailwind-playground__viewport::-webkit-resizer {
+  background: transparent;
+}
+
+@variant dark {
+  .tailwind-playground__viewport {
+    background: var(--color-slate-900);
+    border-color: var(--color-slate-700);
+  }
+}
+
 .tailwind-playground__frame {
   display: block;
   width: 100%;
   height: var(--tailwind-playground-height);
   color-scheme: light dark;
   background: canvas;
-  border: 1px solid var(--color-slate-200);
-  border-radius: 0 0 0.75rem 0.75rem;
+  border: 0;
+}
+
+.tailwind-playground__grip {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.125rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  color: var(--color-slate-400);
+  background: linear-gradient(
+    135deg,
+    transparent 0 45%,
+    currentColor 45% 55%,
+    transparent 55% 70%,
+    currentColor 70% 80%,
+    transparent 80%
+  );
+  pointer-events: none;
+}
+
+.tailwind-playground__size {
+  color: var(--color-slate-500);
+  font-variant-numeric: tabular-nums;
 }
 
 @variant dark {
-  .tailwind-playground__frame {
-    border-color: var(--color-slate-700);
+  .tailwind-playground__size {
+    color: var(--color-slate-400);
   }
 }
 

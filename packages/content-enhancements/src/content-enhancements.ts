@@ -18,6 +18,10 @@ const enhancers: ReadonlyArray<{ selector: string; load: () => Promise<Enhancer>
     selector: 'table',
     load: async () => (await import('./enhance-tables')).enhanceTables,
   },
+  {
+    selector: '[data-tailwind-playground]',
+    load: async () => (await import('./enhance-tailwind-playgrounds')).enhanceTailwindPlaygrounds,
+  },
 ];
 
 const cleanupsByRoot = new WeakMap<HTMLElement, Array<() => void>>();

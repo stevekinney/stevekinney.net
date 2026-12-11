@@ -138,6 +138,9 @@ describe('remarkTailwindPlayground', () => {
       'src="/generated/playgrounds/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html"',
     );
     expect(opening.value).toContain('sandbox="allow-forms"');
+    expect(opening.value).toMatch(
+      /<\/figcaption><div class="tailwind-playground__viewport"><iframe [^>]+><\/iframe><span class="tailwind-playground__grip" aria-hidden="true"><\/span><\/div>$/,
+    );
     expect(opening.value).toContain('height="192"');
     expect(opening.value).toContain('loading="eager"');
     expect(opening.value).toContain('--tailwind-playground-height:192px');
