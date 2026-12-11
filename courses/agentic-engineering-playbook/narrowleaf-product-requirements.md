@@ -57,18 +57,18 @@ One simplification: in the first release an Inbox item is a plain task you can c
 
 ## The whole product at a glance
 
-The screens below show where the product is heading; the workshop builds only the first slice.
+The screens below show where the product is heading; the workshop builds only the first slice. The [Narrowleaf prototype](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw) draws every one of them, and each view in the table opens its board there.
 
-| View     | The question it answers                                           |
-| -------- | ----------------------------------------------------------------- |
-| Home     | What can I do now?                                                |
-| Inbox    | What haven't I decided about yet?                                 |
-| Actions  | What are my next steps, and which are ready, later or blocked?    |
-| Projects | Which outcomes are moving or stuck?                               |
-| People   | What do we owe each other, and what should I raise next time?     |
-| Calendar | What is pinned to a day or a time?                                |
-| Library  | What am I keeping for reference or for someday?                   |
-| Review   | Is everything still current, and what needs a decision this week? |
+| View                                                                            | The question it answers                                           |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [Home](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Main)         | What can I do now?                                                |
+| [Inbox](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Inbox)       | What haven't I decided about yet?                                 |
+| [Actions](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Actions)   | What are my next steps, and which are ready, later or blocked?    |
+| [Projects](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Projects) | Which outcomes are moving or stuck?                               |
+| [People](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-People)     | What do we owe each other, and what should I raise next time?     |
+| [Calendar](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Calendar) | What is pinned to a day or a time?                                |
+| [Library](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Library)   | What am I keeping for reference or for someday?                   |
+| [Review](https://claude.ai/artifact/87Giz5HT9UXEx9Z9nhhoBw#artboard-Review)     | Is everything still current, and what needs a decision this week? |
 
 Here is one thought, "Organize a meetup," making its way through all of them.
 
