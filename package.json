@@ -87,7 +87,7 @@
     "gray-matter": "^4.0.3",
     "js-yaml": "^5.4.1",
     "jsdom": "^30.0.1",
-    "lefthook": "^2.1.12",
+    "lefthook": "^2.3.1",
     "mdast-util-from-markdown": "^2.0.3",
     "mdast-util-to-string": "^4.0.0",
     "mdsvex": "^0.12.8",
