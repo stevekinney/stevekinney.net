@@ -64,9 +64,9 @@ const playgroundFrame = (page: Page, entry: PlaygroundManifestEntry) =>
   page.frameLocator(iframeSelector(entry));
 
 /**
- * Resolves once the example's stylesheet has been applied. Playground files revalidate instead of
- * being reused from cache, so each iframe waits on the network for its stylesheet and the markup
- * is in the document, unstyled, before it arrives.
+ * Resolves once the example's stylesheet has been applied. The first iframe to ask for a
+ * stylesheet waits on the network for it, and the markup is in the document, unstyled, before it
+ * arrives.
  */
 const openPlaygroundFrame = async (page: Page, entry: PlaygroundManifestEntry) => {
   await page.locator(iframeSelector(entry)).scrollIntoViewIfNeeded();

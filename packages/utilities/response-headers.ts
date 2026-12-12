@@ -78,7 +78,7 @@ export type ResponseHeaderRule = {
  * `/_app/immutable/*` accepts the other half of that trade: a missing chunk answers 404 with the
  * year-long immutable lifetime. The exposure is a browser asking for a chunk in the moments a
  * deployment is still reaching every location; the alternative is revalidating every chunk on
- * every visit. Playground files make the opposite choice (see `PLAYGROUND_CACHE_CONTROL`).
+ * every visit. Playground files keep a 404 for minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
  *
  * One `:file` placeholder covers a playground stylesheet and both URLs of a playground document:
  * the `.html` URL pages embed and the extensionless path `_redirects` rewrites it to. It cannot

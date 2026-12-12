@@ -42,7 +42,7 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.inputs).toEqual(
       expect.arrayContaining([
         'build-artifacts.ts',
-        'build-dependencies.ts',
+        'playground-document.ts',
         'tailwind-playground.css',
         '../utilities/tailwind-playground-policy.ts',
       ]),

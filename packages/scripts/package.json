@@ -39,6 +39,7 @@
     "@stevekinney/markdown": "workspace:*",
     "@stevekinney/utilities": "workspace:*",
     "tailwindcss": "4.3.3",
-    "@tailwindcss/cli": "4.3.3"
+    "@tailwindcss/node": "4.3.3",
+    "@tailwindcss/oxide": "4.3.3"
   }
 }
