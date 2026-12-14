@@ -1,7 +1,10 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "stevekinney-net",
+  "name": "website",
   "compatibility_date": "2026-11-01",
+  // The domain lives here so it follows the Worker's name. A deploy without a terminal, as in CI,
+  // moves a custom domain off any other Worker that holds it.
+  "routes": [{ "pattern": "stevekinney.com", "custom_domain": true }],
   "assets": {
     "directory": "./build",
     "html_handling": "drop-trailing-slash",

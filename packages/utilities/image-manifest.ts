@@ -20,7 +20,7 @@ export const IMAGE_HOST = 'https://images.stevekinney.com';
  * for, and never lets a 404 be cached. The sync, verify and pull scripts read and check the bucket
  * through it; pages use `IMAGE_HOST`.
  */
-export const IMAGE_RENDER_HOST = 'https://stevekinney-net-images.lostgradient.workers.dev';
+export const IMAGE_RENDER_HOST = 'https://website-images.lostgradient.workers.dev';
 
 /** The widest copy of an image the site links to. Wider sources are scaled down to it. */
 export const PUBLISHED_WIDTH = 1600;

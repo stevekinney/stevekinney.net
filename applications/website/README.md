@@ -9,7 +9,7 @@ The SvelteKit site at [stevekinney.net](https://stevekinney.net). Every writing 
 - `src/lib/markdown/` — mdsvex layouts (`base.svelte`, `page.svelte`). The mdsvex config points at these from `svelte.config.ts`.
 - `plugins/vite/` — Vite dev-server plugins that keep the content pipeline alive during development. They are app-local because they encode this repository's layout — see `.claude/rules/content-enhancements.md`.
 - `static/_redirects` — the redirects Cloudflare applies. Hand-written.
-- `wrangler.jsonc` — the assets-only Cloudflare configuration for the Worker `stevekinney-net`.
+- `wrangler.jsonc` — the assets-only Cloudflare configuration for the Worker `website`.
 - `tests/` — Playwright integration specs that exercise the content pages end to end.
 
 ## Scripts
