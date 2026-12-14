@@ -10,7 +10,9 @@ import {
   coursesIndex,
   experimentsIndex,
   getWritingPageTitle,
+  privacyIndex,
   projectsIndex,
+  termsIndex,
   writingIndex,
 } from '../../../applications/website/src/lib/index-pages.ts';
 import metadata from '../../../applications/website/src/lib/metadata.ts';
@@ -93,6 +95,8 @@ export const collectOpenGraphRoutes = async (
     { path: '/courses', ...coursesIndex },
     { path: '/projects', ...projectsIndex },
     { path: '/experiments', ...experimentsIndex },
+    { path: '/privacy', ...privacyIndex },
+    { path: '/terms', ...termsIndex },
     ...collectWritingPageRoutes(content.siteIndex.posts.length),
     ...(await collectExperimentRoutes(websiteRoot)),
     ...Object.values(content.routes).map((route) => ({

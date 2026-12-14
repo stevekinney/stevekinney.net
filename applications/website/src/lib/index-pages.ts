@@ -33,3 +33,14 @@ export const experimentsIndex: IndexPage = {
   description:
     "Small interactive tools I've built to answer specific questions, mostly about what AI models cost and how coding agents spend their context.",
 };
+
+export const privacyIndex: IndexPage = {
+  title: 'Privacy Policy',
+  description:
+    'What this website and the applications I operate collect, how it is used, and how to have it deleted.',
+};
+
+export const termsIndex: IndexPage = {
+  title: 'Terms of Service',
+  description: 'The terms for using this website and the applications I operate.',
+};

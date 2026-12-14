@@ -149,5 +149,12 @@
         <SocialLink {href} {icon} name={label} size={20} />
       {/each}
     </div>
+    <nav
+      class="flex justify-center gap-4 text-sm text-slate-600 dark:text-slate-400"
+      aria-label="Legal"
+    >
+      <a class="underline-offset-4 hover:underline" href="/privacy">Privacy</a>
+      <a class="underline-offset-4 hover:underline" href="/terms">Terms</a>
+    </nav>
   </footer>
 </div>
