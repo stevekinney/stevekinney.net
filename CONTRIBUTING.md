@@ -85,7 +85,7 @@ The drawn figures in the courses are SVG files built from small XML sources in `
 The site is fully static: `@sveltejs/adapter-static` prerenders every route into `applications/website/build`, and Cloudflare serves that directory as Workers static assets. There is no server code in production. `applications/website/wrangler.jsonc` is the whole host configuration.
 
 - `bun run preview` serves the build with `wrangler dev`, applying the same asset rules as production.
-- `bun run deploy` builds and runs `wrangler deploy` for the Worker `stevekinney-net`.
+- `bun run deploy` builds and runs `wrangler deploy` for the Worker `website`.
 - Pushes to `main` deploy from the `deploy` job in `.github/workflows/ci.yml`. It uploads the artifact the build job produced, runs only after the integration tests pass, and never runs for a pull request. It needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and skips with a notice when either is missing.
 
 Two files in the build tell Cloudflare how to serve it. `_headers` is generated at the end of every build from `packages/utilities/response-headers.ts`; change the policy there, never the file. `_redirects` is hand-written in `applications/website/static/_redirects`.

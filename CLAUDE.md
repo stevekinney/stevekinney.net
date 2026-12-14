@@ -5,7 +5,7 @@
 - `bun dev` - Start dev server on port 4444
 - `bun build` - Build for production
 - `bun run preview` - Serve `applications/website/build` with `wrangler dev`, as Cloudflare will
-- `bun run deploy` - Build, then `wrangler deploy` the static assets (Worker `stevekinney-net`)
+- `bun run deploy` - Build, then `wrangler deploy` the static assets (Worker `website`)
 - `bun lint` - Run ESLint and Prettier checks
 - `bun format` - Format code with Prettier
 - `bun test:unit` - Run Vitest tests
@@ -65,7 +65,8 @@ Workers static assets. No server code runs in production: no Worker script, no h
 runtime routes. Anything that needs a server is produced at build time or does not exist.
 
 - **`applications/website/wrangler.jsonc`** is an assets-only configuration for the Worker
-  `stevekinney-net`. Do not add `main`, bindings, or a Worker script to it.
+  `website`, which owns the custom domain `stevekinney.com` through its `routes`. Do not add
+  `main`, bindings, or a Worker script to it.
 - **`bun run preview`** serves `build/` through `wrangler dev`, with the same asset rules as
   production. **`bun run deploy`** builds, then runs `wrangler deploy` with the developer's
   `wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` when set.
