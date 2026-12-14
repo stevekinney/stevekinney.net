@@ -37,7 +37,7 @@ export const experimentsIndex: IndexPage = {
 export const privacyIndex: IndexPage = {
   title: 'Privacy Policy',
   description:
-    'What this website and the applications I operate collect, how that information is used, and how to have it deleted.',
+    'What this website and the applications I operate collect, how it is used, and how to have it deleted.',
 };
 
 export const termsIndex: IndexPage = {
