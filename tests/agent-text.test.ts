@@ -232,6 +232,37 @@ describe('head links', () => {
   });
 });
 
+describe('redirects', () => {
+  /**
+   * The zone rewrites an extensionless request that accepts Markdown to its path plus `.md` before
+   * `_redirects` runs ("Cloudflare zone rules" in the root CLAUDE.md), so an exact redirect from an
+   * extensionless path needs a `.md` companion, or that request answers 404. The companion lands on
+   * the target's twin when the target is a page, and on the target itself otherwise, such as the
+   * feed. Catches a redirect added without its companion. Review on 2027-06-15.
+   */
+  test('every exact extensionless redirect has a .md companion that lands on Markdown', async () => {
+    const rules = (await read('_redirects'))
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line) => {
+        const [source = '', target = '', status = ''] = line.split(/\s+/u);
+        return { source, target, status };
+      });
+    const bySource = new Map(rules.map((rule) => [rule.source, rule]));
+    const problems: string[] = [];
+    for (const { source, target, status } of rules) {
+      if (/[:*.]/u.test(source) || source.endsWith('/')) continue;
+      const companion = bySource.get(`${source}.md`);
+      const twin = markdownTwinPath(target);
+      const expected = twinFiles.includes(twin.slice(1)) ? twin : target;
+      if (companion?.target !== expected || companion.status !== status)
+        problems.push(`${source}.md should send ${status} to ${expected}`);
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
 describe('what Cloudflare accepts', () => {
   test('no built file is over 25 MiB', async () => {
     const sizes = await Promise.all(

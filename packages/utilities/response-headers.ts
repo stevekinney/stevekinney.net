@@ -46,6 +46,16 @@ export const siteResponseHeaders: Record<string, string> = {
 };
 
 /**
+ * Sent with every response beside the site policy. The zone's rewrite rule answers an
+ * extensionless request that accepts Markdown with that page's twin ("Cloudflare zone rules" in the
+ * root CLAUDE.md), so a page's URL has two representations and a cache downstream of Cloudflare
+ * must key on Accept. Cloudflare's own cache ignores `Vary`; the rewrite runs before it, so its
+ * keys already differ by path. Playground documents keep it too, harmlessly: their rule replaces
+ * only the security policy.
+ */
+export const contentNegotiationHeaders: Record<string, string> = { Vary: 'Accept' };
+
+/**
  * Cloudflare takes the Content-Type from the file extension, so a file without one is served
  * with no type at all. Every extensionless file in the build output must be listed here; the
  * generator fails the build on one that is not.
@@ -89,10 +99,12 @@ export type ResponseHeaderRule = {
  * the 404 page served at a matching path. That page is the whole application, so no rule may
  * leave a path without a Content-Security-Policy and a framing policy.
  *
- * `/_app/immutable/*` accepts the other half of that trade: a missing chunk answers 404 with the
- * year-long immutable lifetime. The exposure is a browser asking for a chunk in the moments a
- * deployment is still reaching every location; the alternative is revalidating every chunk on
- * every visit. Playground files keep a 404 for minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
+ * `/_app/immutable/*` is the other half of that trade: here a missing chunk would answer 404 with
+ * the year-long immutable lifetime, because `_headers` cannot tell a 404 from a 200. The zone's
+ * "Do not cache missing immutable chunks" rule ("Cloudflare zone rules" in the root CLAUDE.md)
+ * replaces that with `max-age=0, must-revalidate` on a 404, so a chunk asked for while a deployment
+ * is still reaching every location is not cached as missing. Playground files keep a 404 for
+ * minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
  *
  * `/*.md` accepts the same trade: a request for a `.md` path that has no twin answers 404 with the
  * HTML 404 page labelled `text/markdown` and a canonical `Link` to a page that does not exist.
@@ -105,7 +117,7 @@ export type ResponseHeaderRule = {
  * including one that is a 404.
  */
 export const responseHeaderRules: readonly ResponseHeaderRule[] = [
-  { pattern: '/*', set: siteResponseHeaders },
+  { pattern: '/*', set: { ...siteResponseHeaders, ...contentNegotiationHeaders } },
   { pattern: '/_app/immutable/*', set: { 'Cache-Control': IMMUTABLE_CACHE_CONTROL } },
   ...Object.entries(extensionlessContentTypes).map(
     ([pattern, contentType]): ResponseHeaderRule => ({

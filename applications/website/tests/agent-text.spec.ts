@@ -98,6 +98,24 @@ test('the old per-page llms.txt addresses redirect to the twins', async ({ reque
   }
 });
 
+test('an old address asked for as Markdown redirects to Markdown where the page has it', async ({
+  request,
+}) => {
+  for (const [from, to] of [
+    ['/experiments/review-capacity.md', '/experiments.md'],
+    ['/experiments/usable-evidence-budget.md', '/experiments/compact-or-clear.md'],
+    ['/courses/ai-development-setup.md', '/courses/agentic-engineering-playbook.md'],
+    ['/rss.md', '/writing/rss'],
+  ]) {
+    const response = await request.get(from, { maxRedirects: 0 });
+    expect(response.status(), from).toBe(301);
+    expect(
+      new URL(response.headers()['location'] ?? '', 'https://stevekinney.com').pathname,
+      from,
+    ).toBe(to);
+  }
+});
+
 test('a missing twin still answers 404', async ({ request }) => {
   const response = await request.get('/writing/this-twin-does-not-exist.md');
   expect(response.status()).toBe(404);

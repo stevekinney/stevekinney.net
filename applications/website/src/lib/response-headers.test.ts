@@ -10,6 +10,7 @@ import {
   NOINDEX,
   PLAIN_TEXT_CONTENT_TYPE,
   SITE_CONTENT_SECURITY_POLICY,
+  contentNegotiationHeaders,
   extensionlessContentTypes,
   renderHeadersFile,
   resolveResponseHeaders,
@@ -26,6 +27,14 @@ import {
 
 const lowercaseKeys = (headers: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
+
+/** What the site-wide rule gives every path: the site policy and `Vary: Accept`. */
+const siteWideHeaders = lowercaseKeys({ ...siteResponseHeaders, ...contentNegotiationHeaders });
+/** A playground file replaces the site policy with its own and keeps `Vary: Accept`. */
+const playgroundHeaders = lowercaseKeys({
+  ...playgroundResponseHeaders(true),
+  ...contentNegotiationHeaders,
+});
 
 const documentHash = 'a'.repeat(64);
 const stylesheetHash = 'b'.repeat(64);
@@ -48,7 +57,13 @@ const sitePaths = [
 describe('site response headers', () => {
   it('sends the site policy, and nothing else, with pages and unhashed assets', () => {
     for (const pathname of sitePaths) {
-      expect(resolveResponseHeaders(pathname)).toEqual(lowercaseKeys(siteResponseHeaders));
+      expect(resolveResponseHeaders(pathname)).toEqual(siteWideHeaders);
+    }
+  });
+
+  it('tells caches that a page and its twin vary by Accept', () => {
+    for (const pathname of ['/', '/index.md', '/writing/agent-loops', '/writing/agent-loops.md']) {
+      expect(resolveResponseHeaders(pathname).vary, pathname).toBe('Accept');
     }
   });
 
@@ -88,7 +103,7 @@ describe('site response headers', () => {
       '/_app/immutable/assets/0.abc123.css',
     ]) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'cache-control': IMMUTABLE_CACHE_CONTROL,
       });
     }
@@ -101,7 +116,7 @@ describe('site response headers', () => {
     );
     for (const [pathname, contentType] of Object.entries(extensionlessContentTypes)) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'content-type': contentType,
       });
     }
@@ -115,7 +130,7 @@ describe('site response headers', () => {
       '/courses/tailwind/building-a-button/llms.txt',
     ]) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'content-type': PLAIN_TEXT_CONTENT_TYPE,
       });
     }
@@ -167,7 +182,7 @@ describe('Markdown twins and llms.txt files', () => {
       '/courses/tailwind/llms-full.txt',
     ]) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'content-type': PLAIN_TEXT_CONTENT_TYPE,
         'x-robots-tag': NOINDEX,
       });
@@ -186,7 +201,7 @@ describe('playground response headers', () => {
     for (const pathname of playgroundDocumentPaths) {
       const headers = resolveResponseHeaders(pathname);
 
-      expect(headers).toEqual(lowercaseKeys(playgroundResponseHeaders(true)));
+      expect(headers).toEqual(playgroundHeaders);
       expect(headers['content-security-policy']).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
       expect(headers['x-frame-options']).toBe('SAMEORIGIN');
       expect(headers['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
@@ -213,9 +228,7 @@ describe('playground response headers', () => {
   // rule lifting the document policy from `*.css` would serve the application unsandboxed and
   // frameable at every missing stylesheet URL.
   it('sends playground stylesheets the same policy as the documents', () => {
-    expect(resolveResponseHeaders(playgroundStylesheetPath)).toEqual(
-      lowercaseKeys(playgroundResponseHeaders(true)),
-    );
+    expect(resolveResponseHeaders(playgroundStylesheetPath)).toEqual(playgroundHeaders);
   });
 
   // A hashed URL that is a 404 now can be published by the next deployment, so a browser may
@@ -242,7 +255,7 @@ describe('playground response headers', () => {
       `/generated/playgrounds/${documentHash}.html/extra`,
       `/generated/playgroundsx/${documentHash}.html`,
     ]) {
-      expect(resolveResponseHeaders(pathname)).toEqual(lowercaseKeys(siteResponseHeaders));
+      expect(resolveResponseHeaders(pathname)).toEqual(siteWideHeaders);
     }
   });
 
@@ -288,6 +301,7 @@ describe('merged header rules', () => {
   it('applies exactly one value of each header to every response', () => {
     const single = new Set([
       ...Object.values(siteResponseHeaders),
+      ...Object.values(contentNegotiationHeaders),
       ...Object.values(playgroundResponseHeaders(true)),
       ...Object.values(extensionlessContentTypes),
       IMMUTABLE_CACHE_CONTROL,
