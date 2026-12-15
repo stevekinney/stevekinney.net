@@ -1,4 +1,4 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 
 import type { RepositoryPath } from '$lib/repository-path';
 import { getPrerenderEntries, getWritingRoute } from '$lib/server/content';
@@ -10,14 +10,7 @@ export const prerender = true;
 export const csr = false;
 
 export const load: PageServerLoad = async ({ params }) => {
-  const rawSlug = params.slug;
-  const slug = rawSlug.replace(/\.md$/i, '');
-
-  if (rawSlug !== slug) {
-    throw redirect(308, `/writing/${slug}`);
-  }
-
-  const route = getWritingRoute(slug);
+  const route = getWritingRoute(params.slug);
   if (!route) {
     throw error(404, 'Post not found');
   }

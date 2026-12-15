@@ -5,7 +5,9 @@ import {
   ANALYTICS_SCRIPT_ORIGIN,
   CONTENT_ASSET_ORIGIN,
   MAXIMUM_HEADER_LINE_LENGTH,
+  MARKDOWN_CONTENT_TYPE,
   MAXIMUM_HEADER_RULES,
+  NOINDEX,
   PLAIN_TEXT_CONTENT_TYPE,
   SITE_CONTENT_SECURITY_POLICY,
   extensionlessContentTypes,
@@ -107,8 +109,6 @@ describe('site response headers', () => {
 
   it('declares UTF-8 for plain text at any depth, and leaves other types to their extension', () => {
     for (const pathname of [
-      '/llms.txt',
-      '/llms-full.txt',
       '/robots.txt',
       '/.well-known/security.txt',
       '/writing/agent-loops/llms.txt',
@@ -125,6 +125,62 @@ describe('site response headers', () => {
   });
 });
 
+describe('Markdown twins and llms.txt files', () => {
+  const canonical = (pathname: string): string => resolveResponseHeaders(pathname).link ?? '';
+
+  it('types a twin as Markdown and points its canonical Link at the HTML page', () => {
+    for (const [twin, page] of [
+      ['/writing/agent-loops.md', '/writing/agent-loops'],
+      ['/courses/tailwind/building-a-button.md', '/courses/tailwind/building-a-button'],
+      ['/courses/tailwind.md', '/courses/tailwind'],
+      ['/writing/page/2.md', '/writing/page/2'],
+      ['/privacy.md', '/privacy'],
+    ]) {
+      const headers = resolveResponseHeaders(twin);
+      expect(headers['content-type'], twin).toBe(MARKDOWN_CONTENT_TYPE);
+      expect(headers.link, twin).toBe(`<https://stevekinney.com${page}>; rel="canonical"`);
+      expect(headers['x-robots-tag'], twin).toBeUndefined();
+      expect(headers['content-security-policy'], twin).toBeTruthy();
+    }
+  });
+
+  it('gives /index.md exactly one canonical, pointing at the home page', () => {
+    expect(canonical('/index.md')).toBe('<https://stevekinney.com/>; rel="canonical"');
+    expect(canonical('/index.md')).not.toContain(',');
+    expect(resolveResponseHeaders('/index.md')['content-type']).toBe(MARKDOWN_CONTENT_TYPE);
+  });
+
+  it('renders the home page detach after the splat rule that would add a second canonical', () => {
+    const file = renderHeadersFile();
+    expect(file).toContain('/*.md\n  Content-Type');
+    expect(file).toContain(
+      '/index.md\n  ! Link\n  Link: <https://stevekinney.com/>; rel="canonical"',
+    );
+    expect(file.indexOf('/*.md')).toBeLessThan(file.indexOf('/index.md'));
+  });
+
+  it('keeps every llms.txt and llms-full.txt file out of search and in UTF-8 plain text', () => {
+    for (const pathname of [
+      '/llms.txt',
+      '/llms-full.txt',
+      '/courses/tailwind/llms.txt',
+      '/courses/tailwind/llms-full.txt',
+    ]) {
+      expect(resolveResponseHeaders(pathname)).toEqual({
+        ...lowercaseKeys(siteResponseHeaders),
+        'content-type': PLAIN_TEXT_CONTENT_TYPE,
+        'x-robots-tag': NOINDEX,
+      });
+    }
+  });
+
+  it('does not noindex pages or twins', () => {
+    for (const pathname of [...sitePaths, '/writing/agent-loops.md', '/robots.txt']) {
+      expect(resolveResponseHeaders(pathname)['x-robots-tag'], pathname).toBeUndefined();
+    }
+  });
+});
+
 describe('playground response headers', () => {
   it('sends playground documents the shared playground policy and only that', () => {
     for (const pathname of playgroundDocumentPaths) {
@@ -134,6 +190,12 @@ describe('playground response headers', () => {
       expect(headers['content-security-policy']).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
       expect(headers['x-frame-options']).toBe('SAMEORIGIN');
       expect(headers['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    }
+  });
+
+  it('keeps playground documents out of search', () => {
+    for (const pathname of [...playgroundDocumentPaths, playgroundStylesheetPath]) {
+      expect(resolveResponseHeaders(pathname)['x-robots-tag']).toBe(NOINDEX);
     }
   });
 
@@ -257,6 +319,10 @@ describe('merged header rules', () => {
 describe('rendered _headers file', () => {
   const file = renderHeadersFile();
   const lines = file.trimEnd().split('\n');
+
+  it('holds fewer than 100 rules, the most Cloudflare accepts', () => {
+    expect(lines.filter((line) => line.startsWith('/')).length).toBeLessThan(MAXIMUM_HEADER_RULES);
+  });
 
   it('stays within the limits Cloudflare enforces', () => {
     expect(responseHeaderRules.length).toBeLessThanOrEqual(MAXIMUM_HEADER_RULES);
