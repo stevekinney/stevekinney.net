@@ -108,10 +108,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: website-build-output
-          # `build` is the whole deployable site. The rest is what the
-          # Playwright specs read from disk.
+          # `build` is the whole deployable site. `.svelte-kit/tsconfig.json` is
+          # the base that `tsconfig.json` extends; `wrangler deploy` reads it and
+          # warns when it is missing. The rest is what the Playwright specs read
+          # from disk.
           path: |
             applications/website/build
+            applications/website/.svelte-kit/tsconfig.json
             applications/website/.svelte-kit/output/prerendered
             applications/website/.generated/content-data.json
             applications/website/.generated/playgrounds
