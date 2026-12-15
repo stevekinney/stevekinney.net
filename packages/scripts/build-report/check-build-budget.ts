@@ -17,7 +17,7 @@ const REPORT_PATH = path.resolve(
 // Thresholds sit well above current actuals so routine changes don't trip them. The client chunk
 // limit, for one, is ~67% over its ~30 kB actual.
 // Current actuals: largestClientChunk ~30 kB, largestLazyClientChunk ~600 kB, mainStylesheet ~176 kB.
-export const LARGEST_CLIENT_CHUNK_LIMIT = 50_000; // 50 kB uncompressed
+export const LARGEST_CLIENT_CHUNK_LIMIT = 1; // 50 kB uncompressed
 // A chunk loaded only through `import()`, such as the Markdown editor and validators the skill
 // and agent editor experiments load after the page renders. No page pays for it up front.
 export const LARGEST_LAZY_CLIENT_CHUNK_LIMIT = 850_000; // 850 kB uncompressed

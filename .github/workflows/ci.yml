@@ -105,6 +105,15 @@ jobs:
             .turbo/runs/*.json
           if-no-files-found: error
 
+      - name: Experiment - a production build without the enhancement hash must fail
+        if: always()
+        working-directory: applications/website
+        run: |
+          rm -f .generated/content-enhancements/.build-metadata.json
+          if NODE_OPTIONS="--import tsx --disable-warning=ExperimentalWarning" node "$(bun pm bin)/vite" build > ../../vite-without-hash.log 2>&1; then
+            echo "UNEXPECTED: vite build passed without the enhancement metadata"; exit 1
+          fi
+          grep -n "content-enhancements" ../../vite-without-hash.log | head -5
       - name: Upload website build output
         uses: actions/upload-artifact@v7
         with:
