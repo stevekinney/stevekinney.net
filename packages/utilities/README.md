@@ -10,6 +10,7 @@ Framework-agnostic TypeScript helpers shared across the website app, the content
 | `./frontmatter`          | Safe parsing helpers for markdown frontmatter — `normalizePath`, `toDateString`, and the like.                                                                         |
 | `./image-discovery`      | Walks a directory and returns `{ images, missing }` tuples. Shared by `sync-images` and `check-image-manifest`.                                                        |
 | `./image-manifest`       | Types, parser, and serializer for `image-manifest.json`, plus the single image host constant and the helpers that derive every published image URL from an entry.      |
+| `./path-containment`     | `escapesRoot` for a `path.relative` result: only a whole `..` segment leaves the root, so a `..hidden` directory stays inside.                                         |
 | `./routes`               | Route-path normalization used in both the collector and the client-side router guards.                                                                                 |
 | `./tailwind-playground`  | Build-time Tailwind playground HTML/CSS validation and canonical extraction. Browser-facing metadata and fingerprint helpers live in `./tailwind-playground-metadata`. |
 | `./write-formatted-json` | Writes JSON with Prettier's formatting so generated files match the checked-in style.                                                                                  |

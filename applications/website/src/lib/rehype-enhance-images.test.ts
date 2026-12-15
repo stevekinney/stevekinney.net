@@ -71,6 +71,69 @@ afterEach(async () => {
 });
 
 describe('rehypeEnhanceImages', () => {
+  it('resolves keys from repositoryRoot and staticRoot rather than the working directory', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'rehype-images-'));
+    temporaryDirectories.push(directory);
+    const manifestPath = path.join(directory, 'manifest.json');
+    await writeManifest(manifestPath, {
+      'writing/assets/a.png': manifestEntry(),
+      'applications/website/static/b.png': manifestEntry(),
+    });
+    const pluginFactory = rehypeEnhanceImages as unknown as (
+      options: object,
+    ) => (tree: Root, file: VFile) => void;
+    const run = (src: string): void => {
+      const tree: Root = {
+        type: 'root',
+        children: [
+          {
+            type: 'element',
+            tagName: 'div',
+            properties: {},
+            children: [{ type: 'element', tagName: 'img', properties: { src }, children: [] }],
+          },
+        ],
+      };
+      pluginFactory({
+        manifestPath,
+        strictManifest: true,
+        repositoryRoot: directory,
+        staticRoot: path.join(directory, 'applications', 'website', 'static'),
+      })(tree, new VFile({ path: path.join(directory, 'writing', 'post.md') }));
+    };
+    expect(() => run('assets/a.png')).not.toThrow();
+    expect(() => run('/b.png')).not.toThrow();
+  });
+
+  it('keeps images under a directory whose name begins with two dots inside the repository', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'rehype-images-'));
+    temporaryDirectories.push(directory);
+    const manifestPath = path.join(directory, 'manifest.json');
+    await writeManifest(manifestPath, { '..drafts/a.png': manifestEntry() });
+    const tree: Root = {
+      type: 'root',
+      children: [
+        {
+          type: 'element',
+          tagName: 'div',
+          properties: {},
+          children: [
+            { type: 'element', tagName: 'img', properties: { src: 'a.png' }, children: [] },
+          ],
+        },
+      ],
+    };
+    const pluginFactory = rehypeEnhanceImages as unknown as (
+      options: object,
+    ) => (tree: Root, file: VFile) => void;
+    expect(() =>
+      pluginFactory({ manifestPath, strictManifest: true, repositoryRoot: directory })(
+        tree,
+        new VFile({ path: path.join(directory, '..drafts', 'post.md') }),
+      ),
+    ).not.toThrow();
+  });
+
   it('preserves absent, boolean, and string controls values on videos', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'rehype-images-'));
     temporaryDirectories.push(directory);

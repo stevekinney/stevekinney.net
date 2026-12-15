@@ -1,10 +1,11 @@
-import { Buffer } from 'node:buffer';
 import type { Element, Root } from 'hast';
 import type { Raw } from 'mdast-util-to-hast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
 import { fromHtml } from 'hast-util-from-html';
 
+import { decodeMarker } from './rehype-obsidian-markers.ts';
+import { sourceFileName } from './source-file-name.ts';
 import { findSvelteComponentRegions, maskSvelteComponentTags } from './svelte-component-tags.ts';
 
 /** Parse restored HTML while keeping mdsvex component regions as raw nodes. */
@@ -62,6 +63,22 @@ const fromHtmlPreservingSvelteComponents = (value: string): Root => {
   return parsed;
 };
 
+const headingMarkerPattern = /^<span data-obsidian-heading="([^"]+)"><\/span>$/;
+const headingOpeningPattern = /^<span data-obsidian-heading="([^"]+)">$/;
+
+/** The normalizer writes the identifier through `escapeObsidianHtml`; undo exactly that. */
+const decodeHeadingIdentifier = (value: string): string =>
+  value.replace(/&(amp|lt|gt|quot|#123|#125|#96);/g, (_, name: string) => HEADING_ENTITIES[name]);
+const HEADING_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  '#123': '{',
+  '#125': '}',
+  '#96': '`',
+};
+
 /** Restore explicit embed heading IDs before rehype-slug assigns ordinary heading IDs. */
 const rehypeObsidianIdentifiers: Plugin<[], Root> = () => (tree) => {
   visit(tree, 'raw', (node, index, parent) => {
@@ -75,15 +92,11 @@ const rehypeObsidianIdentifiers: Plugin<[], Root> = () => (tree) => {
     const next = parent.children[index + 1];
     if (match[3] ? match[3] !== closing : next?.type !== 'raw' || next.value !== closing)
       throw new Error('Invalid Obsidian footnote marker.');
-    const decoded = Buffer.from(match[2], 'base64url');
-    if (decoded.toString('base64url') !== match[2])
-      throw new Error('Invalid Obsidian footnote encoding.');
-    const parsed = fromHtmlPreservingSvelteComponents(decoded.toString('utf8'));
-    parent.children.splice(
-      index,
-      match[3] ? 1 : 2,
-      ...parsed.children.filter((child) => child.type !== 'doctype'),
-    );
+    const parsed = fromHtmlPreservingSvelteComponents(decodeMarker(match[2], 'footnote encoding'));
+    const replacements = parsed.children.filter((child) => child.type !== 'doctype');
+    parent.children.splice(index, match[3] ? 1 : 2, ...replacements);
+    // Resume after what was inserted: the replacement can be shorter or longer than the marker.
+    return index + replacements.length;
   });
   visit(tree, 'raw', (node, index, parent) => {
     if (
@@ -104,11 +117,9 @@ const rehypeObsidianIdentifiers: Plugin<[], Root> = () => (tree) => {
     node.children = node.children.filter((child) => {
       if (child.type !== 'raw') return true;
       const raw: Raw = child;
-      const match = /^<span data-obsidian-heading="([^"]+)"><\/span>$/.exec(raw.value);
+      const match = headingMarkerPattern.exec(raw.value);
       if (!match) return true;
-      const parsed = fromHtml(raw.value, { fragment: true }).children[0];
-      if (parsed?.type === 'element')
-        node.properties.id = String(parsed.properties.dataObsidianHeading ?? '');
+      node.properties.id = decodeHeadingIdentifier(match[1]);
       return false;
     });
     // mdsvex splits inline opening and closing tags into adjacent raw nodes.
@@ -116,10 +127,9 @@ const rehypeObsidianIdentifiers: Plugin<[], Root> = () => (tree) => {
       const child = node.children[index];
       const next = node.children[index + 1];
       if (child.type !== 'raw' || next.type !== 'raw' || next.value !== '</span>') continue;
-      if (!/^<span data-obsidian-heading="[^"]+">$/.test(child.value)) continue;
-      const parsed = fromHtml(`${child.value}</span>`, { fragment: true }).children[0];
-      if (parsed?.type === 'element')
-        node.properties.id = String(parsed.properties.dataObsidianHeading ?? '');
+      const match = headingOpeningPattern.exec(child.value);
+      if (!match) continue;
+      node.properties.id = decodeHeadingIdentifier(match[1]);
       node.children.splice(index, 2);
       index--;
     }
@@ -133,7 +143,9 @@ export const rehypeValidateObsidianIdentifiers: Plugin<[], Root> = () => (tree, 
   const check = (id: unknown): void => {
     if (typeof id !== 'string' || !id || id.includes('{')) return;
     if (identifiers.has(id))
-      throw new Error(`Duplicate HTML identifier '${id}' in ${file.path || 'document'}.`);
+      throw new Error(
+        `Duplicate HTML identifier '${id}' in ${sourceFileName(file) ?? 'document'}.`,
+      );
     identifiers.add(id);
   };
   visit(tree, 'element', (node) => check(node.properties.id));

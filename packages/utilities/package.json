@@ -10,6 +10,7 @@
     "./image-manifest": "./image-manifest.ts",
     "./image-variants": "./image-variants.ts",
     "./open-graph-hash": "./open-graph-hash.ts",
+    "./path-containment": "./path-containment.ts",
     "./response-headers": "./response-headers.ts",
     "./routes": "./routes.ts",
     "./tailwind-playground": "./tailwind-playground.ts",

@@ -6,6 +6,105 @@ type SvelteComponentTag = {
   selfClosing: boolean;
 };
 
+/** Index just past the `}` that closes the expression whose body starts at `from`. */
+const skipExpression = (source: string, from: number): number => {
+  let depth = 1;
+  for (let cursor = from; cursor < source.length; cursor++) {
+    const skipped = skipLiteral(source, cursor, true);
+    if (skipped !== undefined) cursor = skipped - 1;
+    else if (source[cursor] === '{') depth++;
+    else if (source[cursor] === '}' && --depth === 0) return cursor + 1;
+  }
+  return source.length;
+};
+
+/**
+ * Index just past the string, template literal, or (inside an expression) JavaScript comment that
+ * starts at `cursor`, or undefined when none starts there. A template literal's `${}` holds an
+ * expression of its own, so a quote or brace inside it cannot end the literal early.
+ */
+const skipLiteral = (source: string, cursor: number, inExpression: boolean): number | undefined => {
+  const character = source[cursor];
+  if (character === '"' || character === "'") {
+    for (let at = cursor + 1; at < source.length; at++) {
+      if (source[at] === '\\') at++;
+      else if (source[at] === character) return at + 1;
+    }
+    return source.length;
+  }
+  if (character === '`') {
+    for (let at = cursor + 1; at < source.length; at++) {
+      if (source[at] === '\\') at++;
+      else if (source[at] === '`') return at + 1;
+      else if (source[at] === '$' && source[at + 1] === '{')
+        at = skipExpression(source, at + 2) - 1;
+    }
+    return source.length;
+  }
+  if (inExpression && character === '/' && source[cursor + 1] === '/') {
+    const lineEnd = source.slice(cursor).search(/[\r\n]/u);
+    return lineEnd < 0 ? source.length : cursor + lineEnd;
+  }
+  if (inExpression && character === '/' && source[cursor + 1] === '*') {
+    const close = source.indexOf('*/', cursor + 2);
+    return close < 0 ? source.length : close + 2;
+  }
+  if (inExpression && character === '/' && startsRegularExpression(source, cursor))
+    return skipRegularExpression(source, cursor);
+  return undefined;
+};
+
+/** Keywords after which a `/` starts a regular expression rather than dividing. */
+const keywordsBeforeOperand = new Set([
+  'await',
+  'case',
+  'delete',
+  'in',
+  'instanceof',
+  'new',
+  'of',
+  'return',
+  'throw',
+  'typeof',
+  'void',
+  'yield',
+]);
+
+/**
+ * Whether the `/` at `cursor` starts a regular expression literal. It does where an operand may
+ * begin: after an operator or an opening bracket, or after a keyword such as `return`. After a
+ * name, a number, a closing bracket or a string it divides.
+ */
+const startsRegularExpression = (source: string, cursor: number): boolean => {
+  let at = cursor - 1;
+  while (at >= 0 && /\s/u.test(source[at])) at--;
+  if (at < 0) return true;
+  if ('({[,;:=!&|?+-*%<>~^'.includes(source[at])) return true;
+  const word = /[A-Za-z_$][\w$]*$/u.exec(source.slice(0, at + 1))?.[0];
+  return word !== undefined && keywordsBeforeOperand.has(word);
+};
+
+/**
+ * Index just past the regular expression literal at `cursor`, flags included, or undefined when
+ * the line ends first (then it was not one). A `/` inside a `[]` class does not end it.
+ */
+const skipRegularExpression = (source: string, cursor: number): number | undefined => {
+  let inClass = false;
+  for (let at = cursor + 1; at < source.length; at++) {
+    const character = source[at];
+    if (character === '\n' || character === '\r') return undefined;
+    if (character === '\\') at++;
+    else if (character === '[') inClass = true;
+    else if (character === ']') inClass = false;
+    else if (character === '/' && !inClass) {
+      let end = at + 1;
+      while (/[a-z]/u.test(source[end] ?? '')) end++;
+      return end;
+    }
+  }
+  return undefined;
+};
+
 const openingTagStart = /<([A-Z][A-Za-z0-9_$]*(?:\.[A-Za-z0-9_$]+)*)(?=[\s/>])/gu;
 
 /** Find component opening tags, skipping `>` and `<` inside quotes and `{}` expressions. */
@@ -15,13 +114,10 @@ const findSvelteComponentTags = (source: string): SvelteComponentTag[] => {
     const start = match.index;
     if (start < (tags.at(-1)?.end ?? 0)) continue;
     let depth = 0;
-    let quote: string | undefined;
     for (let cursor = start + match[0].length; cursor < source.length; cursor++) {
       const character = source[cursor];
-      if (quote) {
-        if (character === '\\') cursor++;
-        else if (character === quote) quote = undefined;
-      } else if (character === '"' || character === "'" || character === '`') quote = character;
+      const skipped = skipLiteral(source, cursor, depth > 0);
+      if (skipped !== undefined) cursor = skipped - 1;
       else if (character === '{') depth++;
       else if (character === '}') depth = Math.max(0, depth - 1);
       else if (character === '>' && depth === 0) {
@@ -71,14 +167,11 @@ const findMatchingClosingTag = (
   let depth = 1;
   let braces = 0;
   let inTag = false;
-  let quote: string | undefined;
   for (let cursor = opening.end; cursor < source.length; cursor++) {
     const character = source[cursor];
     if (braces > 0 || inTag) {
-      if (quote) {
-        if (character === '\\') cursor++;
-        else if (character === quote) quote = undefined;
-      } else if (character === '"' || character === "'" || character === '`') quote = character;
+      const skipped = skipLiteral(source, cursor, braces > 0);
+      if (skipped !== undefined) cursor = skipped - 1;
       else if (character === '{') braces++;
       else if (character === '}') braces = Math.max(0, braces - 1);
       else if (character === '>' && braces === 0) inTag = false;

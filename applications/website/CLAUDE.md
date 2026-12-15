@@ -8,13 +8,13 @@ The SvelteKit app. Every content page is prerendered; the client payload is the 
 - **Shared mdsvex layouts do not own the wrapper.** `src/lib/markdown/base.svelte` and `page.svelte` render embedded HTML; the route template (one level up) wraps it. If a `+page.md` route ever needs enhancement, wire `<ContentEnhancements />` and the wrapper at that page rather than at the shared layout.
 - **`csr = false` everywhere content-related.** Pages export `prerender = true` and `csr = false`. Do not flip these on a per-route basis without thinking about how the enhancer cleanup works on client-side navigation.
 - **The `.md` redirect chain lives in `+layout.server.ts` and the page-level loaders.** `/courses/X.md` redirects to `/courses/X`, `/courses/X.md/Y` preserves the lesson segment when `X` is a course, unique legacy lesson slugs redirect to `/courses/<matched-course>/<lesson>`, and `/courses/X/Y.md` redirects to `/courses/X/Y`. `server/content.ts` normalizes `.md` suffixes inside `getCourseEntry` / `getCourseRoute` as a defense in depth.
-- **`svelte.config.ts` is TypeScript.** Node's ESM loader resolves relative imports there with their explicit extension (`./src/lib/code-annotations.ts`) rather than relying on `tsx`'s path resolution. The existing pattern works — keep the `.ts` in the import specifier when you add new imports to the config.
+- **`svelte.config.ts` is TypeScript.** Node's ESM loader resolves relative imports there with their explicit extension (`./src/lib/code-block.ts`) rather than relying on `tsx`'s path resolution. The existing pattern works — keep the `.ts` in the import specifier when you add new imports to the config.
 
 ## Behaviour to preserve across edits
 
 - `src/lib/server/content-documents.ts` imports markdown via `import.meta.glob` with a deep relative path (`'../../../../../writing/*.md'`). The prefix count matters — don't collapse or alias it without matching the companion path in `getLoader`.
 - `plugins/vite/content-development-plugins.ts` returns the Vite plugins in a specific order: watch → rebuild → serve-generated → serve-content-assets. Re-ordering changes when the watcher sees changes and when middleware gets registered relative to `sveltekit()`.
-- `app.css` uses the expansive `@source '../**/*.{svelte,js,ts,md}'` scope plus explicit `writing/` and `courses/` entries so Tailwind sees utility classes emitted from `svelte.config.ts`'s Shiki highlighter and from content markdown.
+- `app.css` uses the expansive `@source '../**/*.{svelte,js,ts,md}'` scope plus explicit `writing/` and `courses/` entries so Tailwind sees utility classes emitted from the Shiki highlighter in `src/lib/code-block.ts` and from content markdown.
 - `tsconfig.json` includes `plugins/**/*.ts` so svelte-check type-checks the Vite plugin files alongside `src/`.
 
 ## Things that look wrong but aren't

@@ -1,10 +1,13 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { visit } from 'unist-util-visit';
+import { escapesRoot } from '@stevekinney/utilities/path-containment';
 import { h } from 'hastscript';
 import type { Element, Root, Properties } from 'hast';
 import type { Plugin } from 'unified';
 import type { VFile } from 'vfile';
+
+import { sourceFileName } from './source-file-name.ts';
 import {
   avifSourceSet,
   createEmptyImageManifest,
@@ -16,6 +19,10 @@ import {
 
 type Options = {
   manifestPath?: string;
+  /** Directory that manifest keys are relative to. Defaults to two levels above the working directory. */
+  repositoryRoot?: string;
+  /** Directory that root-relative image URLs (`/photo.png`) resolve against. Defaults to `<cwd>/static`. */
+  staticRoot?: string;
   sizes?: string;
   classes?: string[];
   firstImagePriority?: boolean;
@@ -84,22 +91,19 @@ const loadManifest = (manifestPath: string, strictManifest: boolean): ImageManif
 // Path resolution
 // ---------------------------------------------------------------------------
 
-const resolveManifestKey = (markdownFile: string, imageUrl: string): string => {
-  const cwd = process.cwd();
-  let resolved: string;
-
-  if (imageUrl.startsWith('/')) {
-    const staticRoot = path.resolve(cwd, 'static');
-    resolved = path.resolve(staticRoot, imageUrl.slice(1));
-  } else {
-    resolved = path.resolve(path.dirname(markdownFile), imageUrl);
-  }
-
-  const repositoryRoot = path.resolve(cwd, '..', '..');
+const resolveManifestKey = (
+  markdownFile: string,
+  imageUrl: string,
+  repositoryRoot: string,
+  staticRoot: string,
+): string => {
+  const resolved = imageUrl.startsWith('/')
+    ? path.resolve(staticRoot, imageUrl.slice(1))
+    : path.resolve(path.dirname(markdownFile), imageUrl);
   const relative = path.relative(repositoryRoot, resolved);
 
   // If the path escapes the repository root, it can't match a manifest key.
-  if (relative.startsWith('..')) return '';
+  if (escapesRoot(relative)) return '';
 
   return relative.split(path.sep).join('/');
 };
@@ -165,8 +169,11 @@ const escapeImageText = (node: Element): void => {
 const defaultClasses = ['max-w-full'];
 
 const rehypeEnhanceImages: Plugin<[Options?], Root> = (options = {}) => {
-  const manifestPath =
-    options.manifestPath ?? path.resolve(process.cwd(), '..', '..', 'image-manifest.json');
+  const repositoryRoot = path.resolve(
+    options.repositoryRoot ?? path.join(process.cwd(), '..', '..'),
+  );
+  const staticRoot = path.resolve(options.staticRoot ?? path.join(process.cwd(), 'static'));
+  const manifestPath = options.manifestPath ?? path.join(repositoryRoot, 'image-manifest.json');
   const defaultSizes = options.sizes ?? '(min-width: 1280px) 800px, (min-width: 768px) 80vw, 100vw';
   const imageClasses = options.classes ?? defaultClasses;
   const firstImagePriority = options.firstImagePriority ?? false;
@@ -174,8 +181,7 @@ const rehypeEnhanceImages: Plugin<[Options?], Root> = (options = {}) => {
 
   return function transformer(tree: Root, file: VFile): void {
     const manifest = loadManifest(manifestPath, strictManifest);
-    const filename =
-      file.path ?? (file as unknown as { filename?: string }).filename ?? file.history[0];
+    const filename = sourceFileName(file);
     if (!filename) return;
 
     let imageIndex = 0;
@@ -205,7 +211,7 @@ const rehypeEnhanceImages: Plugin<[Options?], Root> = (options = {}) => {
       if (url.startsWith('assets/')) url = `./${url}`;
       const urlForMatch = url;
 
-      const key = resolveManifestKey(filename, urlForMatch);
+      const key = resolveManifestKey(filename, urlForMatch, repositoryRoot, staticRoot);
       const entry = manifest.images[key];
       if (!entry) {
         if (strictManifest) {

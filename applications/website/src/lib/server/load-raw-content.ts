@@ -1,10 +1,10 @@
 import path from 'node:path';
 
-import {
-  readGeneratedObsidianContentAsync,
-  type GeneratedObsidianContent,
-} from '@stevekinney/markdown/obsidian-preprocessor';
-import type { PublicationIndex } from '@stevekinney/markdown/obsidian-types';
+import { readGeneratedObsidianContentAsync } from '@stevekinney/markdown/obsidian-preprocessor';
+import type {
+  GeneratedObsidianContent,
+  PublicationIndex,
+} from '@stevekinney/markdown/obsidian-types';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';

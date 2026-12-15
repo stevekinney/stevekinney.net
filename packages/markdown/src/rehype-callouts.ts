@@ -43,6 +43,9 @@ const rehypeCallouts: Plugin<[], Root> = () => {
       else ordinaryQuotes.push(node);
     });
 
+    // Without a marker the package would only walk the tree to find nothing.
+    if (customCallouts.size === 0) return;
+
     const createTransform = rehypeCalloutsPlugin as unknown as (
       options: unknown,
     ) => (tree: Root) => void;

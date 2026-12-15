@@ -7,7 +7,7 @@ import remarkParse from 'remark-parse';
 import { visit } from 'unist-util-visit';
 import { getObsidianDocumentMetadata } from './obsidian-document.ts';
 import { normalizeMarkdownLinks } from './obsidian-markdown-links.ts';
-import { resolveObsidianReference } from './obsidian-resolver.ts';
+import { findPublicationDocument, resolveObsidianReference } from './obsidian-resolver.ts';
 import {
   applySourceEdits,
   escapeMarkdownLabel,
@@ -15,6 +15,7 @@ import {
   sourceLine,
   type SourceEdit,
 } from './obsidian-source-edits.ts';
+import { embeddedSourceMarker } from './obsidian-embedded-source-marker.ts';
 import { parseObsidianSource } from './obsidian-syntax.ts';
 import type {
   NormalizationContext,
@@ -35,8 +36,6 @@ const htmlIdReferencePattern =
 const encodedPath = (value: string): string => value.split('/').map(encodeURIComponent).join('/');
 // Playground bookkeeping only needs source markers around embedded `html` and `css` fences.
 const htmlFencePattern = /^[ \t>]*(?:`{3,}|~{3,})[ \t]*(?:html|css)\b/mu;
-const embeddedSourceMarker = (sourcePath: string): string =>
-  `<!-- obsidian-embedded-source: ${encodeURIComponent(sourcePath)} -->`;
 const wikiEmbedParts = (inner: string): { reference: string; alias?: string } => {
   let pipe = -1;
   for (let index = 0; index < inner.length; index += 1) {
@@ -208,9 +207,7 @@ export const normalizeObsidianReferences = (
 ): NormalizedMarkdown => {
   const diagnostics: ObsidianDiagnostic[] = [];
   const dependencies = new Set<string>();
-  const host = context.publicationIndex.documents.find(
-    (document) => document.sourcePath === context.sourcePath,
-  );
+  const host = findPublicationDocument(context.publicationIndex, context.sourcePath);
   const document =
     host?.source === source
       ? host
@@ -244,7 +241,7 @@ export const normalizeObsidianReferences = (
       diagnostics.push(...metadata.diagnostics);
       return metadata;
     };
-    if (prefix || /\^[\w-]+\s*(?:\r?\n|$)/m.test(source)) {
+    if (prefix || /\^[A-Za-z0-9-]+\s*(?:\r?\n|$)/m.test(source)) {
       for (const heading of documentMetadata().headings)
         if (heading.start >= start && heading.end <= end)
           localIds.set(heading.id, `${prefix}${heading.id}`);

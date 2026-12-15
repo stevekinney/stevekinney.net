@@ -1,14 +1,10 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PreprocessorGroup } from 'svelte/compiler';
-import type { NormalizedMarkdown, PublicationIndex } from './obsidian-types.ts';
+import type { GeneratedObsidianContent } from './obsidian-types.ts';
 import { normalizeObsidianMarkdown } from './obsidian-normalization.ts';
-
-export type GeneratedObsidianContent = {
-  publicationIndex: PublicationIndex;
-  documents: Record<string, NormalizedMarkdown>;
-};
+import { findPublicationDocument } from './obsidian-resolver.ts';
 
 /** Load the private build artifact; it is never a browser asset. */
 const parseGeneratedObsidianContent = (
@@ -35,13 +31,32 @@ const parseGeneratedObsidianContent = (
   return artifact as GeneratedObsidianContent;
 };
 
-export const readGeneratedObsidianContent = (filename: string): GeneratedObsidianContent =>
-  parseGeneratedObsidianContent(filename, readFileSync(filename, 'utf8'));
+/** Say how to produce the artifact when it is absent, instead of surfacing a bare ENOENT. */
+const withMissingArtifactHint = (filename: string, error: unknown): unknown =>
+  (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT'
+    ? new Error(
+        `Obsidian content artifact not found: ${filename}. Generate it with \`bun run content:build\`.`,
+        { cause: error },
+      )
+    : error;
+
+export const readGeneratedObsidianContent = (filename: string): GeneratedObsidianContent => {
+  try {
+    return parseGeneratedObsidianContent(filename, readFileSync(filename, 'utf8'));
+  } catch (error) {
+    throw withMissingArtifactHint(filename, error);
+  }
+};
 
 export const readGeneratedObsidianContentAsync = async (
   filename: string,
-): Promise<GeneratedObsidianContent> =>
-  parseGeneratedObsidianContent(filename, await readFile(filename, 'utf8'));
+): Promise<GeneratedObsidianContent> => {
+  try {
+    return parseGeneratedObsidianContent(filename, await readFile(filename, 'utf8'));
+  } catch (error) {
+    throw withMissingArtifactHint(filename, error);
+  }
+};
 
 /** Normalize published Markdown before mdsvex, with the generated artifact as its one dependency. */
 export const obsidianPreprocessor = (options: {
@@ -55,15 +70,18 @@ export const obsidianPreprocessor = (options: {
     markup({ content, filename }) {
       if (!filename?.endsWith('.md')) return;
       const sourcePath = path.relative(options.repositoryRoot, filename).split(path.sep).join('/');
-      const status = statSync(options.artifactPath);
+      let status: Stats;
+      try {
+        status = statSync(options.artifactPath);
+      } catch (error) {
+        throw withMissingArtifactHint(options.artifactPath, error);
+      }
       const nextRevision = `${status.mtimeMs}:${status.ctimeMs}:${status.size}`;
       if (!cached || revision !== nextRevision) {
         cached = readGeneratedObsidianContent(options.artifactPath);
         revision = nextRevision;
       }
-      const document = cached.publicationIndex.documents.find(
-        (item) => item.sourcePath === sourcePath,
-      );
+      const document = findPublicationDocument(cached.publicationIndex, sourcePath);
       // App-local Markdown is outside the approved publication graph.
       if (!document) return;
       const normalized =

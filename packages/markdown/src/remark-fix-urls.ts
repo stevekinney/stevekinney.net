@@ -12,12 +12,9 @@ import { addAffiliateParameters } from '@stevekinney/utilities/affiliate-url';
 const URL_PATTERNS = {
   EXTERNAL_SCHEME: /^[a-zA-Z][a-zA-Z+.-]*:/,
   PROTOCOL_RELATIVE: /^\/\//,
-  WINDOWS_DRIVE: /^[a-zA-Z]:[\\/]/,
 };
 
 const MARKDOWN_EXTENSIONS = ['.mdx', '.markdown', '.md'];
-
-const DEFAULT_CONTENT_PATHS = ['content'];
 
 type VFileWithFilename = VFile & { filename?: string };
 
@@ -37,12 +34,9 @@ interface ContentPathCandidate {
   routeRoot: string;
 }
 
-const isWindowsAbsolutePath = (value: string): boolean => /^[a-zA-Z]:\//.test(value);
-
+// A Windows drive such as `C:\docs` already matches the scheme pattern, so it needs no case of its own.
 const isExternalUrl = (url: string): boolean =>
-  URL_PATTERNS.PROTOCOL_RELATIVE.test(url) ||
-  URL_PATTERNS.EXTERNAL_SCHEME.test(url) ||
-  URL_PATTERNS.WINDOWS_DRIVE.test(url);
+  URL_PATTERNS.PROTOCOL_RELATIVE.test(url) || URL_PATTERNS.EXTERNAL_SCHEME.test(url);
 
 const normalizePathSeparators = (value: string): string => value.replace(/\\/g, '/');
 const trimTrailingSlashes = (value: string): string => value.replace(/\/+$/, '');
@@ -97,8 +91,6 @@ const transformInternalUrl = (url: string, baseUrl: string): string => {
 const toAbsolutePosix = (value: string, cwd: string = process.cwd()): string => {
   const normalized = normalizePathSeparators(value || '');
   if (!normalized) return '';
-  if (normalized.startsWith('//')) return pathPosix.normalize(normalized);
-  if (isWindowsAbsolutePath(normalized)) return pathPosix.normalize(normalized);
   if (normalized.startsWith('/')) return pathPosix.normalize(normalized);
   return pathPosix.normalize(pathPosix.join(normalizePathSeparators(cwd), normalized));
 };
@@ -107,8 +99,6 @@ const getRouteRoot = (contentPath: string): string => {
   const trimmed = trimSlashes(normalizePathSeparators(contentPath));
   const parts = trimmed.split('/').filter(Boolean);
   if (parts.length === 0) return '/';
-  if (parts.at(-1) === 'content') return '/';
-  if (parts.length >= 2 && parts.at(-2) === 'content') return `/${parts.at(-1)}`;
   return `/${parts.at(-1)}`;
 };
 
@@ -158,11 +148,11 @@ const appendAffiliateParameters = (node: Link | Definition): void => {
 };
 
 /**
- * A remark plugin that rewrites internal markdown links to route paths.
+ * A remark plugin that rewrites internal markdown links to route paths. Every link and definition
+ * gets affiliate parameters. A file outside every content root keeps its relative links as written:
+ * there is no route to resolve them against, so the rewrite is a deliberate no-op.
  */
-export function fixMarkdownUrls(
-  contentPaths: string | string[] = DEFAULT_CONTENT_PATHS,
-): Transformer<Root> {
+export function fixMarkdownUrls(contentPaths: string | string[]): Transformer<Root> {
   const normalizedContentPaths = Array.isArray(contentPaths)
     ? contentPaths.filter(Boolean)
     : [contentPaths];
@@ -173,31 +163,21 @@ export function fixMarkdownUrls(
       filename: anyFile?.filename ?? anyFile?.path ?? '',
       cwd: anyFile?.cwd ?? process.cwd(),
     };
+    const baseUrl = fileData.filename ? getBaseUrl(fileData, normalizedContentPaths) : null;
 
-    visit(tree, 'link', (node) => appendAffiliateParameters(node));
-    visit(tree, 'definition', (node) => appendAffiliateParameters(node));
+    visit(tree, ['link', 'definition'], (node) => {
+      const target = node as Link | Definition;
+      appendAffiliateParameters(target);
+      if (baseUrl === null) return;
 
-    if (!fileData.filename) return;
-
-    const baseUrl = getBaseUrl(fileData, normalizedContentPaths);
-    if (!baseUrl) return;
-
-    const rewriteUrl = (node: Link | Definition): void => {
-      const { url } = node;
-
+      const { url } = target;
       if (!url || isExternalUrl(url)) return;
 
       const { path } = splitUrl(url);
-      if (!path) return;
-
       const normalizedPath = trimTrailingSlashes(normalizePathSeparators(path));
-      if (!normalizedPath) return;
-      if (!findMarkdownExtension(normalizedPath)) return;
+      if (!normalizedPath || !findMarkdownExtension(normalizedPath)) return;
 
-      node.url = transformInternalUrl(url, baseUrl);
-    };
-
-    visit(tree, 'link', (node) => rewriteUrl(node));
-    visit(tree, 'definition', (node) => rewriteUrl(node));
+      target.url = transformInternalUrl(url, baseUrl);
+    });
   };
 }
