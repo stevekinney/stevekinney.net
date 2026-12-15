@@ -3,25 +3,23 @@
  * Proves the bucket holds the source of every image in the manifest: each source object is
  * downloaded and hashed, and compared byte for byte with the local file when there is one. Also
  * reports media files git tracks that the manifest does not cover, since those have no copy in
- * the bucket. Read-only; needs no credential.
+ * the bucket. Needs no credential. Reads the source objects without changing anything, but the
+ * variant check is not read-only: it asks the image host for each variant, and the host renders
+ * and stores one that is missing. A missing variant is therefore repaired as it is found, and still
+ * reported as missing only when the host cannot render it. The host has no way to answer "is it
+ * stored?" without rendering, and the bucket's own domain must not be asked, because it caches a
+ * not-found answer for hours.
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { ALL_ASSET_EXTENSIONS } from '@stevekinney/utilities/image-discovery';
 import { SELF_PORTRAIT, linkedVariantKeys } from '@stevekinney/utilities/image-manifest';
 
-import {
-  mapWithConcurrency,
-  readIfPresent,
-  readImageManifest,
-  verifySource,
-} from './image-sources.ts';
+import { MANIFEST_PATH, REPOSITORY_ROOT, mapWithConcurrency } from './image-repository.ts';
+import { readIfPresent, readImageManifest, verifySource } from './image-sources.ts';
 import { ImageStorageError, ensureImageVariant, fetchImageObject } from './image-storage.ts';
 
-const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MANIFEST_PATH = path.resolve(REPOSITORY_ROOT, 'image-manifest.json');
 const CONTENT_DIRECTORIES = ['writing', 'courses', 'projects'];
 // Formats the pipeline does not publish but that are still media someone would miss.
 const TRACKED_MEDIA_EXTENSIONS = new Set([...ALL_ASSET_EXTENSIONS, '.tiff', '.tif', '.mov']);
@@ -76,7 +74,9 @@ const main = async (): Promise<void> => {
     ...linkedVariantKeys(SELF_PORTRAIT.sourcePath, SELF_PORTRAIT, SELF_PORTRAIT.fallbackWidth),
     ...entries.flatMap(([sourcePath, entry]) => linkedVariantKeys(sourcePath, entry)),
   ];
-  console.log(`Checking ${variantKeys.length} image variants...`);
+  console.log(
+    `Checking ${variantKeys.length} image variants (the host renders any that is missing)...`,
+  );
   const unrendered: string[] = [];
   await mapWithConcurrency(variantKeys, CONCURRENCY, async (variantKey) => {
     if (!(await ensureImageVariant(variantKey))) unrendered.push(variantKey);

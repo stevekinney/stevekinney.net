@@ -57,7 +57,7 @@ it('passes nested embedded image dimensions through the host image-manifest pipe
         version: IMAGE_MANIFEST_VERSION,
         images: {
           'writing/sub/assets/image.png': {
-            hash: 'test',
+            hash: '0123456789abcdef',
             width: 640,
             height: 480,
             avif: [],
@@ -94,7 +94,7 @@ it('passes nested embedded image dimensions through the host image-manifest pipe
         [rehypeEnhanceImages, { manifestPath, strictManifest: true }] as unknown as Pluggable,
       ],
     });
-    expect(compiled!.code).toContain(`src="${IMAGE_HOST}/images/test/source.png"`);
+    expect(compiled!.code).toContain(`src="${IMAGE_HOST}/images/0123456789abcdef/source.png"`);
     expect(compiled!.code).toContain('width="320"');
     expect(compiled!.code).toContain('height="200"');
     expect(compiled!.code).not.toContain('data-obsidian-attachment');
@@ -114,7 +114,7 @@ it('preserves the intrinsic ratio for width-only image embeds', async () => {
         version: IMAGE_MANIFEST_VERSION,
         images: {
           'writing/assets/image.png': {
-            hash: 'test',
+            hash: '0123456789abcdef',
             width: 640,
             height: 480,
             avif: [],

@@ -6,16 +6,15 @@
  *   bun images:pull courses/figma writing   only images under these paths
  *   bun images:pull --output-directory /tmp/images
  *
- * Existing files are never overwritten. Read-only against the bucket; needs no credential.
+ * Existing files are never overwritten. Read-only against the bucket; needs no credential. A request that fails or times out is reported
+ * as that image's failure, and the rest are still pulled.
  */
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { mapWithConcurrency, pullSource, readImageManifest } from './image-sources.ts';
+import { MANIFEST_PATH, REPOSITORY_ROOT } from './image-repository.ts';
+import { pullSources, readImageManifest } from './image-sources.ts';
 import { ImageStorageError, fetchImageObject } from './image-storage.ts';
 
-const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MANIFEST_PATH = path.resolve(REPOSITORY_ROOT, 'image-manifest.json');
 const CONCURRENCY = 6;
 
 const parseArguments = (args: string[]): { outputDirectory: string; prefixes: string[] } => {
@@ -46,21 +45,14 @@ const main = async (): Promise<void> => {
   );
   console.log(`Pulling ${entries.length} image(s) into ${outputDirectory}...`);
 
-  const counts = { written: 0, 'already-present': 0 };
-  const differing: string[] = [];
-  const failures: string[] = [];
+  const { written, alreadyPresent, differing, failures } = await pullSources(
+    entries,
+    outputDirectory,
+    fetchImageObject,
+    CONCURRENCY,
+  );
 
-  await mapWithConcurrency(entries, CONCURRENCY, async ([sourcePath, entry]) => {
-    const targetPath = path.resolve(outputDirectory, sourcePath);
-    const { status } = await pullSource(sourcePath, entry, targetPath, fetchImageObject);
-    if (status === 'written' || status === 'already-present') counts[status]++;
-    else if (status === 'local-differs-from-manifest') differing.push(sourcePath);
-    else if (status === 'missing-from-storage') {
-      failures.push(`${sourcePath}: no source object in the bucket`);
-    } else failures.push(`${sourcePath}: the bucket's source does not match the manifest hash`);
-  });
-
-  console.log(`Wrote ${counts.written}; ${counts['already-present']} already present.`);
+  console.log(`Wrote ${written}; ${alreadyPresent} already present.`);
   if (differing.length > 0) {
     console.warn(
       `\n${differing.length} local file(s) differ from the manifest and were left alone:`,

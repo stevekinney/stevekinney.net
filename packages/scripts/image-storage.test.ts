@@ -15,8 +15,11 @@ import {
   IMAGE_BUCKET,
   ImageStorageError,
   assertImageStorageAccess,
+  ensureImageVariant,
+  fetchImageObject,
   imageObjectExists,
   putImageObject,
+  runCommand,
   type WranglerRunner,
 } from './image-storage.ts';
 
@@ -165,5 +168,69 @@ describe('image storage', () => {
     await expect(imageObjectExists('images/abc/original.png', respond(503))).rejects.toThrow(
       'Unexpected status 503',
     );
+  });
+
+  test('stops waiting for a host that never answers', async () => {
+    // A fetch that only ends when the signal it was given aborts, as a hung connection does.
+    const hung = (_url: string, { signal }: { signal: AbortSignal }): Promise<never> =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason));
+      });
+
+    const failure = imageObjectExists('images/abc/source.png', hung, 0, 20);
+    await expect(failure).rejects.toBeInstanceOf(ImageStorageError);
+    await expect(failure).rejects.toThrow(
+      `${IMAGE_RENDER_HOST}/images/abc/source.png did not answer within 0.02 seconds.`,
+    );
+    await expect(fetchImageObject('images/abc/source.png', hung, 0, 20)).rejects.toThrow(
+      'did not answer',
+    );
+    await expect(ensureImageVariant('variants/x/w480-q85.webp', hung, 0, 20)).rejects.toThrow(
+      'did not answer',
+    );
+  });
+
+  test('reports a failed connection as one clear error', async () => {
+    const refused = async (): Promise<never> => {
+      throw new TypeError('fetch failed');
+    };
+    const failure = fetchImageObject('images/abc/source.png', refused, 0);
+    await expect(failure).rejects.toBeInstanceOf(ImageStorageError);
+    await expect(failure).rejects.toThrow(
+      `Could not reach ${IMAGE_RENDER_HOST}/images/abc/source.png: fetch failed`,
+    );
+  });
+
+  test('stops a wrangler process that outlasts its time', async () => {
+    const failure = runCommand('sleep', ['30'], undefined, 50);
+    await expect(failure).rejects.toBeInstanceOf(ImageStorageError);
+    await expect(failure).rejects.toThrow('did not finish within 0.05 seconds');
+    expect(await runCommand('echo', ['done'], undefined, 5000)).toEqual({
+      exitCode: 0,
+      output: 'done',
+    });
+  });
+});
+
+describe('parseImageManifest at the boundary', () => {
+  const manifest = (entry: Record<string, unknown>) => ({
+    version: 2,
+    images: {
+      'writing/a.png': { hash: '0123456789abcdef', width: 1, height: 1, avif: [], ...entry },
+    },
+  });
+
+  test('accepts a well-formed entry', () => {
+    expect(parseImageManifest(manifest({ avif: [480, 1600] }))).not.toBeNull();
+  });
+
+  test.each([
+    ['a hash of the wrong length', { hash: 'abc' }],
+    ['a hash that is not hexadecimal', { hash: 'zzzzzzzzzzzzzzzz' }],
+    ['a fractional width', { width: 1.5 }],
+    ['a negative height', { height: -1 }],
+    ['an AVIF width the host does not render', { avif: [481] }],
+  ])('refuses %s', (_description, entry) => {
+    expect(parseImageManifest(manifest(entry))).toBeNull();
   });
 });

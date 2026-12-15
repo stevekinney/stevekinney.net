@@ -16,7 +16,7 @@ Command-line scripts that produce the website's generated artifacts. The build p
 - `content-repository/` emits `ContentValidationIssue` records; `validate-content.ts` fails the build when the list is non-empty. Never filter or suppress issues inside the collection layer — surface them, and let the caller decide.
 - `open-graph-build.ts` renders an image only when `.generated/open-graph/<hash>.jpg` is missing, and removes files no route refers to. The hash already covers the template source, fonts, encoder settings, and the satori/sharp versions (`open-graph/render-digest.ts`), so there is no version to bump by hand. CI persists that directory between runs; do not make the generator clear it.
 - `response-headers-build.ts` runs last in the website build and writes `build/_headers`. It fails on an extensionless file with no Content-Type rule, because Cloudflare would serve that file with none.
-- `image-storage.ts` is the only code that talks to the R2 bucket, and it does so by spawning `wrangler` with `NODE_OPTIONS` removed. Without a `wrangler login` session or `CLOUDFLARE_API_TOKEN` it throws an `ImageStorageError` with instructions; keep that a clear message, not a crash.
+- `image-storage.ts` is the only code that talks to the R2 bucket, and it does so by spawning `wrangler` with `NODE_OPTIONS` removed. Without a `wrangler login` session or `CLOUDFLARE_API_TOKEN` it throws an `ImageStorageError` with instructions; keep that a clear message, not a crash. Every request and wrangler call has a timeout, and a network failure or timeout is an `ImageStorageError` too.
 - `content-build.ts` calls `process.exit(0)` at the end of `main`. Dropping this occasionally leaves the Bun process hanging on CI.
 
 ## Things that look wrong but aren't

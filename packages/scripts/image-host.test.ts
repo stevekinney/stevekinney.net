@@ -34,6 +34,17 @@ type Stored = { bytes: Uint8Array; contentType: string };
 const streamOf = (bytes: Uint8Array): ReadableStream =>
   new Response(new Uint8Array(bytes)).body as ReadableStream;
 
+/** The range R2 reports for a `Range` header: what was asked for, as an offset and length or a suffix. */
+const parseRange = (header: string | null): StoredObject['range'] => {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!match) return undefined;
+  const [, first, last] = match;
+  if (first === '') return { suffix: Number(last) };
+  return last === ''
+    ? { offset: Number(first) }
+    : { offset: Number(first), length: Number(last) - Number(first) + 1 };
+};
+
 const createEnvironment = (objects: Record<string, Stored>) => {
   const reads: string[] = [];
   const writes: { key: string; contentType: string; cacheControl: string }[] = [];
@@ -50,8 +61,10 @@ const createEnvironment = (objects: Record<string, Stored>) => {
         if (!stored) return null;
         const etag = `"${key}"`;
         const current = options?.onlyIf?.get('If-None-Match') === etag;
+        const range = parseRange(options?.range?.get('Range') ?? null);
         const object: StoredObject = {
           size: stored.bytes.byteLength,
+          ...(range ? { range } : {}),
           httpEtag: etag,
           httpMetadata: { contentType: stored.contentType },
           writeHttpMetadata: (headers) => headers.set('Content-Type', stored.contentType),
@@ -185,6 +198,57 @@ describe('image host', () => {
     const head = await request(SOURCE_KEY, { method: 'HEAD' });
     expect(head.headers.get('Content-Length')).toBe('12');
     expect(await head.text()).toBe('');
+  });
+
+  describe('byte ranges', () => {
+    // The stored object is 12 bytes: "source bytes".
+    const ranged = async (range: string) => {
+      const { request } = createEnvironment(png());
+      return request(SOURCE_KEY, { headers: { Range: range } });
+    };
+
+    test.each([
+      ['a closed range', 'bytes=2-5', '2-5/12', 4],
+      ['an open-ended range', 'bytes=4-', '4-11/12', 8],
+      ['a suffix', 'bytes=-4', '8-11/12', 4],
+      ['a suffix longer than the object', 'bytes=-100', '0-11/12', 12],
+      ['an end past the object', 'bytes=8-100', '8-11/12', 4],
+    ])(
+      'answers %s with 206 and a Content-Range that fits the object',
+      async (_name, range, contentRange, length) => {
+        const response = await ranged(range);
+        expect(response.status).toBe(206);
+        expect(response.headers.get('Content-Range')).toBe(`bytes ${contentRange}`);
+        expect(response.headers.get('Content-Length')).toBe(String(length));
+      },
+    );
+
+    test('answers a range that starts past the end with 416, not an impossible Content-Range', async () => {
+      const response = await ranged('bytes=50-60');
+      expect(response.status).toBe(416);
+      expect(response.headers.get('Content-Range')).toBe('bytes */12');
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    test('answers a range of an empty object with 416', async () => {
+      const { request } = createEnvironment({
+        [SOURCE_KEY]: { bytes: new Uint8Array(), contentType: 'image/png' },
+      });
+      const response = await request(SOURCE_KEY, { headers: { Range: 'bytes=-5' } });
+      expect(response.status).toBe(416);
+      expect(response.headers.get('Content-Range')).toBe('bytes */0');
+    });
+
+    test('answers a ranged HEAD with the headers and no body', async () => {
+      const { request } = createEnvironment(png());
+      const response = await request(SOURCE_KEY, {
+        method: 'HEAD',
+        headers: { Range: 'bytes=2-5' },
+      });
+      expect(response.status).toBe(206);
+      expect(response.headers.get('Content-Range')).toBe('bytes 2-5/12');
+      expect(await response.text()).toBe('');
+    });
   });
 
   test('renders a variant once, stores it under its own path, and reads it afterwards', async () => {

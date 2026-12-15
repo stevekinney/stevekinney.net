@@ -38,7 +38,7 @@ type DiscoveryResult = {
 };
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg']);
-const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
+export const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
 export const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac']);
 export const PDF_EXTENSIONS = new Set(['.pdf']);
 export const ALL_ASSET_EXTENSIONS = new Set([
