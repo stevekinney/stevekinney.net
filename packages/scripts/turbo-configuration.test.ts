@@ -57,8 +57,11 @@ describe('turbo generated asset graph', () => {
         'build-artifacts.ts',
         '../utilities/**/*.ts',
         '!../utilities/**/*.test.ts',
-        // `validation.ts` checks that an experiment route has a page.
-        '../../applications/website/src/routes/experiments/**/+page.svelte',
+        // `validation.ts` checks that an experiment route has a page, and `page-dates.ts` dates
+        // each page by the last commit that touched its folder.
+        '../../applications/website/src/routes/experiments/**',
+        '../../applications/website/src/routes/privacy/**',
+        '../../applications/website/src/routes/terms/**',
       ]),
     );
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.inputs).toEqual(
