@@ -17,11 +17,12 @@ import type {
 const websiteBuildTaskId = '@stevekinney/website#build';
 
 const formatBytes = (bytes: number): string => {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  // Decimal units, to match the byte limits in `check-build-budget.ts` (50_000 is "50 kB").
+  if (bytes >= 1_000_000) {
+    return `${(bytes / 1_000_000).toFixed(2)} MB`;
   }
 
-  return `${(bytes / 1024).toFixed(2)} kB`;
+  return `${(bytes / 1_000).toFixed(2)} kB`;
 };
 
 const describeSizedFile = (file: SizedFile | null): SizedFileReport | null =>

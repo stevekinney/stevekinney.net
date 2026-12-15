@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { findEagerClientFiles } from './client-chunks.ts';
+import { findEagerClientFiles, readClientManifest } from './client-chunks.ts';
 import {
   countFilesIfDirectoryExists,
   findFirstDirectoryWithMatchingFile,
@@ -178,5 +178,35 @@ describe('findEagerClientFiles', () => {
     });
 
     expect(eager.has('chunks/shared.js')).toBe(true);
+  });
+});
+
+describe('readClientManifest', () => {
+  test('returns null when the manifest file does not exist', async () => {
+    const temporaryDirectory = await createTemporaryDirectory();
+
+    expect(await readClientManifest(path.join(temporaryDirectory, 'manifest.json'))).toBeNull();
+  });
+
+  test('parses a manifest that exists', async () => {
+    const temporaryDirectory = await createTemporaryDirectory();
+    const manifestPath = path.join(temporaryDirectory, 'manifest.json');
+    await writeTextFile(manifestPath, JSON.stringify({ a: { file: 'a.js', isEntry: true } }));
+
+    expect(await readClientManifest(manifestPath)).toEqual({ a: { file: 'a.js', isEntry: true } });
+  });
+
+  test('throws on invalid JSON instead of treating the manifest as absent', async () => {
+    const temporaryDirectory = await createTemporaryDirectory();
+    const manifestPath = path.join(temporaryDirectory, 'manifest.json');
+    await writeTextFile(manifestPath, '{ not json');
+
+    await expect(readClientManifest(manifestPath)).rejects.toThrow('not valid JSON');
+  });
+
+  test('throws when the manifest path cannot be read as a file', async () => {
+    const temporaryDirectory = await createTemporaryDirectory();
+
+    await expect(readClientManifest(temporaryDirectory)).rejects.toThrow('Could not read');
   });
 });

@@ -13,20 +13,29 @@ import { workspaceRootDefine } from './plugins/vite/workspace-root.ts';
 const enableBundleStats = process.env.BUNDLE_STATS === '1';
 const workspaceRoot = searchForWorkspaceRoot(process.cwd());
 
-const readContentEnhancementsBuildHash = (): string => {
+const contentEnhancementsBuildHashPath = path.resolve(
+  workspaceRoot,
+  'applications',
+  'website',
+  '.generated',
+  'content-enhancements',
+  '.build-hash',
+);
+
+/**
+ * The `?v=` cache-buster for the enhancement bundle. Dev may run before the bundle exists, so it
+ * falls back to 'dev'. A production build must not: a missing hash would ship a permanent `?v=dev`.
+ */
+const readContentEnhancementsBuildHash = (command: 'build' | 'serve'): string => {
   try {
-    return readFileSync(
-      path.resolve(
-        workspaceRoot,
-        'applications',
-        'website',
-        '.generated',
-        'content-enhancements',
-        '.build-hash',
-      ),
-      'utf8',
-    ).trim();
-  } catch {
+    return readFileSync(contentEnhancementsBuildHashPath, 'utf8').trim();
+  } catch (error) {
+    if (command === 'build') {
+      throw new Error(
+        `Missing ${contentEnhancementsBuildHashPath}. Run \`bun run content-enhancements:build\` before building the website.`,
+        { cause: error },
+      );
+    }
     return 'dev';
   }
 };
@@ -124,9 +133,9 @@ const sharedBuildDependencyPaths = [
   path.resolve(workspaceRoot, 'bun.lock'),
 ];
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   define: {
-    __CONTENT_ENHANCEMENTS_BUILD_HASH__: JSON.stringify(readContentEnhancementsBuildHash()),
+    __CONTENT_ENHANCEMENTS_BUILD_HASH__: JSON.stringify(readContentEnhancementsBuildHash(command)),
     // The same digest the image generator hashes with, so `<SEO>` can rebuild
     // each page's image hash for its `?v=` value without shipping the manifest.
     __OPEN_GRAPH_RENDER_DIGEST__: JSON.stringify(computeOpenGraphRenderDigest()),
@@ -242,4 +251,4 @@ export default defineConfig({
   ssr: {
     noExternal: ['@lucide/svelte', '@icons-pack/svelte-simple-icons'],
   },
-});
+}));
