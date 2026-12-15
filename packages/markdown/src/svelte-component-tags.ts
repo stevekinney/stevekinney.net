@@ -1,5 +1,5 @@
 /** A Svelte component tag such as `<Example value={a < b} />` located in raw markup. */
-export type SvelteComponentTag = {
+type SvelteComponentTag = {
   name: string;
   start: number;
   end: number;
@@ -9,7 +9,7 @@ export type SvelteComponentTag = {
 const openingTagStart = /<([A-Z][A-Za-z0-9_$]*(?:\.[A-Za-z0-9_$]+)*)(?=[\s/>])/gu;
 
 /** Find component opening tags, skipping `>` and `<` inside quotes and `{}` expressions. */
-export const findSvelteComponentTags = (source: string): SvelteComponentTag[] => {
+const findSvelteComponentTags = (source: string): SvelteComponentTag[] => {
   const tags: SvelteComponentTag[] = [];
   for (const match of source.matchAll(openingTagStart)) {
     const start = match.index;
@@ -47,7 +47,7 @@ export const maskSvelteComponentTags = (source: string): string => {
 };
 
 /** Apply `transform` to the markup between component opening tags, leaving the tags untouched. */
-export const mapOutsideSvelteComponentTags = (
+const mapOutsideSvelteComponentTags = (
   source: string,
   transform: (segment: string) => string,
 ): string => {

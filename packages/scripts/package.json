@@ -15,7 +15,6 @@
     "pull-images": "./pull-images.ts",
     "check-build-budget": "./build-report/check-build-budget.ts",
     "check-content-metadata": "./check-content-metadata.ts",
-    "open-graph-build": "./open-graph-build.ts",
     "response-headers-build": "./response-headers-build.ts"
   },
   "scripts": {

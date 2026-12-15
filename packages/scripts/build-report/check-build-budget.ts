@@ -14,7 +14,8 @@ const REPORT_PATH = path.resolve(
   'website-build-report.json',
 );
 
-// Thresholds are set at ~40% above current actuals so routine changes don't trip them.
+// Thresholds sit well above current actuals so routine changes don't trip them. The client chunk
+// limit, for one, is ~67% over its ~30 kB actual.
 // Current actuals: largestClientChunk ~30 kB, largestLazyClientChunk ~600 kB, mainStylesheet ~176 kB.
 const LARGEST_CLIENT_CHUNK_LIMIT = 50_000; // 50 kB uncompressed
 // A chunk loaded only through `import()`, such as the Markdown editor and validators the skill
