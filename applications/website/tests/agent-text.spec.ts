@@ -91,3 +91,8 @@ test('the old per-page llms.txt addresses redirect to the twins', async ({ reque
     ).toBe(to);
   }
 });
+
+test('a missing twin still answers 404', async ({ request }) => {
+  const response = await request.get('/writing/this-twin-does-not-exist.md');
+  expect(response.status()).toBe(404);
+});

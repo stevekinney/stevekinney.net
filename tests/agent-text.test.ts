@@ -96,6 +96,18 @@ describe('twins', () => {
     expect(actual).toEqual(expected);
   });
 
+  test('every built HTML file is a page, 404, a playground document or a redirect stub', async () => {
+    // Enumerated independently of findBuiltPages, so a page that function wrongly drops is caught.
+    const pagePaths = new Set(pages.map((page) => page.file));
+    const unexplained: string[] = [];
+    for (const file of files.filter((name) => name.endsWith('.html'))) {
+      if (file === '404.html' || file.startsWith('generated/playgrounds/')) continue;
+      if (pagePaths.has(path.join(buildDirectory, file))) continue;
+      if (!/<meta[^>]+http-equiv=["']?refresh/iu.test(await read(file))) unexplained.push(file);
+    }
+    expect(unexplained).toEqual([]);
+  });
+
   test('every twin opens with a title, a description and its own canonical URL', async () => {
     const problems: string[] = [];
     for (const file of twinFiles) {

@@ -94,6 +94,11 @@ export type ResponseHeaderRule = {
  * deployment is still reaching every location; the alternative is revalidating every chunk on
  * every visit. Playground files keep a 404 for minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
  *
+ * `/*.md` accepts the same trade: a request for a `.md` path that has no twin answers 404 with the
+ * HTML 404 page labelled `text/markdown` and a canonical `Link` to a page that does not exist.
+ * Naming only the known twin paths would need a rule per top-level directory and would drift
+ * whenever a section is added, so the mislabelled 404 body is accepted; the status is still 404.
+ *
  * One `:file` placeholder covers a playground stylesheet and both URLs of a playground document:
  * the `.html` URL pages embed and the extensionless path `_redirects` rewrites it to. It cannot
  * say "64 hex characters", so it also covers any other single path segment in the directory,

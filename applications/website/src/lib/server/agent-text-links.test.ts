@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { readGeneratedObsidianContentAsync } from '@stevekinney/markdown/obsidian-preprocessor';
 import path from 'node:path';
 
+import { experiments } from '$lib/experiments/registry';
+
 import { getGeneratedContent } from './content';
 import { absolutizeMarkdownLinks } from './markdown-links';
 import { decodePublishedMarkdown, stripFrontmatter } from './load-raw-content';
@@ -11,6 +13,7 @@ const published = await readGeneratedObsidianContentAsync(
   path.resolve(process.cwd(), '.generated', 'obsidian-content.json'),
 );
 const routes = new Set(Object.keys(getGeneratedContent().routes));
+const experimentPaths = new Set(experiments.map((experiment) => experiment.path));
 const staticPages = new Set([
   '/',
   '/writing',
@@ -62,7 +65,7 @@ describe('every published document', () => {
           checked++;
           const target = new URL(match[1] ?? '');
           const route = target.pathname.length > 1 ? target.pathname.replace(/\/$/u, '') : '/';
-          return routes.has(route) || staticPages.has(route) || route.startsWith('/experiments/')
+          return routes.has(route) || staticPages.has(route) || experimentPaths.has(route)
             ? []
             : [`${result.sourcePath}: ${origin}${route}`];
         },
