@@ -48,7 +48,7 @@ If Pueue's daemon is not running, `start` and `status` report `unavailable`. Sta
 | Main checkout, or `CI` is set | 4444            | 4445                 | Wrangler's default |
 | Linked worktree               | block start     | block start + 1      | block start + 2    |
 
-A linked worktree's block is one of 400 ten-port blocks starting at 20000, picked from a hash of its real path. The range sits above the usual development defaults and below the ephemeral range, so neither a default nor a port the kernel hands out lands on one. Vite binds `127.0.0.1` with `strictPort`: on macOS `localhost` binds IPv6, where a second server on an IPv4 server's port starts without complaint. `PLAYWRIGHT_PORT` still overrides the preview port.
+A linked worktree's block is one of 400 ten-port blocks starting at 20000, picked from a hash of its real path. The range sits above the usual development defaults and below the ephemeral range, so neither a default nor a port the kernel hands out lands on one. Vite binds `127.0.0.1` with `strictPort`: on macOS `localhost` binds IPv6, where a second server on an IPv4 server's port starts without complaint. `PLAYWRIGHT_PORT` still overrides the preview port, and `PORT` overrides the dev server's: Claude Code's Browser pane sets it, because `.claude/launch.json` has `autoPort`, so the pane always attaches to the server it started rather than to another checkout's.
 
 ## Removing a worktree
 

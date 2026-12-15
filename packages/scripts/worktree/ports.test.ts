@@ -5,6 +5,7 @@ import {
   BLOCK_SIZE,
   DEFAULT_PORTS,
   FIRST_DERIVED_PORT,
+  developmentPort,
   findCheckout,
   portsFor,
   portsForBlock,
@@ -69,5 +70,23 @@ describe('findCheckout', () => {
 
   test('is undefined outside Git', () => {
     expect(findCheckout('/')).toBeUndefined();
+  });
+});
+
+describe('developmentPort', () => {
+  const ports = portsForBlock(7);
+
+  test('uses the checkout’s port when no launcher assigned one', () => {
+    expect(developmentPort(ports, {})).toBe(ports.development);
+    expect(developmentPort(ports, { PORT: '' })).toBe(ports.development);
+  });
+
+  test('uses PORT when a launcher assigned one', () => {
+    expect(developmentPort(ports, { PORT: '4519' })).toBe(4519);
+  });
+
+  test('refuses a PORT that is not a port number', () => {
+    expect(() => developmentPort(ports, { PORT: 'abc' })).toThrow('not a port number');
+    expect(() => developmentPort(ports, { PORT: '70000' })).toThrow('not a port number');
   });
 });

@@ -99,3 +99,21 @@ export function portsFor(
 export function checkoutPorts(cwd: string = process.cwd()): CheckoutPorts {
   return portsFor(findCheckout(cwd));
 }
+
+/**
+ * The port Vite's dev server binds: `PORT` when a launcher assigned one (Claude Code's Browser pane
+ * does, with `autoPort` in `.claude/launch.json`), otherwise the checkout's own. A `PORT` that is not
+ * a port number is an error, not a silent fallback.
+ */
+export function developmentPort(
+  checkout: CheckoutPorts,
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): number {
+  const assigned = environment.PORT;
+  if (assigned === undefined || assigned === '') return checkout.development;
+  const port = Number(assigned);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error(`PORT is ${JSON.stringify(assigned)}, which is not a port number.`);
+  }
+  return port;
+}
