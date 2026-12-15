@@ -8,7 +8,6 @@
     "build-report": "./build-report/build-report.ts",
     "run-with-sharp-runtime": "./run-with-sharp-runtime.ts",
     "sync-generated-browser-assets": "./sync-generated-browser-assets.ts",
-    "validate-image-compatibility": "./validate-image-compatibility.ts",
     "sync-images": "./sync-images.ts",
     "check-image-manifest": "./check-image-manifest.ts",
     "response-headers-build": "./response-headers-build.ts"
@@ -17,8 +16,7 @@
     "content:build": "bun content-build.ts",
     "content:validate": "bun validate-content.ts",
     "test": "bun run test:unit",
-    "test:unit": "bun run test:cold-collection && bun test --timeout 30000 . ../utilities/tailwind-playground.test.ts",
-    "content:images:check": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" bunx run-with-sharp-runtime node validate-image-compatibility.ts",
+    "test:unit": "bun run test:cold-collection && bun test --timeout 30000 . ../utilities/tailwind-playground.test.ts ../utilities/image-discovery.test.ts",
     "images:sync": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" bunx run-with-sharp-runtime node --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local sync-images.ts",
     "images:check": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" node check-image-manifest.ts",
     "images:verify": "bun verify-image-sources.ts",

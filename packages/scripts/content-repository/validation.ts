@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { toDateString } from '@stevekinney/utilities/frontmatter';
+import { escapesRoot } from '@stevekinney/utilities/path-containment';
 import { normalizeRoutePath } from '@stevekinney/utilities/routes';
 import type {
   ContentRoute,
@@ -281,10 +282,7 @@ const validateRelativeLink = (
   const contentRoots = [writingRoot, coursesRoot, projectsRoot];
   const isInsideContentRoot = contentRoots.some((root) => {
     const relativeToRoot = path.relative(root, resolvedPath);
-    return (
-      relativeToRoot === '' ||
-      (!relativeToRoot.startsWith('..') && !path.isAbsolute(relativeToRoot))
-    );
+    return !escapesRoot(relativeToRoot);
   });
 
   if (!isInsideContentRoot) {

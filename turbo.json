@@ -64,9 +64,6 @@
       ],
       "cache": false
     },
-    "@stevekinney/scripts#content:images:check": {
-      "cache": false
-    },
     "@stevekinney/scripts#images:check": {
       "cache": false
     },

@@ -62,5 +62,5 @@ paths:
 ## When modifying image handling
 
 - If changing the manifest schema, update `packages/utilities/image-manifest.ts` types.
-- If changing discovery logic, ensure `validate-image-compatibility.ts`, `sync-images.ts`, and `check-image-manifest.ts` all handle the updated return shape.
+- If changing discovery logic, ensure `sync-images.ts` and `check-image-manifest.ts` all handle the updated return shape.
 - The rehype plugin operates on hast (HTML AST), not Svelte AST. Use `unist-util-visit` and `hastscript` — never MagicString or manual string building.

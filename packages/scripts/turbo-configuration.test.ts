@@ -123,15 +123,10 @@ describe('turbo generated asset graph', () => {
     );
   });
 
-  test('never caches the image checks, whose result depends on which image files are here', async () => {
+  test('never caches the image check, whose result depends on which image files are here', async () => {
     // Image files are not in git, so two checkouts of one commit can hold different files.
     const tasks = await readTurboTasks();
-    for (const taskName of [
-      '@stevekinney/scripts#content:images:check',
-      '@stevekinney/scripts#images:check',
-    ]) {
-      expect(tasks[taskName]?.cache).toBe(false);
-    }
+    expect(tasks['@stevekinney/scripts#images:check']?.cache).toBe(false);
   });
 
   test('keeps website watch checks behind generated browser asset producers', async () => {
