@@ -140,7 +140,7 @@ describe('content workflow entrypoints', () => {
     }
   });
 
-  test.serial('includes CONTENT_GIT_REVISION in Turbo cache hashing', async () => {
+  test.serial('hashes CONTENT_GIT_REVISION only into tasks that declare it', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-turbo-'));
     try {
       await mkdir(path.join(root, 'packages', 'fixture'), { recursive: true });
@@ -155,35 +155,41 @@ describe('content workflow entrypoints', () => {
       );
       await writeFile(
         path.join(root, 'packages', 'fixture', 'package.json'),
-        JSON.stringify({ name: 'fixture', scripts: { check: 'exit 0' } }),
+        JSON.stringify({ name: 'fixture', scripts: { check: 'exit 0', history: 'exit 0' } }),
       );
       await writeFile(
         path.join(root, 'turbo.json'),
         JSON.stringify({
           $schema: 'https://turbo.build/schema.json',
-          tasks: { check: {} },
-          globalEnv: ['CONTENT_GIT_REVISION'],
+          tasks: { check: {}, history: { env: ['CONTENT_GIT_REVISION'] } },
         }),
       );
       const turbo = path.resolve(repositoryRoot, 'node_modules/.bin/turbo');
       const hashes = await Promise.all(
         ['revision-a', 'revision-b'].map(async (revision) => {
-          const child = Bun.spawn([turbo, 'run', 'check', '--dry=json', '--output-logs=none'], {
-            cwd: root,
-            env: { ...process.env, CONTENT_GIT_REVISION: revision },
-            stdout: 'pipe',
-            stderr: 'pipe',
-          });
+          const child = Bun.spawn(
+            [turbo, 'run', 'check', 'history', '--dry=json', '--output-logs=none'],
+            {
+              cwd: root,
+              env: { ...process.env, CONTENT_GIT_REVISION: revision },
+              stdout: 'pipe',
+              stderr: 'pipe',
+            },
+          );
           const [output, error, code] = await Promise.all([
             new Response(child.stdout).text(),
             new Response(child.stderr).text(),
             child.exited,
           ]);
           if (code !== 0) throw new Error(error);
-          return JSON.parse(output).tasks[0].hash as string;
+          const tasks = JSON.parse(output).tasks as { task: string; hash: string }[];
+          const hashOf = (task: string): string => tasks.find((entry) => entry.task === task)!.hash;
+          return { check: hashOf('check'), history: hashOf('history') };
         }),
       );
-      expect(hashes[0]).not.toBe(hashes[1]);
+      // A task that declares the variable is keyed by it; a task that does not is untouched.
+      expect(hashes[0]!.history).not.toBe(hashes[1]!.history);
+      expect(hashes[0]!.check).toBe(hashes[1]!.check);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

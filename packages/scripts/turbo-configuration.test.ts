@@ -10,6 +10,7 @@ type TurboTask = {
   outputs?: string[];
   dependsOn?: string[];
   cache?: boolean;
+  env?: string[];
 };
 
 const readTurboTasks = async (): Promise<Record<string, TurboTask>> => {
@@ -18,6 +19,27 @@ const readTurboTasks = async (): Promise<Record<string, TurboTask>> => {
   };
   return configuration.tasks;
 };
+
+describe('turbo content history revision', () => {
+  test('is declared per task, never globally', async () => {
+    const configuration = JSON.parse(await readFile(turboPath, 'utf8')) as {
+      globalEnv?: string[];
+      tasks: Record<string, TurboTask>;
+    };
+    // A global declaration would change every task hash on every commit.
+    expect(configuration.globalEnv ?? []).not.toContain('CONTENT_GIT_REVISION');
+    // Turbo runs in strict environment mode, so a task that reads the history must declare it.
+    for (const taskName of [
+      '@stevekinney/scripts#content:build',
+      '@stevekinney/scripts#content:validate',
+      '@stevekinney/scripts#content:check',
+      '@stevekinney/scripts#content:fix',
+      '@stevekinney/scripts#test:unit',
+    ]) {
+      expect(configuration.tasks[taskName]?.env).toContain('CONTENT_GIT_REVISION');
+    }
+  });
+});
 
 describe('turbo generated asset graph', () => {
   test('keeps website build cache outputs needed by preview and build reports', async () => {

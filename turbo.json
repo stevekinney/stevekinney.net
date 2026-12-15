@@ -3,6 +3,7 @@
   "agentGuidance": false,
   "tasks": {
     "@stevekinney/scripts#content:build": {
+      "env": ["CONTENT_GIT_REVISION"],
       "inputs": [
         "../../bun.lock",
         "../../package.json",
@@ -42,6 +43,7 @@
       ]
     },
     "@stevekinney/scripts#content:validate": {
+      "env": ["CONTENT_GIT_REVISION"],
       "inputs": [
         "../../bun.lock",
         "../../package.json",
@@ -88,6 +90,7 @@
     },
     "@stevekinney/scripts#test:unit": {
       "dependsOn": ["@stevekinney/scripts#content:build"],
+      "env": ["CONTENT_GIT_REVISION"],
       "inputs": [
         "build-report/**/*.ts",
         "../../turbo.json",
@@ -320,11 +323,12 @@
       "outputs": ["../../applications/website/.generated/open-graph/**"]
     },
     "@stevekinney/scripts#content:check": {
-      "cache": false
+      "cache": false,
+      "env": ["CONTENT_GIT_REVISION"]
     },
     "@stevekinney/scripts#content:fix": {
-      "cache": false
+      "cache": false,
+      "env": ["CONTENT_GIT_REVISION"]
     }
-  },
-  "globalEnv": ["CONTENT_GIT_REVISION"]
+  }
 }
