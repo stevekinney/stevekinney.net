@@ -208,6 +208,7 @@ export const buildCourseEntry = async (
 export const buildProjectEntry = async (
   source: MarkdownSource,
   issues: ContentValidationIssue[],
+  history: ContentHistory,
 ): Promise<ProjectRecord> => {
   const { data, sourceHash, sourcePath } = source;
   const slug = path.basename(source.absolutePath, '.md');
@@ -229,6 +230,7 @@ export const buildProjectEntry = async (
     ...(productionUrl ? { productionUrl } : {}),
     ...(writingPath ? { writingPath } : {}),
     ...(youtubeUrl ? { youtubeUrl } : {}),
+    ...(history.modified.has(sourcePath) ? { modified: history.modified.get(sourcePath) } : {}),
     slug,
     sourcePath,
     sourceHash,
@@ -292,6 +294,7 @@ export const buildRoutes = (
       path: project.path,
       title: project.name,
       description: project.description,
+      ...(project.modified ? { modified: project.modified } : {}),
       sourcePath: project.sourcePath,
       sourceHash: project.sourceHash,
       llmsPath: `${project.path}/llms.txt`,

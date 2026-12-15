@@ -45,6 +45,7 @@ const main = async (): Promise<void> => {
     lessons: repository.lessons,
     projects: repository.projects,
     prerenderEntries: repository.prerenderEntries,
+    pageDates: repository.pageDates,
   };
 
   const didWriteContentData = await writeArtifact(
