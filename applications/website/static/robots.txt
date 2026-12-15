@@ -1,4 +1,7 @@
+# Content Signals (https://contentsignals.org): everything on this site may be indexed,
+# used as input to AI answers, and used to train models.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 
 Sitemap: https://stevekinney.com/sitemap.xml
