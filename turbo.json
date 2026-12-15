@@ -117,6 +117,7 @@
         "content-metadata.ts",
         "check-content-metadata.ts",
         "run-with-content-history.ts",
+        "worktree/**/*.ts",
         "../../templates/**",
         "../../.obsidian/{core-plugins,templates,types}.json",
         "../../lefthook.yml",
@@ -147,6 +148,7 @@
         "../../packages/scripts/sync-generated-browser-assets.ts",
         "../../packages/scripts/response-headers-build.ts",
         "../../packages/scripts/open-graph/**/*.ts",
+        "../../packages/scripts/worktree/ports.ts",
         "../../image-manifest.json",
         "!build/**",
         "!.svelte-kit/**",
@@ -237,6 +239,7 @@
         "../../packages/utilities/**/*.ts",
         "../../packages/markdown/src/**/*.ts",
         "../../packages/scripts/open-graph/**/*.ts",
+        "../../packages/scripts/worktree/ports.ts",
         "../../courses/agentic-engineering-playbook/caching-and-cost.md",
         "static/fonts/**"
       ]
