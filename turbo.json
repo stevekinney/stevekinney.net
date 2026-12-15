@@ -132,6 +132,7 @@
         "content-metadata.ts",
         "check-content-metadata.ts",
         "run-with-content-history.ts",
+        "worktree/**/*.ts",
         "../../templates/**",
         "../../.obsidian/{core-plugins,templates,types}.json",
         "../../lefthook.yml",

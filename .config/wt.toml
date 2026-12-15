@@ -1,0 +1,13 @@
+# Worktrunk project hooks. Approving them is the owner's decision: run `wt config approvals add`
+# once per machine from a checkout that has this file, and again whenever a command below changes.
+# Worktrunk refuses unapproved hooks when it has no terminal to ask on, so automation runs
+# `wt … --no-hooks` and calls the same scripts itself. See packages/scripts/worktree/README.md.
+
+# Blocking: the checkout is installed when `wt switch --create` returns. It starts no server.
+[pre-start]
+bootstrap = "bun packages/scripts/worktree/bootstrap.ts"
+
+# Stop this checkout's dev server, if its Pueue task runs one, before the folder goes away.
+# A server started by hand refuses the removal instead of being ended.
+[pre-remove]
+stop-dev-server = "bun packages/scripts/worktree/dev.ts stop"

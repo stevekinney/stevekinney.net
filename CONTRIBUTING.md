@@ -7,7 +7,7 @@
 
 ## Development
 
-- `bun dev` (default at `http://localhost:4444`)
+- `bun dev` (default at `http://127.0.0.1:4444`; a linked worktree gets its own port, see `packages/scripts/worktree/README.md`)
 - `bun dev --open` to launch a browser tab
 
 ## Fast checks (local)
