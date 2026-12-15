@@ -3,6 +3,9 @@
 /rss.xml /writing/rss 301
 /atom.xml /writing/rss 301
 /sitemap.xml.gz /sitemap.xml 301
+/writing/:slug/llms.txt /writing/:slug.md 301
+/projects/:slug/llms.txt /projects/:slug.md 301
+/courses/:course/:lesson/llms.txt /courses/:course/:lesson.md 301
 /courses/ai-development-setup /courses/agentic-engineering-playbook 301
 /courses/ai-development-setup.md /courses/agentic-engineering-playbook 301
 /experiments/usable-evidence-budget /experiments/compact-or-clear#context-readout 301

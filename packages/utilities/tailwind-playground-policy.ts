@@ -37,4 +37,6 @@ export const playgroundResponseHeaders = (production: boolean): Record<string, s
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Cache-Control': production ? PLAYGROUND_CACHE_CONTROL : 'no-cache',
+  // The documents are examples embedded by lessons; indexed as pages of their own they only compete.
+  'X-Robots-Tag': 'noindex',
 });

@@ -1,28 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { checkA11y, injectAxe } from 'axe-playwright';
 import { toString } from 'mdast-util-to-string';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import type { GeneratedContent } from '@stevekinney/utilities/content-types';
+import { markdownTwinPath } from '@stevekinney/utilities/agent-text-paths';
 import { url } from '@stevekinney/utilities/metadata';
 
-test('every document LLM export is included in the static deployment output', async () => {
+test('every page has a Markdown twin in the static deployment output', async () => {
   const content = JSON.parse(
     await readFile(new URL('../.generated/content-data.json', import.meta.url), 'utf8'),
   ) as GeneratedContent;
-  const output = new URL('../.svelte-kit/output/prerendered/pages/', import.meta.url);
-  const files = new Set(await readdir(output, { recursive: true }));
-  const exports = Object.values(content.routes).map((route) => route.llmsPath.slice(1));
+  const output = new URL('../build/', import.meta.url);
+  const routes = Object.values(content.routes);
 
-  expect(exports.length).toBeGreaterThan(0);
-  expect(exports.filter((file) => !files.has(file))).toEqual([]);
-
-  for (const route of Object.values(content.routes)) {
-    const exported = await readFile(new URL(route.llmsPath.slice(1), output), 'utf8');
-    expect(exported).toContain(`Canonical: ${url}${route.path}`);
-    expect(exported).toContain(`Description: ${route.description}`);
+  expect(routes.length).toBeGreaterThan(0);
+  for (const route of routes) {
+    const twin = await readFile(new URL(markdownTwinPath(route.path).slice(1), output), 'utf8');
+    expect(twin).toContain(`Canonical: ${url}${route.path}\n`);
+    expect(twin).toContain(`> ${route.description.replace(/\s+/g, ' ').trim()}`);
   }
 });
 
@@ -327,7 +325,9 @@ test.describe('exactly one content document wrapper per content page', () => {
   }
 });
 
-test('full LLM export contains every generated lesson body exactly once', async ({ request }) => {
+test('llms-full.txt holds everything but courses, and each course has its own full text', async ({
+  request,
+}) => {
   const [fullResponse, sitemapResponse] = await Promise.all([
     request.get('/llms-full.txt'),
     request.get('/sitemap.xml'),
@@ -352,20 +352,26 @@ test('full LLM export contains every generated lesson body exactly once', async 
     'Course Walkthroughs',
     'Projects',
   ]);
-  const documentUrls = [
-    ...fullExport.matchAll(/^URL: https:\/\/[^/]+\/(?:writing|courses|projects)\/[^/\n]+$/gm),
-  ];
-  expect(headings.filter(({ depth }) => depth === 3)).toHaveLength(documentUrls.length);
+  expect(fullExport).not.toMatch(/^URL: https:\/\/[^/]+\/courses\//m);
+
   const lessonUrls = [...sitemap.matchAll(/<loc>(https:\/\/[^<]+\/courses\/[^<]+\/[^<]+)<\/loc>/g)]
     .map((match) => match[1])
     .filter((value) => !value.endsWith('/open-graph.jpg'));
-
   expect(lessonUrls.length).toBeGreaterThan(0);
-  for (const lessonUrl of lessonUrls) {
-    expect(
-      fullExport.match(
-        new RegExp(`^URL: ${lessonUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'gm'),
-      ),
-    ).toHaveLength(1);
+
+  const courses = new Set(lessonUrls.map((lessonUrl) => lessonUrl.split('/')[4]));
+  for (const course of courses) {
+    expect(fullExport).toContain(`](${url}/courses/${course}/llms-full.txt)`);
+    const courseResponse = await request.get(`/courses/${course}/llms-full.txt`);
+    expect(courseResponse.ok(), course).toBeTruthy();
+    const courseExport = await courseResponse.text();
+    for (const lessonUrl of lessonUrls.filter((value) => value.split('/')[4] === course)) {
+      expect(
+        courseExport.match(
+          new RegExp(`^URL: ${lessonUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'gm'),
+        ),
+        lessonUrl,
+      ).toHaveLength(1);
+    }
   }
 });
