@@ -8,7 +8,7 @@ These notebooks provide a comprehensive overview of both natural language proces
 
 The image generation portion of the notebooks explores the capabilities of Stable Diffusion. We'll start by introducing text-to-image generation, where a model creates images from textual descriptions. The notebooks then progress to image-to-image transformations, a technique that uses an existing image as a starting point or inspiration for generating new visuals. The section concludes with an exploration of DreamBooth, a personalization technique for fine-tuning a text-to-image model with just a few reference images. This allows for the generation of a specific subject in various contexts and styles.
 
-# Notebooks
+## Notebooks
 
 - [Pipeline Basics](https://colab.research.google.com/drive/1OnAQGIBrbkbJYC3h-Vf3mUwru9K3usSt?usp=sharing)
 - [Tokenization](https://colab.research.google.com/drive/15cChgqEWrWTtWApWRBSQBqFpmWDe2ZR7?usp=sharing)
