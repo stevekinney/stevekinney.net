@@ -10,8 +10,7 @@ export const prerender = true;
 export const csr = false;
 
 export const load: PageServerLoad = async ({ params }) => {
-  const courseSlug = params.course.replace(/\.md$/i, '');
-  const course = getCourseRoute(courseSlug);
+  const course = getCourseRoute(params.course);
   if (!course) {
     throw error(404, 'Course not found');
   }

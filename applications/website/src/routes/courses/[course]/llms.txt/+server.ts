@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 
+import { renderCourseIndex } from '$lib/server/agent-text';
 import { getCourseEntry, getGeneratedContent } from '$lib/server/content';
-import { renderCourseExport } from '$lib/server/llms';
 
 import type { EntryGenerator, RequestHandler } from './$types';
 
@@ -10,11 +10,10 @@ export const prerender = true;
 export const entries: EntryGenerator = () =>
   getGeneratedContent().courses.map(({ slug }) => ({ course: slug }));
 
-export const GET: RequestHandler = async ({ params }) => {
-  const course = getCourseEntry(params.course);
-  if (!course) throw error(404, 'Content not found');
-
-  return new Response(await renderCourseExport(course), {
+/** An index of the course's lessons, not its text: the text is `llms-full.txt`. */
+export const GET: RequestHandler = ({ params }) => {
+  if (!getCourseEntry(params.course)) throw error(404, 'Content not found');
+  return new Response(renderCourseIndex(params.course), {
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   });
 };

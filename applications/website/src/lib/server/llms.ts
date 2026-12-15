@@ -1,11 +1,24 @@
-import { author, language, url } from '@stevekinney/utilities/metadata';
+import { courseFullTextPath } from '@stevekinney/utilities/agent-text-paths';
+import {
+  author,
+  description as siteDescription,
+  language,
+  url,
+} from '@stevekinney/utilities/metadata';
 import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
-import { getGeneratedContent, getLessonRoute } from '$lib/server/content';
+import {
+  getCourseIndex,
+  getGeneratedContent,
+  getLessonRoute,
+  getPostIndex,
+  getProjectIndex,
+} from '$lib/server/content';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import type {
   CourseIndexEntry,
+  LessonIndexEntry,
   ProjectIndexEntry,
   WritingIndexEntry,
 } from '@stevekinney/utilities/content-types';
@@ -116,30 +129,42 @@ export const renderWritingExport = async (
       : await loadRawWritingContent(post.path.split('/').pop() ?? ''),
   ].join('\n');
 
-export const renderCourseExport = async (
-  course: CourseIndexEntry,
-  options: ExportOptions = {},
-): Promise<string> => {
-  const headingLevel = options.headingLevel ?? 1;
+export type CourseListingEntry = {
+  title: string;
+  /** A lesson path such as `/courses/testing/the-basics`, or an external URL. */
+  target: string;
+  related: boolean;
+};
+
+export type CourseListing = {
+  sections: Array<{ title?: string; entries: CourseListingEntry[] }>;
+  /** Lessons the contents never mention, by slug. */
+  additional: LessonIndexEntry[];
+  /** Every lesson once: contents order (related lessons after their parent), then additional. */
+  lessons: LessonIndexEntry[];
+};
+
+/** A course's lessons in the order its contents give, then the ones the contents leave out. */
+export const listCourse = (course: CourseIndexEntry): CourseListing => {
   const listedPaths = new Set<string>();
   const listedLessonPaths: string[] = [];
-  const indexLines = (course.contents?.section ?? []).flatMap((section) => [
-    ...(section.title ? [generatedHeading(headingLevel, 2, section.title), ''] : []),
-    ...section.item.flatMap((item) => {
+  const sections = (course.contents?.section ?? []).map((section) => ({
+    title: section.title,
+    entries: section.item.flatMap((item): CourseListingEntry[] => {
       const itemPath = courseLessonPath(course.slug, item.href);
       listedPaths.add(itemPath);
       listedLessonPaths.push(itemPath);
       return [
-        `- [${item.title}](${toPublicUrl(itemPath)})`,
+        { title: item.title, target: itemPath, related: false },
         ...(item.related ?? []).map((related) => {
           const relatedPath = courseLessonPath(course.slug, related.href);
           listedPaths.add(relatedPath);
           listedLessonPaths.push(relatedPath);
-          return `  - [${related.title}](${toPublicUrl(relatedPath)})`;
+          return { title: related.title, target: relatedPath, related: true };
         }),
       ];
     }),
-  ]);
+  }));
   const allLessons = getGeneratedContent().lessons.filter(
     (lesson) => lesson.courseSlug === course.slug,
   );
@@ -148,10 +173,24 @@ export const renderCourseExport = async (
     const lesson = lessonsByPath.get(path);
     return lesson ? [lesson] : [];
   });
-  const additionalLessons = allLessons
+  const additional = allLessons
     .filter((lesson) => !listedPaths.has(lesson.path))
     .sort((left, right) => compareByCodeUnit(left.slug, right.slug));
-  const lessons = [...indexedLessons, ...additionalLessons];
+  return { sections, additional, lessons: [...indexedLessons, ...additional] };
+};
+
+export const renderCourseExport = async (
+  course: CourseIndexEntry,
+  options: ExportOptions = {},
+): Promise<string> => {
+  const headingLevel = options.headingLevel ?? 1;
+  const { sections, additional: additionalLessons, lessons } = listCourse(course);
+  const indexLines = sections.flatMap((section) => [
+    ...(section.title ? [generatedHeading(headingLevel, 2, section.title), ''] : []),
+    ...section.entries.map(
+      (entry) => `${entry.related ? '  ' : ''}- [${entry.title}](${toPublicUrl(entry.target)})`,
+    ),
+  ]);
   const lessonLines = additionalLessons.length
     ? [
         generatedHeading(headingLevel, 2, 'Additional lessons'),
@@ -241,5 +280,48 @@ export const renderLessonExport = async (
     ),
     ...separator,
     await loadRawCourseLesson(courseSlug, lessonSlug),
+  ].join('\n');
+};
+
+/**
+ * `/llms-full.txt`: the full text of everything except courses. Each course's full text is its own
+ * file (`/courses/<course>/llms-full.txt`), so no single file nears Cloudflare's 25 MiB limit.
+ */
+export const renderSiteFullText = async (): Promise<string> => {
+  const posts = getPostIndex();
+  const courses = getCourseIndex();
+  const projects = getProjectIndex();
+
+  const postBodies = await Promise.all(
+    posts.map((post) => renderWritingExport(post, { headingLevel: 3 })),
+  );
+  const projectBodies = await Promise.all(
+    projects.map((project) => renderProjectExport(project, { headingLevel: 3 })),
+  );
+
+  return [
+    '# Steve Kinney',
+    '',
+    `Canonical: ${url}/`,
+    `Author: ${author}`,
+    `Language: ${language}`,
+    '',
+    `> ${siteDescription}`,
+    '',
+    `The full text of every course is its own file, linked below. Every course also has an index of its lessons at ${url}/courses/<course>/llms.txt.`,
+    '',
+    '## Blog Posts',
+    '',
+    ...postBodies.flatMap((body) => [body, '']),
+    '## Course Walkthroughs',
+    '',
+    ...courses.map(
+      (course) =>
+        `- [${course.title}](${url}${courseFullTextPath(course.slug)}): ${course.description}`,
+    ),
+    '',
+    '## Projects',
+    '',
+    ...projectBodies.flatMap((body) => [body, '']),
   ].join('\n');
 };

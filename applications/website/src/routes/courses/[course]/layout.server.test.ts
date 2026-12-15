@@ -2,28 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import { load } from './+layout.server';
 
-const loadCourseLayout = async (pathname: string, course: string): Promise<unknown> =>
-  load({
-    params: { course },
-    url: new URL(`https://stevekinney.net${pathname}`),
-  } as Parameters<typeof load>[0]);
+const loadCourseLayout = async (course: string): Promise<unknown> =>
+  load({ params: { course } } as Parameters<typeof load>[0]);
 
-describe('course layout redirects', () => {
-  it('preserves the child route suffix when redirecting from a legacy markdown course path', async () => {
-    await expect(
-      loadCourseLayout('/courses/testing.md/the-basics', 'testing.md'),
-    ).rejects.toMatchObject({
-      status: 308,
-      location: '/courses/testing/the-basics',
+describe('course layout', () => {
+  it('loads a course by its slug', async () => {
+    await expect(loadCourseLayout('testing')).resolves.toMatchObject({
+      course: { slug: 'testing' },
     });
   });
 
-  it('does not append a child suffix when redirecting a legacy lesson slug to its course route', async () => {
-    await expect(
-      loadCourseLayout('/courses/the-basics.md/extra-segment', 'the-basics.md'),
-    ).rejects.toMatchObject({
-      status: 308,
-      location: '/courses/testing/the-basics',
-    });
+  // `/courses/<course>.md` is the course's Markdown twin, a separate route. The layout no longer
+  // redirects it, so the page route must never accept it as a slug.
+  it('answers 404 for a `.md` slug instead of redirecting', async () => {
+    await expect(loadCourseLayout('testing.md')).rejects.toMatchObject({ status: 404 });
   });
 });
