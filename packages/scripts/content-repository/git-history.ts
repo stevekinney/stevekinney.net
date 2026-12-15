@@ -1,3 +1,4 @@
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 import { parseFrontmatter, toDateString } from '@stevekinney/utilities/frontmatter';
 
 export type ContentHistory = {
@@ -212,7 +213,7 @@ const stable = (value: unknown): unknown => {
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => compareByCodeUnit(left, right))
         .map(([key, item]) => [key, stable(item)]),
     );
   }
@@ -297,7 +298,7 @@ const cloneState = (state: RepositoryState): RepositoryState => ({
 const courseFingerprint = (files: Map<string, FileState>, slug: string): string => {
   const entries = [...files.entries()]
     .filter(([filePath]) => courseFor(filePath) === slug)
-    .sort(([left], [right]) => left.localeCompare(right));
+    .sort(([left], [right]) => compareByCodeUnit(left, right));
   return JSON.stringify(entries.map(([filePath, state]) => [filePath, state.semanticId]));
 };
 

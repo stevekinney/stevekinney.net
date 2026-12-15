@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { compareByCodeUnit, writeArtifact } from './build-artifacts.ts';
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
+import { writeArtifact } from './build-artifacts.ts';
 
 const directories: string[] = [];
 afterEach(async () => {

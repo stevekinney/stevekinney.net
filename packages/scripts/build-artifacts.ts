@@ -6,10 +6,6 @@ import path from 'node:path';
 export const hashArtifact = (contents: string | Uint8Array): string =>
   createHash('sha256').update(contents).digest('hex');
 
-/** Orders strings by UTF-16 code unit, the same on every machine, unlike `localeCompare`. */
-export const compareByCodeUnit = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0;
-
 /** Publish complete bytes without changing an unchanged artifact's timestamp. */
 export const writeArtifact = async (
   filePath: string,

@@ -1,3 +1,4 @@
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -307,7 +308,7 @@ export const buildRoutes = (
   }
 
   return Object.fromEntries(
-    [...routes.entries()].sort(([left], [right]) => left.localeCompare(right)),
+    [...routes.entries()].sort(([left], [right]) => compareByCodeUnit(left, right)),
   );
 };
 
@@ -318,14 +319,14 @@ export const buildRepositoryHash = (
   createHash('sha256')
     .update(
       [...sourceHashes.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => compareByCodeUnit(left, right))
         .map(([sourceFile, sourceHash]) => `${sourceFile}:${sourceHash}`)
         .join('|'),
     )
     .update(
       JSON.stringify({
-        modified: [...history.modified].sort(([left], [right]) => left.localeCompare(right)),
-        courses: [...history.courses].sort(([left], [right]) => left.localeCompare(right)),
+        modified: [...history.modified].sort(([left], [right]) => compareByCodeUnit(left, right)),
+        courses: [...history.courses].sort(([left], [right]) => compareByCodeUnit(left, right)),
       }),
     )
     .digest('hex');
@@ -340,7 +341,8 @@ export const buildSiteIndex = (
     .map(({ source: _source, ...lesson }) => lesson)
     .sort(
       (left, right) =>
-        left.courseSlug.localeCompare(right.courseSlug) || left.slug.localeCompare(right.slug),
+        compareByCodeUnit(left.courseSlug, right.courseSlug) ||
+        compareByCodeUnit(left.slug, right.slug),
     );
   const siteIndex: SiteContentIndex = {
     posts: [...writingEntries].sort(compareByDate),
@@ -352,7 +354,8 @@ export const buildSiteIndex = (
       .sort(compareByDate),
     projects: [...projectEntries]
       .map(({ source: _source, ...project }) => project)
-      .sort((left, right) => left.name.localeCompare(right.name)),
+      // Shown to readers, so ordered by English collation; a named locale gives every machine the same order.
+      .sort((left, right) => left.name.localeCompare(right.name, 'en')),
   };
 
   return {

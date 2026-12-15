@@ -18,7 +18,7 @@ import {
 import metadata from '@stevekinney/utilities/metadata';
 import { POSTS_PER_PAGE } from '@stevekinney/utilities/pagination';
 
-import { compareByCodeUnit } from '../build-artifacts.ts';
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 
 export type OpenGraphRoute = OpenGraphPageInput & {
   /** The page's path, such as `/writing/setup-python`; never a trailing slash. */

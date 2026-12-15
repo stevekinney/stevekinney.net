@@ -7,7 +7,8 @@ import {
   type OpenGraphPageInput,
 } from '@stevekinney/utilities/open-graph-hash';
 
-import { compareByCodeUnit, writeArtifact } from '../build-artifacts.ts';
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
+import { writeArtifact } from '../build-artifacts.ts';
 import type { OpenGraphRenderer } from './render.ts';
 import type { OpenGraphRoute } from './routes.ts';
 

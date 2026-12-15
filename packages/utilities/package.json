@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./affiliate-url": "./affiliate-url.ts",
+    "./compare-by-code-unit": "./compare-by-code-unit.ts",
     "./content-types": "./content-types.ts",
     "./frontmatter": "./frontmatter.ts",
     "./image-discovery": "./image-discovery.ts",

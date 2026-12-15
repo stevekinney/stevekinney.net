@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import fg from 'fast-glob';
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 
 const CONTENT_ENHANCEMENT_PACKAGE_INPUTS = [
   'package.json',
@@ -59,7 +60,7 @@ const listContentEnhancementBuildHashInputs = async (
     ...(await listHashInputsForRoot(repositoryRoot, 'repository', REPOSITORY_DEPENDENCY_INPUTS)),
   ];
 
-  return inputs.sort((left, right) => left.cacheKey.localeCompare(right.cacheKey));
+  return inputs.sort((left, right) => compareByCodeUnit(left.cacheKey, right.cacheKey));
 };
 
 export const computeContentEnhancementBuildHash = async (
