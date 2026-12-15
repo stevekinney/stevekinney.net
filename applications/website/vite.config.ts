@@ -23,14 +23,22 @@ const contentEnhancementsBuildHashPath = path.resolve(
 );
 
 /**
+ * True only for `vite build` itself. Vitest, Storybook and `vite dev` also load this file, and
+ * none of them need the enhancement bundle, so the config stays a plain object that
+ * `vitest.config.ts` can spread. Storybook's build does not run `content-enhancements:build`.
+ */
+const isWebsiteProductionBuild =
+  /(^|[\\/])vite(\.js)?$/.test(process.argv[1] ?? '') && process.argv[2] === 'build';
+
+/**
  * The `?v=` cache-buster for the enhancement bundle. Dev may run before the bundle exists, so it
  * falls back to 'dev'. A production build must not: a missing hash would ship a permanent `?v=dev`.
  */
-const readContentEnhancementsBuildHash = (command: 'build' | 'serve'): string => {
+const readContentEnhancementsBuildHash = (): string => {
   try {
     return readFileSync(contentEnhancementsBuildHashPath, 'utf8').trim();
   } catch (error) {
-    if (command === 'build') {
+    if (isWebsiteProductionBuild) {
       throw new Error(
         `Missing ${contentEnhancementsBuildHashPath}. Run \`bun run content-enhancements:build\` before building the website.`,
         { cause: error },
@@ -133,9 +141,9 @@ const sharedBuildDependencyPaths = [
   path.resolve(workspaceRoot, 'bun.lock'),
 ];
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   define: {
-    __CONTENT_ENHANCEMENTS_BUILD_HASH__: JSON.stringify(readContentEnhancementsBuildHash(command)),
+    __CONTENT_ENHANCEMENTS_BUILD_HASH__: JSON.stringify(readContentEnhancementsBuildHash()),
     // The same digest the image generator hashes with, so `<SEO>` can rebuild
     // each page's image hash for its `?v=` value without shipping the manifest.
     __OPEN_GRAPH_RENDER_DIGEST__: JSON.stringify(computeOpenGraphRenderDigest()),
@@ -251,4 +259,4 @@ export default defineConfig(({ command }) => ({
   ssr: {
     noExternal: ['@lucide/svelte', '@icons-pack/svelte-simple-icons'],
   },
-}));
+});
