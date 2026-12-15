@@ -6,8 +6,9 @@
  *   bun images:pull courses/figma writing   only images under these paths
  *   bun images:pull --output-directory /tmp/images
  *
- * Existing files are never overwritten. Read-only against the bucket; needs no credential. A request that fails or times out is reported
- * as that image's failure, and the rest are still pulled.
+ * Existing files are never overwritten. Read-only against the bucket; needs no credential. A
+ * request that fails or times out is reported as that image's failure, and the rest are still
+ * pulled.
  */
 import path from 'node:path';
 

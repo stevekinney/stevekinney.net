@@ -145,5 +145,5 @@ The generated-content pipeline is the seam that makes prerendering deterministic
 
 ## Testing Checkpoints
 
-- **`bun run continuous-integration:validate`** runs content validation, image compatibility, lint, svelte-check, and all unit tests. Run this before pushing structural changes.
+- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, and all unit tests. Run this before pushing structural changes.
 - **`bun run test:integration`** runs Playwright specs in `applications/website/tests/`. Content-page specs assert exactly one `data-content-document` wrapper per page — this is a regression guard against nested wrappers that would run enhancers twice.
