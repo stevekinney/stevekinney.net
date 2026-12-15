@@ -69,6 +69,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-open-graph-
 
+      - name: Experiment - load sharp without the wrapper
+        run: |
+          node --input-type=module -e "import sharp from 'sharp'; await sharp({ create: { width: 1, height: 1, channels: 3, background: '#000' } }).png().toBuffer(); console.log('node: sharp ok')"
+          bun -e "const sharp = (await import('sharp')).default; await sharp({ create: { width: 1, height: 1, channels: 3, background: '#000' } }).jpeg().toBuffer(); console.log('bun: sharp ok')"
       - name: Build website
         env:
           TURBO_TEAM: ${{ vars.TURBO_TEAM }}

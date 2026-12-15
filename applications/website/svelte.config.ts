@@ -5,7 +5,6 @@ import rehypeObsidianIdentifiers, {
 } from '@stevekinney/markdown/rehype-obsidian-identifiers';
 import rehypeCallouts from '@stevekinney/markdown/rehype-callouts';
 import remarkEscapeComparators from '@stevekinney/markdown/remark-escape-comparators';
-import { fixMarkdownUrls } from '@stevekinney/markdown/remark-fix-urls';
 import remarkTailwindPlayground from '@stevekinney/markdown/remark-tailwind-playground';
 import rehypeEnhanceImages from '@stevekinney/markdown/rehype-enhance-images';
 import rehypeObsidianMath from '@stevekinney/markdown/rehype-obsidian-math';
@@ -43,7 +42,6 @@ const mdsvexOptions: MdsvexOptions = {
 
   remarkPlugins: [
     asPluggable(remarkEscapeComparators),
-    asPluggable([fixMarkdownUrls, ['../../writing', '../../courses']]),
     asPluggable(remarkGfm),
     asPluggable([
       remarkTailwindPlayground,

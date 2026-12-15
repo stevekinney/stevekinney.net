@@ -23,7 +23,7 @@
     "content:fix": "bun content-repository/audit.ts --fix",
     "playgrounds:build": "bun playgrounds-build.ts",
     "content-enhancements:build": "bun content-enhancements-build.ts",
-    "open-graph:build": "bunx run-with-sharp-runtime bun open-graph-build.ts",
+    "open-graph:build": "bun open-graph-build.ts",
     "test:cold-collection": "bun test --timeout 30000 ./content-workflow.integration.ts"
   },
   "dependencies": {
