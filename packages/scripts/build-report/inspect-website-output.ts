@@ -36,7 +36,8 @@ const listFilesRecursively = async (directoryPath: string): Promise<string[]> =>
   return files.flat();
 };
 
-const directoryContainsMatchingFile = async (
+/** Whether a directory exists and holds at least one file the matcher accepts. */
+export const directoryContainsMatchingFile = async (
   directoryPath: string,
   matcher: (filePath: string) => boolean,
 ): Promise<boolean> => {
@@ -46,20 +47,6 @@ const directoryContainsMatchingFile = async (
 
   const files = await listFilesRecursively(directoryPath);
   return files.some(matcher);
-};
-
-/** Select the first output directory that contains at least one matching file. */
-export const findFirstDirectoryWithMatchingFile = async (
-  directoryPaths: readonly string[],
-  matcher: (filePath: string) => boolean,
-): Promise<string | null> => {
-  for (const directoryPath of directoryPaths) {
-    if (await directoryContainsMatchingFile(directoryPath, matcher)) {
-      return directoryPath;
-    }
-  }
-
-  return null;
 };
 
 const countFiles = async (
@@ -126,7 +113,9 @@ const createLazyClientFileMatcher = async (): Promise<(filePath: string) => bool
 };
 
 const resolveWebsiteHtmlOutputRoot = async (): Promise<string | null> =>
-  findFirstDirectoryWithMatchingFile([websiteBuildRoot], htmlFileMatcher);
+  (await directoryContainsMatchingFile(websiteBuildRoot, htmlFileMatcher))
+    ? websiteBuildRoot
+    : null;
 
 export type WebsiteOutputInspection = {
   htmlOutputRoot: string | null;

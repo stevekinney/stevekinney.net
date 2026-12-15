@@ -16,32 +16,6 @@ const metricsSchema = z.object({
   writes: z.number(),
   durationMilliseconds: z.number(),
 });
-const benchmarkRunSchema = z.object({
-  coldMilliseconds: z.number(),
-  warmMilliseconds: z.number(),
-  coldCpuMilliseconds: z.number(),
-  warmCpuMilliseconds: z.number(),
-  tailwindCompilations: z.number(),
-  enhancementBundles: z.number(),
-  artifactWrites: z.number(),
-  warmGeneratedWrites: z.number(),
-  warmPlaygroundCompilations: z.number(),
-  warmEnhancementBundles: z.number(),
-  warmWebsiteBuilds: z.number(),
-  websiteCssBytes: z.number(),
-  websiteCssGzipBytes: z.number(),
-  playgroundCssBytes: z.number(),
-  playgroundCssGzipBytes: z.number(),
-});
-const benchmarkSchema = z.object({
-  baseCommit: z.string(),
-  replacementRevision: z.string(),
-  node: z.string(),
-  bun: z.string(),
-  procedure: z.string(),
-  baseline: benchmarkRunSchema,
-  replacement: benchmarkRunSchema,
-});
 
 export type PlaygroundReport = {
   documentCount: number;
@@ -49,7 +23,6 @@ export type PlaygroundReport = {
   cssBytes: number;
   cssGzipBytes: number;
   lastLocalInvocation: z.infer<typeof metricsSchema> | null;
-  benchmark: z.infer<typeof benchmarkSchema> | null;
 };
 
 /** Inspect current artifacts; timings are explicitly the last direct local invocation. */
@@ -69,15 +42,11 @@ export const inspectPlaygrounds = async (): Promise<PlaygroundReport> => {
   const metrics = metricsSchema.safeParse(
     await readCache(path.join(repositoryRoot, 'tmp/build-report/playground-build-metrics.json')),
   );
-  const benchmark = benchmarkSchema.safeParse(
-    await readCache(path.join(repositoryRoot, 'tmp/build-report/playground-benchmark.json')),
-  );
   return {
     documentCount: manifest.examples.length,
     configurationCount: manifest.configurationCount,
     cssBytes,
     cssGzipBytes,
     lastLocalInvocation: metrics.success ? metrics.data : null,
-    benchmark: benchmark.success ? benchmark.data : null,
   };
 };

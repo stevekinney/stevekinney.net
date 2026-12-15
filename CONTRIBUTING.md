@@ -98,10 +98,6 @@ Open Graph images are rendered at build time, one JPEG per page, into `applicati
 - **Scripts unit tests (bun:test):** `cd packages/scripts && bun test content-repository.test.ts`
 - **Integration tests (Playwright):** start a preview server first, then `PLAYWRIGHT_WEB_SERVER=0 bunx playwright test tests/file.spec.ts` from `applications/website/`
 
-## Bundle stats
-
-`bun run build:stats` generates `build/stats.html` and `build/stats.json`.
-
 ## Cleaning
 
 `bun run clean` removes build artifacts and caches.

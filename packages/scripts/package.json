@@ -11,10 +11,6 @@
     "validate-image-compatibility": "./validate-image-compatibility.ts",
     "sync-images": "./sync-images.ts",
     "check-image-manifest": "./check-image-manifest.ts",
-    "verify-image-sources": "./verify-image-sources.ts",
-    "pull-images": "./pull-images.ts",
-    "check-build-budget": "./build-report/check-build-budget.ts",
-    "check-content-metadata": "./check-content-metadata.ts",
     "response-headers-build": "./response-headers-build.ts"
   },
   "scripts": {

@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { obsidianPreprocessor } from '@stevekinney/markdown/obsidian-preprocessor';
 import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normalization';
 
-import type { ContentRepository } from './content-repository.ts';
+import type { ContentRepository } from './content-repository/types.ts';
 import { coursesRoot, repositoryRoot, writingRoot } from './content-paths.ts';
-import { collectContentRepository } from './content-repository.ts';
+import { collectContentRepository } from './content-repository/collect.ts';
 import { attachmentMimeType } from './content-repository/publication.ts';
 import { buildRepositoryHash } from './content-repository/builders.ts';
 

@@ -9,7 +9,7 @@ paths:
 
 - `types.ts` — the canonical `BuildReport` shape and Turbo summary types.
 - `read-turbo-summary.ts` — locates the latest `.turbo/runs/*.json` (or honors `TURBO_SUMMARY_FILE`) and parses it.
-- `inspect-website-output.ts` — walks the adapter output, counts HTML pages, and returns the largest JS chunk and CSS file. Also re-exports `countFilesIfDirectoryExists` / `findFirstDirectoryWithMatchingFile` used by tests.
+- `inspect-website-output.ts` — walks the adapter output, counts HTML pages, and returns the largest JS chunk and CSS file. Also re-exports `countFilesIfDirectoryExists` / `directoryContainsMatchingFile` used by tests.
 - `create-build-report.ts` — pure assembly: input objects → `BuildReport`. No I/O.
 - `render-markdown.ts` — Markdown rendering via `prose-writer`. Do not concatenate strings here; use `write.with(...)` so headings, lists, and callouts stay structurally correct.
 - `build-report.ts` — the thin entrypoint: read inputs, assemble via `createBuildReport`, then `JSON.stringify` for the JSON file and `renderMarkdownReport` for the Markdown file.

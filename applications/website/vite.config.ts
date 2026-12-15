@@ -2,7 +2,6 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, searchForWorkspaceRoot, type PluginOption } from 'vite';
 import { ViteToml } from 'vite-plugin-toml';
 
@@ -10,7 +9,6 @@ import { computeOpenGraphRenderDigest } from '../../packages/scripts/open-graph/
 import { contentDevelopmentPlugins } from './plugins/vite/content-development-plugins.ts';
 import { workspaceRootDefine } from './plugins/vite/workspace-root.ts';
 
-const enableBundleStats = process.env.BUNDLE_STATS === '1';
 const workspaceRoot = searchForWorkspaceRoot(process.cwd());
 
 const contentEnhancementsBuildHashPath = path.resolve(
@@ -46,18 +44,6 @@ const readContentEnhancementsBuildHash = (): string => {
     }
     return 'dev';
   }
-};
-
-const applyClientBuildOnly = (plugin: unknown): PluginOption => {
-  if (plugin && typeof plugin === 'object' && !Array.isArray(plugin)) {
-    (
-      plugin as {
-        apply?: (config: unknown, env: { command: string; isSsrBuild: boolean }) => boolean;
-      }
-    ).apply = (_config, env) => env.command === 'build' && !env.isSsrBuild;
-  }
-
-  return plugin as PluginOption;
 };
 
 const contentDirectories = ['writing', 'courses', 'projects'].map((directory) =>
@@ -114,7 +100,6 @@ const utilitiesDirectory = path.resolve(workspaceRoot, 'packages', 'utilities');
 const contentDependencyPaths = [
   contentBuildScriptPath,
   path.join(scriptsDirectory, 'content-metadata.ts'),
-  path.join(scriptsDirectory, 'content-repository.ts'),
   path.join(scriptsDirectory, 'content-repository'),
   path.join(utilitiesDirectory, 'content-types.ts'),
   path.join(utilitiesDirectory, 'frontmatter.ts'),
@@ -177,27 +162,6 @@ export default defineConfig({
     }),
     ViteToml(),
     tailwindcss(),
-    ...(enableBundleStats
-      ? [
-          applyClientBuildOnly(
-            visualizer({
-              filename: 'build/stats.html',
-              template: 'treemap',
-              gzipSize: true,
-              brotliSize: true,
-              open: false,
-            }),
-          ),
-          applyClientBuildOnly(
-            visualizer({
-              filename: 'build/stats.json',
-              template: 'raw-data',
-              gzipSize: true,
-              brotliSize: true,
-            }),
-          ),
-        ]
-      : []),
   ].filter(Boolean) as PluginOption[],
 
   server: {

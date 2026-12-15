@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { findEagerClientFiles, readClientManifest } from './client-chunks.ts';
 import {
   countFilesIfDirectoryExists,
-  findFirstDirectoryWithMatchingFile,
+  directoryContainsMatchingFile,
   getLargestFile,
 } from './inspect-website-output.ts';
 
@@ -33,48 +33,34 @@ afterEach(async () => {
 });
 
 describe('build report output discovery', () => {
-  test('skips an existing output directory when it does not contain html files', async () => {
+  test('is false for an existing output directory that holds no html files', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
-    const staticBuildRoot = path.join(temporaryDirectory, 'build');
-    const fallbackRoot = path.join(temporaryDirectory, 'fallback');
+    const buildRoot = path.join(temporaryDirectory, 'build');
 
-    await writeTextFile(path.join(staticBuildRoot, 'assets', 'styles.css'), 'body {}');
-    await writeTextFile(path.join(fallbackRoot, 'index.html'), '<html></html>');
+    await writeTextFile(path.join(buildRoot, 'assets', 'styles.css'), 'body {}');
 
     expect(
-      await findFirstDirectoryWithMatchingFile([staticBuildRoot, fallbackRoot], (filePath) =>
-        filePath.endsWith('.html'),
-      ),
-    ).toBe(fallbackRoot);
+      await directoryContainsMatchingFile(buildRoot, (filePath) => filePath.endsWith('.html')),
+    ).toBe(false);
   });
 
-  test('returns null when no output directory contains a matching file', async () => {
+  test('is false when the output directory is absent', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
-    const staticBuildRoot = path.join(temporaryDirectory, 'build');
-    const fallbackRoot = path.join(temporaryDirectory, 'fallback');
-
-    await writeTextFile(path.join(staticBuildRoot, 'assets', 'styles.css'), 'body {}');
-    await writeTextFile(path.join(fallbackRoot, 'assets', 'bundle.js'), 'console.log(1);');
 
     expect(
-      await findFirstDirectoryWithMatchingFile([staticBuildRoot, fallbackRoot], (filePath) =>
-        filePath.endsWith('.html'),
-      ),
-    ).toBeNull();
+      await directoryContainsMatchingFile(path.join(temporaryDirectory, 'build'), () => true),
+    ).toBe(false);
   });
 
-  test('falls back to a later output directory when an earlier one is absent', async () => {
+  test('is true when the output directory holds an html file in a subdirectory', async () => {
     const temporaryDirectory = await createTemporaryDirectory();
-    const staticBuildRoot = path.join(temporaryDirectory, 'build');
-    const fallbackRoot = path.join(temporaryDirectory, 'fallback');
+    const buildRoot = path.join(temporaryDirectory, 'build');
 
-    await writeTextFile(path.join(fallbackRoot, 'index.html'), '<html></html>');
+    await writeTextFile(path.join(buildRoot, 'courses', 'index.html'), '<html></html>');
 
     expect(
-      await findFirstDirectoryWithMatchingFile([staticBuildRoot, fallbackRoot], (filePath) =>
-        filePath.endsWith('.html'),
-      ),
-    ).toBe(fallbackRoot);
+      await directoryContainsMatchingFile(buildRoot, (filePath) => filePath.endsWith('.html')),
+    ).toBe(true);
   });
 
   test('returns zero instead of throwing when a build output directory is missing', async () => {

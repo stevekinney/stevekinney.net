@@ -38,7 +38,7 @@ test('collects the complete corpus in a cold process without diagnostic logging'
     process.execPath,
     [
       '-e',
-      `import { collectContentRepository } from './packages/scripts/content-repository.ts';
+      `import { collectContentRepository } from './packages/scripts/content-repository/collect.ts';
 const repository = await collectContentRepository();
 console.log(JSON.stringify({ routes: repository.meta.routeCount, errors: repository.validationIssues.filter(issue => issue.severity !== 'warning') }));
 process.exit(0);`,

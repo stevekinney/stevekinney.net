@@ -9,7 +9,6 @@
         "../../applications/website/package.json",
         "content-build.ts",
         "content-paths.ts",
-        "content-repository.ts",
         "content-repository/**/*.ts",
         "../utilities/package.json",
         "../utilities/content-types.ts",
@@ -50,7 +49,6 @@
         "validate-content.ts",
         "content-build.ts",
         "content-paths.ts",
-        "content-repository.ts",
         "content-repository/**/*.ts",
         "../utilities/package.json",
         "../utilities/content-types.ts",
@@ -96,7 +94,6 @@
         "content-repository.test.ts",
         "content-build.ts",
         "content-paths.ts",
-        "content-repository.ts",
         "content-repository/**/*.ts",
         "../utilities/content-types.ts",
         "../utilities/frontmatter.ts",
@@ -165,10 +162,6 @@
         "!playwright-report/**"
       ],
       "outputs": ["build/**", ".svelte-kit/output/**"]
-    },
-    "@stevekinney/website#build:stats": {
-      "dependsOn": ["@stevekinney/website#build"],
-      "env": ["BUNDLE_STATS"]
     },
     "@stevekinney/website#preview": {
       "dependsOn": ["@stevekinney/website#build"],
