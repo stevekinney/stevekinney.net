@@ -1,4 +1,4 @@
-import { author, language, url } from '$lib/metadata';
+import { author, language, url } from '@stevekinney/utilities/metadata';
 import { getCourseIndex, getPostIndex, getProjectIndex } from '$lib/server/content';
 
 export const prerender = true;

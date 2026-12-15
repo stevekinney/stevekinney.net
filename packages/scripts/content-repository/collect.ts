@@ -6,7 +6,7 @@ import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normal
 import type { NormalizedMarkdown } from '@stevekinney/markdown/obsidian-types';
 
 import { coursesRoot, projectsRoot, writingRoot, repositoryRoot } from '../content-paths.ts';
-import { auditContentMetadata } from '../content-metadata.ts';
+import { auditContentMetadata } from './audit.ts';
 
 import {
   buildCourseEntry,
@@ -88,7 +88,9 @@ export const collectContentRepository = async (): Promise<ContentRepository> => 
           : loadMarkdownSourceFromRaw(file, raw, sourceValidationIssues);
       }),
     ),
-    Promise.all(projectFiles.sort().map((file) => loadMarkdownSource(file))),
+    Promise.all(
+      projectFiles.sort().map((file) => loadMarkdownSource(file, sourceValidationIssues)),
+    ),
   ]);
   const validationIssues: ContentValidationIssue[] = [
     ...metadataAudit.issues,

@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { getWritingPageTitle, writingIndex } from '$lib/index-pages';
+import { getWritingPageTitle, writingIndex } from '@stevekinney/utilities/index-pages';
 import { getPostIndex } from '$lib/server/content';
-import { paginate, POSTS_PER_PAGE } from '$lib/pagination';
+import { paginate, POSTS_PER_PAGE } from '@stevekinney/utilities/pagination';
 import type { PageServerLoad } from './$types';
 
 export const prerender = true;

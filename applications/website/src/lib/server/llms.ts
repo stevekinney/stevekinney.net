@@ -1,4 +1,4 @@
-import { author, language, url } from '$lib/metadata';
+import { author, language, url } from '@stevekinney/utilities/metadata';
 import { getGeneratedContent, getLessonRoute } from '$lib/server/content';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';

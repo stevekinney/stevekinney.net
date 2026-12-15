@@ -5,17 +5,17 @@ Command-line scripts that produce the website's generated artifacts. The build p
 ## Load-bearing constraints
 
 - **Script files are `#!/usr/bin/env bun` with the executable bit set.** The `bin` entries in `package.json` point Bun at the source file directly — removing the shebang or the mode bit breaks `bunx <command>` everywhere the script is referenced.
-- **`content-build.ts` is idempotent.** It hashes `packages/content-enhancements/src/**/*.ts` (via `fast-glob`) into `applications/website/.generated/content-enhancements/.build-hash`. When the hash matches, the rebuild is skipped — that's what keeps Turbo's output cache valid and repeated invocations cheap. Do not rebuild unconditionally.
+- **`content-build.ts` is idempotent.** It hashes `packages/content-enhancements/src/**/*.ts` (via `fast-glob`) into the `hash` of `applications/website/.generated/content-enhancements/.build-metadata.json`. When the hash matches, the rebuild is skipped — that's what keeps Turbo's output cache valid and repeated invocations cheap. Do not rebuild unconditionally.
 - **Turbo inputs mirror script inputs.** Anything a script reads has to be listed (as a glob, not an enumerated path) in `turbo.json`. A script that reads a file Turbo doesn't track will see stale cache restores.
 - **`run-with-sharp-runtime.ts` is how sharp loads libvips on CI.** It prepends the platform-specific library directory onto `LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH` before spawning the child. Don't call sharp directly from scripts that aren't wrapped by this runner on Linux CI.
 
 ## Behaviour to preserve across edits
 
-- `sync-generated-browser-assets.ts` filters the `.build-hash` sidecar with `filter` in `cp`. Without that filter the dotfile ends up in the served build output — harmless but noise.
+- `sync-generated-browser-assets.ts` copies only the files `.build-metadata.json` lists, each through a temporary name and a rename, so a file is never missing mid-sync, and removes files the bundle no longer lists. It copies into `build/` only: nothing reads a copy in `.svelte-kit/output/client`.
 - `build-report/inspect-website-output.ts` returns `null` for the HTML output root when `build/` contains no HTML file. The report pipeline surfaces that as `"Unavailable"`; every downstream formatter needs to handle the nulls explicitly.
 - `content-repository/` emits `ContentValidationIssue` records; `validate-content.ts` fails the build when the list is non-empty. Never filter or suppress issues inside the collection layer — surface them, and let the caller decide.
 - `open-graph-build.ts` renders an image only when `.generated/open-graph/<hash>.jpg` is missing, and removes files no route refers to. The hash already covers the template source, fonts, encoder settings, and the satori/sharp versions (`open-graph/render-digest.ts`), so there is no version to bump by hand. CI persists that directory between runs; do not make the generator clear it.
-- `response-headers-build.ts` runs last in the website build and writes `build/_headers`. It fails on an extensionless file with no Content-Type rule, because Cloudflare would serve that file with none.
+- `finalize-website-build.ts` runs after Vite's build and does two things in order: `syncGeneratedAssets`, then `writeResponseHeaders` (the headers scan the synced files). The website `build` script calls it by file path. `response-headers-build.ts` writes `build/_headers` atomically. It fails on an extensionless file with no Content-Type rule, because Cloudflare would serve that file with none.
 - `image-storage.ts` is the only code that talks to the R2 bucket, and it does so by spawning `wrangler` with `NODE_OPTIONS` removed. Without a `wrangler login` session or `CLOUDFLARE_API_TOKEN` it throws an `ImageStorageError` with instructions; keep that a clear message, not a crash. Every request and wrangler call has a timeout, and a network failure or timeout is an `ImageStorageError` too.
 - `content-build.ts` calls `process.exit(0)` at the end of `main`. Dropping this occasionally leaves the Bun process hanging on CI.
 

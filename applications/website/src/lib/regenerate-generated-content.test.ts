@@ -267,7 +267,6 @@ describe('regenerateGeneratedContent', () => {
       enhancementDependencies: [path.join(root, 'packages/scripts/content-enhancements-build.ts')],
       playgroundDependencies: [
         path.join(root, 'packages/scripts/playgrounds-build.ts'),
-        path.join(root, 'packages/scripts/playground-document.ts'),
         path.join(root, 'packages/scripts/tailwind-playground.css'),
       ],
       openGraphDependencies: [
@@ -311,11 +310,7 @@ describe('regenerateGeneratedContent', () => {
       expect(tasks(path.join(root, 'packages/scripts/content-enhancements-build.ts'))).toEqual([
         'enhancements',
       ]);
-      for (const file of [
-        'tailwind-playground.css',
-        'playgrounds-build.ts',
-        'playground-document.ts',
-      ]) {
+      for (const file of ['tailwind-playground.css', 'playgrounds-build.ts']) {
         expect(tasks(path.join(root, 'packages/scripts', file))).toEqual(['playgrounds']);
       }
       expect(tasks(path.join(root, 'packages/scripts/open-graph/template.ts'))).toEqual([
@@ -737,7 +732,7 @@ describe('regenerateGeneratedContent', () => {
 
     expect(paths.contentDependencyPaths).toContain('/workspace/packages/utilities/frontmatter.ts');
     expect(paths.contentDependencyPaths).toContain(
-      '/workspace/packages/scripts/content-metadata.ts',
+      '/workspace/packages/scripts/content-repository',
     );
     expect(paths.contentDependencyPaths).toContain('/workspace/packages/utilities/routes.ts');
     expect(paths.contentDependencyPaths).toContain(
@@ -750,8 +745,8 @@ describe('regenerateGeneratedContent', () => {
       '/workspace/packages/scripts/content-paths.ts',
     );
     expect(paths.contentBuildScriptPath).toBe('/workspace/packages/scripts/content-build.ts');
-    expect(paths.contentEnhancementsBuildHashPath).toBe(
-      '/workspace/applications/website/.generated/content-enhancements/.build-hash',
+    expect(paths.contentEnhancementsMetadataPath).toBe(
+      '/workspace/applications/website/.generated/content-enhancements/.build-metadata.json',
     );
   });
 });

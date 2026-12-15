@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import { author, description as siteDescription, title as siteTitle, url } from '$lib/metadata';
+import {
+  author,
+  description as siteDescription,
+  title as siteTitle,
+  url,
+} from '@stevekinney/utilities/metadata';
 import { getPostIndex } from '$lib/server/content';
 import { toHtml } from 'hast-util-to-html';
 import { h } from 'hastscript';

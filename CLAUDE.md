@@ -74,7 +74,7 @@ runtime routes. Anything that needs a server is produced at build time or does n
   artifact the build job produced, after the integration tests pass, and never runs for a
   pull request. It skips with a notice when the `CLOUDFLARE_API_TOKEN` or
   `CLOUDFLARE_ACCOUNT_ID` secret is missing.
-- **`build/_headers` is generated.** `response-headers-build` writes it at the end of the build
+- **`build/_headers` is generated.** `finalize-website-build.ts` writes it, through `response-headers-build.ts`, at the end of the build
   from the one policy in `packages/utilities/response-headers.ts`. Never hand-write a
   `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`.
 - **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for pages served
@@ -127,9 +127,9 @@ Workspaces live under `applications/*` and `packages/*`.
 The generated-content pipeline is the seam that makes prerendering deterministic and fast:
 
 1. **Collect** (`packages/scripts/content-repository/`): walk `writing/` and `courses/`, parse frontmatter, build routes, and surface validation issues.
-2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, and a bundled `.generated/content-enhancements/` tree. The enhancement bundle is skipped when a hash of `packages/content-enhancements/src/**/*.ts` matches the sidecar `.build-hash` — so Turbo's cache restore keeps working and repeated invocations are no-ops.
+2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, and a bundled `.generated/content-enhancements/` tree. The enhancement bundle is skipped when a hash of `packages/content-enhancements/src/**/*.ts` matches the hash in the sidecar `.build-metadata.json` — so Turbo's cache restore keeps working and repeated invocations are no-ops.
    **Open Graph images** (`packages/scripts/open-graph-build.ts`) are a separate step after content build: one JPEG per page in `.generated/open-graph/<hash>.jpg` plus a route-to-hash `manifest.json`. The hash covers the page's title and description and a render digest of the template source, the font bytes, the encoder settings, and the satori/sharp versions, so an image is rendered only when its file is missing and nothing is bumped by hand. `<SEO>` rebuilds the same hash from its own props for the `?v=` value — a page and the generator must therefore agree on the title and description (`open-graph/routes.ts`). Vite emits each image at `<page path>/open-graph.jpg` with the client bundle.
-3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production the `sync-generated-browser-assets.ts` script copies the bundle into the static adapter output.
+3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production `finalize-website-build.ts` copies the bundle into the static adapter output (`sync-generated-browser-assets.ts`), then writes `_headers`.
 4. **Render** while prerendering: server-only routes call `renderWritingDocument` / `renderCourseDocument` / `renderLessonDocument` in `applications/website/src/lib/server/content-documents.ts`, which renders the mdsvex-compiled Svelte module to HTML. The route wraps the HTML in a single `<div data-content-document>` — never nest this element, the browser-side enhancer walks every match independently.
 5. **Enhance** in the browser: `content-enhancements.ts` lazy-loads the matching enhancers, runs them once per content document, and tracks their `destroy` callbacks for cleanup on `pagehide`.
 
@@ -145,5 +145,5 @@ The generated-content pipeline is the seam that makes prerendering deterministic
 
 ## Testing Checkpoints
 
-- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, and all unit tests. Run this before pushing structural changes.
+- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, and all unit tests concurrently (`packages/scripts/run-in-parallel.ts`; it exits with the first failing command's code). Run this before pushing structural changes.
 - **`bun run test:integration`** runs Playwright specs in `applications/website/tests/`. Content-page specs assert exactly one `data-content-document` wrapper per page — this is a regression guard against nested wrappers that would run enhancers twice.

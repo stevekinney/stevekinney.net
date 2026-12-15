@@ -10,7 +10,7 @@
   import { closeSentence } from '$lib/experiments/sentence';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
 

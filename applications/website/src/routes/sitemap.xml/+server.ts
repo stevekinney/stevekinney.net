@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { getGeneratedContent } from '$lib/server/content';
-import metadata from '$lib/metadata';
+import metadata from '@stevekinney/utilities/metadata';
 import type { Element } from 'hast';
 import { toHtml } from 'hast-util-to-html';
 import { h } from 'hastscript';

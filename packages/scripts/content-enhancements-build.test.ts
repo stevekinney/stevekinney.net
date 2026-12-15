@@ -62,18 +62,16 @@ test('enhancement rebuild prunes obsolete chunk files before adapter sync can co
       writeFile(path.join(outputDirectory, filename), 'old'),
     ),
   );
-  await writeFile(
-    path.join(outputDirectory, '.build-hash'),
-    'old metadata stays managed separately',
-  );
 
   const result = await buildContentEnhancements({ workspaceRoot, packageRoot, outputDirectory });
 
   expect(result.bundles).toBe(1);
-  // Three new output/metadata files and three stale-file removals.
-  expect(result.writes).toBe(6);
+  // Two new output/metadata files and three stale-file removals.
+  expect(result.writes).toBe(5);
   for (const filename of ['stale-chunk.js', 'another-stale-chunk.js', 'unused.css']) {
     await expect(readFile(path.join(outputDirectory, filename))).rejects.toThrow();
   }
-  await expect(readFile(path.join(outputDirectory, '.build-hash'), 'utf8')).resolves.toBeTruthy();
+  await expect(
+    readFile(path.join(outputDirectory, '.build-metadata.json'), 'utf8'),
+  ).resolves.toContain('"hash"');
 });

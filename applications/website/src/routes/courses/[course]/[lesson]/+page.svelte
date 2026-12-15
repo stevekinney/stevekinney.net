@@ -6,7 +6,7 @@
   import PullRequest from '$lib/components/pull-request.svelte';
   import SEO from '$lib/components/seo.svelte';
   import { getLessonNavigation } from '$lib/lesson-navigation';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema, buildLessonSchema } from '$lib/structured-data';
 
   const { data } = $props();

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { collectContentRepository } from './content-repository/collect.ts';
-import { reportMetadataIssues } from './content-metadata.ts';
+import { reportMetadataIssues } from './content-repository/audit.ts';
 
 const main = async (): Promise<void> => {
   const repository = await collectContentRepository();

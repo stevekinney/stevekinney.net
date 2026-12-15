@@ -1,15 +1,16 @@
+#!/usr/bin/env bun
 import { lstat, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import fg from 'fast-glob';
 import { classifyContentSource } from '@stevekinney/utilities/frontmatter';
 
-import { repositoryRoot } from './content-paths.ts';
-import { collectContentHistory } from './content-repository/git-history.ts';
+import { repositoryRoot } from '../content-paths.ts';
+import { collectContentHistory } from './git-history.ts';
 import {
   normalizeContentMetadata,
   validateDuplicateDescriptions,
   type MetadataIssue,
-} from './content-repository/metadata.ts';
+} from './metadata.ts';
 
 type History = Awaited<ReturnType<typeof collectContentHistory>>;
 type NormalizedDocument = ReturnType<typeof normalizeContentMetadata>;
@@ -185,5 +186,24 @@ export function reportMetadataIssues(issues: MetadataIssue[]): void {
     const output = `${location}: ${issue.message}${repair}`;
     if (issue.severity === 'warning') console.warn(output);
     else console.error(output);
+  }
+}
+
+if (import.meta.main) {
+  // `--fix` may appear anywhere; every other argument is a path to check.
+  const argumentsList = process.argv.slice(2).filter((argument) => argument !== '--');
+  const fix = argumentsList.includes('--fix');
+  const paths = argumentsList.filter((argument) => argument !== '--fix');
+  try {
+    const result = await auditContentMetadata({ fix, paths });
+    reportMetadataIssues(result.issues);
+    const errors = result.issues.filter((issue) => issue.severity !== 'warning');
+    console.log(
+      `Content metadata: ${result.documents.size} documents, ${result.changedFiles.length} repaired, ${errors.length} errors.`,
+    );
+    process.exit(errors.length ? 1 : 0);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
   }
 }

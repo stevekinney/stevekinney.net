@@ -180,6 +180,30 @@ describe('generateOpenGraphImages', () => {
       await readFile(path.join(temporaryDirectory, 'manifest.json'), 'utf8'),
     ) as OpenGraphManifest;
 
+  test('orders the manifest by code unit, whatever the locale', async () => {
+    const { render } = createRecordingRenderer();
+    await generate(render, {
+      routes: [
+        { path: '/a', title: 'a', description: '' },
+        { path: '/B', title: 'B', description: '' },
+        { path: '/_', title: '_', description: '' },
+      ],
+    });
+
+    expect(Object.keys((await readManifest()).routes)).toEqual(['/B', '/_', '/a']);
+  });
+
+  test('names the page whose image could not be rendered', async () => {
+    const render = async (input: OpenGraphPageInput): Promise<Uint8Array> => {
+      if (input.title === 'First') throw new Error('font missing');
+      return new TextEncoder().encode(input.title);
+    };
+
+    await expect(generate(render)).rejects.toThrow(
+      'Could not render the Open Graph image for /writing/first: font missing',
+    );
+  });
+
   test('renders every image into a file named by its hash and records each route', async () => {
     const { rendered, render } = createRecordingRenderer();
 

@@ -7,7 +7,7 @@ import {
   type OpenGraphPageInput,
 } from '@stevekinney/utilities/open-graph-hash';
 
-import { writeArtifact } from '../build-artifacts.ts';
+import { compareByCodeUnit, writeArtifact } from '../build-artifacts.ts';
 import type { OpenGraphRenderer } from './render.ts';
 import type { OpenGraphRoute } from './routes.ts';
 
@@ -87,6 +87,7 @@ export const generateOpenGraphImages = async (
   const { routes, renderDigest, outputDirectory, extension, render } = options;
   const manifestRoutes: Record<string, string> = {};
   const inputsByHash = new Map<string, OpenGraphPageInput>();
+  const pathsByHash = new Map<string, string[]>();
 
   for (const route of routes) {
     const hash = buildOpenGraphHash(renderDigest, route);
@@ -100,6 +101,7 @@ export const generateOpenGraphImages = async (
 
     inputsByHash.set(hash, { title: route.title, description: route.description });
     manifestRoutes[route.path] = hash;
+    pathsByHash.set(hash, [...(pathsByHash.get(hash) ?? []), route.path]);
   }
 
   const toFilename = (hash: string): string => `${hash}.${extension}`;
@@ -110,7 +112,17 @@ export const generateOpenGraphImages = async (
     missing,
     options.concurrency ?? defaultConcurrency(),
     async ([hash, input]) => {
-      await writeArtifact(path.join(outputDirectory, toFilename(hash)), await render(input));
+      let image: Uint8Array | string;
+      try {
+        image = await render(input);
+      } catch (error) {
+        const pages = (pathsByHash.get(hash) ?? []).join(', ');
+        throw new Error(
+          `Could not render the Open Graph image for ${pages}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
+      }
+      await writeArtifact(path.join(outputDirectory, toFilename(hash)), image);
     },
   );
 
@@ -129,7 +141,7 @@ export const generateOpenGraphImages = async (
     renderDigest,
     extension,
     routes: Object.fromEntries(
-      Object.entries(manifestRoutes).sort(([left], [right]) => left.localeCompare(right)),
+      Object.entries(manifestRoutes).sort(([left], [right]) => compareByCodeUnit(left, right)),
     ),
   };
   await writeArtifact(

@@ -2,8 +2,6 @@
 paths:
   - 'packages/utilities/frontmatter.ts'
   - 'packages/scripts/content-repository/**'
-  - 'packages/scripts/content-metadata.ts'
-  - 'packages/scripts/check-content-metadata.ts'
   - 'applications/website/src/lib/server/content-documents.ts'
 ---
 

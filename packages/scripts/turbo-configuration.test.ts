@@ -64,7 +64,6 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.inputs).toEqual(
       expect.arrayContaining([
         'build-artifacts.ts',
-        'playground-document.ts',
         'tailwind-playground.css',
         '../utilities/tailwind-playground-policy.ts',
       ]),
@@ -91,7 +90,6 @@ describe('turbo generated asset graph', () => {
       '@stevekinney/scripts#content:build',
       '@stevekinney/scripts#content:validate',
     ]) {
-      expect(tasks[taskName]?.inputs).not.toContain('check-content-metadata.ts');
       expect(tasks[taskName]?.inputs).not.toContain('run-with-content-history.ts');
     }
     // These write files the build report reads, so a cache hit has to restore them.
@@ -154,9 +152,9 @@ describe('turbo generated asset graph', () => {
         'open-graph/**/*.ts',
         '../utilities/open-graph-hash.ts',
         '../../applications/website/static/fonts/**',
-        '../../applications/website/src/lib/metadata.ts',
-        '../../applications/website/src/lib/index-pages.ts',
-        '../../applications/website/src/lib/pagination.ts',
+        '../utilities/metadata.ts',
+        '../utilities/index-pages.ts',
+        '../utilities/pagination.ts',
         '../../applications/website/src/routes/experiments/*/experiment.ts',
       ]),
     );
@@ -169,6 +167,7 @@ describe('turbo generated asset graph', () => {
         '../../packages/scripts/run-with-sharp-runtime.ts',
         '../../packages/scripts/sync-generated-browser-assets.ts',
         '../../packages/scripts/response-headers-build.ts',
+        '../../packages/scripts/finalize-website-build.ts',
       ]),
     );
     for (const taskName of ['@stevekinney/website#build', '@stevekinney/website#dev']) {

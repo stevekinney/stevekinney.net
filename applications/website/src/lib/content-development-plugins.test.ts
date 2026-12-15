@@ -112,7 +112,10 @@ describe('contentDevelopmentPlugins', () => {
       generatedPlaygroundsDirectory,
       playgroundManifestPath,
       generatedOpenGraphDirectory,
-      contentEnhancementsBuildHashPath: path.join(generatedEnhancementsDirectory, '.build-hash'),
+      contentEnhancementsMetadataPath: path.join(
+        generatedEnhancementsDirectory,
+        '.build-metadata.json',
+      ),
       ...extra,
     },
   });
@@ -482,11 +485,11 @@ describe('contentDevelopmentPlugins', () => {
     });
 
     it('serves the hash currently on disk, so a rebuild changes it without a restart', async () => {
-      const hashPath = path.join(generatedEnhancementsDirectory, '.build-hash');
-      await writeFile(hashPath, 'first\n');
+      const hashPath = path.join(generatedEnhancementsDirectory, '.build-metadata.json');
+      await writeFile(hashPath, JSON.stringify({ hash: 'first', files: {} }));
       expect(loadBuildHash(pluginOptions())).toBe('export default "first";');
 
-      await writeFile(hashPath, 'second\n');
+      await writeFile(hashPath, JSON.stringify({ hash: 'second', files: {} }));
       expect(loadBuildHash(pluginOptions())).toBe('export default "second";');
     });
 
@@ -496,12 +499,15 @@ describe('contentDevelopmentPlugins', () => {
 
     it('fails a production build that has no hash, naming the file and the command', () => {
       expect(() => loadBuildHash({ ...pluginOptions(), isProductionBuild: true })).toThrow(
-        /Missing .*\.build-hash\. Run `bun run content-enhancements:build`/,
+        /Missing .*\.build-metadata\.json\. Run `bun run content-enhancements:build`/,
       );
     });
 
     it('serves the hash to a production build that has one', async () => {
-      await writeFile(path.join(generatedEnhancementsDirectory, '.build-hash'), 'abc123\n');
+      await writeFile(
+        path.join(generatedEnhancementsDirectory, '.build-metadata.json'),
+        JSON.stringify({ hash: 'abc123', files: {} }),
+      );
       expect(loadBuildHash({ ...pluginOptions(), isProductionBuild: true })).toBe(
         'export default "abc123";',
       );

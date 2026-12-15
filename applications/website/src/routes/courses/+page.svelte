@@ -5,7 +5,7 @@
   import SEO from '$lib/components/seo.svelte';
   import coursesData from '$lib/courses.toml';
   import type { Recording } from '$lib/recording-types';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   const recordings = coursesData.recording as Recording[];

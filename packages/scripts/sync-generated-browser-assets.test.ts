@@ -37,64 +37,12 @@ test('sync copies only metadata-listed enhancement files into adapter outputs', 
     })}\n`,
   );
 
-  await syncGeneratedAssets(sourceDirectory, [
-    { adapter: 'static', basePath: buildRoot, targetPath },
-  ]);
+  await syncGeneratedAssets(sourceDirectory, buildRoot);
 
   await expect(readdir(targetPath).then((files) => files.sort())).resolves.toEqual([
     'chunk-current.js',
     'content-enhancements.js',
   ]);
-});
-
-test('sync writes the enhancement bundle into the static and SvelteKit client outputs', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sync-generated-assets-'));
-  directories.push(root);
-  const sourceDirectory = path.join(root, 'source');
-  const buildRoot = path.join(root, 'build');
-  const clientRoot = path.join(root, '.svelte-kit/output/client');
-  await mkdir(sourceDirectory, { recursive: true });
-  await mkdir(buildRoot, { recursive: true });
-  await mkdir(clientRoot, { recursive: true });
-  await writeFile(path.join(sourceDirectory, 'content-enhancements.js'), 'current');
-  await writeFile(path.join(buildRoot, 'index.html'), 'prerendered page');
-  await writeFile(
-    path.join(sourceDirectory, '.build-metadata.json'),
-    `${JSON.stringify({
-      hash: 'hash',
-      files: { 'content-enhancements.js': digest('current') },
-    })}
-`,
-  );
-
-  await syncGeneratedAssets(sourceDirectory, [
-    {
-      adapter: 'static',
-      basePath: buildRoot,
-      targetPath: path.join(buildRoot, 'generated/content-enhancements'),
-    },
-    {
-      adapter: 'client',
-      basePath: clientRoot,
-      targetPath: path.join(clientRoot, 'generated/content-enhancements'),
-    },
-  ]);
-
-  await expect(
-    readFile(
-      path.join(buildRoot, 'generated/content-enhancements/content-enhancements.js'),
-      'utf8',
-    ),
-  ).resolves.toBe('current');
-  await expect(
-    readFile(
-      path.join(clientRoot, 'generated/content-enhancements/content-enhancements.js'),
-      'utf8',
-    ),
-  ).resolves.toBe('current');
-  await expect(readFile(path.join(buildRoot, 'index.html'), 'utf8')).resolves.toBe(
-    'prerendered page',
-  );
 });
 
 test('sync rejects path-like metadata filenames', async () => {
@@ -110,50 +58,51 @@ test('sync rejects path-like metadata filenames', async () => {
 `,
   );
 
-  await expect(
-    syncGeneratedAssets(sourceDirectory, [
-      {
-        adapter: 'static',
-        basePath: buildRoot,
-        targetPath: path.join(buildRoot, 'generated/content-enhancements'),
-      },
-    ]),
-  ).rejects.toThrow('Invalid generated enhancement filename');
+  await expect(syncGeneratedAssets(sourceDirectory, buildRoot)).rejects.toThrow(
+    'Invalid generated enhancement filename',
+  );
 });
 
-test('sync fails without touching the client output when the static output is missing', async () => {
+test('sync fails when the static output is missing', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'sync-generated-assets-'));
   directories.push(root);
   const sourceDirectory = path.join(root, 'source');
-  const staticRoot = path.join(root, 'build');
-  const clientRoot = path.join(root, '.svelte-kit/output/client');
   await mkdir(sourceDirectory, { recursive: true });
-  await mkdir(clientRoot, { recursive: true });
   await writeFile(path.join(sourceDirectory, 'content-enhancements.js'), 'current');
   await writeFile(
     path.join(sourceDirectory, '.build-metadata.json'),
-    `${JSON.stringify({
-      hash: 'hash',
-      files: { 'content-enhancements.js': digest('current') },
-    })}
-`,
+    `${JSON.stringify({ hash: 'hash', files: { 'content-enhancements.js': digest('current') } })}\n`,
   );
 
-  await expect(
-    syncGeneratedAssets(sourceDirectory, [
-      {
-        adapter: 'static',
-        basePath: staticRoot,
-        targetPath: path.join(staticRoot, 'generated/content-enhancements'),
-      },
-      {
-        adapter: 'client',
-        basePath: clientRoot,
-        targetPath: path.join(clientRoot, 'generated/content-enhancements'),
-      },
-    ]),
-  ).rejects.toThrow('Static adapter output is missing');
-  await expect(readdir(clientRoot)).resolves.toEqual([]);
+  await expect(syncGeneratedAssets(sourceDirectory, path.join(root, 'build'))).rejects.toThrow(
+    'Static adapter output is missing',
+  );
+});
+
+test('sync overwrites changed files in place, keeps unrelated files and removes stale ones', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'sync-generated-assets-'));
+  directories.push(root);
+  const sourceDirectory = path.join(root, 'source');
+  const buildRoot = path.join(root, 'build');
+  const targetPath = path.join(buildRoot, 'generated/content-enhancements');
+  await mkdir(sourceDirectory, { recursive: true });
+  await mkdir(targetPath, { recursive: true });
+  await writeFile(path.join(sourceDirectory, 'content-enhancements.js'), 'new');
+  await writeFile(path.join(targetPath, 'content-enhancements.js'), 'old');
+  await writeFile(path.join(targetPath, 'chunk-stale.js'), 'stale');
+  await writeFile(path.join(buildRoot, 'index.html'), 'page');
+  await writeFile(
+    path.join(sourceDirectory, '.build-metadata.json'),
+    `${JSON.stringify({ hash: 'hash', files: { 'content-enhancements.js': digest('new') } })}\n`,
+  );
+
+  await syncGeneratedAssets(sourceDirectory, buildRoot);
+
+  await expect(readdir(targetPath)).resolves.toEqual(['content-enhancements.js']);
+  await expect(readFile(path.join(targetPath, 'content-enhancements.js'), 'utf8')).resolves.toBe(
+    'new',
+  );
+  await expect(readFile(path.join(buildRoot, 'index.html'), 'utf8')).resolves.toBe('page');
 });
 
 test('sync rejects invalid metadata digests before adapter outputs are touched', async () => {
@@ -172,9 +121,7 @@ test('sync rejects invalid metadata digests before adapter outputs are touched',
 `,
   );
 
-  await expect(
-    syncGeneratedAssets(sourceDirectory, [{ adapter: 'static', basePath: buildRoot, targetPath }]),
-  ).rejects.toThrow();
+  await expect(syncGeneratedAssets(sourceDirectory, buildRoot)).rejects.toThrow();
   await expect(readFile(path.join(targetPath, 'old.js'), 'utf8')).resolves.toBe(
     'old adapter output',
   );
@@ -199,9 +146,9 @@ test('sync rejects corrupt source chunks before adapter outputs are touched', as
 `,
   );
 
-  await expect(
-    syncGeneratedAssets(sourceDirectory, [{ adapter: 'static', basePath: buildRoot, targetPath }]),
-  ).rejects.toThrow('Generated enhancement digest mismatch');
+  await expect(syncGeneratedAssets(sourceDirectory, buildRoot)).rejects.toThrow(
+    'Generated enhancement digest mismatch',
+  );
   await expect(readFile(path.join(targetPath, 'old.js'), 'utf8')).resolves.toBe(
     'old adapter output',
   );

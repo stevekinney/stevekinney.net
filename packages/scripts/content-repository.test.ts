@@ -7,7 +7,7 @@ import { obsidianPreprocessor } from '@stevekinney/markdown/obsidian-preprocesso
 import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normalization';
 
 import type { ContentRepository } from './content-repository/types.ts';
-import { coursesRoot, repositoryRoot, writingRoot } from './content-paths.ts';
+import { coursesRoot, projectsRoot, repositoryRoot, writingRoot } from './content-paths.ts';
 import { collectContentRepository } from './content-repository/collect.ts';
 import { attachmentMimeType } from './content-repository/publication.ts';
 import { buildRepositoryHash } from './content-repository/builders.ts';
@@ -146,6 +146,28 @@ describe('collectContentRepository', () => {
     const repository = await repositoryPromise;
     expect(repository.playgrounds.length).toBeGreaterThan(0);
     expect(repository.playgrounds.every((playground) => playground.height > 0)).toBe(true);
+  });
+
+  test('reports a project with unparsable frontmatter as an issue instead of throwing', async () => {
+    const projectPath = path.join(
+      projectsRoot,
+      `${createTemporaryName('zz-content-bad-project')}.md`,
+    );
+    try {
+      await writeTextFile(projectPath, '---\nname: [unclosed\n---\n\nBody.\n');
+
+      const repository = await collectContentRepository();
+
+      expect(
+        repository.validationIssues.some(
+          (issue) =>
+            issue.file === `projects/${path.basename(projectPath)}` &&
+            issue.message.startsWith('Cannot parse frontmatter'),
+        ),
+      ).toBe(true);
+    } finally {
+      await rm(projectPath, { force: true });
+    }
   });
 
   test('reports missing course readmes, reserved slugs, broken links, and bad course contents', async () => {

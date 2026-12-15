@@ -1,4 +1,4 @@
-import { termsIndex } from '$lib/index-pages';
+import { termsIndex } from '@stevekinney/utilities/index-pages';
 
 import type { PageServerLoad } from './$types';
 

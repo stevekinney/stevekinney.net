@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** Stable byte digest used for artifact names and cache integrity checks. */
 export const hashArtifact = (contents: string | Uint8Array): string =>
   createHash('sha256').update(contents).digest('hex');
+
+/** Orders strings by UTF-16 code unit, the same on every machine, unlike `localeCompare`. */
+export const compareByCodeUnit = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0;
 
 /** Publish complete bytes without changing an unchanged artifact's timestamp. */
 export const writeArtifact = async (
@@ -13,7 +17,10 @@ export const writeArtifact = async (
 ): Promise<boolean> => {
   const bytes = Buffer.from(contents);
   try {
-    if ((await readFile(filePath)).equals(bytes)) return false;
+    // A different size is a different file, so the existing bytes (up to 20 MB) are only read
+    // when the sizes agree and the contents have to be compared.
+    if ((await stat(filePath)).size === bytes.length && (await readFile(filePath)).equals(bytes))
+      return false;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }

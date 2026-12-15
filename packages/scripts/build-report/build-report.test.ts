@@ -4,11 +4,12 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { findEagerClientFiles, readClientManifest } from './client-chunks.ts';
 import {
   countFilesIfDirectoryExists,
   directoryContainsMatchingFile,
+  findEagerClientFiles,
   getLargestFile,
+  readClientManifest,
 } from './inspect-website-output.ts';
 
 const temporaryDirectories: string[] = [];

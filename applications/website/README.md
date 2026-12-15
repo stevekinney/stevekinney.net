@@ -60,7 +60,7 @@ The playground CSP intentionally blocks scripts. Its response headers come from 
 
 The build writes plain files to `build/`; nothing in `src/` can answer a request at runtime.
 
-- **Headers** are defined once in `packages/utilities/response-headers.ts`. `response-headers-build` writes `build/_headers` from that policy at the end of the build and fails on an extensionless file with no Content-Type rule. Never hand-write a `_headers` file.
+- **Headers** are defined once in `packages/utilities/response-headers.ts`. `response-headers-build.ts` (run by `finalize-website-build.ts`) writes `build/_headers` from that policy at the end of the build and fails on an extensionless file with no Content-Type rule. Never hand-write a `_headers` file.
 - **Redirects** live in `static/_redirects`. The host serves `x.html` at `/x`; the last rule rewrites playground documents so they still answer at the `.html` URL the pages embed.
 - **Open Graph images** are rendered before the build into `.generated/open-graph/<hash>.jpg` and emitted at `<page path>/open-graph.jpg`. The hash covers the title, the description, and everything that affects rendering, so only missing images are rendered.
 - **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for the proxied zone. The build emits no beacon of its own; the Content Security Policy allows the beacon's origins.

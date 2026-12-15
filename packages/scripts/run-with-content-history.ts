@@ -85,7 +85,17 @@ export async function runContentCommand(command: string[], root = repositoryRoot
     stdout: 'inherit',
     stderr: 'inherit',
   });
-  return await child.exited;
+  // Turbo and the dev server are long-lived: pass a stop request on so the child shuts down
+  // cleanly instead of being orphaned when this wrapper is the process that receives it.
+  const forwardedSignals = ['SIGINT', 'SIGTERM'] as const;
+  const forward = (signal: (typeof forwardedSignals)[number]) => () => child.kill(signal);
+  const handlers = forwardedSignals.map((signal) => [signal, forward(signal)] as const);
+  for (const [signal, handler] of handlers) process.on(signal, handler);
+  try {
+    return await child.exited;
+  } finally {
+    for (const [signal, handler] of handlers) process.off(signal, handler);
+  }
 }
 
 if (import.meta.main) {

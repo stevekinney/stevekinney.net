@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Rss } from '@lucide/svelte';
   import PostLink from '$lib/components/post-link.svelte';
-  import { POSTS_PER_PAGE } from '$lib/pagination';
+  import { POSTS_PER_PAGE } from '@stevekinney/utilities/pagination';
 
   const { data, children } = $props();
 

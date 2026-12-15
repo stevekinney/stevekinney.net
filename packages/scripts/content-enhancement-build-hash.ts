@@ -46,7 +46,7 @@ const listHashInputsForRoot = async (
   }));
 };
 
-export const listContentEnhancementBuildHashInputs = async (
+const listContentEnhancementBuildHashInputs = async (
   contentEnhancementsPackageRoot: string,
   repositoryRoot: string,
 ): Promise<HashInput[]> => {

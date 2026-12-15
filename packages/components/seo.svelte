@@ -3,7 +3,12 @@
   import { dev } from '$app/environment';
   import { formatPageTitle } from '$lib/format-page-title';
   import { createLlmsAlternatePath } from '$lib/llms-path';
-  import { author, language, title as siteTitle, url as siteUrl } from '$lib/metadata';
+  import {
+    author,
+    language,
+    title as siteTitle,
+    url as siteUrl,
+  } from '@stevekinney/utilities/metadata';
   import { normalizeOpenGraphPath } from '$lib/og/paths';
   import {
     buildOpenGraphHash,

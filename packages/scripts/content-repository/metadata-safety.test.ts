@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { auditContentMetadata } from '../content-metadata.ts';
+import { auditContentMetadata } from './audit.ts';
 import { normalizeContentMetadata } from './metadata.ts';
 
 const roots: string[] = [];

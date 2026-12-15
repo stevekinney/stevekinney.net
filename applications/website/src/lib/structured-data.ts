@@ -1,4 +1,9 @@
-import { author, language, description as siteDescription, url } from '$lib/metadata';
+import {
+  author,
+  language,
+  description as siteDescription,
+  url,
+} from '@stevekinney/utilities/metadata';
 
 const PERSON = {
   '@type': 'Person',

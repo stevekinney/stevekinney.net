@@ -66,7 +66,8 @@ export type ContentDevelopmentPaths = {
   /** Holds `manifest.json` and one `<hash>.<extension>` image per distinct Open Graph card. */
   generatedOpenGraphDirectory: string;
   /** The sidecar the enhancement build writes; its contents are the bundle's `?v=` value. */
-  contentEnhancementsBuildHashPath: string;
+  /** `.build-metadata.json`: its `hash` is the bundle's build hash. */
+  contentEnhancementsMetadataPath: string;
 };
 
 /** Derives every path from the repository root, so the factory needs no other configuration. */
@@ -99,7 +100,6 @@ export const contentDevelopmentPaths = (workspaceRoot: string): ContentDevelopme
     ],
     contentDependencyPaths: [
       contentBuildScriptPath,
-      path.join(scripts, 'content-metadata.ts'),
       path.join(scripts, 'content-repository'),
       path.join(utilities, 'content-types.ts'),
       path.join(utilities, 'frontmatter.ts'),
@@ -116,7 +116,6 @@ export const contentDevelopmentPaths = (workspaceRoot: string): ContentDevelopme
     ],
     playgroundDependencyPaths: [
       playgroundsBuildScriptPath,
-      path.join(scripts, 'playground-document.ts'),
       path.join(scripts, 'tailwind-playground.css'),
       path.join(utilities, 'tailwind-playground-policy.ts'),
     ],
@@ -125,9 +124,9 @@ export const contentDevelopmentPaths = (workspaceRoot: string): ContentDevelopme
       openGraphBuildScriptPath,
       path.join(scripts, 'open-graph'),
       path.join(utilities, 'open-graph-hash.ts'),
-      path.join(website, 'src', 'lib', 'metadata.ts'),
-      path.join(website, 'src', 'lib', 'index-pages.ts'),
-      path.join(website, 'src', 'lib', 'pagination.ts'),
+      path.join(utilities, 'metadata.ts'),
+      path.join(utilities, 'index-pages.ts'),
+      path.join(utilities, 'pagination.ts'),
     ],
     sharedBuildDependencyPaths: [
       path.join(scripts, 'build-artifacts.ts'),
@@ -144,7 +143,10 @@ export const contentDevelopmentPaths = (workspaceRoot: string): ContentDevelopme
     generatedPlaygroundsDirectory,
     playgroundManifestPath: path.join(generatedPlaygroundsDirectory, 'manifest.json'),
     generatedOpenGraphDirectory: path.join(generated, 'open-graph'),
-    contentEnhancementsBuildHashPath: path.join(generatedEnhancementsDirectory, '.build-hash'),
+    contentEnhancementsMetadataPath: path.join(
+      generatedEnhancementsDirectory,
+      '.build-metadata.json',
+    ),
   };
 };
 
@@ -271,7 +273,7 @@ const matchOpenGraphImageRequest = (
  * production build must not, or it would ship a permanent `?v=dev`.
  */
 const contentEnhancementsBuildHash = (
-  buildHashPath: string,
+  metadataPath: string,
   isProductionBuild: boolean,
 ): Plugin => ({
   name: 'content-enhancements-build-hash',
@@ -282,12 +284,13 @@ const contentEnhancementsBuildHash = (
     if (id !== RESOLVED_BUILD_HASH_MODULE_ID) return null;
 
     try {
-      return `export default ${JSON.stringify(readFileSync(buildHashPath, 'utf8').trim())};`;
+      const { hash } = JSON.parse(readFileSync(metadataPath, 'utf8')) as { hash: string };
+      return `export default ${JSON.stringify(hash)};`;
     } catch (error) {
       if (!isMissingFile(error)) throw error;
       if (isProductionBuild) {
         throw new Error(
-          `Missing ${buildHashPath}. Run \`bun run content-enhancements:build\` before building the website.`,
+          `Missing ${metadataPath}. Run \`bun run content-enhancements:build\` before building the website.`,
           { cause: error },
         );
       }
@@ -426,7 +429,7 @@ export function contentDevelopmentPlugins(
     emitGeneratedAssets(paths, readPlaygroundManifest, readOpenGraphManifest),
     serveGeneratedAssets(options, paths, readOpenGraphManifest),
     contentEnhancementsBuildHash(
-      paths.contentEnhancementsBuildHashPath,
+      paths.contentEnhancementsMetadataPath,
       options.isProductionBuild ?? isWebsiteProductionBuild(),
     ),
   ];
