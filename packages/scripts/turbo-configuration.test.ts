@@ -121,6 +121,26 @@ describe('turbo generated asset graph', () => {
     );
   });
 
+  test('caches content validation on everything it reads and writes nothing', async () => {
+    const tasks = await readTurboTasks();
+    const task = tasks['@stevekinney/scripts#content:validate'];
+    expect(task?.cache).not.toBe(false);
+    expect(task?.outputs).toEqual([]);
+    // Validation reads the manifest, the static attachments and the experiment pages besides
+    // the documents, and the media extensions stay out because those files are git-ignored.
+    expect(task?.inputs).toEqual(
+      expect.arrayContaining([
+        '../../image-manifest.json',
+        '../../applications/website/static/**',
+        '../../applications/website/src/routes/experiments/**/+page.svelte',
+        '../../writing/**',
+        '../../courses/**',
+        '../../projects/**',
+        '!../../courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}',
+      ]),
+    );
+  });
+
   test('never caches the image check, whose result depends on which image files are here', async () => {
     // Image files are not in git, so two checkouts of one commit can hold different files.
     const tasks = await readTurboTasks();

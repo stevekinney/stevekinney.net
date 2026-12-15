@@ -42,9 +42,9 @@
         "../../package.json",
         "../../applications/website/package.json",
         "validate-content.ts",
-        "content-build.ts",
         "content-paths.ts",
         "content-repository/**/*.ts",
+        "!content-repository/**/*.test.ts",
         "../utilities/package.json",
         "../utilities/**/*.ts",
         "!../utilities/**/*.test.ts",
@@ -60,7 +60,7 @@
         "../markdown/src/**/*.ts",
         "../../image-manifest.json"
       ],
-      "cache": false
+      "outputs": []
     },
     "@stevekinney/scripts#images:check": {
       "cache": false
