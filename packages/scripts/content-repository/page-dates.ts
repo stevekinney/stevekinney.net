@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -7,10 +8,10 @@ import { websiteRoutesRoot, repositoryRoot } from '../content-paths.ts';
 
 /**
  * The pages whose source is a route folder rather than a Markdown file, and so have no
- * frontmatter date: the privacy and terms pages and each experiment. Every other static page is
- * an index that takes the newest date among the pages it lists, or the home page.
+ * frontmatter date: each experiment, and every top-level route folder that is a page with no
+ * routes beneath it (today privacy and terms). A folder with routes beneath it is an index, which
+ * takes the newest date among the pages it lists, as does the home page.
  */
-const STATIC_PAGE_FOLDERS = ['privacy', 'terms'] as const;
 const EXPERIMENTS_FOLDER = 'experiments';
 
 /** Tests and specs change when a page is checked, not when it changes. */
@@ -35,10 +36,17 @@ const git = async (root: string, arguments_: string[]): Promise<string> => {
 export const listDatedPages = async (
   routesRoot: string = websiteRoutesRoot,
 ): Promise<Array<{ routePath: string; folder: string }>> => {
-  const pages = STATIC_PAGE_FOLDERS.map((name) => ({
-    routePath: `/${name}`,
-    folder: path.join(routesRoot, name),
-  }));
+  const pages: Array<{ routePath: string; folder: string }> = [];
+  for (const entry of await readdir(routesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || /^[[(]/.test(entry.name) || entry.name === EXPERIMENTS_FOLDER) {
+      continue;
+    }
+    const folder = path.join(routesRoot, entry.name);
+    if (!existsSync(path.join(folder, '+page.svelte'))) continue;
+    const children = await readdir(folder, { withFileTypes: true });
+    if (children.some((child) => child.isDirectory())) continue;
+    pages.push({ routePath: `/${entry.name}`, folder });
+  }
   const experimentEntries = await readdir(path.join(routesRoot, EXPERIMENTS_FOLDER), {
     withFileTypes: true,
   });

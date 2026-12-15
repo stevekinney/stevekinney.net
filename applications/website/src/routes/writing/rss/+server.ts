@@ -21,7 +21,8 @@ const escapeXml = (value: string): string =>
     .replace(FORBIDDEN_CHARACTERS, '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 
 const element = (name: string, value: string, attributes = ''): string =>
   `<${name}${attributes}>${escapeXml(value)}</${name}>`;

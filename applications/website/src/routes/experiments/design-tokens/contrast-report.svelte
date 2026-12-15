@@ -16,16 +16,14 @@
   } from './display';
   import { bodyClasses, measureClasses } from './field-styles';
   import type { Theme } from './generate-theme';
-  import ModeToggle from './mode-toggle.svelte';
   import type { ContrastEntry, RoleName, ThemeMode } from './roles';
 
   type Props = {
     theme: Theme;
     mode: ThemeMode;
-    onmodechange: (mode: ThemeMode) => void;
   };
 
-  const { theme, mode, onmodechange }: Props = $props();
+  const { theme, mode }: Props = $props();
 
   // A line is drawn as a line. Every other non-text role is a fill.
   const lineRoles: readonly RoleName[] = [
@@ -52,9 +50,6 @@
 </script>
 
 <div class="space-y-4">
-  <div class="flex max-w-3xl flex-wrap items-center justify-end gap-3">
-    <ModeToggle label="Contrast report mode" {mode} onchange={onmodechange} />
-  </div>
   <p class={bodyClasses} data-testid="contrast-summary">
     In {mode} mode, {summary.requiredPassing} of {summary.requiredTotal} required pairs pass at both full
     precision and exported 8-bit hex.

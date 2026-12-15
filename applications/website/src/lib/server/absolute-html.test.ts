@@ -39,9 +39,15 @@ describe('absoluteHtml', () => {
   });
 
   it('never touches a code sample that shows an attribute as text', () => {
-    const source = '<pre><code>&lt;a href=&quot;/docs&quot;&gt;</code></pre>';
+    const source = '<pre><code>&lt;a href="/docs"&gt;&lt;img src="/x.png"&gt;</code></pre>';
 
     expect(absoluteHtml(source, page)).toBe(source);
+  });
+
+  it('rewrites a tag whose attribute value holds a greater-than sign', () => {
+    expect(absoluteHtml('<a title="a > b" href="/docs">x</a>', page)).toBe(
+      '<a title="a > b" href="https://stevekinney.com/docs">x</a>',
+    );
   });
 
   it('drops scripts, styles and comments', () => {

@@ -28,6 +28,7 @@
   import { googleFontsStylesheet } from './google-fonts';
   import { buildOutputFiles, buildSetupPrompt } from './output-files';
   import type { OutputFileId, SetupPromptTarget } from './output-files';
+  import ModeToggle from './mode-toggle.svelte';
   import Preview from './preview.svelte';
   import type { ThemeMode } from './roles';
   import type { StylesheetOptions } from './stylesheet';
@@ -394,7 +395,10 @@
 
   <section aria-labelledby="contrast-heading" class="space-y-4">
     <div class="max-w-3xl space-y-1">
-      <h2 id="contrast-heading" class={headingClasses}>Contrast report</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="contrast-heading" class={headingClasses}>Contrast report</h2>
+        <ModeToggle label="Contrast report mode" mode={previewMode} onchange={setPreviewMode} />
+      </div>
       <p class={bodyClasses}>
         Every foreground and background pair the theme uses, checked against the ratio its role
         needs, in light and dark mode. Pairs that fall short are listed first.
@@ -402,7 +406,7 @@
     </div>
     <LazySection
       load={() => import('./contrast-report.svelte')}
-      props={{ theme, mode: previewMode, onmodechange: setPreviewMode }}
+      props={{ theme, mode: previewMode }}
       name="the contrast report"
     />
   </section>

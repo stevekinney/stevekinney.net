@@ -69,10 +69,15 @@ describe('collectPageDates', () => {
     expect(dates['/experiments/beta']).toBe('2024-01-02T10:00:00.000Z');
   });
 
-  test('skips dynamic route folders', async () => {
+  test('skips dynamic route folders and finds a new static page without a list', async () => {
     const { routes } = await createRoutes();
+    await mkdir(path.join(routes, 'colophon'));
+    await mkdir(path.join(routes, 'writing', '[slug]'), { recursive: true });
+    for (const page of ['privacy', 'terms', 'colophon', 'writing'])
+      await writeFile(path.join(routes, page, '+page.svelte'), 'page');
     const pages = await listDatedPages(routes);
     expect(pages.map((page) => page.routePath)).toEqual([
+      '/colophon',
       '/experiments/alpha',
       '/privacy',
       '/terms',
