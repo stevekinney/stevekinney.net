@@ -199,10 +199,10 @@ for (const pagePath of [
     if (route.contentType === 'lesson') {
       expect(schema!.datePublished).toBeUndefined();
       await expect(page.locator('meta[property="article:published_time"]')).toHaveCount(0);
-      expect(text).not.toMatch(/^Date:/m);
+      expect(text).not.toMatch(/^Published:/m);
     } else {
       expect(schema!.datePublished).toBe(new Date(route.date).toISOString());
-      expect(text).toContain(`Date: ${route.date}`);
+      expect(text).toMatch(new RegExp(`^Published: ${route.date}( ·|$)`, 'm'));
     }
   });
 }

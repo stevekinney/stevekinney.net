@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type APIResponse, expect, test } from '@playwright/test';
 import { readdir } from 'node:fs/promises';
 
 // Only the Wrangler preview applies `_headers` and `_redirects`, so these checks live here and not
@@ -7,6 +7,16 @@ import { readdir } from 'node:fs/promises';
 const MARKDOWN = 'text/markdown; charset=utf-8';
 const PLAIN = 'text/plain; charset=utf-8';
 
+/**
+ * The canonical `Link` a twin answers with. Wrangler's development proxy rewrites every URL on the
+ * route's host (stevekinney.com) in a response header to its own origin, so under the preview the
+ * header names the preview server. The proxy rewrites only that host, so a match still proves the
+ * header named the site and this path. `src/lib/response-headers.test.ts` pins the production
+ * value, scheme and host included.
+ */
+const canonicalLink = (response: APIResponse, pagePath: string): string =>
+  `<${new URL(response.url()).origin}${pagePath}>; rel="canonical"`;
+
 test('a post answers at its twin as UTF-8 Markdown with a canonical Link to the page', async ({
   request,
 }) => {
@@ -14,9 +24,7 @@ test('a post answers at its twin as UTF-8 Markdown with a canonical Link to the 
 
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toBe(MARKDOWN);
-  expect(response.headers()['link']).toBe(
-    '<https://stevekinney.com/writing/agent-loops>; rel="canonical"',
-  );
+  expect(response.headers()['link']).toBe(canonicalLink(response, '/writing/agent-loops'));
   expect(response.headers()['x-robots-tag']).toBeUndefined();
   expect(await response.text()).toMatch(
     /^# .+\n\n> .+\n\nCanonical: https:\/\/stevekinney\.com\/writing\/agent-loops\n/,
@@ -34,9 +42,7 @@ test('a lesson and a course answer at their twins', async ({ request }) => {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     expect(response.headers()['content-type'], path).toBe(MARKDOWN);
-    expect(response.headers()['link'], path).toBe(
-      `<https://stevekinney.com${canonical}>; rel="canonical"`,
-    );
+    expect(response.headers()['link'], path).toBe(canonicalLink(response, canonical));
   }
 });
 
@@ -47,7 +53,7 @@ test('the home page twin has exactly one canonical, pointing at the home page', 
 
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toBe(MARKDOWN);
-  expect(response.headers()['link']).toBe('<https://stevekinney.com/>; rel="canonical"');
+  expect(response.headers()['link']).toBe(canonicalLink(response, '/'));
 });
 
 test('llms.txt and llms-full.txt files are plain text and ask not to be indexed', async ({
