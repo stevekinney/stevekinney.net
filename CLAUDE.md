@@ -2,7 +2,7 @@
 
 ## Build Commands
 
-- `bun dev` - Start dev server on port 4444
+- `bun dev` - Start dev server on port 4444 (a linked worktree gets its own port; see Worktrees)
 - `bun build` - Build for production
 - `bun run preview` - Serve `applications/website/build` with `wrangler dev`, as Cloudflare will
 - `bun run deploy` - Build, then `wrangler deploy` the static assets (Worker `website`)
@@ -56,6 +56,14 @@ machine, and nothing reads them — not Turbo, not the build, not the deploy. Ig
 when debugging cache behavior: an expired Vercel CLI token in
 `~/Library/Application Support/com.vercel.cli/auth.json`, and an expired `VERCEL_OIDC_TOKEN`
 in `.env.local`.
+
+## Worktrees
+
+- Create a worktree by hand with `wt switch --create <branch> --base origin/main`; Worktrunk's hook installs it.
+- A worktree made by Claude Code, Codex or `git worktree add` runs `bun run worktree:bootstrap` before anything else.
+- Run a worktree's dev server with `bun run dev:worktree start --wait` (then `status`, `logs`, `stop`); it prints the checkout's own URL. Agents run `wt` with `--no-hooks` and never approve hooks themselves.
+
+Mechanics, ports and hook approval are in `packages/scripts/worktree/README.md`.
 
 ## Deployment
 
