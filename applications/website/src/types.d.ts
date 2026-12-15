@@ -33,7 +33,7 @@ declare const __OPEN_GRAPH_RENDER_DIGEST__: string;
 /** Only defined by the dev server. Read it behind `import.meta.env.DEV`. */
 declare const __WORKSPACE_ROOT__: string;
 
-/** The content-enhancements bundle's build hash for cache busting, read fresh from `.build-hash`. */
+/** The content-enhancements bundle's build hash for cache busting, read fresh from `.build-metadata.json`. */
 declare module 'virtual:content-enhancements-build-hash' {
   const buildHash: string;
   export default buildHash;
