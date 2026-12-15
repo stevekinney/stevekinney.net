@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { repositoryRoot } from './content-paths.ts';
-import { runContentCommand } from './run-with-content-history.ts';
+import { collectContentHistory } from './content-repository/git-history.ts';
+import { resolveContentRevision, runContentCommand } from './run-with-content-history.ts';
 
 const runGit = async (
   cwd: string,
@@ -70,6 +71,76 @@ const createGitRepository = async (): Promise<string> => {
   await runGit(root, ['commit', '-qm', 'second']);
   return root;
 };
+
+describe('content revision', () => {
+  const commitAll = async (root: string, message: string): Promise<string> => {
+    await runGit(root, ['add', '.']);
+    await runGit(root, ['commit', '-qm', message]);
+    return runGit(root, ['rev-parse', 'HEAD']);
+  };
+
+  test.serial(
+    'ignores code-only commits and follows content changes, merges included',
+    async () => {
+      const root = await createGitRepository();
+      try {
+        const secondCommit = await runGit(root, ['rev-parse', 'HEAD']);
+        const initial = await runGit(root, ['rev-list', '--max-parents=0', 'HEAD']);
+        // The second commit only added `history.txt`, so the content revision stays on the first.
+        expect(await resolveContentRevision(root)).toBe(initial);
+
+        await writeFile(path.join(root, 'history.txt'), 'another code-only commit\n');
+        await commitAll(root, 'code only');
+        expect(await resolveContentRevision(root)).toBe(initial);
+
+        await writeFile(path.join(root, 'writing', 'post.md'), '---\ntitle: Post\n---\n\nEdited\n');
+        const contentCommit = await commitAll(root, 'content');
+        expect(contentCommit).not.toBe(secondCommit);
+        expect(await resolveContentRevision(root)).toBe(contentCommit);
+
+        // A merge that brings a content change in from a side branch.
+        await runGit(root, ['switch', '-q', '-c', 'side']);
+        await writeFile(path.join(root, 'writing', 'side.md'), '---\ntitle: Side\n---\n\nSide\n');
+        await commitAll(root, 'side content');
+        await runGit(root, ['switch', '-q', '-']);
+        await writeFile(path.join(root, 'history.txt'), 'code on the main branch\n');
+        await commitAll(root, 'code on main');
+        await runGit(root, ['merge', '-q', '--no-ff', '-m', 'merge side', 'side']);
+        const mergeCommit = await runGit(root, ['rev-parse', 'HEAD']);
+        expect(await resolveContentRevision(root)).toBe(mergeCommit);
+
+        // A code-only commit after the merge keeps the revision.
+        await writeFile(path.join(root, 'history.txt'), 'code after the merge\n');
+        await commitAll(root, 'code after merge');
+        const afterMerge = await resolveContentRevision(root);
+        expect(afterMerge).toBe(mergeCommit);
+
+        // The shortcut is only sound if the history it keys is the history of `HEAD`.
+        const atRevision = await collectContentHistory(root, afterMerge);
+        const atHead = await collectContentHistory(root, 'HEAD');
+        expect(atRevision.modified).toEqual(atHead.modified);
+        expect(atRevision.published).toEqual(atHead.published);
+        expect(atRevision.courses).toEqual(atHead.courses);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test.serial('falls back to HEAD when no commit touches Markdown or TOML', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-code-only-'));
+    try {
+      await runGit(root, ['init', '-q']);
+      await runGit(root, ['config', 'user.email', 'test@example.com']);
+      await runGit(root, ['config', 'user.name', 'Test']);
+      await writeFile(path.join(root, 'code.ts'), 'export {};\n');
+      const head = await commitAll(root, 'code');
+      expect(await resolveContentRevision(root)).toBe(head);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('content workflow entrypoints', () => {
   test('propagates validation failures instead of ignoring a background process exit', async () => {
