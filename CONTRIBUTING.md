@@ -36,7 +36,7 @@ bun run preview -- --ip 127.0.0.1 --port 4445
 bun run test:integration:dev
 ```
 
-Set `PLAYWRIGHT_BASE_URL` or `PLAYWRIGHT_PORT` if you use a different host/port.
+Set `PLAYWRIGHT_BASE_URL` or `PLAYWRIGHT_PORT` if you use a different host/port. In a linked worktree the tests look for the preview on that worktree's own port, not 4445; start it there, or set `PLAYWRIGHT_PORT=4445`. `packages/scripts/worktree/README.md` lists the ports.
 
 ## Content authoring
 
