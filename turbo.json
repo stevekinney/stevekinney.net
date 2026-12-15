@@ -103,7 +103,7 @@
         "finalize-website-build.ts",
         "image-storage.ts",
         "image-sources.ts",
-        "../../applications/image-host/src/**/*.ts",
+        "../../applications/images/src/**/*.ts",
         "open-graph-build.ts",
         "open-graph/**/*.ts",
         "../../applications/website/src/lib/{metadata,index-pages,pagination}.ts",
@@ -179,6 +179,17 @@
         "@stevekinney/scripts#playgrounds:build",
         "@stevekinney/scripts#content-enhancements:build"
       ]
+    },
+    "@stevekinney/images#check": {
+      "inputs": [
+        "src/**/*.ts",
+        "tsconfig.json",
+        "worker-configuration.d.ts",
+        "wrangler.jsonc",
+        "../../packages/utilities/**/*.ts",
+        "!../../packages/utilities/**/*.test.ts"
+      ],
+      "outputs": []
     },
     "@stevekinney/website#check:watch": {
       "dependsOn": [

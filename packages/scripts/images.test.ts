@@ -24,7 +24,7 @@ import {
   handleRequest,
   type Environment,
   type StoredObject,
-} from '../../applications/image-host/src/index.ts';
+} from '../../applications/images/src/index.ts';
 
 const SOURCE_KEY = 'images/0123456789abcdef/source.png';
 const HOST = 'https://images.example.com';

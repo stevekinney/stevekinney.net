@@ -102,8 +102,8 @@
         "@img/sharp-linux-x64": "0.35.4",
       },
     },
-    "applications/image-host": {
-      "name": "@stevekinney/image-host",
+    "applications/images": {
+      "name": "@stevekinney/images",
       "dependencies": {
         "@stevekinney/utilities": "workspace:*",
       },
@@ -864,7 +864,7 @@
 
     "@stevekinney/content-enhancements": ["@stevekinney/content-enhancements@workspace:packages/content-enhancements"],
 
-    "@stevekinney/image-host": ["@stevekinney/image-host@workspace:applications/image-host"],
+    "@stevekinney/images": ["@stevekinney/images@workspace:applications/images"],
 
     "@stevekinney/markdown": ["@stevekinney/markdown@workspace:packages/markdown"],
 

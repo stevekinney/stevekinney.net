@@ -13,13 +13,13 @@ paths:
   - 'packages/utilities/image-discovery.ts'
   - 'packages/utilities/image-manifest.ts'
   - 'packages/utilities/image-variants.ts'
-  - 'applications/image-host/**'
+  - 'applications/images/**'
   - 'image-manifest.json'
 ---
 
 # R2 Image Pipeline
 
-`bun images:sync` uploads each image's source file to the R2 bucket `stevekinney-net-assets` and records it in `image-manifest.json` at the repo root. The image host Worker (`applications/image-host`) serves the bucket and renders every smaller size on request.
+`bun images:sync` uploads each image's source file to the R2 bucket `stevekinney-net-assets` and records it in `image-manifest.json` at the repo root. The image host Worker (`applications/images`) serves the bucket and renders every smaller size on request.
 
 ## Key invariants
 
@@ -41,7 +41,7 @@ paths:
 - **The sync renders variants before pages link to them.** The bucket's own domain cannot render, so `bun images:sync` asks the Worker (`IMAGE_RENDER_HOST`) for every variant of a new or changed image (`linkedVariantKeys`) and does not write the manifest if one fails. `--backfill-variants` does it for every entry and the home page portrait (`SELF_PORTRAIT`); `bun images:verify` checks them all. The Worker stores a variant before it answers, so an immutable answer means the object is in the bucket.
 - **A failed transform serves the source** with `Cache-Control: public, max-age=300` and stores nothing, so the variant is tried again on a later request. This covers a spent Images allowance (5,000 unique transformations a month on the Free plan). Readers never see it, because pages link to the bucket's domain, where a missing variant is a 404; it is why the sync refuses to write the manifest until every variant renders.
 - **Workers Caching is on for the host** (`"cache": { "enabled": true }` in its `wrangler.jsonc`). The edge stores each cacheable response by path and answers repeat requests without running the Worker. Every response must therefore set `Cache-Control` deliberately: immutable for stored objects and rendered variants, short for the fallback, `no-store` for refusals. The cache is per deployed version and per data center, and unit tests cannot exercise it. Cloudflare bills a cache hit as a Worker request, so it is the bucket's domain, not this cache, that keeps image views off the Free plan's daily request limit.
-- **`IMMUTABLE_CACHE_CONTROL` in `packages/utilities/image-variants.ts` is the one definition** of the immutable policy, shared by the Worker, the upload script and the website's header policy; the Worker cannot import from `packages/scripts` because that code spawns processes. A `Range` that selects nothing (it starts at or past the end, or the object is empty) is a 416 with `Content-Range: bytes */size` and `no-store`. The Worker's binding types are declared by hand in `applications/image-host/src/index.ts`, and nothing type-checks that folder: it has no `tsconfig.json` and `@cloudflare/workers-types` is not a dependency.
+- **`IMMUTABLE_CACHE_CONTROL` in `packages/utilities/image-variants.ts` is the one definition** of the immutable policy, shared by the Worker, the upload script and the website's header policy; the Worker cannot import from `packages/scripts` because that code spawns processes. A `Range` that selects nothing (it starts at or past the end, or the object is empty) is a 416 with `Content-Range: bytes */size` and `no-store`. The Worker's binding types are declared narrowly by hand in `applications/images/src/index.ts`, so tests can pass fakes. `bun run check` (part of the root `check`) type-checks the folder against `worker-configuration.d.ts`, which `bun run types` generates from `wrangler.jsonc`. The check fails when that file is stale, and `src/bindings.ts` makes it fail when the real `Env` bindings stop satisfying the hand-written types. After changing `wrangler.jsonc`, run `bun run types` in `applications/images` and commit the result.
 - **The host answers an AVIF request with WebP when the image is too large to encode as AVIF** (seen at 1600px wide). The `Content-Type` is correct, so browsers decode it; do not assume a `.avif` variant holds AVIF.
 - **Older objects remain in the bucket** at `images/{hash}/original.{ext}` and `images/{hash}/avif-{width}w.avif` from before the host existed. Nothing references them.
 

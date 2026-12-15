@@ -46,9 +46,9 @@ export type ImageBucket = {
 
 export type ImageTransformer = {
   input: (stream: ReadableStream) => {
-    transform: (options: { width: number; fit: string }) => {
+    transform: (options: { width: number; fit: 'scale-down' }) => {
       output: (options: {
-        format: string;
+        format: (typeof VARIANT_FORMATS)[keyof typeof VARIANT_FORMATS];
         quality: number;
       }) => Promise<{ response: () => Response; contentType: () => string }>;
     };

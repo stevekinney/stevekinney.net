@@ -91,7 +91,7 @@ hook runs the sync when a commit stages Markdown, an image or the manifest and a
 source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
 `image-manifest.json`. Every image URL path is a bucket key: a source is
 `images/<hash>/source.<ext>` and a resized copy is `variants/<source key>/w960-q85.avif`. The
-image host Worker in `applications/image-host` renders a resized copy the first time its key is
+image host Worker in `applications/images` renders a resized copy the first time its key is
 asked for and stores it there; it renders only the widths in `VARIANT_WIDTHS`
 (`packages/utilities/image-variants.ts`). The sync asks for every copy before a page links to it,
 and pages load them from the bucket's own domain, `images.stevekinney.com` (`IMAGE_HOST`), where
