@@ -22,7 +22,11 @@ import { transformerMetaHighlight } from '@shikijs/transformers';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { extractAnnotations, injectAnnotations } from './src/lib/code-annotations.ts';
+import {
+  extractAnnotations,
+  injectAnnotations,
+  injectPlainTextAnnotations,
+} from './src/lib/code-annotations.ts';
 import { url as siteUrl } from './src/lib/metadata.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -131,9 +135,12 @@ const mdsvexOptions: MdsvexOptions = {
 
       // Unsupported Shiki languages (e.g. "text") get a plain <pre>
       // wrapper so whitespace and newlines are preserved.
-      if (!(lang in bundledLanguages)) {
-        const escaped = escapeSvelte(
-          cleanedCode.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+      if (!Object.hasOwn(bundledLanguages, lang)) {
+        const escaped = injectPlainTextAnnotations(
+          escapeSvelte(
+            cleanedCode.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+          ),
+          annotations,
         );
         const inner = `<pre style="background:transparent;margin:0;padding:0;color:#d6deeb"><code>${escaped}</code></pre>`;
 

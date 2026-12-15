@@ -3,6 +3,7 @@ import type { Element, Root } from 'hast';
 import type { Raw } from 'mdast-util-to-hast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
+import type { VFile } from 'vfile';
 import { fromHtml } from 'hast-util-from-html';
 
 import { findSvelteComponentRegions, maskSvelteComponentTags } from './svelte-component-tags.ts';
@@ -127,13 +128,17 @@ const rehypeObsidianIdentifiers: Plugin<[], Root> = () => (tree) => {
 };
 export default rehypeObsidianIdentifiers;
 
+/** mdsvex stores the source file as `filename`, which vfile does not map onto `path`. */
+const sourceFileName = (file: VFile): string =>
+  file.path ?? (file as unknown as { filename?: string }).filename ?? file.history[0] ?? 'document';
+
 /** Reject collisions after slug generation, including explicitly authored HTML IDs. */
 export const rehypeValidateObsidianIdentifiers: Plugin<[], Root> = () => (tree, file) => {
   const identifiers = new Set<string>();
   const check = (id: unknown): void => {
     if (typeof id !== 'string' || !id || id.includes('{')) return;
     if (identifiers.has(id))
-      throw new Error(`Duplicate HTML identifier '${id}' in ${file.path || 'document'}.`);
+      throw new Error(`Duplicate HTML identifier '${id}' in ${sourceFileName(file)}.`);
     identifiers.add(id);
   };
   visit(tree, 'element', (node) => check(node.properties.id));

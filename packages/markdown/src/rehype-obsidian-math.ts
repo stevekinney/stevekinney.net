@@ -166,6 +166,10 @@ const removeStyles = (tree: Root, originalStyles: ReadonlySet<Element>): void =>
   walk(tree);
 };
 
+/** mdsvex stores the source file as `filename`, which vfile does not map onto `path`. */
+const sourceFileName = (file: VFile): string =>
+  file.path ?? (file as unknown as { filename?: string }).filename ?? file.history[0] ?? 'document';
+
 const renderMath = rehypeMathjax(MATHJAX_OPTIONS) as unknown as (tree: Root, file: VFile) => void;
 
 const rehypeObsidianMath: Plugin<[], Root> = () => (tree, file) => {
@@ -179,7 +183,7 @@ const rehypeObsidianMath: Plugin<[], Root> = () => (tree, file) => {
     containsMathError(tree) ||
     file.messages.some((message) => message.source === 'rehype-mathjax')
   )
-    throw new Error(`Invalid Obsidian TeX in ${file.path || 'document'}.`);
+    throw new Error(`Invalid Obsidian TeX in ${sourceFileName(file)}.`);
   removeStyles(tree, originalStyles);
 };
 
