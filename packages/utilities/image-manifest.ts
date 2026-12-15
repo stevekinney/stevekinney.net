@@ -6,7 +6,6 @@
  */
 import { variantObjectKey, type VariantOptions } from './image-variants.ts';
 
-/** Origin of the image host Worker. The only place this host appears in the repository. */
 /**
  * The origin every published image URL points at: the image bucket's own public domain. Every URL
  * path is a bucket key, so the bucket serves it with no Worker running. It cannot render, and
@@ -75,7 +74,7 @@ export const sourceObjectKey = (sourcePath: string, hash: string): string =>
   `images/${hash}/source${extensionOf(sourcePath)}`;
 
 /** Public URL of a bucket key. */
-export const imageObjectUrl = (objectKey: string): string => `${IMAGE_HOST}/${objectKey}`;
+const imageObjectUrl = (objectKey: string): string => `${IMAGE_HOST}/${objectKey}`;
 
 type Addressed = Pick<ImageManifestEntry, 'hash'>;
 type Sized = Pick<ImageManifestEntry, 'hash' | 'avif'>;
@@ -144,7 +143,7 @@ export const SELF_PORTRAIT = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export const isImageManifestEntry = (value: unknown): value is ImageManifestEntry =>
+const isImageManifestEntry = (value: unknown): value is ImageManifestEntry =>
   isRecord(value) &&
   typeof value.hash === 'string' &&
   typeof value.width === 'number' &&

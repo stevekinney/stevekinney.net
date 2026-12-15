@@ -218,7 +218,7 @@ describe('contentDevelopmentPlugins', () => {
 
   it('registers every selected content, enhancement, playground, and shared dependency path', () => {
     const contentDirectory = path.join(temporaryDirectory, 'courses');
-    const contentDependencyPath = path.join(temporaryDirectory, 'content-repository.ts');
+    const contentDependencyPath = path.join(temporaryDirectory, 'content-repository', 'collect.ts');
     const enhancementSourceDirectory = path.join(temporaryDirectory, 'content-enhancements');
     const enhancementDependencyPath = path.join(
       temporaryDirectory,

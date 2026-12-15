@@ -39,13 +39,26 @@ export const findEagerClientFiles = (manifest: ClientManifest): Set<string> => {
 };
 
 /**
- * Reads the client manifest SvelteKit's Vite build writes, or returns null when
- * the build didn't write one.
+ * Reads the client manifest SvelteKit's Vite build writes. Returns null only when the build didn't
+ * write one (the file is absent). Any other failure, an unreadable file or invalid JSON, throws,
+ * so a lazy chunk is never silently held to the up-front limit because the manifest was corrupt.
  */
 export const readClientManifest = async (manifestPath: string): Promise<ClientManifest | null> => {
+  let contents: string;
   try {
-    return JSON.parse(await readFile(manifestPath, 'utf8')) as ClientManifest;
-  } catch {
-    return null;
+    contents = await readFile(manifestPath, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw new Error(`Could not read the client manifest at ${manifestPath}: ${String(error)}`, {
+      cause: error,
+    });
+  }
+
+  try {
+    return JSON.parse(contents) as ClientManifest;
+  } catch (error) {
+    throw new Error(`The client manifest at ${manifestPath} is not valid JSON: ${String(error)}`, {
+      cause: error,
+    });
   }
 };

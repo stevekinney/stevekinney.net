@@ -9,7 +9,6 @@
         "../../applications/website/package.json",
         "content-build.ts",
         "content-paths.ts",
-        "content-repository.ts",
         "content-repository/**/*.ts",
         "../utilities/package.json",
         "../utilities/content-types.ts",
@@ -36,7 +35,6 @@
       ],
       "outputs": [
         "../../applications/website/.generated/content-data.json",
-        "../../applications/website/.generated/tailwind-playground-source.html",
         "../../applications/website/.generated/obsidian-content.json",
         "../../applications/website/.generated/obsidian-math.css",
         "../../applications/website/.generated/playground-inputs.json",
@@ -51,7 +49,6 @@
         "validate-content.ts",
         "content-build.ts",
         "content-paths.ts",
-        "content-repository.ts",
         "content-repository/**/*.ts",
         "../utilities/package.json",
         "../utilities/content-types.ts",
@@ -97,7 +94,6 @@
         "content-repository.test.ts",
         "content-build.ts",
         "content-paths.ts",
-        "content-repository.ts",
         "content-repository/**/*.ts",
         "../utilities/content-types.ts",
         "../utilities/frontmatter.ts",
@@ -168,10 +164,6 @@
         "!playwright-report/**"
       ],
       "outputs": ["build/**", ".svelte-kit/output/**"]
-    },
-    "@stevekinney/website#build:stats": {
-      "dependsOn": ["@stevekinney/website#build"],
-      "env": ["BUNDLE_STATS"]
     },
     "@stevekinney/website#preview": {
       "dependsOn": ["@stevekinney/website#build"],

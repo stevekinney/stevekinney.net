@@ -23,21 +23,6 @@ if (!isInsideGitWorkTree()) {
   process.exit(0);
 }
 
-const hooksPath = (() => {
-  try {
-    return runGit(['config', '--local', '--get', 'core.hooksPath']);
-  } catch {
-    return '';
-  }
-})();
-
-if (hooksPath === '.husky' || hooksPath === '.husky/_') {
-  execFileSync('git', ['config', '--local', '--unset', 'core.hooksPath'], {
-    cwd: process.cwd(),
-    stdio: 'inherit',
-  });
-}
-
 const lefthookBinary = path.resolve(
   process.cwd(),
   'node_modules',

@@ -72,9 +72,7 @@ const mdsvexOptions: MdsvexOptions = {
       rehypeEnhanceImages,
       {
         manifestPath: imageManifestPath,
-        sizes: '(min-width: 1280px) 800px, (min-width: 768px) 80vw, 100vw',
         firstImagePriority: true,
-        classes: ['max-w-full'],
         strictManifest: strictImageManifest,
       },
     ]),

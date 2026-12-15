@@ -31,12 +31,12 @@ export const TRANSFORMABLE_CONTENT_TYPES: ReadonlySet<string> = new Set([
 /** Every variant is encoded at this quality; it is part of the stored key. */
 export const VARIANT_QUALITY = 85;
 /** The format of a variant whose URL names none. */
-export const DEFAULT_VARIANT_FORMAT: VariantFormat = 'webp';
+const DEFAULT_VARIANT_FORMAT: VariantFormat = 'webp';
 
 export type ImageVariant = { width: VariantWidth; format: VariantFormat };
 export type VariantOptions = { width: number; format?: VariantFormat };
 
-export const isVariantWidth = (width: number): width is VariantWidth =>
+const isVariantWidth = (width: number): width is VariantWidth =>
   (VARIANT_WIDTHS as readonly number[]).includes(width);
 
 const isVariantFormat = (format: string): format is VariantFormat =>

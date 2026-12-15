@@ -164,7 +164,7 @@ const exitNode: Handle = function (token) {
 };
 
 /** mdast handlers for the local Obsidian syntax tokens. */
-export const obsidianLocalFromMarkdown = (): FromMarkdownExtension => ({
+const obsidianLocalFromMarkdown = (): FromMarkdownExtension => ({
   enter: { obsidianComment: enterNode, obsidianBlockDefinition: enterNode },
   exit: { obsidianComment: exitNode, obsidianBlockDefinition: exitNode },
 });

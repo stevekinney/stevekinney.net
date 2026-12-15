@@ -206,7 +206,6 @@ const matchOpenGraphImageRequest = (
 const createPlaygroundMiddleware = (
   options: ContentDevelopmentPluginsOptions,
   rootDirectory: string,
-  allowRetainedHashes: boolean,
 ) =>
   serveStaticDirectory({
     rootDirectory,
@@ -217,9 +216,7 @@ const createPlaygroundMiddleware = (
       const relativeFilePath = pathname.slice(PLAYGROUND_URL_PREFIX.length);
       if (getManifestFiles(options.playgroundManifestPath).has(relativeFilePath))
         return relativeFilePath;
-      return allowRetainedHashes && playgroundFilePattern.test(relativeFilePath)
-        ? relativeFilePath
-        : null;
+      return playgroundFilePattern.test(relativeFilePath) ? relativeFilePath : null;
     },
   });
 
@@ -287,23 +284,7 @@ export function contentDevelopmentPlugins(
       name: 'serve-generated-tailwind-playgrounds',
       configureServer(server) {
         server.middlewares.use(
-          createPlaygroundMiddleware(options, options.generatedPlaygroundsDirectory, true),
-        );
-      },
-      configurePreviewServer(server) {
-        server.middlewares.use(
-          createPlaygroundMiddleware(
-            options,
-            path.resolve(
-              options.contentBuildWorkingDirectory,
-              '.svelte-kit',
-              'output',
-              'client',
-              'generated',
-              'playgrounds',
-            ),
-            false,
-          ),
+          createPlaygroundMiddleware(options, options.generatedPlaygroundsDirectory),
         );
       },
     },

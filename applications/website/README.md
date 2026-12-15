@@ -28,7 +28,7 @@ bun run test:unit        # vitest
 bun run storybook        # storybook on port 6006
 ```
 
-Content commands (collect + validate + build the generated tree) live in `@stevekinney/scripts`; the website app exposes them through `bun run content:build` and `bun run content:validate` wrappers.
+Content commands (collect + validate + build the generated tree) live in `@stevekinney/scripts`; run them from the repository root with `bun run content:build` and `bun run content:validate`.
 
 ## Authoring Tailwind playgrounds
 

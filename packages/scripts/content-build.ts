@@ -12,7 +12,7 @@ import {
   generatedObsidianContentPath,
   generatedObsidianMathStylesheetPath,
 } from './content-paths.ts';
-import { collectContentRepository } from './content-repository.ts';
+import { collectContentRepository } from './content-repository/collect.ts';
 import { reportMetadataIssues } from './content-metadata.ts';
 
 const main = async (): Promise<void> => {

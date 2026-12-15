@@ -2,7 +2,6 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, searchForWorkspaceRoot, type PluginOption } from 'vite';
 import { ViteToml } from 'vite-plugin-toml';
 
@@ -11,37 +10,41 @@ import { checkoutPorts, developmentPort } from '../../packages/scripts/worktree/
 import { contentDevelopmentPlugins } from './plugins/vite/content-development-plugins.ts';
 import { workspaceRootDefine } from './plugins/vite/workspace-root.ts';
 
-const enableBundleStats = process.env.BUNDLE_STATS === '1';
 const workspaceRoot = searchForWorkspaceRoot(process.cwd());
 
+const contentEnhancementsBuildHashPath = path.resolve(
+  workspaceRoot,
+  'applications',
+  'website',
+  '.generated',
+  'content-enhancements',
+  '.build-hash',
+);
+
+/**
+ * True only for `vite build` itself. Vitest, Storybook and `vite dev` also load this file, and
+ * none of them need the enhancement bundle, so the config stays a plain object that
+ * `vitest.config.ts` can spread. Storybook's build does not run `content-enhancements:build`.
+ */
+const isWebsiteProductionBuild =
+  /(^|[\\/])vite(\.js)?$/.test(process.argv[1] ?? '') && process.argv[2] === 'build';
+
+/**
+ * The `?v=` cache-buster for the enhancement bundle. Dev may run before the bundle exists, so it
+ * falls back to 'dev'. A production build must not: a missing hash would ship a permanent `?v=dev`.
+ */
 const readContentEnhancementsBuildHash = (): string => {
   try {
-    return readFileSync(
-      path.resolve(
-        workspaceRoot,
-        'applications',
-        'website',
-        '.generated',
-        'content-enhancements',
-        '.build-hash',
-      ),
-      'utf8',
-    ).trim();
-  } catch {
+    return readFileSync(contentEnhancementsBuildHashPath, 'utf8').trim();
+  } catch (error) {
+    if (isWebsiteProductionBuild) {
+      throw new Error(
+        `Missing ${contentEnhancementsBuildHashPath}. Run \`bun run content-enhancements:build\` before building the website.`,
+        { cause: error },
+      );
+    }
     return 'dev';
   }
-};
-
-const applyClientBuildOnly = (plugin: unknown): PluginOption => {
-  if (plugin && typeof plugin === 'object' && !Array.isArray(plugin)) {
-    (
-      plugin as {
-        apply?: (config: unknown, env: { command: string; isSsrBuild: boolean }) => boolean;
-      }
-    ).apply = (_config, env) => env.command === 'build' && !env.isSsrBuild;
-  }
-
-  return plugin as PluginOption;
 };
 
 const contentDirectories = ['writing', 'courses', 'projects'].map((directory) =>
@@ -98,7 +101,6 @@ const utilitiesDirectory = path.resolve(workspaceRoot, 'packages', 'utilities');
 const contentDependencyPaths = [
   contentBuildScriptPath,
   path.join(scriptsDirectory, 'content-metadata.ts'),
-  path.join(scriptsDirectory, 'content-repository.ts'),
   path.join(scriptsDirectory, 'content-repository'),
   path.join(utilitiesDirectory, 'content-types.ts'),
   path.join(utilitiesDirectory, 'frontmatter.ts'),
@@ -161,27 +163,6 @@ export default defineConfig({
     }),
     ViteToml(),
     tailwindcss(),
-    ...(enableBundleStats
-      ? [
-          applyClientBuildOnly(
-            visualizer({
-              filename: 'build/stats.html',
-              template: 'treemap',
-              gzipSize: true,
-              brotliSize: true,
-              open: false,
-            }),
-          ),
-          applyClientBuildOnly(
-            visualizer({
-              filename: 'build/stats.json',
-              template: 'raw-data',
-              gzipSize: true,
-              brotliSize: true,
-            }),
-          ),
-        ]
-      : []),
   ].filter(Boolean) as PluginOption[],
 
   server: {
