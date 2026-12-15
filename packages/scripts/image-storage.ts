@@ -165,8 +165,8 @@ const withRateLimitRetry = async <T extends { status: number }>(
     try {
       response = await send(AbortSignal.timeout(timeoutMilliseconds));
     } catch (error) {
-      // A fetch that fails, or is stopped by the timeout, reaches the commands as one clear error
-      // instead of a stack trace.
+      // A fetch or a body read that fails, or is stopped by the timeout, reaches the commands as one
+      // clear error instead of a stack trace.
       const timedOut = error instanceof Error && error.name === 'TimeoutError';
       throw new ImageStorageError(
         timedOut
@@ -211,15 +211,20 @@ export const fetchImageObject = async (
   timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
 ): Promise<Buffer | null> => {
   const url = `${IMAGE_RENDER_HOST}/${objectKey}`;
-  const response = await withRateLimitRetry(
-    (signal) => fetcher(url, { signal }),
+  // The body is read inside the retried request, so a download that outlasts the timeout is the
+  // same clear error as a request that never answers.
+  const { status, bytes } = await withRateLimitRetry(
+    async (signal) => {
+      const response = await fetcher(url, { signal });
+      return { status: response.status, bytes: await response.arrayBuffer() };
+    },
     url,
     retryDelayMilliseconds,
     timeoutMilliseconds,
   );
-  if (response.status === 200) return Buffer.from(await response.arrayBuffer());
-  if (response.status === 404) return null;
-  throw new ImageStorageError(`Unexpected status ${response.status} from GET ${url}.`);
+  if (status === 200) return Buffer.from(bytes);
+  if (status === 404) return null;
+  throw new ImageStorageError(`Unexpected status ${status} from GET ${url}.`);
 };
 
 type VariantFetcher = (
@@ -244,14 +249,15 @@ export const ensureImageVariant = async (
   timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
 ): Promise<boolean> => {
   const url = `${IMAGE_RENDER_HOST}/${variantKey}`;
-  const response = await withRateLimitRetry(
-    (signal) => fetcher(url, { signal }),
+  const { status, cacheControl } = await withRateLimitRetry(
+    async (signal) => {
+      const response = await fetcher(url, { signal });
+      await response.arrayBuffer();
+      return { status: response.status, cacheControl: response.headers.get('Cache-Control') ?? '' };
+    },
     url,
     retryDelayMilliseconds,
     timeoutMilliseconds,
   );
-  await response.arrayBuffer();
-  return (
-    response.status === 200 && (response.headers.get('Cache-Control') ?? '').includes('immutable')
-  );
+  return status === 200 && cacheControl.includes('immutable');
 };

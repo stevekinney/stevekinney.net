@@ -190,6 +190,24 @@ describe('image storage', () => {
     );
   });
 
+  test('counts a body that outlasts the timeout as the request not answering', async () => {
+    // The headers arrive at once; the body never finishes, so only the timeout ends it.
+    const slowBody = async (_url: string, { signal }: { signal: AbortSignal }) => ({
+      status: 200,
+      headers: { get: () => 'public, max-age=31536000, immutable' },
+      arrayBuffer: () =>
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    });
+
+    const failure = fetchImageObject('images/abc/source.png', slowBody, 0, 20);
+    await expect(failure).rejects.toBeInstanceOf(ImageStorageError);
+    await expect(failure).rejects.toThrow('did not answer within 0.02 seconds');
+    const variant = ensureImageVariant('variants/x/w480-q85.webp', slowBody, 0, 20);
+    await expect(variant).rejects.toBeInstanceOf(ImageStorageError);
+  });
+
   test('reports a failed connection as one clear error', async () => {
     const refused = async (): Promise<never> => {
       throw new TypeError('fetch failed');
