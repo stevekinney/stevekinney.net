@@ -96,11 +96,12 @@
 >
   <!-- Site header -->
   <header>
-    <h1 class="whitespace-nowrap xl:order-1">
+    <!-- Not a heading: every page names itself with the one `h1` inside `main`. -->
+    <div class="whitespace-nowrap xl:order-1">
       <a href="/" class="text-black dark:text-white" aria-label={`${author}'s homepage`}>
         <SiteWordmark />
       </a>
-    </h1>
+    </div>
   </header>
 
   <!-- Navigation -->
