@@ -3,6 +3,7 @@
   "agentGuidance": false,
   "tasks": {
     "@stevekinney/scripts#content:build": {
+      "env": ["CONTENT_GIT_REVISION"],
       "inputs": [
         "../../bun.lock",
         "../../package.json",
@@ -11,54 +12,8 @@
         "content-paths.ts",
         "content-repository/**/*.ts",
         "../utilities/package.json",
-        "../utilities/content-types.ts",
-        "../utilities/frontmatter.ts",
-        "../utilities/image-manifest.ts",
-        "../utilities/write-formatted-json.ts",
-        "../utilities/tailwind-playground.ts",
-        "../../applications/website/static/**",
-        "../../writing/**",
-        "!../../writing/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
-        "../../courses/**",
-        "!../../courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
-        "../../projects/**",
-        "!../../projects/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
-        "../markdown/package.json",
-        "../markdown/src/**/*.ts",
-        "../../image-manifest.json",
-        "build-artifacts.ts",
-        "../utilities/tailwind-playground-types.ts",
-        "../utilities/tailwind-playground-metadata.ts",
-        "content-metadata.ts",
-        "check-content-metadata.ts",
-        "run-with-content-history.ts"
-      ],
-      "outputs": [
-        "../../applications/website/.generated/content-data.json",
-        "../../applications/website/.generated/obsidian-content.json",
-        "../../applications/website/.generated/obsidian-math.css",
-        "../../applications/website/.generated/playground-inputs.json",
-        "../../applications/website/.generated/site-tailwind-candidates.txt"
-      ]
-    },
-    "@stevekinney/scripts#content:validate": {
-      "inputs": [
-        "../../bun.lock",
-        "../../package.json",
-        "../../applications/website/package.json",
-        "validate-content.ts",
-        "content-build.ts",
-        "content-paths.ts",
-        "content-repository/**/*.ts",
-        "../utilities/package.json",
-        "../utilities/content-types.ts",
-        "../utilities/frontmatter.ts",
-        "../utilities/image-manifest.ts",
-        "../utilities/tailwind-playground-metadata.ts",
-        "../utilities/tailwind-playground-types.ts",
-        "../utilities/write-formatted-json.ts",
-        "build-artifacts.ts",
-        "../utilities/tailwind-playground.ts",
+        "../utilities/**/*.ts",
+        "!../utilities/**/*.test.ts",
         "../../applications/website/static/**",
         "../../applications/website/src/routes/experiments/**/+page.svelte",
         "../../writing/**",
@@ -70,9 +25,42 @@
         "../markdown/package.json",
         "../markdown/src/**/*.ts",
         "../../image-manifest.json",
-        "content-metadata.ts",
-        "check-content-metadata.ts",
-        "run-with-content-history.ts"
+        "build-artifacts.ts",
+        "content-metadata.ts"
+      ],
+      "outputs": [
+        "../../applications/website/.generated/content-data.json",
+        "../../applications/website/.generated/obsidian-content.json",
+        "../../applications/website/.generated/obsidian-math.css",
+        "../../applications/website/.generated/playground-inputs.json",
+        "../../applications/website/.generated/site-tailwind-candidates.txt"
+      ]
+    },
+    "@stevekinney/scripts#content:validate": {
+      "env": ["CONTENT_GIT_REVISION"],
+      "inputs": [
+        "../../bun.lock",
+        "../../package.json",
+        "../../applications/website/package.json",
+        "validate-content.ts",
+        "content-build.ts",
+        "content-paths.ts",
+        "content-repository/**/*.ts",
+        "../utilities/package.json",
+        "../utilities/**/*.ts",
+        "!../utilities/**/*.test.ts",
+        "../../applications/website/static/**",
+        "../../applications/website/src/routes/experiments/**/+page.svelte",
+        "../../writing/**",
+        "!../../writing/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
+        "../../courses/**",
+        "!../../courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
+        "../../projects/**",
+        "!../../projects/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
+        "../markdown/package.json",
+        "../markdown/src/**/*.ts",
+        "../../image-manifest.json",
+        "content-metadata.ts"
       ],
       "cache": false
     },
@@ -88,6 +76,7 @@
     },
     "@stevekinney/scripts#test:unit": {
       "dependsOn": ["@stevekinney/scripts#content:build"],
+      "env": ["CONTENT_GIT_REVISION"],
       "inputs": [
         "build-report/**/*.ts",
         "../../turbo.json",
@@ -154,7 +143,10 @@
         "../../packages/components/**/*.{svelte,ts,js}",
         "../../packages/markdown/src/**/*.ts",
         "../../packages/utilities/**/*.ts",
-        "../../packages/scripts/*.ts",
+        "../../packages/scripts/content-paths.ts",
+        "../../packages/scripts/run-with-sharp-runtime.ts",
+        "../../packages/scripts/sync-generated-browser-assets.ts",
+        "../../packages/scripts/response-headers-build.ts",
         "../../packages/scripts/open-graph/**/*.ts",
         "../../packages/scripts/worktree/ports.ts",
         "../../image-manifest.json",
@@ -279,7 +271,10 @@
         "../utilities/tailwind-playground-types.ts",
         "../utilities/tailwind-playground-policy.ts"
       ],
-      "outputs": ["../../applications/website/.generated/playgrounds/**"]
+      "outputs": [
+        "../../applications/website/.generated/playgrounds/**",
+        "../../tmp/build-report/playground-build-metrics.json"
+      ]
     },
     "@stevekinney/scripts#content-enhancements:build": {
       "inputs": [
@@ -297,7 +292,10 @@
         "!../utilities/**/*.test.ts",
         "../utilities/package.json"
       ],
-      "outputs": ["../../applications/website/.generated/content-enhancements/**"]
+      "outputs": [
+        "../../applications/website/.generated/content-enhancements/**",
+        "../../tmp/build-report/enhancement-build-metrics.json"
+      ]
     },
     "@stevekinney/scripts#open-graph:build": {
       "dependsOn": ["@stevekinney/scripts#content:build"],
@@ -323,11 +321,12 @@
       "outputs": ["../../applications/website/.generated/open-graph/**"]
     },
     "@stevekinney/scripts#content:check": {
-      "cache": false
+      "cache": false,
+      "env": ["CONTENT_GIT_REVISION"]
     },
     "@stevekinney/scripts#content:fix": {
-      "cache": false
+      "cache": false,
+      "env": ["CONTENT_GIT_REVISION"]
     }
-  },
-  "globalEnv": ["CONTENT_GIT_REVISION"]
+  }
 }

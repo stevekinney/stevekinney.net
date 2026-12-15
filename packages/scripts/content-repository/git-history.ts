@@ -38,6 +38,8 @@ type RepositoryState = {
 
 const ZERO_HASH = /^0+$/;
 const TARGET = /^(?:writing\/[^/]+\.md|courses\/[^/]+\/(?:README\.md|index\.toml|[^/]+\.md))$/;
+/** The only paths whose changes the history reads; anything else cannot alter its result. */
+export const CONTENT_HISTORY_PATHSPEC = [':(glob)**/*.md', ':(glob)**/*.toml'] as const;
 const isMarkdown = (filePath: string): boolean => filePath.endsWith('.md');
 const isCourseAnchor = (filePath: string): boolean =>
   filePath.endsWith('/README.md') || filePath.endsWith('/index.toml');
@@ -372,8 +374,7 @@ export const collectContentHistory = async (
     '--root',
     revision,
     '--',
-    ':(glob)**/*.md',
-    ':(glob)**/*.toml',
+    ...CONTENT_HISTORY_PATHSPEC,
   ]);
   const allChanges = parseChanges(raw);
   const aliases = buildAliases(allChanges, currentPaths);

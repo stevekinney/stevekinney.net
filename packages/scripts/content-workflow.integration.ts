@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { repositoryRoot } from './content-paths.ts';
-import { runContentCommand } from './run-with-content-history.ts';
+import { collectContentHistory } from './content-repository/git-history.ts';
+import { resolveContentRevision, runContentCommand } from './run-with-content-history.ts';
 
 const runGit = async (
   cwd: string,
@@ -70,6 +71,76 @@ const createGitRepository = async (): Promise<string> => {
   await runGit(root, ['commit', '-qm', 'second']);
   return root;
 };
+
+describe('content revision', () => {
+  const commitAll = async (root: string, message: string): Promise<string> => {
+    await runGit(root, ['add', '.']);
+    await runGit(root, ['commit', '-qm', message]);
+    return runGit(root, ['rev-parse', 'HEAD']);
+  };
+
+  test.serial(
+    'ignores code-only commits and follows content changes, merges included',
+    async () => {
+      const root = await createGitRepository();
+      try {
+        const secondCommit = await runGit(root, ['rev-parse', 'HEAD']);
+        const initial = await runGit(root, ['rev-list', '--max-parents=0', 'HEAD']);
+        // The second commit only added `history.txt`, so the content revision stays on the first.
+        expect(await resolveContentRevision(root)).toBe(initial);
+
+        await writeFile(path.join(root, 'history.txt'), 'another code-only commit\n');
+        await commitAll(root, 'code only');
+        expect(await resolveContentRevision(root)).toBe(initial);
+
+        await writeFile(path.join(root, 'writing', 'post.md'), '---\ntitle: Post\n---\n\nEdited\n');
+        const contentCommit = await commitAll(root, 'content');
+        expect(contentCommit).not.toBe(secondCommit);
+        expect(await resolveContentRevision(root)).toBe(contentCommit);
+
+        // A merge that brings a content change in from a side branch.
+        await runGit(root, ['switch', '-q', '-c', 'side']);
+        await writeFile(path.join(root, 'writing', 'side.md'), '---\ntitle: Side\n---\n\nSide\n');
+        await commitAll(root, 'side content');
+        await runGit(root, ['switch', '-q', '-']);
+        await writeFile(path.join(root, 'history.txt'), 'code on the main branch\n');
+        await commitAll(root, 'code on main');
+        await runGit(root, ['merge', '-q', '--no-ff', '-m', 'merge side', 'side']);
+        const mergeCommit = await runGit(root, ['rev-parse', 'HEAD']);
+        expect(await resolveContentRevision(root)).toBe(mergeCommit);
+
+        // A code-only commit after the merge keeps the revision.
+        await writeFile(path.join(root, 'history.txt'), 'code after the merge\n');
+        await commitAll(root, 'code after merge');
+        const afterMerge = await resolveContentRevision(root);
+        expect(afterMerge).toBe(mergeCommit);
+
+        // The shortcut is only sound if the history it keys is the history of `HEAD`.
+        const atRevision = await collectContentHistory(root, afterMerge);
+        const atHead = await collectContentHistory(root, 'HEAD');
+        expect(atRevision.modified).toEqual(atHead.modified);
+        expect(atRevision.published).toEqual(atHead.published);
+        expect(atRevision.courses).toEqual(atHead.courses);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test.serial('falls back to HEAD when no commit touches Markdown or TOML', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-code-only-'));
+    try {
+      await runGit(root, ['init', '-q']);
+      await runGit(root, ['config', 'user.email', 'test@example.com']);
+      await runGit(root, ['config', 'user.name', 'Test']);
+      await writeFile(path.join(root, 'code.ts'), 'export {};\n');
+      const head = await commitAll(root, 'code');
+      expect(await resolveContentRevision(root)).toBe(head);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('content workflow entrypoints', () => {
   test('propagates validation failures instead of ignoring a background process exit', async () => {
@@ -140,7 +211,7 @@ describe('content workflow entrypoints', () => {
     }
   });
 
-  test.serial('includes CONTENT_GIT_REVISION in Turbo cache hashing', async () => {
+  test.serial('hashes CONTENT_GIT_REVISION only into tasks that declare it', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-turbo-'));
     try {
       await mkdir(path.join(root, 'packages', 'fixture'), { recursive: true });
@@ -155,35 +226,41 @@ describe('content workflow entrypoints', () => {
       );
       await writeFile(
         path.join(root, 'packages', 'fixture', 'package.json'),
-        JSON.stringify({ name: 'fixture', scripts: { check: 'exit 0' } }),
+        JSON.stringify({ name: 'fixture', scripts: { check: 'exit 0', history: 'exit 0' } }),
       );
       await writeFile(
         path.join(root, 'turbo.json'),
         JSON.stringify({
           $schema: 'https://turbo.build/schema.json',
-          tasks: { check: {} },
-          globalEnv: ['CONTENT_GIT_REVISION'],
+          tasks: { check: {}, history: { env: ['CONTENT_GIT_REVISION'] } },
         }),
       );
       const turbo = path.resolve(repositoryRoot, 'node_modules/.bin/turbo');
       const hashes = await Promise.all(
         ['revision-a', 'revision-b'].map(async (revision) => {
-          const child = Bun.spawn([turbo, 'run', 'check', '--dry=json', '--output-logs=none'], {
-            cwd: root,
-            env: { ...process.env, CONTENT_GIT_REVISION: revision },
-            stdout: 'pipe',
-            stderr: 'pipe',
-          });
+          const child = Bun.spawn(
+            [turbo, 'run', 'check', 'history', '--dry=json', '--output-logs=none'],
+            {
+              cwd: root,
+              env: { ...process.env, CONTENT_GIT_REVISION: revision },
+              stdout: 'pipe',
+              stderr: 'pipe',
+            },
+          );
           const [output, error, code] = await Promise.all([
             new Response(child.stdout).text(),
             new Response(child.stderr).text(),
             child.exited,
           ]);
           if (code !== 0) throw new Error(error);
-          return JSON.parse(output).tasks[0].hash as string;
+          const tasks = JSON.parse(output).tasks as { task: string; hash: string }[];
+          const hashOf = (task: string): string => tasks.find((entry) => entry.task === task)!.hash;
+          return { check: hashOf('check'), history: hashOf('history') };
         }),
       );
-      expect(hashes[0]).not.toBe(hashes[1]);
+      // A task that declares the variable is keyed by it; a task that does not is untouched.
+      expect(hashes[0]!.history).not.toBe(hashes[1]!.history);
+      expect(hashes[0]!.check).toBe(hashes[1]!.check);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

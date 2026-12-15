@@ -10,6 +10,7 @@ type TurboTask = {
   outputs?: string[];
   dependsOn?: string[];
   cache?: boolean;
+  env?: string[];
 };
 
 const readTurboTasks = async (): Promise<Record<string, TurboTask>> => {
@@ -18,6 +19,27 @@ const readTurboTasks = async (): Promise<Record<string, TurboTask>> => {
   };
   return configuration.tasks;
 };
+
+describe('turbo content history revision', () => {
+  test('is declared per task, never globally', async () => {
+    const configuration = JSON.parse(await readFile(turboPath, 'utf8')) as {
+      globalEnv?: string[];
+      tasks: Record<string, TurboTask>;
+    };
+    // A global declaration would change every task hash on every commit.
+    expect(configuration.globalEnv ?? []).not.toContain('CONTENT_GIT_REVISION');
+    // Turbo runs in strict environment mode, so a task that reads the history must declare it.
+    for (const taskName of [
+      '@stevekinney/scripts#content:build',
+      '@stevekinney/scripts#content:validate',
+      '@stevekinney/scripts#content:check',
+      '@stevekinney/scripts#content:fix',
+      '@stevekinney/scripts#test:unit',
+    ]) {
+      expect(configuration.tasks[taskName]?.env).toContain('CONTENT_GIT_REVISION');
+    }
+  });
+});
 
 describe('turbo generated asset graph', () => {
   test('keeps website build cache outputs needed by preview and build reports', async () => {
@@ -33,10 +55,10 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/scripts#content:build']?.inputs).toEqual(
       expect.arrayContaining([
         'build-artifacts.ts',
-        '../utilities/tailwind-playground.ts',
-        '../utilities/tailwind-playground-types.ts',
-        '../utilities/tailwind-playground-metadata.ts',
-        '../utilities/write-formatted-json.ts',
+        '../utilities/**/*.ts',
+        '!../utilities/**/*.test.ts',
+        // `validation.ts` checks that an experiment route has a page.
+        '../../applications/website/src/routes/experiments/**/+page.svelte',
       ]),
     );
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.inputs).toEqual(
@@ -59,11 +81,25 @@ describe('turbo generated asset graph', () => {
     );
     expect(tasks['@stevekinney/scripts#content:validate']?.inputs).toEqual(
       expect.arrayContaining([
-        'build-artifacts.ts',
-        '../utilities/write-formatted-json.ts',
-        '../utilities/tailwind-playground-types.ts',
-        '../utilities/tailwind-playground-metadata.ts',
+        '../utilities/**/*.ts',
+        '!../utilities/**/*.test.ts',
+        '../../applications/website/src/routes/experiments/**/+page.svelte',
       ]),
+    );
+    // Neither task imports these, so editing them must not invalidate the collected content.
+    for (const taskName of [
+      '@stevekinney/scripts#content:build',
+      '@stevekinney/scripts#content:validate',
+    ]) {
+      expect(tasks[taskName]?.inputs).not.toContain('check-content-metadata.ts');
+      expect(tasks[taskName]?.inputs).not.toContain('run-with-content-history.ts');
+    }
+    // These write files the build report reads, so a cache hit has to restore them.
+    expect(tasks['@stevekinney/scripts#playgrounds:build']?.outputs).toContain(
+      '../../tmp/build-report/playground-build-metrics.json',
+    );
+    expect(tasks['@stevekinney/scripts#content-enhancements:build']?.outputs).toContain(
+      '../../tmp/build-report/enhancement-build-metrics.json',
     );
     expect(tasks['@stevekinney/scripts#test:unit']?.inputs).toEqual(
       expect.arrayContaining([
@@ -129,6 +165,17 @@ describe('turbo generated asset graph', () => {
         '../../applications/website/src/routes/experiments/*/experiment.ts',
       ]),
     );
+    // The build runs and imports only these scripts, so editing image tooling must not rebuild it.
+    const buildInputs = tasks['@stevekinney/website#build']?.inputs ?? [];
+    expect(buildInputs).not.toContain('../../packages/scripts/*.ts');
+    expect(buildInputs).toEqual(
+      expect.arrayContaining([
+        '../../packages/scripts/content-paths.ts',
+        '../../packages/scripts/run-with-sharp-runtime.ts',
+        '../../packages/scripts/sync-generated-browser-assets.ts',
+        '../../packages/scripts/response-headers-build.ts',
+      ]),
+    );
     for (const taskName of ['@stevekinney/website#build', '@stevekinney/website#dev']) {
       expect(tasks[taskName]?.dependsOn).toContain('@stevekinney/scripts#open-graph:build');
     }
@@ -145,6 +192,7 @@ describe('turbo generated asset graph', () => {
     );
     expect(tasks['@stevekinney/scripts#content-enhancements:build']?.outputs).toEqual([
       '../../applications/website/.generated/content-enhancements/**',
+      '../../tmp/build-report/enhancement-build-metrics.json',
     ]);
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.dependsOn).toContain(
       '@stevekinney/scripts#content:build',

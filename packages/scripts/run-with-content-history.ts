@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { repositoryRoot } from './content-paths.ts';
+import { CONTENT_HISTORY_PATHSPEC } from './content-repository/git-history.ts';
 
 async function git(root: string, argumentsList: string[]): Promise<string> {
   const child = Bun.spawn(['git', ...argumentsList], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
@@ -10,6 +11,56 @@ async function git(root: string, argumentsList: string[]): Promise<string> {
   ]);
   if (code !== 0) throw new Error(`Cannot prepare content history: ${error.trim()}`);
   return output.trim();
+}
+
+/**
+ * The newest commit the content history can see. `collectContentHistory` reads only Markdown and
+ * TOML changes (the same pathspec and history options as its change log), so a commit that touches
+ * neither leaves its result unchanged. Keying the cache on this commit rather than `HEAD` lets
+ * code-only commits keep the same Turbo hashes. A repository with no such commit falls back to
+ * `HEAD`.
+ *
+ * `--sparse` is what the change log uses, and it lists every commit, so the first commit with a
+ * raw change line is found by reading the log until one appears, then stopping git.
+ */
+export async function resolveContentRevision(root = repositoryRoot): Promise<string> {
+  const child = Bun.spawn(
+    [
+      'git',
+      'log',
+      '--raw',
+      '--no-abbrev',
+      '--format=%H',
+      '--full-history',
+      '--sparse',
+      '--diff-merges=first-parent',
+      'HEAD',
+      '--',
+      ...CONTENT_HISTORY_PATHSPEC,
+    ],
+    { cwd: root, stdout: 'pipe', stderr: 'pipe' },
+  );
+  const decoder = new TextDecoder();
+  let pending = '';
+  let commit = '';
+  let found = '';
+  const inspect = (line: string): void => {
+    if (found || line === '') return;
+    if (line.startsWith(':')) found = commit;
+    else commit = line;
+  };
+  for await (const chunk of child.stdout) {
+    pending += decoder.decode(chunk, { stream: true });
+    const lines = pending.split('\n');
+    pending = lines.pop() ?? '';
+    lines.forEach(inspect);
+    if (found) break;
+  }
+  if (!found) inspect(pending);
+  if (found) child.kill();
+  const [error, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
+  if (!found && code !== 0) throw new Error(`Cannot prepare content history: ${error.trim()}`);
+  return found || (await git(root, ['rev-parse', '--verify', 'HEAD^{commit}']));
 }
 
 /** Capture history before Turbo computes cache keys. Content dates need the full history. */
@@ -26,7 +77,7 @@ export async function runContentCommand(command: string[], root = repositoryRoot
       );
     }
   }
-  const revision = await git(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
+  const revision = await resolveContentRevision(root);
   const child = Bun.spawn(command, {
     cwd: root,
     env: { ...process.env, CONTENT_GIT_REVISION: revision },
