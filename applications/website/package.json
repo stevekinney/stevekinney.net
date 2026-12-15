@@ -17,7 +17,7 @@
     "rehype-unwrap-images": "^1.0.0"
   },
   "scripts": {
-    "dev": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" bunx vite dev --port 4444",
+    "dev": "NODE_OPTIONS=\"--import tsx --disable-warning=ExperimentalWarning\" bunx vite dev",
     "build": "NODE_OPTIONS=\"--max-old-space-size=4096 --import tsx --disable-warning=ExperimentalWarning\" bunx run-with-sharp-runtime node \"$(bun pm bin)/vite\" build && bunx sync-generated-browser-assets && bunx response-headers-build",
     "preview": "bunx wrangler dev",
     "deploy": "bunx wrangler deploy",

@@ -6,6 +6,7 @@ import { defineConfig, searchForWorkspaceRoot, type PluginOption } from 'vite';
 import { ViteToml } from 'vite-plugin-toml';
 
 import { computeOpenGraphRenderDigest } from '../../packages/scripts/open-graph/render-digest.ts';
+import { checkoutPorts, developmentPort } from '../../packages/scripts/worktree/ports.ts';
 import { contentDevelopmentPlugins } from './plugins/vite/content-development-plugins.ts';
 import { workspaceRootDefine } from './plugins/vite/workspace-root.ts';
 
@@ -165,6 +166,13 @@ export default defineConfig({
   ].filter(Boolean) as PluginOption[],
 
   server: {
+    // The main checkout keeps 4444, a linked worktree gets its own port, and a launcher's `PORT`
+    // wins over both. A taken port is an error, never a silent move to the next one, which could be
+    // another checkout's. The host is pinned because `localhost` binds IPv6 on macOS, where a
+    // second server on the same port as an IPv4 one starts without complaint.
+    host: '127.0.0.1',
+    port: developmentPort(checkoutPorts(workspaceRoot)),
+    strictPort: true,
     fs: {
       allow: [workspaceRoot, ...contentDirectories],
     },
