@@ -78,6 +78,20 @@ export async function runContentCommand(command: string[], root = repositoryRoot
     }
   }
   const revision = await resolveContentRevision(root);
+  // Turbo and the dev server are long-lived: pass a stop request on so the child shuts down
+  // cleanly instead of being orphaned when this wrapper is the process that receives it. The
+  // handlers go in before the spawn: installed after it, a stop request that arrived while the
+  // child was already running would kill this wrapper with the default action and orphan it.
+  const forwardedSignals = ['SIGINT', 'SIGTERM'] as const;
+  type ForwardedSignal = (typeof forwardedSignals)[number];
+  const spawned: { child?: ReturnType<typeof Bun.spawn> } = {};
+  const pendingSignals: ForwardedSignal[] = [];
+  const forward = (signal: ForwardedSignal) => (): void => {
+    if (spawned.child) spawned.child.kill(signal);
+    else pendingSignals.push(signal);
+  };
+  const handlers = forwardedSignals.map((signal) => [signal, forward(signal)] as const);
+  for (const [signal, handler] of handlers) process.on(signal, handler);
   const child = Bun.spawn(command, {
     cwd: root,
     env: { ...process.env, CONTENT_GIT_REVISION: revision },
@@ -85,7 +99,13 @@ export async function runContentCommand(command: string[], root = repositoryRoot
     stdout: 'inherit',
     stderr: 'inherit',
   });
-  return await child.exited;
+  spawned.child = child;
+  for (const signal of pendingSignals) child.kill(signal);
+  try {
+    return await child.exited;
+  } finally {
+    for (const [signal, handler] of handlers) process.off(signal, handler);
+  }
 }
 
 if (import.meta.main) {

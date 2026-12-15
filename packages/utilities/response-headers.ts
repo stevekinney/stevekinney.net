@@ -1,4 +1,5 @@
 import { IMAGE_HOST } from './image-manifest.ts';
+import { IMMUTABLE_CACHE_CONTROL } from './image-variants.ts';
 import { PLAYGROUND_URL_PREFIX, playgroundResponseHeaders } from './tailwind-playground-policy.ts';
 
 /**
@@ -34,8 +35,6 @@ export const SITE_CONTENT_SECURITY_POLICY = [
   `object-src 'self' ${CONTENT_ASSET_ORIGIN}`,
   "frame-ancestors 'none'",
 ].join('; ');
-
-export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 export const siteResponseHeaders: Record<string, string> = {
   'X-Frame-Options': 'DENY',

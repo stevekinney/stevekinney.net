@@ -25,8 +25,7 @@
         "../markdown/package.json",
         "../markdown/src/**/*.ts",
         "../../image-manifest.json",
-        "build-artifacts.ts",
-        "content-metadata.ts"
+        "build-artifacts.ts"
       ],
       "outputs": [
         "../../applications/website/.generated/content-data.json",
@@ -43,9 +42,9 @@
         "../../package.json",
         "../../applications/website/package.json",
         "validate-content.ts",
-        "content-build.ts",
         "content-paths.ts",
         "content-repository/**/*.ts",
+        "!content-repository/**/*.test.ts",
         "../utilities/package.json",
         "../utilities/**/*.ts",
         "!../utilities/**/*.test.ts",
@@ -59,13 +58,9 @@
         "!../../projects/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}",
         "../markdown/package.json",
         "../markdown/src/**/*.ts",
-        "../../image-manifest.json",
-        "content-metadata.ts"
+        "../../image-manifest.json"
       ],
-      "cache": false
-    },
-    "@stevekinney/scripts#content:images:check": {
-      "cache": false
+      "outputs": []
     },
     "@stevekinney/scripts#images:check": {
       "cache": false
@@ -99,23 +94,21 @@
         "../../bun.lock",
         "*.test.ts",
         "playgrounds-build.ts",
-        "playground-document.ts",
         "build-artifacts.ts",
         "tailwind-playground.css",
         "content-enhancements-build.ts",
         "content-enhancement-build-hash.ts",
         "sync-generated-browser-assets.ts",
         "response-headers-build.ts",
+        "finalize-website-build.ts",
         "image-storage.ts",
         "image-sources.ts",
-        "../../applications/image-host/src/**/*.ts",
+        "../../applications/images/src/**/*.ts",
         "open-graph-build.ts",
         "open-graph/**/*.ts",
         "../../applications/website/src/lib/{metadata,index-pages,pagination}.ts",
         "../../applications/website/src/routes/experiments/*/experiment.ts",
         "../utilities/**/*.ts",
-        "content-metadata.ts",
-        "check-content-metadata.ts",
         "run-with-content-history.ts",
         "worktree/**/*.ts",
         "../../templates/**",
@@ -147,6 +140,7 @@
         "../../packages/scripts/run-with-sharp-runtime.ts",
         "../../packages/scripts/sync-generated-browser-assets.ts",
         "../../packages/scripts/response-headers-build.ts",
+        "../../packages/scripts/finalize-website-build.ts",
         "../../packages/scripts/open-graph/**/*.ts",
         "../../packages/scripts/worktree/ports.ts",
         "../../image-manifest.json",
@@ -187,6 +181,17 @@
         "@stevekinney/scripts#playgrounds:build",
         "@stevekinney/scripts#content-enhancements:build"
       ]
+    },
+    "@stevekinney/images#check": {
+      "inputs": [
+        "src/**/*.ts",
+        "tsconfig.json",
+        "worker-configuration.d.ts",
+        "wrangler.jsonc",
+        "../../packages/utilities/**/*.ts",
+        "!../../packages/utilities/**/*.test.ts"
+      ],
+      "outputs": []
     },
     "@stevekinney/website#check:watch": {
       "dependsOn": [
@@ -264,7 +269,6 @@
         "package.json",
         "../../bun.lock",
         "playgrounds-build.ts",
-        "playground-document.ts",
         "build-artifacts.ts",
         "content-paths.ts",
         "tailwind-playground.css",
@@ -313,9 +317,9 @@
         "../utilities/open-graph-hash.ts",
         "../utilities/content-types.ts",
         "../../applications/website/static/fonts/**",
-        "../../applications/website/src/lib/metadata.ts",
-        "../../applications/website/src/lib/index-pages.ts",
-        "../../applications/website/src/lib/pagination.ts",
+        "../utilities/metadata.ts",
+        "../utilities/index-pages.ts",
+        "../utilities/pagination.ts",
         "../../applications/website/src/routes/experiments/*/experiment.ts"
       ],
       "outputs": ["../../applications/website/.generated/open-graph/**"]

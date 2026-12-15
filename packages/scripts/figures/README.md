@@ -40,7 +40,7 @@ Writes the SVG to `courses/<course>/assets/`, where the lesson links to it, and 
 bun run figures:verify
 ```
 
-Rebuilds every source into `tmp/figures/` and checks two things: the result has the hash `image-manifest.json` records for the published file, and its description is the alt text of the lesson's image line. Pass ids to verify only those figures. It takes about ten seconds for all of them.
+Rebuilds every source into `tmp/figures/` and checks that each one has an entry in `image-manifest.json` with the hash of the rebuilt file, that a lesson shows it, and that its description is the alt text of the lesson's image line (the four problems it reports are listed under "What verification covers"). Pass ids to verify only those figures. It takes about ten seconds for all of them.
 
 ## Changing a figure
 

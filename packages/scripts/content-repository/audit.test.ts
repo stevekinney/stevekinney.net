@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseFrontmatter } from '@stevekinney/utilities/frontmatter';
 
-import { auditContentMetadata } from './content-metadata.ts';
+import { auditContentMetadata } from './audit.ts';
 
 const roots: string[] = [];
 const history = {
@@ -115,5 +115,17 @@ describe('content metadata workflow', () => {
     await expect(
       auditContentMetadata({ root, history, paths: ['../escape.md'], fix: true }),
     ).rejects.toThrow();
+  });
+});
+
+describe('audit command line', () => {
+  test('recognises --fix after the paths instead of treating it as a path', () => {
+    const result = Bun.spawnSync(
+      ['bun', path.resolve(import.meta.dir, 'audit.ts'), 'writing/does-not-exist.md', '--fix'],
+      { stdout: 'pipe', stderr: 'pipe' },
+    );
+    const output = result.stderr.toString() + result.stdout.toString();
+    expect(output).toContain('writing/does-not-exist.md');
+    expect(output).not.toContain("'--fix'");
   });
 });

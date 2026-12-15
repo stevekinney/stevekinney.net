@@ -1,5 +1,4 @@
-#!/usr/bin/env bun
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -39,14 +38,8 @@ export const writeResponseHeaders = async (buildRoot = websiteBuildRoot): Promis
     );
   }
 
-  await writeFile(path.join(buildRoot, '_headers'), renderHeadersFile());
+  // Write beside the destination and rename, so a reader never sees a half-written `_headers`.
+  const temporaryPath = path.join(buildRoot, `_headers.${process.pid}.tmp`);
+  await writeFile(temporaryPath, renderHeadersFile());
+  await rename(temporaryPath, path.join(buildRoot, '_headers'));
 };
-
-if (import.meta.main) {
-  try {
-    await writeResponseHeaders();
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-}

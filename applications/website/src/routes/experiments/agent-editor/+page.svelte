@@ -29,7 +29,7 @@
   import ToolAccessEditor from '$lib/experiments/tool-rules/tool-access-editor.svelte';
   import { readToolAccess } from '$lib/experiments/tool-rules/tool-rules';
   import type { ToolAccess } from '$lib/experiments/tool-rules/tool-rules';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
   import { buildBreadcrumbSchema } from '$lib/structured-data';

@@ -4,10 +4,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import {
-  computeContentEnhancementBuildHash,
-  listContentEnhancementBuildHashInputs,
-} from './content-enhancement-build-hash.ts';
+import { computeContentEnhancementBuildHash } from './content-enhancement-build-hash.ts';
 
 let temporaryRoot: string;
 let packageRoot: string;
@@ -36,21 +33,30 @@ describe('content enhancement build hash', () => {
     await rm(temporaryRoot, { recursive: true, force: true });
   });
 
-  test('includes package source assets and dependency files in a stable order', async () => {
-    await writeTextFile(path.join(packageRoot, 'src', 'theme.css'), '.copy { color: green; }\n');
+  test('does not depend on the order the files were created in', async () => {
+    const otherRoot = await mkdtemp(path.join(os.tmpdir(), 'content-enhancement-hash-'));
+    try {
+      const otherPackageRoot = path.join(otherRoot, 'packages', 'content-enhancements');
+      const files: Array<[string, string]> = [
+        ['src/theme.css', '.copy { color: green; }\n'],
+        ['src/content-enhancements.ts', 'export {};\n'],
+        ['tsconfig.json', '{"compilerOptions":{}}\n'],
+        ['package.json', '{"name":"content-enhancements"}\n'],
+      ];
+      for (const [file, contents] of [...files].reverse()) {
+        await writeTextFile(path.join(otherPackageRoot, file), contents);
+      }
+      await writeTextFile(path.join(otherRoot, 'bun.lock'), 'lockfile v1\n');
+      await writeTextFile(path.join(otherRoot, 'package.json'), '{"dependencies":{}}\n');
 
-    const inputKeys = (await listContentEnhancementBuildHashInputs(packageRoot, temporaryRoot)).map(
-      (input) => input.cacheKey,
-    );
+      await writeTextFile(path.join(packageRoot, 'src', 'theme.css'), '.copy { color: green; }\n');
 
-    expect(inputKeys).toEqual([
-      'content-enhancements/package.json',
-      'content-enhancements/src/content-enhancements.ts',
-      'content-enhancements/src/theme.css',
-      'content-enhancements/tsconfig.json',
-      'repository/bun.lock',
-      'repository/package.json',
-    ]);
+      expect(await computeContentEnhancementBuildHash(otherPackageRoot, otherRoot)).toBe(
+        await computeContentEnhancementBuildHash(packageRoot, temporaryRoot),
+      );
+    } finally {
+      await rm(otherRoot, { recursive: true, force: true });
+    }
   });
 
   test('changes when package assets or dependency files change', async () => {
@@ -86,11 +92,6 @@ describe('content enhancement build hash', () => {
       path.join(temporaryRoot, 'packages/scripts/build-artifacts.ts'),
       'export const hashArtifact = true;',
     );
-    expect(
-      (await listContentEnhancementBuildHashInputs(packageRoot, temporaryRoot)).map(
-        (input) => input.cacheKey,
-      ),
-    ).toContain('repository/packages/scripts/build-artifacts.ts');
     const sharedRecipe = await computeContentEnhancementBuildHash(packageRoot, temporaryRoot);
     expect(sharedRecipe).not.toBe(dependency);
     await writeTextFile(

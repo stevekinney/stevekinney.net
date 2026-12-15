@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -7,7 +7,7 @@ import { obsidianPreprocessor } from '@stevekinney/markdown/obsidian-preprocesso
 import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normalization';
 
 import type { ContentRepository } from './content-repository/types.ts';
-import { coursesRoot, repositoryRoot, writingRoot } from './content-paths.ts';
+import { coursesRoot, projectsRoot, repositoryRoot, writingRoot } from './content-paths.ts';
 import { collectContentRepository } from './content-repository/collect.ts';
 import { attachmentMimeType } from './content-repository/publication.ts';
 import { buildRepositoryHash } from './content-repository/builders.ts';
@@ -146,6 +146,28 @@ describe('collectContentRepository', () => {
     const repository = await repositoryPromise;
     expect(repository.playgrounds.length).toBeGreaterThan(0);
     expect(repository.playgrounds.every((playground) => playground.height > 0)).toBe(true);
+  });
+
+  test('reports a project with unparsable frontmatter as an issue instead of throwing', async () => {
+    const projectPath = path.join(
+      projectsRoot,
+      `${createTemporaryName('zz-content-bad-project')}.md`,
+    );
+    try {
+      await writeTextFile(projectPath, '---\nname: [unclosed\n---\n\nBody.\n');
+
+      const repository = await collectContentRepository();
+
+      expect(
+        repository.validationIssues.some(
+          (issue) =>
+            issue.file === `projects/${path.basename(projectPath)}` &&
+            issue.message.startsWith('Cannot parse frontmatter'),
+        ),
+      ).toBe(true);
+    } finally {
+      await rm(projectPath, { force: true });
+    }
   });
 
   test('reports missing course readmes, reserved slugs, broken links, and bad course contents', async () => {
@@ -409,5 +431,24 @@ describe('collectContentRepository', () => {
     } finally {
       await rm(artifactPath, { force: true });
     }
+  });
+});
+
+describe('buildRepositoryHash ordering', () => {
+  test('orders source files by code unit so every machine computes the same hash', () => {
+    // Locale collation would put `a.md` before `README.md`; code-unit order puts `README.md` first.
+    const history = { modified: new Map<string, string>(), courses: new Map<string, string>() };
+    const hash = buildRepositoryHash(
+      new Map([
+        ['a.md', '1'],
+        ['README.md', '2'],
+      ]),
+      history,
+    );
+    const expected = createHash('sha256')
+      .update('README.md:2|a.md:1')
+      .update(JSON.stringify({ modified: [], courses: [] }))
+      .digest('hex');
+    expect(hash).toBe(expected);
   });
 });

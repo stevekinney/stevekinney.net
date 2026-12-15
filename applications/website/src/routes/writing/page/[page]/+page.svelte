@@ -2,7 +2,7 @@
   import SEO from '$lib/components/seo.svelte';
   import WritingPostList from '$lib/components/writing-post-list.svelte';
   import Pagination from '$lib/components/pagination';
-  import { buildWritingPageHref } from '$lib/pagination';
+  import { buildWritingPageHref } from '@stevekinney/utilities/pagination';
 
   const { data } = $props();
 </script>

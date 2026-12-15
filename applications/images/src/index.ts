@@ -13,6 +13,7 @@
  * without running this code, so every response sets `Cache-Control` on purpose.
  */
 import {
+  IMMUTABLE_CACHE_CONTROL,
   TRANSFORMABLE_CONTENT_TYPES,
   VARIANT_FORMATS,
   VARIANT_QUALITY,
@@ -45,9 +46,9 @@ export type ImageBucket = {
 
 export type ImageTransformer = {
   input: (stream: ReadableStream) => {
-    transform: (options: { width: number; fit: string }) => {
+    transform: (options: { width: number; fit: 'scale-down' }) => {
       output: (options: {
-        format: string;
+        format: (typeof VARIANT_FORMATS)[keyof typeof VARIANT_FORMATS];
         quality: number;
       }) => Promise<{ response: () => Response; contentType: () => string }>;
     };
@@ -56,7 +57,6 @@ export type ImageTransformer = {
 
 export type Environment = { BUCKET: ImageBucket; IMAGES: ImageTransformer };
 
-const IMMUTABLE = 'public, max-age=31536000, immutable';
 /** Sources live under this prefix; the only other keys served are the variants of one. */
 const SOURCE_PREFIX = 'images/';
 
@@ -70,7 +70,11 @@ const UNCACHED = { 'Cache-Control': 'no-store' };
 
 const notFound = (): Response => new Response('Not found', { status: 404, headers: UNCACHED });
 
-const respond = (object: StoredObject, request: Request, cacheControl = IMMUTABLE): Response => {
+const respond = (
+  object: StoredObject,
+  request: Request,
+  cacheControl = IMMUTABLE_CACHE_CONTROL,
+): Response => {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set('Cache-Control', cacheControl);
@@ -89,6 +93,13 @@ const respond = (object: StoredObject, request: Request, cacheControl = IMMUTABL
       range.suffix ?? range.length ?? object.size - start,
       object.size - start,
     );
+    // A range that starts at or past the end (or any range of an empty object) selects nothing.
+    if (length <= 0) {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${object.size}`, ...UNCACHED },
+      });
+    }
     headers.set('Content-Range', `bytes ${start}-${start + length - 1}/${object.size}`);
     headers.set('Content-Length', String(length));
     return new Response(body, { status: 206, headers });
@@ -134,10 +145,10 @@ const serveVariant = async (
 
   // Stored before answering, so an immutable answer always means the object is in the bucket.
   // The sync relies on that when it renders variants ahead of the pages that link to them.
-  let cacheControl = IMMUTABLE;
+  let cacheControl = IMMUTABLE_CACHE_CONTROL;
   try {
     await environment.BUCKET.put(variantKey, rendered.bytes, {
-      httpMetadata: { contentType: rendered.contentType, cacheControl: IMMUTABLE },
+      httpMetadata: { contentType: rendered.contentType, cacheControl: IMMUTABLE_CACHE_CONTROL },
     });
   } catch (error) {
     console.error('Storing a rendered variant failed', error);

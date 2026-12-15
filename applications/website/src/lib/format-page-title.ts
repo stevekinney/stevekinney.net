@@ -1,4 +1,4 @@
-import { title } from './metadata';
+import { title } from '@stevekinney/utilities/metadata';
 
 export const formatPageTitle = (pageTitle: string | undefined): string => {
   if (!pageTitle) return title;

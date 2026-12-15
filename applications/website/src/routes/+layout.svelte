@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dev } from '$app/environment';
   import { page } from '$app/stores';
-  import { author } from '$lib/metadata';
+  import { author } from '@stevekinney/utilities/metadata';
   import { toDataAttributes } from '$lib/to-data-attributes';
   import { merge } from '$merge';
   import Github from '@icons-pack/svelte-simple-icons/icons/SiGithub';

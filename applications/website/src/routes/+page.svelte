@@ -11,9 +11,9 @@
   import SEO from '$lib/components/seo.svelte';
   import coursesData from '$lib/courses.toml';
   import type { Recording } from '$lib/recording-types';
-  import { description, title } from '$lib/metadata';
+  import { description, title } from '@stevekinney/utilities/metadata';
   import { buildPersonSchema, buildWebSiteSchema } from '$lib/structured-data';
-  import { POSTS_PER_PAGE } from '$lib/pagination';
+  import { POSTS_PER_PAGE } from '@stevekinney/utilities/pagination';
   import Biography from './biography.md';
 
   const recordings = coursesData.recording as Recording[];

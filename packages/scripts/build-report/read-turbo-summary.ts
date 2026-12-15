@@ -7,14 +7,37 @@ import type { TurboRunSummary } from './types.ts';
 
 const turboRunsDirectory = path.resolve(repositoryRoot, '.turbo', 'runs');
 
-const findLatestTurboSummaryPath = async (): Promise<string | null> => {
-  const explicitSummaryPath = process.env.TURBO_SUMMARY_FILE;
-  if (explicitSummaryPath) {
-    return explicitSummaryPath;
+type SummarySelection = {
+  /** `TURBO_SUMMARY_FILE`: an explicit path, used as given. */
+  summaryFile?: string | undefined;
+  /** `TURBO_RUN_ID`: the id of the run, which Turbo uses as the summary's file name. */
+  runId?: string | undefined;
+  directory?: string;
+};
+
+/**
+ * Picks the summary to read: an explicit `TURBO_SUMMARY_FILE` first, then the file for
+ * `TURBO_RUN_ID`, and only without either the most recently modified file in `.turbo/runs`. The
+ * newest-file fallback is a guess that can pick another run's summary on a machine that has run
+ * Turbo more than once, so CI should set one of the first two.
+ */
+export const findTurboSummaryPath = async (
+  selection: SummarySelection = {
+    summaryFile: process.env.TURBO_SUMMARY_FILE,
+    runId: process.env.TURBO_RUN_ID,
+  },
+): Promise<string | null> => {
+  if (selection.summaryFile) {
+    return selection.summaryFile;
+  }
+
+  const directory = selection.directory ?? turboRunsDirectory;
+  if (selection.runId) {
+    return path.resolve(directory, `${selection.runId}.json`);
   }
 
   try {
-    const files = await readdir(turboRunsDirectory);
+    const files = await readdir(directory);
     const summaryFiles = files.filter((fileName) => fileName.endsWith('.json'));
     if (summaryFiles.length === 0) {
       return null;
@@ -22,7 +45,7 @@ const findLatestTurboSummaryPath = async (): Promise<string | null> => {
 
     const filesWithStats = await Promise.all(
       summaryFiles.map(async (fileName) => {
-        const filePath = path.resolve(turboRunsDirectory, fileName);
+        const filePath = path.resolve(directory, fileName);
         return {
           filePath,
           modifiedTime: (await stat(filePath)).mtimeMs,
@@ -49,10 +72,10 @@ export type LatestTurboSummary = {
 /**
  * Locates the most recent Turbo run summary JSON and parses it, or returns
  * `{ summaryPath: null, summary: null }` if no summary is available.
- * Honours `TURBO_SUMMARY_FILE` if set, for use in CI.
+ * Honours `TURBO_SUMMARY_FILE`, then `TURBO_RUN_ID`, before falling back to the newest file.
  */
 export const readLatestTurboSummary = async (): Promise<LatestTurboSummary> => {
-  const summaryPath = await findLatestTurboSummaryPath();
+  const summaryPath = await findTurboSummaryPath();
   if (!summaryPath) {
     return { summaryPath: null, summary: null };
   }

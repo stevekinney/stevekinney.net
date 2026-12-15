@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const openGraphDirectory = path.dirname(fileURLToPath(import.meta.url));
 const websiteRoot = path.resolve(openGraphDirectory, '..', '..', '..', 'applications', 'website');
+const utilitiesRoot = path.resolve(openGraphDirectory, '..', '..', 'utilities');
 const require = createRequire(import.meta.url);
 
 /** Pixel dimensions and encoder settings shared by every Open Graph image. */
@@ -37,7 +38,7 @@ export const getOpenGraphFontPath = (file: string): string =>
 const defaultSourcePaths = [
   path.join(openGraphDirectory, 'template.ts'),
   path.join(openGraphDirectory, 'render.ts'),
-  path.join(websiteRoot, 'src', 'lib', 'metadata.ts'),
+  path.join(utilitiesRoot, 'metadata.ts'),
 ];
 
 const rendererPackages = ['satori', 'sharp'];

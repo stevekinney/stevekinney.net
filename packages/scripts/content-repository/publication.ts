@@ -5,6 +5,7 @@ import fg from 'fast-glob';
 import type { PublicationIndex, PublicationAttachment } from '@stevekinney/markdown/obsidian-types';
 import type { ContentRoute } from '@stevekinney/utilities/content-types';
 import { publishedImageUrl } from '@stevekinney/utilities/image-manifest';
+import { escapesRoot } from '@stevekinney/utilities/path-containment';
 import { repositoryRoot, websiteStaticRoot } from '../content-paths.ts';
 import type { ContentValidationIssue, MarkdownSource } from './types.ts';
 
@@ -57,10 +58,7 @@ export const normalizeListProperty = (
 
 const inside = (root: string, filename: string): boolean => {
   const relative = path.relative(root, filename);
-  return (
-    relative === '' ||
-    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
-  );
+  return !escapesRoot(relative);
 };
 
 /** Build a closed reference index from collected routes and already-published assets. */

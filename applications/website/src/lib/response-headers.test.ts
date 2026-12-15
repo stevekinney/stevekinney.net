@@ -4,7 +4,6 @@ import {
   ANALYTICS_REPORTING_ORIGIN,
   ANALYTICS_SCRIPT_ORIGIN,
   CONTENT_ASSET_ORIGIN,
-  IMMUTABLE_CACHE_CONTROL,
   MAXIMUM_HEADER_LINE_LENGTH,
   MAXIMUM_HEADER_RULES,
   PLAIN_TEXT_CONTENT_TYPE,
@@ -16,6 +15,7 @@ import {
   siteResponseHeaders,
 } from '@stevekinney/utilities/response-headers';
 import { IMAGE_HOST } from '@stevekinney/utilities/image-manifest';
+import { IMMUTABLE_CACHE_CONTROL } from '@stevekinney/utilities/image-variants';
 import {
   PLAYGROUND_CACHE_CONTROL,
   PLAYGROUND_CONTENT_SECURITY_POLICY,

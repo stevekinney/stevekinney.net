@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { highlightCodeBlock } from './src/lib/code-block.ts';
-import { url as siteUrl } from './src/lib/metadata.ts';
+import { url as siteUrl } from '@stevekinney/utilities/metadata';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

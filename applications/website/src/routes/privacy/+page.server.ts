@@ -1,4 +1,4 @@
-import { privacyIndex } from '$lib/index-pages';
+import { privacyIndex } from '@stevekinney/utilities/index-pages';
 
 import type { PageServerLoad } from './$types';
 

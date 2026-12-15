@@ -6,7 +6,7 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import type { GeneratedContent } from '@stevekinney/utilities/content-types';
-import { url } from '../src/lib/metadata';
+import { url } from '@stevekinney/utilities/metadata';
 
 test('every document LLM export is included in the static deployment output', async () => {
   const content = JSON.parse(

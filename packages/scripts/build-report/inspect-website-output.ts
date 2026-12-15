@@ -10,8 +10,71 @@ import {
   websiteSvelteKitClientRoot,
 } from '../content-paths.ts';
 
-import { findEagerClientFiles, readClientManifest } from './client-chunks.ts';
 import type { SizedFile } from './types.ts';
+
+// The client manifest and the chunks it calls eager or lazy.
+/** One chunk in the client build's `.vite/manifest.json`. */
+export type ManifestChunk = {
+  file: string;
+  isEntry?: boolean;
+  isDynamicEntry?: boolean;
+  imports?: string[];
+  dynamicImports?: string[];
+};
+
+export type ClientManifest = Record<string, ManifestChunk>;
+
+/**
+ * Every client file a page can load up front: the entries (the app shell and
+ * each route's node) and everything they import statically, transitively.
+ * A chunk reached only through `import()` inside a component is left out, so
+ * an experiment can load a heavy editor on demand without every page paying
+ * for it.
+ */
+export const findEagerClientFiles = (manifest: ClientManifest): Set<string> => {
+  const eager = new Set<string>();
+  const pending = Object.keys(manifest).filter((key) => manifest[key]?.isEntry);
+  const visited = new Set<string>();
+
+  while (pending.length > 0) {
+    const key = pending.pop();
+    if (key === undefined || visited.has(key)) continue;
+    visited.add(key);
+
+    const chunk = manifest[key];
+    if (!chunk) continue;
+
+    eager.add(chunk.file);
+    pending.push(...(chunk.imports ?? []));
+  }
+
+  return eager;
+};
+
+/**
+ * Reads the client manifest SvelteKit's Vite build writes. Returns null only when the build didn't
+ * write one (the file is absent). Any other failure, an unreadable file or invalid JSON, throws,
+ * so a lazy chunk is never silently held to the up-front limit because the manifest was corrupt.
+ */
+export const readClientManifest = async (manifestPath: string): Promise<ClientManifest | null> => {
+  let contents: string;
+  try {
+    contents = await readFile(manifestPath, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw new Error(`Could not read the client manifest at ${manifestPath}: ${String(error)}`, {
+      cause: error,
+    });
+  }
+
+  try {
+    return JSON.parse(contents) as ClientManifest;
+  } catch (error) {
+    throw new Error(`The client manifest at ${manifestPath} is not valid JSON: ${String(error)}`, {
+      cause: error,
+    });
+  }
+};
 
 const htmlFileMatcher = (filePath: string): boolean => filePath.endsWith('.html');
 
@@ -68,28 +131,28 @@ export const countFilesIfDirectoryExists = async (
   return countFiles(directoryPath, matcher);
 };
 
-export const getLargestFile = async (
-  directoryPath: string,
-  matcher: (filePath: string) => boolean,
-): Promise<SizedFile | null> => {
-  const files = (await listFilesRecursively(directoryPath)).filter(matcher);
+/** The largest file by bytes, gzipped once: only the winner is read and compressed. */
+const largestFileOf = async (files: string[]): Promise<SizedFile | null> => {
   if (files.length === 0) {
     return null;
   }
 
-  const sizedFiles = await Promise.all(
-    files.map(async (filePath) => {
-      const bytes = (await stat(filePath)).size;
-      const contents = await readFile(filePath);
-      const gzipBytes = gzipSync(contents).length;
-      return { path: filePath, bytes, gzipBytes };
-    }),
-  );
+  const sizes = await Promise.all(files.map(async (filePath) => (await stat(filePath)).size));
+  let largestIndex = 0;
+  sizes.forEach((bytes, index) => {
+    if (bytes > (sizes[largestIndex] ?? 0)) largestIndex = index;
+  });
 
-  return sizedFiles.reduce((largest, current) =>
-    current.bytes > largest.bytes ? current : largest,
-  );
+  const winner = files[largestIndex] as string;
+  const gzipBytes = gzipSync(await readFile(winner)).length;
+  return { path: winner, bytes: sizes[largestIndex] as number, gzipBytes };
 };
+
+export const getLargestFile = async (
+  directoryPath: string,
+  matcher: (filePath: string) => boolean,
+): Promise<SizedFile | null> =>
+  largestFileOf((await listFilesRecursively(directoryPath)).filter(matcher));
 
 /**
  * Whether a client file is only ever loaded on demand, through `import()` in a
@@ -112,11 +175,6 @@ const createLazyClientFileMatcher = async (): Promise<(filePath: string) => bool
   };
 };
 
-const resolveWebsiteHtmlOutputRoot = async (): Promise<string | null> =>
-  (await directoryContainsMatchingFile(websiteBuildRoot, htmlFileMatcher))
-    ? websiteBuildRoot
-    : null;
-
 export type WebsiteOutputInspection = {
   htmlOutputRoot: string | null;
   buildHtmlPageCount: number;
@@ -133,35 +191,45 @@ export type WebsiteOutputInspection = {
  * the largest client JS chunk and main CSS stylesheet for the build report.
  */
 export const inspectWebsiteOutput = async (): Promise<WebsiteOutputInspection> => {
-  const htmlOutputRoot = await resolveWebsiteHtmlOutputRoot();
-
-  const buildHtmlPageCount = htmlOutputRoot ? await countFiles(htmlOutputRoot, htmlFileMatcher) : 0;
+  // Each tree is walked once; every figure below is a filter over that one listing.
+  const buildFiles = (await directoryExists(websiteBuildRoot))
+    ? (await listFilesRecursively(websiteBuildRoot)).filter(htmlFileMatcher)
+    : [];
+  const htmlOutputRoot = buildFiles.length > 0 ? websiteBuildRoot : null;
   const prerenderedHtmlPageCount = await countFilesIfDirectoryExists(
     path.resolve(websiteRoot, '.svelte-kit', 'output', 'prerendered', 'pages'),
     htmlFileMatcher,
   );
+
+  const immutableRoot = path.resolve(websiteSvelteKitClientRoot, '_app', 'immutable');
+  const immutableFiles = (await directoryExists(immutableRoot))
+    ? await listFilesRecursively(immutableRoot)
+    : [];
   const isLazyClientFile = await createLazyClientFileMatcher();
-  const largestClientChunk = await getLargestFile(
-    path.resolve(websiteSvelteKitClientRoot, '_app', 'immutable'),
-    (filePath) => filePath.endsWith('.js') && !isLazyClientFile(filePath),
-  );
-  const largestLazyClientChunk = await getLargestFile(
-    path.resolve(websiteSvelteKitClientRoot, '_app', 'immutable'),
-    (filePath) => filePath.endsWith('.js') && isLazyClientFile(filePath),
-  );
-  const mainStylesheet = await getLargestFile(
-    path.resolve(websiteSvelteKitClientRoot, '_app', 'immutable', 'assets'),
-    (filePath) => filePath.endsWith('.css'),
-  );
-  const largestEnhancementChunk = (await directoryExists(generatedContentEnhancementsDirectory))
-    ? await getLargestFile(generatedContentEnhancementsDirectory, (filePath) =>
+  const assetsPrefix = path.join(immutableRoot, 'assets') + path.sep;
+  const clientScripts = immutableFiles.filter((filePath) => filePath.endsWith('.js'));
+
+  const enhancementFiles = (await directoryExists(generatedContentEnhancementsDirectory))
+    ? (await listFilesRecursively(generatedContentEnhancementsDirectory)).filter((filePath) =>
         filePath.endsWith('.js'),
       )
-    : null;
+    : [];
+
+  const [largestClientChunk, largestLazyClientChunk, mainStylesheet, largestEnhancementChunk] =
+    await Promise.all([
+      largestFileOf(clientScripts.filter((filePath) => !isLazyClientFile(filePath))),
+      largestFileOf(clientScripts.filter(isLazyClientFile)),
+      largestFileOf(
+        immutableFiles.filter(
+          (filePath) => filePath.startsWith(assetsPrefix) && filePath.endsWith('.css'),
+        ),
+      ),
+      largestFileOf(enhancementFiles),
+    ]);
 
   return {
     htmlOutputRoot,
-    buildHtmlPageCount,
+    buildHtmlPageCount: buildFiles.length,
     prerenderedHtmlPageCount,
     largestClientChunk,
     largestLazyClientChunk,

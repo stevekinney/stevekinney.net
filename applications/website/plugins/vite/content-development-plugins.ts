@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { PluginOption } from 'vite';
+import type { Plugin, PluginOption } from 'vite';
 
 import {
   PLAYGROUND_URL_PREFIX,
@@ -11,7 +11,6 @@ import {
 import type { PlaygroundManifest } from '@stevekinney/utilities/tailwind-playground-types';
 import { regenerateGeneratedContent } from './regenerate-generated-content.ts';
 import { serveStaticDirectory } from './serve-static-directory.ts';
-import { watchContentDirectories } from './watch-content-directories.ts';
 
 const IMAGE_ASSET_MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -43,26 +42,124 @@ const PLAYGROUND_ASSET_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
 };
 
-type ContentDevelopmentPluginsOptions = {
-  additionalDependencies?: readonly string[];
-  workspaceRoot: string;
-  contentDirectories: readonly string[];
-  contentAssetPathPrefixes: readonly string[];
-  enhancementSourceDirectories: readonly string[];
-  contentDependencyPaths: readonly string[];
-  enhancementDependencyPaths: readonly string[];
-  playgroundDependencyPaths: readonly string[];
-  sharedBuildDependencyPaths: readonly string[];
+/** Every path the development plugins read, watch, spawn or serve. */
+export type ContentDevelopmentPaths = {
+  contentDirectories: string[];
+  contentAssetPathPrefixes: string[];
+  additionalDependencies: string[];
+  existenceDependencies: string[];
+  enhancementSourceDirectories: string[];
+  contentDependencyPaths: string[];
+  enhancementDependencyPaths: string[];
+  playgroundDependencyPaths: string[];
+  openGraphDependencyPaths: string[];
+  sharedBuildDependencyPaths: string[];
   contentBuildScriptPath: string;
   playgroundsBuildScriptPath: string;
+  openGraphBuildScriptPath: string;
   contentEnhancementsBuildScriptPath: string;
-  contentBuildWorkingDirectory: string;
+  workingDirectory: string;
   generatedEnhancementsDirectory: string;
   generatedEnhancementsUrlPrefix: string;
   generatedPlaygroundsDirectory: string;
   playgroundManifestPath: string;
   /** Holds `manifest.json` and one `<hash>.<extension>` image per distinct Open Graph card. */
   generatedOpenGraphDirectory: string;
+  /** The sidecar the enhancement build writes; its contents are the bundle's `?v=` value. */
+  /** `.build-metadata.json`: its `hash` is the bundle's build hash. */
+  contentEnhancementsMetadataPath: string;
+};
+
+/** Derives every path from the repository root, so the factory needs no other configuration. */
+export const contentDevelopmentPaths = (workspaceRoot: string): ContentDevelopmentPaths => {
+  const scripts = path.resolve(workspaceRoot, 'packages', 'scripts');
+  const utilities = path.resolve(workspaceRoot, 'packages', 'utilities');
+  const website = path.resolve(workspaceRoot, 'applications', 'website');
+  const generated = path.join(website, '.generated');
+  const contentBuildScriptPath = path.join(scripts, 'content-build.ts');
+  const playgroundsBuildScriptPath = path.join(scripts, 'playgrounds-build.ts');
+  const openGraphBuildScriptPath = path.join(scripts, 'open-graph-build.ts');
+  const contentEnhancementsBuildScriptPath = path.join(scripts, 'content-enhancements-build.ts');
+  const generatedEnhancementsDirectory = path.join(generated, 'content-enhancements');
+  const generatedPlaygroundsDirectory = path.join(generated, 'playgrounds');
+
+  return {
+    contentDirectories: ['writing', 'courses', 'projects'].map((directory) =>
+      path.resolve(workspaceRoot, directory),
+    ),
+    contentAssetPathPrefixes: ['/courses/', '/projects/', '/writing/'],
+    // Anything here rebuilds content and playgrounds, but not the Open Graph images or the bundle.
+    additionalDependencies: [
+      path.join(workspaceRoot, 'packages', 'markdown', 'src'),
+      path.join(workspaceRoot, 'image-manifest.json'),
+    ],
+    // The content build only checks that a linked static file exists, so editing one is a no-op.
+    existenceDependencies: [path.join(website, 'static')],
+    enhancementSourceDirectories: [
+      path.resolve(workspaceRoot, 'packages', 'content-enhancements', 'src'),
+    ],
+    contentDependencyPaths: [
+      contentBuildScriptPath,
+      path.join(scripts, 'content-repository'),
+      path.join(utilities, 'content-types.ts'),
+      path.join(utilities, 'frontmatter.ts'),
+      path.join(utilities, 'routes.ts'),
+      path.join(utilities, 'write-formatted-json.ts'),
+      path.join(utilities, 'tailwind-playground.ts'),
+      path.join(utilities, 'tailwind-playground-metadata.ts'),
+      path.join(utilities, 'tailwind-playground-types.ts'),
+      path.resolve(workspaceRoot, 'packages', 'markdown', 'src', 'remark-tailwind-playground.ts'),
+    ],
+    enhancementDependencyPaths: [
+      contentEnhancementsBuildScriptPath,
+      path.join(scripts, 'content-enhancement-build-hash.ts'),
+    ],
+    playgroundDependencyPaths: [
+      playgroundsBuildScriptPath,
+      path.join(scripts, 'tailwind-playground.css'),
+      path.join(utilities, 'tailwind-playground-policy.ts'),
+    ],
+    // Mirrors the `open-graph:build` inputs in `turbo.json`.
+    openGraphDependencyPaths: [
+      openGraphBuildScriptPath,
+      path.join(scripts, 'open-graph'),
+      path.join(utilities, 'open-graph-hash.ts'),
+      path.join(utilities, 'metadata.ts'),
+      path.join(utilities, 'index-pages.ts'),
+      path.join(utilities, 'pagination.ts'),
+    ],
+    sharedBuildDependencyPaths: [
+      path.join(scripts, 'build-artifacts.ts'),
+      path.join(scripts, 'content-paths.ts'),
+      path.resolve(workspaceRoot, 'bun.lock'),
+    ],
+    contentBuildScriptPath,
+    playgroundsBuildScriptPath,
+    openGraphBuildScriptPath,
+    contentEnhancementsBuildScriptPath,
+    workingDirectory: website,
+    generatedEnhancementsDirectory,
+    generatedEnhancementsUrlPrefix: '/generated/content-enhancements/',
+    generatedPlaygroundsDirectory,
+    playgroundManifestPath: path.join(generatedPlaygroundsDirectory, 'manifest.json'),
+    generatedOpenGraphDirectory: path.join(generated, 'open-graph'),
+    contentEnhancementsMetadataPath: path.join(
+      generatedEnhancementsDirectory,
+      '.build-metadata.json',
+    ),
+  };
+};
+
+type ContentDevelopmentPluginsOptions = {
+  workspaceRoot: string;
+  /** Replaces individual derived paths; tests point these at a temporary directory. */
+  paths?: Partial<ContentDevelopmentPaths>;
+  /**
+   * Whether this is `vite build` of the website itself, where a missing enhancement build hash is
+   * an error. Vitest, Storybook and `vite dev` also load the config and do not need the bundle.
+   */
+  isProductionBuild?: boolean;
+  debounceMs?: number;
 };
 
 type OpenGraphManifest = {
@@ -80,8 +177,49 @@ const openGraphHashPattern = /^[a-f0-9]{16}$/;
 const playgroundFilePattern = /^[a-f0-9]{64}\.(?:css|html)$/;
 const digestPattern = /^[a-f0-9]{64}$/;
 
+const BUILD_HASH_MODULE_ID = 'virtual:content-enhancements-build-hash';
+const RESOLVED_BUILD_HASH_MODULE_ID = `\0${BUILD_HASH_MODULE_ID}`;
+
 const hashContent = (content: Uint8Array): string =>
   createHash('sha256').update(content).digest('hex');
+
+/** `vite build` itself: not Vitest, Storybook or `vite dev`, which load the same configuration. */
+const isWebsiteProductionBuild = (): boolean =>
+  /(^|[\\/])vite(\.js)?$/.test(process.argv[1] ?? '') && process.argv[2] === 'build';
+
+const isMissingFile = (error: unknown): boolean =>
+  Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT');
+
+/** Names the missing file and the command that creates it, instead of a bare ENOENT. */
+class MissingGeneratedFileError extends Error {
+  constructor(filePath: string, command: string, cause: unknown) {
+    super(`Missing ${filePath}. Run \`${command}\` to generate it.`, { cause });
+    this.name = 'MissingGeneratedFileError';
+  }
+}
+
+/**
+ * Reads and parses a generated JSON file, re-reading only when its modification time or size
+ * changes, so a dev request does not parse a manifest the regenerator has not touched.
+ */
+const createJsonFileReader = <Value>(filePath: string, command: string): (() => Value) => {
+  let cached: { stamp: string; value: Value } | undefined;
+
+  return () => {
+    try {
+      const { mtimeNs, size } = statSync(filePath, { bigint: true });
+      const stamp = `${mtimeNs}:${size}`;
+      if (cached?.stamp === stamp) return cached.value;
+
+      const value = JSON.parse(readFileSync(filePath, 'utf8')) as Value;
+      cached = { stamp, value };
+      return value;
+    } catch (error) {
+      if (isMissingFile(error)) throw new MissingGeneratedFileError(filePath, command, error);
+      throw error;
+    }
+  };
+};
 
 const assertPublicPlaygroundFile = (filePath: string, digest: string): string => {
   if (!playgroundFilePattern.test(filePath)) {
@@ -93,60 +231,8 @@ const assertPublicPlaygroundFile = (filePath: string, digest: string): string =>
   return filePath;
 };
 
-const readPlaygroundManifest = (manifestPath: string): PlaygroundManifest =>
-  JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
-
-const getManifestFiles = (manifestPath: string): Set<string> => {
-  try {
-    return new Set(
-      Object.entries(readPlaygroundManifest(manifestPath).files).map(([filePath, digest]) =>
-        assertPublicPlaygroundFile(filePath, digest),
-      ),
-    );
-  } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-      return new Set();
-    }
-    throw error;
-  }
-};
-
 /** Documents and stylesheets alike, as the production `_headers` rule sends them. */
 const playgroundHeaders = (): Record<string, string> => playgroundResponseHeaders(false);
-
-const emitReachablePlaygroundAssets = (
-  playgroundManifestPath: string,
-  generatedPlaygroundsDirectory: string,
-): PluginOption => ({
-  name: 'emit-generated-tailwind-playgrounds',
-  apply: (_config, environment) => environment.command === 'build' && !environment.isSsrBuild,
-  async generateBundle() {
-    const manifest = readPlaygroundManifest(playgroundManifestPath);
-    const files = Object.entries(manifest.files).map(([filePath, digest]) =>
-      assertPublicPlaygroundFile(filePath, digest),
-    );
-
-    await Promise.all(
-      files.map(async (fileName) => {
-        const source = await readFile(path.join(generatedPlaygroundsDirectory, fileName));
-        const expectedDigest = manifest.files[fileName];
-        if (!expectedDigest || hashContent(source) !== expectedDigest) {
-          throw new Error(`Playground asset digest mismatch for ${fileName}.`);
-        }
-        this.emitFile({
-          type: 'asset',
-          fileName: `${PLAYGROUND_URL_PREFIX.slice(1)}${fileName}`,
-          source,
-        });
-      }),
-    );
-  },
-});
-
-const readOpenGraphManifest = (generatedOpenGraphDirectory: string): OpenGraphManifest =>
-  JSON.parse(
-    readFileSync(path.join(generatedOpenGraphDirectory, 'manifest.json'), 'utf8'),
-  ) as OpenGraphManifest;
 
 const getOpenGraphImageFilename = (manifest: OpenGraphManifest, routePath: string): string => {
   const hash = manifest.routes[routePath];
@@ -157,25 +243,109 @@ const getOpenGraphImageFilename = (manifest: OpenGraphManifest, routePath: strin
 };
 
 /**
- * Publishes each page's Open Graph image at `<page path>/open-graph.<extension>`.
- * They are emitted with the client bundle, rather than copied in afterwards,
- * because prerendering follows every page's `og:image` and has to find the file.
+ * Maps `<page path>/open-graph.<extension>` to its cached image in dev, where
+ * nothing has been emitted. A page with no image, or no manifest yet, falls through to SvelteKit.
  */
-const emitOpenGraphImages = (generatedOpenGraphDirectory: string): PluginOption => ({
-  name: 'emit-generated-open-graph-images',
+const matchOpenGraphImageRequest = (
+  readManifest: () => OpenGraphManifest,
+  pathname: string,
+): string | null => {
+  const match = /^(.*)\/open-graph\.[a-z]+$/.exec(pathname);
+  if (!match) return null;
+
+  let manifest: OpenGraphManifest;
+  try {
+    manifest = readManifest();
+  } catch (error) {
+    if (error instanceof MissingGeneratedFileError) return null;
+    throw error;
+  }
+
+  if (!pathname.endsWith(`.${manifest.extension}`)) return null;
+  const hash = manifest.routes[match[1] || '/'];
+  return hash && openGraphHashPattern.test(hash) ? `${hash}.${manifest.extension}` : null;
+};
+
+/**
+ * Resolves `virtual:content-enhancements-build-hash` to the bundle's current build hash, read each
+ * time the module is loaded. The regenerator invalidates the module graph after a rebuild, so dev
+ * serves the new `?v=` value. Dev may run before the bundle exists and falls back to `dev`; a
+ * production build must not, or it would ship a permanent `?v=dev`.
+ */
+const contentEnhancementsBuildHash = (
+  metadataPath: string,
+  isProductionBuild: boolean,
+): Plugin => ({
+  name: 'content-enhancements-build-hash',
+  resolveId(id) {
+    return id === BUILD_HASH_MODULE_ID ? RESOLVED_BUILD_HASH_MODULE_ID : null;
+  },
+  load(id) {
+    if (id !== RESOLVED_BUILD_HASH_MODULE_ID) return null;
+
+    try {
+      const { hash } = JSON.parse(readFileSync(metadataPath, 'utf8')) as { hash: string };
+      return `export default ${JSON.stringify(hash)};`;
+    } catch (error) {
+      if (!isMissingFile(error)) throw error;
+      if (isProductionBuild) {
+        throw new Error(
+          `Missing ${metadataPath}. Run \`bun run content-enhancements:build\` before building the website.`,
+          { cause: error },
+        );
+      }
+      return `export default 'dev';`;
+    }
+  },
+});
+
+/**
+ * Publishes everything generated ahead of time with the client bundle, rather than copying it in
+ * afterwards, because prerendering follows every page's `og:image` and has to find the file.
+ * Playground assets keep to the manifest's digests; each page's Open Graph image goes to
+ * `<page path>/open-graph.<extension>`.
+ */
+const emitGeneratedAssets = (
+  paths: ContentDevelopmentPaths,
+  readPlaygroundManifest: () => PlaygroundManifest,
+  readOpenGraphManifest: () => OpenGraphManifest,
+): Plugin => ({
+  name: 'emit-generated-assets',
   apply: (_config, environment) => environment.command === 'build' && !environment.isSsrBuild,
   async generateBundle() {
-    const manifest = readOpenGraphManifest(generatedOpenGraphDirectory);
+    const playgroundManifest = readPlaygroundManifest();
+    const playgroundFiles = Object.entries(playgroundManifest.files).map(([filePath, digest]) =>
+      assertPublicPlaygroundFile(filePath, digest),
+    );
 
     await Promise.all(
-      Object.keys(manifest.routes).map(async (routePath) => {
+      playgroundFiles.map(async (fileName) => {
+        const source = await readFile(path.join(paths.generatedPlaygroundsDirectory, fileName));
+        const expectedDigest = playgroundManifest.files[fileName];
+        if (!expectedDigest || hashContent(source) !== expectedDigest) {
+          throw new Error(`Playground asset digest mismatch for ${fileName}.`);
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName: `${PLAYGROUND_URL_PREFIX.slice(1)}${fileName}`,
+          source,
+        });
+      }),
+    );
+
+    const openGraphManifest = readOpenGraphManifest();
+    await Promise.all(
+      Object.keys(openGraphManifest.routes).map(async (routePath) => {
         const source = await readFile(
-          path.join(generatedOpenGraphDirectory, getOpenGraphImageFilename(manifest, routePath)),
+          path.join(
+            paths.generatedOpenGraphDirectory,
+            getOpenGraphImageFilename(openGraphManifest, routePath),
+          ),
         );
         const directory = routePath === '/' ? '' : `${routePath.slice(1)}/`;
         this.emitFile({
           type: 'asset',
-          fileName: `${directory}open-graph.${manifest.extension}`,
+          fileName: `${directory}open-graph.${openGraphManifest.extension}`,
           source,
         });
       }),
@@ -184,124 +354,83 @@ const emitOpenGraphImages = (generatedOpenGraphDirectory: string): PluginOption 
 });
 
 /**
- * Maps `<page path>/open-graph.<extension>` to its cached image in dev, where
- * nothing has been emitted. A page with no image falls through to SvelteKit.
+ * Registers the dev-only middlewares, in an order that matters: a page's Open Graph image lives
+ * under the same `/courses/`, `/projects/` and `/writing/` prefixes as the content assets, so the
+ * specific servers go first and the content assets, which match by prefix alone, go last.
+ * Order: Open Graph images, enhancements, playgrounds, content assets.
  */
-const matchOpenGraphImageRequest = (
-  generatedOpenGraphDirectory: string,
-  pathname: string,
-): string | null => {
-  const match = /^(.*)\/open-graph\.[a-z]+$/.exec(pathname);
-  if (!match) return null;
-
-  try {
-    const manifest = readOpenGraphManifest(generatedOpenGraphDirectory);
-    if (!pathname.endsWith(`.${manifest.extension}`)) return null;
-    return getOpenGraphImageFilename(manifest, match[1] || '/');
-  } catch {
-    return null;
-  }
-};
-
-const createPlaygroundMiddleware = (
-  options: ContentDevelopmentPluginsOptions,
-  rootDirectory: string,
-) =>
-  serveStaticDirectory({
-    rootDirectory,
-    mimeTypes: PLAYGROUND_ASSET_MIME_TYPES,
-    headers: playgroundHeaders,
-    matchRequest: (pathname) => {
-      if (!pathname.startsWith(PLAYGROUND_URL_PREFIX)) return null;
-      const relativeFilePath = pathname.slice(PLAYGROUND_URL_PREFIX.length);
-      if (getManifestFiles(options.playgroundManifestPath).has(relativeFilePath))
-        return relativeFilePath;
-      return playgroundFilePattern.test(relativeFilePath) ? relativeFilePath : null;
-    },
-  });
+const serveGeneratedAssets = (
+  options: { workspaceRoot: string },
+  paths: ContentDevelopmentPaths,
+  readOpenGraphManifest: () => OpenGraphManifest,
+): Plugin => ({
+  name: 'serve-generated-assets',
+  configureServer(server) {
+    server.middlewares.use(
+      serveStaticDirectory({
+        rootDirectory: paths.generatedOpenGraphDirectory,
+        mimeTypes: OPEN_GRAPH_IMAGE_MIME_TYPES,
+        matchRequest: (pathname) => matchOpenGraphImageRequest(readOpenGraphManifest, pathname),
+      }),
+    );
+    server.middlewares.use(
+      serveStaticDirectory({
+        rootDirectory: paths.generatedEnhancementsDirectory,
+        mimeTypes: GENERATED_ASSET_MIME_TYPES,
+        matchRequest: (pathname) =>
+          pathname.startsWith(paths.generatedEnhancementsUrlPrefix)
+            ? pathname.slice(paths.generatedEnhancementsUrlPrefix.length)
+            : null,
+      }),
+    );
+    server.middlewares.use(
+      serveStaticDirectory({
+        rootDirectory: paths.generatedPlaygroundsDirectory,
+        mimeTypes: PLAYGROUND_ASSET_MIME_TYPES,
+        headers: playgroundHeaders,
+        // Dev keeps hashes from earlier rebuilds, so any well-formed name is served, not only
+        // the ones the current manifest lists.
+        matchRequest: (pathname) => {
+          if (!pathname.startsWith(PLAYGROUND_URL_PREFIX)) return null;
+          const relativeFilePath = pathname.slice(PLAYGROUND_URL_PREFIX.length);
+          return playgroundFilePattern.test(relativeFilePath) ? relativeFilePath : null;
+        },
+      }),
+    );
+    server.middlewares.use(
+      serveStaticDirectory({
+        rootDirectory: options.workspaceRoot,
+        mimeTypes: IMAGE_ASSET_MIME_TYPES,
+        matchRequest: (pathname) =>
+          paths.contentAssetPathPrefixes.some((prefix) => pathname.startsWith(prefix))
+            ? pathname.slice(1)
+            : null,
+      }),
+    );
+  },
+});
 
 /** Returns the ordered Vite plugins that keep generated content fresh in dev and reachable in builds. */
 export function contentDevelopmentPlugins(
   options: ContentDevelopmentPluginsOptions,
 ): PluginOption[] {
+  const paths = { ...contentDevelopmentPaths(options.workspaceRoot), ...options.paths };
+  const readPlaygroundManifest = createJsonFileReader<PlaygroundManifest>(
+    paths.playgroundManifestPath,
+    'bun run playgrounds:build',
+  );
+  const readOpenGraphManifest = createJsonFileReader<OpenGraphManifest>(
+    path.join(paths.generatedOpenGraphDirectory, 'manifest.json'),
+    'bun run open-graph:build',
+  );
+
   return [
-    watchContentDirectories([
-      ...options.contentDirectories,
-      ...(options.additionalDependencies ?? []),
-      ...options.contentDependencyPaths,
-      ...options.enhancementSourceDirectories,
-      ...options.enhancementDependencyPaths,
-      ...options.playgroundDependencyPaths,
-      ...options.sharedBuildDependencyPaths,
-    ]),
-    regenerateGeneratedContent({
-      contentBuildScriptPath: options.contentBuildScriptPath,
-      playgroundsBuildScriptPath: options.playgroundsBuildScriptPath,
-      contentEnhancementsBuildScriptPath: options.contentEnhancementsBuildScriptPath,
-      workingDirectory: options.contentBuildWorkingDirectory,
-      contentDirectories: options.contentDirectories,
-      enhancementSourceDirectories: options.enhancementSourceDirectories,
-      contentDependencyPaths: options.contentDependencyPaths,
-      enhancementDependencyPaths: options.enhancementDependencyPaths,
-      playgroundDependencyPaths: options.playgroundDependencyPaths,
-      sharedBuildDependencyPaths: options.sharedBuildDependencyPaths,
-      additionalDependencies: options.additionalDependencies,
-    }),
-    emitReachablePlaygroundAssets(
-      options.playgroundManifestPath,
-      options.generatedPlaygroundsDirectory,
+    regenerateGeneratedContent({ ...paths, debounceMs: options.debounceMs }),
+    emitGeneratedAssets(paths, readPlaygroundManifest, readOpenGraphManifest),
+    serveGeneratedAssets(options, paths, readOpenGraphManifest),
+    contentEnhancementsBuildHash(
+      paths.contentEnhancementsMetadataPath,
+      options.isProductionBuild ?? isWebsiteProductionBuild(),
     ),
-    emitOpenGraphImages(options.generatedOpenGraphDirectory),
-    {
-      name: 'serve-generated-open-graph-images',
-      configureServer(server) {
-        server.middlewares.use(
-          serveStaticDirectory({
-            rootDirectory: options.generatedOpenGraphDirectory,
-            mimeTypes: OPEN_GRAPH_IMAGE_MIME_TYPES,
-            matchRequest: (pathname) =>
-              matchOpenGraphImageRequest(options.generatedOpenGraphDirectory, pathname),
-          }),
-        );
-      },
-    },
-    {
-      name: 'serve-generated-content-enhancements',
-      configureServer(server) {
-        server.middlewares.use(
-          serveStaticDirectory({
-            rootDirectory: options.generatedEnhancementsDirectory,
-            mimeTypes: GENERATED_ASSET_MIME_TYPES,
-            matchRequest: (pathname) =>
-              pathname.startsWith(options.generatedEnhancementsUrlPrefix)
-                ? pathname.slice(options.generatedEnhancementsUrlPrefix.length)
-                : null,
-          }),
-        );
-      },
-    },
-    {
-      name: 'serve-generated-tailwind-playgrounds',
-      configureServer(server) {
-        server.middlewares.use(
-          createPlaygroundMiddleware(options, options.generatedPlaygroundsDirectory),
-        );
-      },
-    },
-    {
-      name: 'serve-content-assets',
-      configureServer(server) {
-        server.middlewares.use(
-          serveStaticDirectory({
-            rootDirectory: options.workspaceRoot,
-            mimeTypes: IMAGE_ASSET_MIME_TYPES,
-            matchRequest: (pathname) =>
-              options.contentAssetPathPrefixes.some((prefix) => pathname.startsWith(prefix))
-                ? pathname.slice(1)
-                : null,
-          }),
-        );
-      },
-    },
   ];
 }

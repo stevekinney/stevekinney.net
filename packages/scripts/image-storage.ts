@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { IMAGE_RENDER_HOST } from '@stevekinney/utilities/image-manifest';
+import { IMMUTABLE_CACHE_CONTROL } from '@stevekinney/utilities/image-variants';
 
 /**
  * The R2 bucket behind the image host. Reads go through the public host, which needs no
@@ -11,7 +12,24 @@ import { IMAGE_RENDER_HOST } from '@stevekinney/utilities/image-manifest';
  */
 export const IMAGE_BUCKET = 'stevekinney-net-assets';
 
-export const IMMUTABLE_OBJECT_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+/** How long to wait after a 429 before asking the host again. */
+const RATE_LIMIT_RETRY_DELAY_MILLISECONDS = 5000;
+const RATE_LIMIT_ATTEMPTS = 6;
+
+/**
+ * The longest one request to the host may take: the whole budget the code already gives a rate
+ * limit (six attempts, five seconds apart). A host that has not answered in the time it would take
+ * to retry through a rate limit is not going to.
+ */
+export const REQUEST_TIMEOUT_MILLISECONDS =
+  RATE_LIMIT_ATTEMPTS * RATE_LIMIT_RETRY_DELAY_MILLISECONDS;
+
+/**
+ * The longest one wrangler call may take. An upload streams a whole source file, the largest being
+ * a video, so it gets ten requests' worth; a call that outlasts that is hung on a login prompt or a
+ * dead connection, not working.
+ */
+export const WRANGLER_TIMEOUT_MILLISECONDS = 10 * REQUEST_TIMEOUT_MILLISECONDS;
 
 export type CommandResult = { exitCode: number; output: string };
 
@@ -20,20 +38,38 @@ export type WranglerRunner = (args: readonly string[], input?: Buffer) => Promis
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const runWrangler: WranglerRunner = (args, input) =>
+export class ImageStorageError extends Error {}
+
+/** Runs a command to completion, killing it when it outlasts `timeoutMilliseconds`. */
+export const runCommand = (
+  command: string,
+  args: readonly string[],
+  input?: Buffer,
+  timeoutMilliseconds: number = WRANGLER_TIMEOUT_MILLISECONDS,
+): Promise<CommandResult> =>
   new Promise((resolve, reject) => {
     // The sync runs under `node --import tsx`; wrangler must not inherit that loader.
     const environment = { ...process.env };
     delete environment.NODE_OPTIONS;
-    const child = spawn('bunx', ['wrangler', ...args], {
+    const child = spawn(command, [...args], {
       cwd: repositoryRoot,
       env: environment,
       stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      signal: AbortSignal.timeout(timeoutMilliseconds),
     });
     const chunks: Buffer[] = [];
     child.stdout?.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stderr?.on('data', (chunk: Buffer) => chunks.push(chunk));
-    child.on('error', reject);
+    child.on('error', (error) =>
+      reject(
+        error.name === 'AbortError'
+          ? new ImageStorageError(
+              `\`${command} ${args.slice(0, 3).join(' ')}\` did not finish within ${timeoutMilliseconds / 1000} seconds and was stopped.`,
+              { cause: error },
+            )
+          : error,
+      ),
+    );
     child.on('close', (exitCode) =>
       resolve({ exitCode: exitCode ?? 1, output: Buffer.concat(chunks).toString('utf8').trim() }),
     );
@@ -44,7 +80,8 @@ export const runWrangler: WranglerRunner = (args, input) =>
     }
   });
 
-export class ImageStorageError extends Error {}
+export const runWrangler: WranglerRunner = (args, input) =>
+  runCommand('bunx', ['wrangler', ...args], input);
 
 const objectPath = (objectKey: string): string => `${IMAGE_BUCKET}/${objectKey}`;
 
@@ -59,6 +96,7 @@ export const assertImageStorageAccess = async (
   try {
     result = await runner(['r2', 'bucket', 'info', IMAGE_BUCKET]);
   } catch (error) {
+    if (error instanceof ImageStorageError) throw error;
     throw new ImageStorageError(
       `Could not run wrangler (${(error as Error).message}). Install dependencies with \`bun install\`.`,
       { cause: error },
@@ -93,7 +131,7 @@ export const putImageObject = async (
       '--content-type',
       contentType,
       '--cache-control',
-      IMMUTABLE_OBJECT_CACHE_CONTROL,
+      IMMUTABLE_CACHE_CONTROL,
     ],
     bytes,
   );
@@ -102,24 +140,41 @@ export const putImageObject = async (
   }
 };
 
-type HeadFetcher = (url: string, init: { method: 'HEAD' }) => Promise<{ status: number }>;
+type HeadFetcher = (
+  url: string,
+  init: { method: 'HEAD'; signal: AbortSignal },
+) => Promise<{ status: number }>;
 
 export type ObjectFetcher = (
   url: string,
+  init: { signal: AbortSignal },
 ) => Promise<{ status: number; arrayBuffer: () => Promise<ArrayBuffer> }>;
-
-const RATE_LIMIT_ATTEMPTS = 6;
 
 /**
  * Sends a request to the public host until it answers with something other than 429. The host
  * rate-limits bursts, so those are retried; the caller decides what every other status means.
  */
 const withRateLimitRetry = async <T extends { status: number }>(
-  send: () => Promise<T>,
+  send: (signal: AbortSignal) => Promise<T>,
+  url: string,
   retryDelayMilliseconds: number,
+  timeoutMilliseconds: number,
 ): Promise<T> => {
   for (let attempt = 1; ; attempt++) {
-    const response = await send();
+    let response: T;
+    try {
+      response = await send(AbortSignal.timeout(timeoutMilliseconds));
+    } catch (error) {
+      // A fetch or a body read that fails, or is stopped by the timeout, reaches the commands as one
+      // clear error instead of a stack trace.
+      const timedOut = error instanceof Error && error.name === 'TimeoutError';
+      throw new ImageStorageError(
+        timedOut
+          ? `${url} did not answer within ${timeoutMilliseconds / 1000} seconds.`
+          : `Could not reach ${url}: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
     if (response.status !== 429 || attempt >= RATE_LIMIT_ATTEMPTS) return response;
     await new Promise((resolve) => setTimeout(resolve, retryDelayMilliseconds));
   }
@@ -133,12 +188,15 @@ const withRateLimitRetry = async <T extends { status: number }>(
 export const imageObjectExists = async (
   objectKey: string,
   fetcher: HeadFetcher = fetch,
-  retryDelayMilliseconds = 5000,
+  retryDelayMilliseconds = RATE_LIMIT_RETRY_DELAY_MILLISECONDS,
+  timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
 ): Promise<boolean> => {
   const url = `${IMAGE_RENDER_HOST}/${objectKey}`;
   const { status } = await withRateLimitRetry(
-    () => fetcher(url, { method: 'HEAD' }),
+    (signal) => fetcher(url, { method: 'HEAD', signal }),
+    url,
     retryDelayMilliseconds,
+    timeoutMilliseconds,
   );
   if (status === 200) return true;
   if (status === 404) return false;
@@ -149,16 +207,30 @@ export const imageObjectExists = async (
 export const fetchImageObject = async (
   objectKey: string,
   fetcher: ObjectFetcher = fetch,
-  retryDelayMilliseconds = 5000,
+  retryDelayMilliseconds = RATE_LIMIT_RETRY_DELAY_MILLISECONDS,
+  timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
 ): Promise<Buffer | null> => {
   const url = `${IMAGE_RENDER_HOST}/${objectKey}`;
-  const response = await withRateLimitRetry(() => fetcher(url), retryDelayMilliseconds);
-  if (response.status === 200) return Buffer.from(await response.arrayBuffer());
-  if (response.status === 404) return null;
-  throw new ImageStorageError(`Unexpected status ${response.status} from GET ${url}.`);
+  // The body is read inside the retried request, so a download that outlasts the timeout is the
+  // same clear error as a request that never answers.
+  const { status, bytes } = await withRateLimitRetry(
+    async (signal) => {
+      const response = await fetcher(url, { signal });
+      return { status: response.status, bytes: await response.arrayBuffer() };
+    },
+    url,
+    retryDelayMilliseconds,
+    timeoutMilliseconds,
+  );
+  if (status === 200) return Buffer.from(bytes);
+  if (status === 404) return null;
+  throw new ImageStorageError(`Unexpected status ${status} from GET ${url}.`);
 };
 
-type VariantFetcher = (url: string) => Promise<{
+type VariantFetcher = (
+  url: string,
+  init: { signal: AbortSignal },
+) => Promise<{
   status: number;
   headers: { get: (name: string) => string | null };
   arrayBuffer: () => Promise<ArrayBuffer>;
@@ -173,14 +245,19 @@ type VariantFetcher = (url: string) => Promise<{
 export const ensureImageVariant = async (
   variantKey: string,
   fetcher: VariantFetcher = fetch,
-  retryDelayMilliseconds = 5000,
+  retryDelayMilliseconds = RATE_LIMIT_RETRY_DELAY_MILLISECONDS,
+  timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
 ): Promise<boolean> => {
-  const response = await withRateLimitRetry(
-    () => fetcher(`${IMAGE_RENDER_HOST}/${variantKey}`),
+  const url = `${IMAGE_RENDER_HOST}/${variantKey}`;
+  const { status, cacheControl } = await withRateLimitRetry(
+    async (signal) => {
+      const response = await fetcher(url, { signal });
+      await response.arrayBuffer();
+      return { status: response.status, cacheControl: response.headers.get('Cache-Control') ?? '' };
+    },
+    url,
     retryDelayMilliseconds,
+    timeoutMilliseconds,
   );
-  await response.arrayBuffer();
-  return (
-    response.status === 200 && (response.headers.get('Cache-Control') ?? '').includes('immutable')
-  );
+  return status === 200 && cacheControl.includes('immutable');
 };

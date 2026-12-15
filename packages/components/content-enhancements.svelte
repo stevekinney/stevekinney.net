@@ -1,7 +1,8 @@
 <script lang="ts">
   import { base } from '$app/paths';
+  import buildHash from 'virtual:content-enhancements-build-hash';
 
-  const contentEnhancementsUrl = `${base}/generated/content-enhancements/content-enhancements.js?v=${__CONTENT_ENHANCEMENTS_BUILD_HASH__}`;
+  const contentEnhancementsUrl = `${base}/generated/content-enhancements/content-enhancements.js?v=${buildHash}`;
 </script>
 
 <svelte:head>

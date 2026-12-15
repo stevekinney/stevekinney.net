@@ -1,4 +1,4 @@
-import { coursesIndex } from '$lib/index-pages';
+import { coursesIndex } from '@stevekinney/utilities/index-pages';
 import { getCourseIndex } from '$lib/server/content';
 import type { PageServerLoad } from './$types';
 

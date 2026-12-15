@@ -4,7 +4,7 @@ pre-commit:
     content-metadata:
       priority: 10
       glob: ['writing/*.md', 'courses/**/*.md']
-      run: bun packages/scripts/check-content-metadata.ts --fix {staged_files}
+      run: bun packages/scripts/content-repository/audit.ts --fix {staged_files}
       stage_fixed: true
     repository-guards:
       priority: 40

@@ -2,8 +2,8 @@
   import SEO from '$lib/components/seo.svelte';
   import WritingPostList from '$lib/components/writing-post-list.svelte';
   import Pagination from '$lib/components/pagination';
-  import { buildWritingPageHref } from '$lib/pagination';
-  import { url } from '$lib/metadata';
+  import { buildWritingPageHref } from '@stevekinney/utilities/pagination';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   const { data } = $props();

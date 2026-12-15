@@ -64,7 +64,6 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.inputs).toEqual(
       expect.arrayContaining([
         'build-artifacts.ts',
-        'playground-document.ts',
         'tailwind-playground.css',
         '../utilities/tailwind-playground-policy.ts',
       ]),
@@ -91,7 +90,6 @@ describe('turbo generated asset graph', () => {
       '@stevekinney/scripts#content:build',
       '@stevekinney/scripts#content:validate',
     ]) {
-      expect(tasks[taskName]?.inputs).not.toContain('check-content-metadata.ts');
       expect(tasks[taskName]?.inputs).not.toContain('run-with-content-history.ts');
     }
     // These write files the build report reads, so a cache hit has to restore them.
@@ -123,15 +121,30 @@ describe('turbo generated asset graph', () => {
     );
   });
 
-  test('never caches the image checks, whose result depends on which image files are here', async () => {
+  test('caches content validation on everything it reads and writes nothing', async () => {
+    const tasks = await readTurboTasks();
+    const task = tasks['@stevekinney/scripts#content:validate'];
+    expect(task?.cache).not.toBe(false);
+    expect(task?.outputs).toEqual([]);
+    // Validation reads the manifest, the static attachments and the experiment pages besides
+    // the documents, and the media extensions stay out because those files are git-ignored.
+    expect(task?.inputs).toEqual(
+      expect.arrayContaining([
+        '../../image-manifest.json',
+        '../../applications/website/static/**',
+        '../../applications/website/src/routes/experiments/**/+page.svelte',
+        '../../writing/**',
+        '../../courses/**',
+        '../../projects/**',
+        '!../../courses/**/*.{png,jpg,jpeg,webp,avif,gif,svg,mp4,webm,ogv,mp3,wav,ogg,m4a,flac,pdf}',
+      ]),
+    );
+  });
+
+  test('never caches the image check, whose result depends on which image files are here', async () => {
     // Image files are not in git, so two checkouts of one commit can hold different files.
     const tasks = await readTurboTasks();
-    for (const taskName of [
-      '@stevekinney/scripts#content:images:check',
-      '@stevekinney/scripts#images:check',
-    ]) {
-      expect(tasks[taskName]?.cache).toBe(false);
-    }
+    expect(tasks['@stevekinney/scripts#images:check']?.cache).toBe(false);
   });
 
   test('keeps website watch checks behind generated browser asset producers', async () => {
@@ -159,9 +172,9 @@ describe('turbo generated asset graph', () => {
         'open-graph/**/*.ts',
         '../utilities/open-graph-hash.ts',
         '../../applications/website/static/fonts/**',
-        '../../applications/website/src/lib/metadata.ts',
-        '../../applications/website/src/lib/index-pages.ts',
-        '../../applications/website/src/lib/pagination.ts',
+        '../utilities/metadata.ts',
+        '../utilities/index-pages.ts',
+        '../utilities/pagination.ts',
         '../../applications/website/src/routes/experiments/*/experiment.ts',
       ]),
     );
@@ -174,6 +187,7 @@ describe('turbo generated asset graph', () => {
         '../../packages/scripts/run-with-sharp-runtime.ts',
         '../../packages/scripts/sync-generated-browser-assets.ts',
         '../../packages/scripts/response-headers-build.ts',
+        '../../packages/scripts/finalize-website-build.ts',
       ]),
     );
     for (const taskName of ['@stevekinney/website#build', '@stevekinney/website#dev']) {

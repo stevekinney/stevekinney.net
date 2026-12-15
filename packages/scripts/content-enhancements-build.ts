@@ -53,7 +53,6 @@ export const buildContentEnhancements = async (
     : contentEnhancementsEntryPath;
   const hash = await computeContentEnhancementBuildHash(packageRoot, workspaceRoot);
   const metadataPath = path.join(outputDirectory, '.build-metadata.json');
-  const hashPath = path.join(outputDirectory, '.build-hash');
   const cached = metadataSchema.safeParse(await readCache(metadataPath));
   if (cached.success && cached.data.hash === hash && Object.keys(cached.data.files).length > 0) {
     const complete = await Promise.all(
@@ -62,8 +61,7 @@ export const buildContentEnhancements = async (
         return verifyArtifact(path.join(outputDirectory, filename), digest);
       }),
     );
-    if (complete.every(Boolean) && (await verifyArtifact(hashPath, hashArtifact(hash))))
-      return { bundles: 0, writes: 0 };
+    if (complete.every(Boolean)) return { bundles: 0, writes: 0 };
   }
   const result = await Bun.build({
     entrypoints: [entryPath],
@@ -89,7 +87,6 @@ export const buildContentEnhancements = async (
   writes += await removeStaleOutputFiles(outputDirectory, new Set(Object.keys(files)));
   if (await writeArtifact(metadataPath, `${JSON.stringify({ hash, files }, null, 2)}\n`))
     writes += 1;
-  if (await writeArtifact(hashPath, hash)) writes += 1;
   return { bundles: 1, writes };
 };
 

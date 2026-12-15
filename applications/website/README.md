@@ -6,7 +6,7 @@ The SvelteKit site at [stevekinney.net](https://stevekinney.net). Every writing 
 
 - `src/routes/` — SvelteKit routes. `courses/[course]/` and `writing/[slug]/` pick up content through server loaders that render the mdsvex-compiled Svelte module to HTML, then embed the result under a single `data-content-document` wrapper.
 - `src/lib/` — app-scoped helpers: server loaders, code-annotation rendering, structured-data builders, metadata. The loaders run only while prerendering.
-- `src/lib/markdown/` — mdsvex layouts (`base.svelte`, `page.svelte`). The mdsvex config points at these from `svelte.config.ts`.
+- `src/lib/markdown/` — the mdsvex layout (`base.svelte`). The mdsvex config points at these from `svelte.config.ts`.
 - `plugins/vite/` — Vite dev-server plugins that keep the content pipeline alive during development. They are app-local because they encode this repository's layout — see `.claude/rules/content-enhancements.md`.
 - `static/_redirects` — the redirects Cloudflare applies. Hand-written.
 - `wrangler.jsonc` — the assets-only Cloudflare configuration for the Worker `website`.
@@ -21,7 +21,7 @@ bun run dev              # vite dev server on port 4444
 bun run build            # vite build + sync generated browser assets + write build/_headers
 bun run preview          # wrangler dev: serves build/ the way Cloudflare does
 bun run deploy           # wrangler deploy: uploads build/ as static assets
-bun run check            # svelte-kit sync + svelte-check
+bun run check            # svelte-check (Turbo runs svelte-kit sync first)
 bun run lint             # prettier + eslint
 bun run test:integration # playwright
 bun run test:unit        # vitest
@@ -60,7 +60,7 @@ The playground CSP intentionally blocks scripts. Its response headers come from 
 
 The build writes plain files to `build/`; nothing in `src/` can answer a request at runtime.
 
-- **Headers** are defined once in `packages/utilities/response-headers.ts`. `response-headers-build` writes `build/_headers` from that policy at the end of the build and fails on an extensionless file with no Content-Type rule. Never hand-write a `_headers` file.
+- **Headers** are defined once in `packages/utilities/response-headers.ts`. `response-headers-build.ts` (run by `finalize-website-build.ts`) writes `build/_headers` from that policy at the end of the build and fails on an extensionless file with no Content-Type rule. Never hand-write a `_headers` file.
 - **Redirects** live in `static/_redirects`. The host serves `x.html` at `/x`; the last rule rewrites playground documents so they still answer at the `.html` URL the pages embed.
 - **Open Graph images** are rendered before the build into `.generated/open-graph/<hash>.jpg` and emitted at `<page path>/open-graph.jpg`. The hash covers the title, the description, and everything that affects rendering, so only missing images are rendered.
 - **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for the proxied zone. The build emits no beacon of its own; the Content Security Policy allows the beacon's origins.
@@ -81,4 +81,4 @@ Most new pages are markdown files under `writing/` or `courses/` — the content
 1. Write a new `+page.server.ts` that loads the content.
 2. Wrap the rendered HTML in `<div data-content-document>{@html data.contentHtml}</div>` exactly once. Two wrappers double every enhancement.
 3. Include `<ContentEnhancements />` above the content to inject the enhancer script.
-4. Add the route to the prerender list in `svelte.config.ts` if it isn't reachable from the site map. Every route must prerender; a route that needs a server at request time has nowhere to run.
+4. Make sure the route prerenders: link to it from a prerendered page, or give it an `entries` export if nothing links to it. Every route must prerender; a route that needs a server at request time has nowhere to run.

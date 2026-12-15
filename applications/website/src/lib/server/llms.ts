@@ -1,4 +1,5 @@
-import { author, language, url } from '$lib/metadata';
+import { author, language, url } from '@stevekinney/utilities/metadata';
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 import { getGeneratedContent, getLessonRoute } from '$lib/server/content';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -149,7 +150,7 @@ export const renderCourseExport = async (
   });
   const additionalLessons = allLessons
     .filter((lesson) => !listedPaths.has(lesson.path))
-    .sort((left, right) => left.slug.localeCompare(right.slug));
+    .sort((left, right) => compareByCodeUnit(left.slug, right.slug));
   const lessons = [...indexedLessons, ...additionalLessons];
   const lessonLines = additionalLessons.length
     ? [

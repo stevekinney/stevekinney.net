@@ -14,9 +14,11 @@ import {
   projectsIndex,
   termsIndex,
   writingIndex,
-} from '../../../applications/website/src/lib/index-pages.ts';
-import metadata from '../../../applications/website/src/lib/metadata.ts';
-import { POSTS_PER_PAGE } from '../../../applications/website/src/lib/pagination.ts';
+} from '@stevekinney/utilities/index-pages';
+import metadata from '@stevekinney/utilities/metadata';
+import { POSTS_PER_PAGE } from '@stevekinney/utilities/pagination';
+
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 
 export type OpenGraphRoute = OpenGraphPageInput & {
   /** The page's path, such as `/writing/setup-python`; never a trailing slash. */
@@ -113,5 +115,5 @@ export const collectOpenGraphRoutes = async (
     seen.add(route.path);
   }
 
-  return routes.sort((left, right) => left.path.localeCompare(right.path));
+  return routes.sort((left, right) => compareByCodeUnit(left.path, right.path));
 };

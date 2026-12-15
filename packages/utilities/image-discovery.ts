@@ -7,6 +7,8 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import { visit } from 'unist-util-visit';
 
+import { escapesRoot } from './path-containment.ts';
+
 export type SourceImage = {
   /** Absolute path to the markdown file that references this image */
   markdownFile: string;
@@ -36,7 +38,7 @@ type DiscoveryResult = {
 };
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg']);
-const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
+export const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
 export const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac']);
 export const PDF_EXTENSIONS = new Set(['.pdf']);
 export const ALL_ASSET_EXTENSIONS = new Set([
@@ -233,8 +235,9 @@ export const discoverAllImages = async (
       try {
         await access(resolvedPath);
       } catch {
-        const lexicalPath = normalizePath(path.relative(repositoryRoot, resolvedPath));
-        const insideRepository = !lexicalPath.startsWith('..') && !path.isAbsolute(lexicalPath);
+        const lexicalRelativePath = path.relative(repositoryRoot, resolvedPath);
+        const lexicalPath = normalizePath(lexicalRelativePath);
+        const insideRepository = !escapesRoot(lexicalRelativePath);
         missing.push({
           markdownFile,
           imageUrl: normalized,
@@ -250,7 +253,7 @@ export const discoverAllImages = async (
         realpath(resolvedPath),
       ]);
       const relativeToRoot = path.relative(realRoot, realResolved);
-      if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
+      if (escapesRoot(relativeToRoot)) {
         missing.push({ markdownFile, imageUrl: normalized, resolvedPath });
         continue;
       }

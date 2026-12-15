@@ -1,6 +1,6 @@
 <script lang="ts">
   import SEO from '$lib/components/seo.svelte';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   const { data } = $props();

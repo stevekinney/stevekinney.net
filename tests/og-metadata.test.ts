@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { url as canonicalSiteUrl } from '../applications/website/src/lib/metadata';
+import { url as canonicalSiteUrl } from '@stevekinney/utilities/metadata';
 
 type Scenario = {
   name: string;

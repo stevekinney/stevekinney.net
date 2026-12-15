@@ -14,7 +14,7 @@ Each rendered content document is wrapped in a single `<div data-content-documen
 
 ## How it's wired
 
-The package ships TypeScript source only. `packages/scripts/content-build.ts` bundles it with `Bun.build`, writes the output to `applications/website/.generated/content-enhancements/`, and stores a `.build-hash` sidecar so repeated builds are no-ops when the source tree hasn't changed. `packages/scripts/sync-generated-browser-assets.ts` copies the output (minus the sidecar) into each adapter's build directory so the bundle is served at a stable `/generated/content-enhancements/content-enhancements.js` URL.
+The package ships TypeScript source only. `packages/scripts/content-enhancements-build.ts` bundles it with `Bun.build`, writes the output to `applications/website/.generated/content-enhancements/`, and stores a `.build-metadata.json` sidecar (hash plus output digests) so repeated builds are no-ops when the source tree hasn't changed. `packages/scripts/finalize-website-build.ts` copies the output (minus the sidecar) into the static build directory through `sync-generated-browser-assets.ts` so the bundle is served at a stable `/generated/content-enhancements/content-enhancements.js` URL.
 
 ## Adding a new enhancer
 

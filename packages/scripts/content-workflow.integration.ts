@@ -147,16 +147,17 @@ describe('content workflow entrypoints', () => {
     const root = await mkdtemp(path.join(tmpdir(), 'content-workflow-'));
     try {
       const executable = path.join(root, 'bun');
+      // Only the parallel runner is real; every other `bun run <script>` is stubbed out.
       await writeFile(
         executable,
-        '#!/bin/sh\nif [ "$2" = "content:validate" ]; then exit 7; fi\nexit 0\n',
+        `#!/bin/sh\nif [ "$1" = "run" ]; then if [ "$2" = "content:validate" ]; then exit 7; fi; exit 0; fi\nexec ${process.execPath} "$@"\n`,
       );
       await chmod(executable, 0o755);
       const manifest = JSON.parse(
         await readFile(path.join(repositoryRoot, 'package.json'), 'utf8'),
       );
       const child = Bun.spawn(['sh', '-c', manifest.scripts['continuous-integration:validate']], {
-        cwd: root,
+        cwd: repositoryRoot,
         env: { ...process.env, PATH: `${root}:${process.env.PATH}` },
         stdout: 'pipe',
         stderr: 'pipe',
