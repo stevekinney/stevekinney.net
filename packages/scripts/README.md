@@ -12,7 +12,7 @@ Content metadata can be checked and repaired directly from the repository root:
 | `bun run content:fix [paths...]`   | Selected paths, or all content by default | Apply safe metadata normalization without inventing title or description copy.                                |
 | `bun run content:validate`         | Whole content graph                       | Validate source content together with generated routes, indexes, and links.                                   |
 
-The root commands run through `run-with-content-history.ts`, which passes the newest commit that touched Markdown or TOML to the task as `CONTENT_GIT_REVISION`; only tasks that list the variable in `env` in `turbo.json` hash it. That revision is used to compute semantic `modified` metadata, which is derived during collection and is never an authoring field.
+The root commands run through `run-with-content-history.ts`, which passes the newest commit that touched Markdown, TOML or the route folder of a page with no Markdown (`listDatedPagePathspec` in `content-repository/page-dates.ts`) to the task as `CONTENT_GIT_REVISION`; only tasks that list the variable in `env` in `turbo.json` hash it. That revision is used to compute semantic `modified` metadata, which is derived during collection and is never an authoring field.
 
 Each script is exposed as a bin entry so other workspaces can invoke it via `bunx`:
 
