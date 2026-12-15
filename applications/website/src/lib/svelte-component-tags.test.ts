@@ -66,6 +66,20 @@ describe('maskSvelteComponentTags', () => {
     expect(maskSvelteComponentTags(braces)).toBe(`${' '.repeat(braces.length - 1)}x`);
   });
 
+  it('does not treat // inside a regular expression literal as a comment', () => {
+    const escaped = '<Example value={/\\/\\//.test(url)} />x';
+    expect(maskSvelteComponentTags(escaped)).toBe(`${' '.repeat(escaped.length - 1)}x`);
+    const inClass = '<Example value={/[/]>/.test(url)} />x';
+    expect(maskSvelteComponentTags(inClass)).toBe(`${' '.repeat(inClass.length - 1)}x`);
+    const afterKeyword = '<Example value={() => { return /\\/\\//; }} />x';
+    expect(maskSvelteComponentTags(afterKeyword)).toBe(`${' '.repeat(afterKeyword.length - 1)}x`);
+  });
+
+  it('still reads a slash after a value as division', () => {
+    const source = "<Example value={a / b / 'x>'} />x";
+    expect(maskSvelteComponentTags(source)).toBe(`${' '.repeat(source.length - 1)}x`);
+  });
+
   it('does not treat // in an unquoted attribute value as a comment', () => {
     const source = '<Example href=http://example.com>x';
     expect(maskSvelteComponentTags(source)).toBe(`${' '.repeat(source.length - 1)}x`);

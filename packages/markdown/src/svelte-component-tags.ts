@@ -49,6 +49,59 @@ const skipLiteral = (source: string, cursor: number, inExpression: boolean): num
     const close = source.indexOf('*/', cursor + 2);
     return close < 0 ? source.length : close + 2;
   }
+  if (inExpression && character === '/' && startsRegularExpression(source, cursor))
+    return skipRegularExpression(source, cursor);
+  return undefined;
+};
+
+/** Keywords after which a `/` starts a regular expression rather than dividing. */
+const keywordsBeforeOperand = new Set([
+  'await',
+  'case',
+  'delete',
+  'in',
+  'instanceof',
+  'new',
+  'of',
+  'return',
+  'throw',
+  'typeof',
+  'void',
+  'yield',
+]);
+
+/**
+ * Whether the `/` at `cursor` starts a regular expression literal. It does where an operand may
+ * begin: after an operator or an opening bracket, or after a keyword such as `return`. After a
+ * name, a number, a closing bracket or a string it divides.
+ */
+const startsRegularExpression = (source: string, cursor: number): boolean => {
+  let at = cursor - 1;
+  while (at >= 0 && /\s/u.test(source[at])) at--;
+  if (at < 0) return true;
+  if ('({[,;:=!&|?+-*%<>~^'.includes(source[at])) return true;
+  const word = /[A-Za-z_$][\w$]*$/u.exec(source.slice(0, at + 1))?.[0];
+  return word !== undefined && keywordsBeforeOperand.has(word);
+};
+
+/**
+ * Index just past the regular expression literal at `cursor`, flags included, or undefined when
+ * the line ends first (then it was not one). A `/` inside a `[]` class does not end it.
+ */
+const skipRegularExpression = (source: string, cursor: number): number | undefined => {
+  let inClass = false;
+  for (let at = cursor + 1; at < source.length; at++) {
+    const character = source[at];
+    if (character === '\n' || character === '\r') return undefined;
+    if (character === '\\') at++;
+    else if (character === '[') inClass = true;
+    else if (character === ']') inClass = false;
+    else if (character === '/' && !inClass) {
+      let end = at + 1;
+      while (/[a-z]/u.test(source[end] ?? '')) end++;
+      return end;
+    }
+  }
   return undefined;
 };
 
