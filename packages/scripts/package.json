@@ -39,6 +39,18 @@
     "@stevekinney/utilities": "workspace:*",
     "tailwindcss": "4.3.3",
     "@tailwindcss/node": "4.3.3",
-    "@tailwindcss/oxide": "4.3.3"
+    "@tailwindcss/oxide": "4.3.3",
+    "fast-glob": "3.3.3",
+    "remark-parse": "11.0.0",
+    "remark-gfm": "4.0.1",
+    "unified": "11.0.5",
+    "unist-util-visit": "5.1.0",
+    "mdast-util-to-string": "4.0.0",
+    "hast-util-from-html": "2.0.3",
+    "github-slugger": "2.0.0",
+    "yaml": "2.9.1",
+    "zod": "4.5.4",
+    "satori": "0.33.4",
+    "@types/mdast": "4.0.4"
   }
 }
