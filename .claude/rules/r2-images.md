@@ -68,7 +68,7 @@ paths:
 
 ## Build configuration
 
-- The website `build` script sets `--max-old-space-size=4096` in `NODE_OPTIONS`. It predates the move of image processing out of the build, and nothing here has measured whether it is still needed; do not remove it without a build that shows the default heap is enough.
+- The website `build` script sets `--max-old-space-size=4096` in `NODE_OPTIONS`. It predates the move of image processing out of the build. A CI build without it passed (#283), but on a 16 GB runner Node's default heap limit is already close to 4 GB, so that run does not show the flag is unneeded; do not remove it without a build on a smaller heap that shows the default is enough.
 
 ## When modifying image handling
 
