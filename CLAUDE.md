@@ -87,7 +87,7 @@ Content images, videos, audio and PDFs are not in git: `.gitignore` excludes the
 `courses/`, `writing/` and `projects/`, and a fresh clone builds from `image-manifest.json`
 alone. `bun images:pull` downloads the files to their manifest paths (no credential needed);
 run it in a new checkout or worktree before editing images or moving Markdown. The pre-commit
-hook runs the sync when a referenced file on disk is new or changed. `bun images:sync` uploads each image's
+hook runs the sync when a commit stages Markdown, an image or the manifest and a referenced file on disk is new or changed. `bun images:sync` uploads each image's
 source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
 `image-manifest.json`. Every image URL path is a bucket key: a source is
 `images/<hash>/source.<ext>` and a resized copy is `variants/<source key>/w960-q85.avif`. The
@@ -117,17 +117,17 @@ Workspaces live under `applications/*` and `packages/*`.
 
 - `applications/website/` — the SvelteKit site. Routes, components, and the prerendered content pipeline all live here.
 - `applications/website/plugins/vite/` — Vite dev-server plugins that keep the content pipeline alive during development. They are app-local because they assume this repository's layout; they are not a shared package. `content-development-plugins.ts` returns them in their intended order — register through that factory rather than picking individual plugins.
-- `packages/content-enhancements/` — `@stevekinney/content-enhancements`. Browser-side progressive enhancement for prerendered HTML. `content-enhancements.ts` is the loader; the `enhance-*.ts` files are plain `(node) => { destroy }` functions (not Svelte `use:` actions, despite the older filenames). `copy-code-block-as-image.ts` is a shared helper used by both code-block and mermaid enhancements. `packages/scripts/content-build.ts` bundles the package into `applications/website/.generated/content-enhancements/`.
-- `packages/markdown/` — `@stevekinney/markdown`. mdsvex/remark/rehype transforms consumed by `svelte.config.ts` and the content pipeline (remark-callouts, remark-escape-comparators, remark-fix-urls, remark-tailwind-playground, rehype-enhance-images).
-- `packages/scripts/` — the Bun-driven content pipeline. `content-build.ts` generates `applications/website/.generated/`; `content-repository/` holds the collection and validation graph; `build-report/` holds the decomposed post-build report pipeline. `figures/` holds the sources of the courses' drawn figures and the manual tools that build and check them; nothing in the site build or CI runs it.
+- `packages/content-enhancements/` — `@stevekinney/content-enhancements`. Browser-side progressive enhancement for prerendered HTML. `content-enhancements.ts` is the loader; the `enhance-*.ts` files are plain `(node) => { destroy }` functions (not Svelte `use:` actions, despite the older filenames). `copy-code-block-as-image.ts` is a shared helper used by both code-block and mermaid enhancements. `packages/scripts/content-enhancements-build.ts` bundles the package into `applications/website/.generated/content-enhancements/`.
+- `packages/markdown/` — `@stevekinney/markdown`. mdsvex/remark/rehype transforms consumed by `svelte.config.ts` and the content pipeline (rehype-callouts, remark-escape-comparators, remark-fix-urls, remark-tailwind-playground, rehype-enhance-images), plus the Obsidian family: the `obsidian-*` normalizer and preprocessor that run before mdsvex, and `rehype-obsidian-identifiers` and `rehype-obsidian-math`, which run in it.
+- `packages/scripts/` — the Bun-driven content pipeline. `content-build.ts` generates the content data, Obsidian and playground inputs under `applications/website/.generated/`, and the other `*-build.ts` scripts generate the rest; `content-repository/` holds the collection and validation graph; `build-report/` holds the decomposed post-build report pipeline. `figures/` holds the sources of the courses' drawn figures and the manual tools that build and check them; nothing in the site build or CI runs it.
 - `packages/components/` and `packages/utilities/` — shared Svelte components and TypeScript utilities.
 
 ## Content Pipeline
 
 The generated-content pipeline is the seam that makes prerendering deterministic and fast:
 
-1. **Collect** (`packages/scripts/content-repository/`): walk `writing/` and `courses/`, parse frontmatter, build routes, and surface validation issues.
-2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, and a bundled `.generated/content-enhancements/` tree. The enhancement bundle is skipped when a hash of `packages/content-enhancements/src/**/*.ts` matches the hash in the sidecar `.build-metadata.json` — so Turbo's cache restore keeps working and repeated invocations are no-ops.
+1. **Collect** (`packages/scripts/content-repository/collect.ts`): walk `writing/`, `courses/` and `projects/`, parse frontmatter, build routes, and surface validation issues. Dates come from Git history: the root scripts run through `run-with-content-history.ts`, which unshallows a shallow clone and passes the newest commit that touched Markdown or TOML as `CONTENT_GIT_REVISION`, so a code-only commit keeps the same Turbo hashes. Only tasks that list that variable in their `env` in `turbo.json` hash it.
+2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, `obsidian-content.json`, `obsidian-math.css`, `playground-inputs.json` and `site-tailwind-candidates.txt`; each file is rewritten only when its bytes change. Separate tasks build the rest: `playgrounds-build.ts` compiles the playground documents, and `content-enhancements-build.ts` bundles `.generated/content-enhancements/`, skipping the bundle when its input hash (the package sources, `packages/utilities`, the lockfile and runtime versions) matches the hash in the sidecar `.build-metadata.json`, so Turbo's cache restore keeps working and repeated invocations are no-ops.
    **Open Graph images** (`packages/scripts/open-graph-build.ts`) are a separate step after content build: one JPEG per page in `.generated/open-graph/<hash>.jpg` plus a route-to-hash `manifest.json`. The hash covers the page's title and description and a render digest of the template source, the font bytes, the encoder settings, and the satori/sharp versions, so an image is rendered only when its file is missing and nothing is bumped by hand. `<SEO>` rebuilds the same hash from its own props for the `?v=` value — a page and the generator must therefore agree on the title and description (`open-graph/routes.ts`). Vite emits each image at `<page path>/open-graph.jpg` with the client bundle.
 3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production `finalize-website-build.ts` copies the bundle into the static adapter output (`sync-generated-browser-assets.ts`), then writes `_headers`.
 4. **Render** while prerendering: server-only routes call `renderWritingDocument` / `renderCourseDocument` / `renderLessonDocument` in `applications/website/src/lib/server/content-documents.ts`, which renders the mdsvex-compiled Svelte module to HTML. The route wraps the HTML in a single `<div data-content-document>` — never nest this element, the browser-side enhancer walks every match independently.
@@ -137,11 +137,11 @@ The generated-content pipeline is the seam that makes prerendering deterministic
 
 - SvelteKit with file-based routing, prerendered by `adapter-static` and served by Cloudflare as static assets
 - MDSvex for markdown content (layouts live in `src/lib/markdown/`)
-- TypeScript for type safety (see `.claude/rules/typescript.md`)
+- TypeScript for type safety
 - Vitest (website) and `bun:test` (scripts) for unit testing
 - Playwright for integration tests under `applications/website/tests/`
 - Storybook for component documentation
-- Turbo for task orchestration — every cacheable task lists its inputs explicitly in `turbo.json`, including content-enhancement sources as a single `**/*.ts` glob so the dev glob and Turbo cache stay in sync.
+- Turbo for task orchestration — every cacheable task lists its inputs explicitly in `turbo.json`, and the dev regenerator in `applications/website/plugins/vite/content-development-plugins.ts` mirrors the content, playground, enhancement and Open Graph inputs, so a new input goes in both.
 
 ## Testing Checkpoints
 

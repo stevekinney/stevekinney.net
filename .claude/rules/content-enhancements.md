@@ -2,7 +2,8 @@
 paths:
   - 'packages/content-enhancements/**'
   - 'applications/website/plugins/vite/**'
-  - 'packages/scripts/content-build.ts'
+  - 'packages/scripts/content-enhancements-build.ts'
+  - 'packages/scripts/content-enhancement-build-hash.ts'
   - 'applications/website/src/routes/writing/**'
   - 'applications/website/src/routes/courses/**'
 ---
@@ -15,7 +16,7 @@ Content routes (`/writing/*`, `/courses/*`, `/courses/*/*`) render prerendered H
 
 - **Exactly one `data-content-document` per rendered page.** The browser enhancer picks up every element matching the selector and runs enhancers independently on each, so a nested wrapper doubles every copy button, mermaid render, and tailwind playground mount.
 - The integration test `tests/content-pages.spec.ts` asserts exactly one wrapper on the canonical routes. Keep that test passing.
-- Do not add `data-content-document` to `src/lib/markdown/base.svelte` or `page.svelte`. Those layouts render embedded HTML whose parent route already owns the wrapper. If a future `+page.md` route needs enhancement, wire `ContentEnhancements` and `data-content-document` at that page.
+- Do not add `data-content-document` to `src/lib/markdown/base.svelte`. That layout renders embedded HTML whose parent route already owns the wrapper. If a future `+page.md` route needs enhancement, wire `ContentEnhancements` and `data-content-document` at that page.
 
 ## Enhancer modules
 
@@ -25,7 +26,7 @@ Content routes (`/writing/*`, `/courses/*`, `/courses/*/*`) render prerendered H
 
 ## Generated bundle
 
-- `packages/scripts/content-build.ts` bundles the enhancer tree (via `Bun.build`) into `applications/website/.generated/content-enhancements/` and writes a `.build-metadata.json` sidecar (the build hash and each output file's digest) alongside the output. On subsequent runs the build is skipped when the recorded hash matches the sha256 of the inputs and every listed file verifies, so Turbo's cache restore remains valid and the "already up to date" message stays truthful.
+- `packages/scripts/content-enhancements-build.ts` (`bun run content-enhancements:build`) bundles the enhancer tree (via `Bun.build`) into `applications/website/.generated/content-enhancements/` and writes a `.build-metadata.json` sidecar (the build hash and each output file's digest) alongside the output. On subsequent runs the build is skipped when the recorded hash matches the sha256 of the inputs (`content-enhancement-build-hash.ts`) and every listed file verifies, so Turbo's cache restore remains valid.
 - `sync-generated-browser-assets.ts` copies the files `.build-metadata.json` lists into `build/generated/content-enhancements/` (the sidecar itself is never copied, so it is not served to users). `finalize-website-build.ts` runs it, then `response-headers-build.ts`, as the last step of the website build.
 
 ## Vite dev-server plugins

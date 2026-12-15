@@ -7,7 +7,7 @@ paths:
 
 # Frontmatter Parsing
 
-- **Use shared utilities**: `parseFrontmatter`, `toDate`, `toDateString`, and `normalizePath` live in `packages/utilities/frontmatter.ts`. Import from there instead of duplicating date and path parsing in content collection or metadata checks.
+- **Use shared utilities**: `parseFrontmatter`, `toDateString`, and `normalizePath` live in `packages/utilities/frontmatter.ts`. Import from there instead of duplicating date and path parsing in content collection or metadata checks.
 - **CORE_SCHEMA for dates**: `gray-matter` uses `js-yaml`'s default schema, which silently converts `YYYY-MM-DD` strings into local-timezone `Date` objects. Use `yaml.CORE_SCHEMA` to keep date values as strings, then parse them explicitly as UTC via `Date.UTC()`.
 - **Date-only strings are UTC**: When a frontmatter date matches `YYYY-MM-DD`, parse it as midnight UTC to avoid off-by-one errors in timezones ahead of UTC.
 - **Authored versus derived metadata**: Writing posts and course landing pages store an authored `date` as `YYYY-MM-DD`. Lessons have no publication date. Modification dates are derived from Git history by the content pipeline.

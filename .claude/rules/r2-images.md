@@ -25,7 +25,7 @@ paths:
 
 - **Media files are git-ignored** under `/courses/`, `/writing/` and `/projects/` (the extensions in `ALL_ASSET_EXTENSIONS`; keep `.gitignore`, that set, and the exclusions in `turbo.json` in step). The bucket is their only home besides the author's disk. Every check, the build and the tests must pass with no image file present; a file that is present is compared with the manifest.
 - **Turbo hashes git-ignored files that match `inputs`.** The content tasks exclude media extensions from their `writing/**`, `courses/**` and `projects/**` globs so a checkout with images and one without share cache keys. The manifest is the input that stands for the images.
-- **The pre-commit hook cannot see staged images**, because ignored files are never staged. It runs `check-image-manifest.ts` on every commit: exit 0 is in step, exit 2 means a file on disk is missing from the manifest or has a changed hash (the hook runs the sync and stages the manifest), exit 1 is a reference to an image neither on disk nor in the manifest, which the sync cannot fix.
+- **The pre-commit hook cannot see staged images**, because ignored files are never staged. It runs `check-image-manifest.ts` whenever a commit stages Markdown, an image file or the manifest (`IMAGE_PATHS` in `.lefthook/pre-commit/repository-guards.sh`): exit 0 is in step, exit 2 means a file on disk is missing from the manifest or has a changed hash (the hook runs the sync and stages the manifest), exit 1 is a reference to an image neither on disk nor in the manifest, which the sync cannot fix.
 - **Moving Markdown changes manifest keys.** Without the image bytes on disk the sync cannot record the new path; run `bun images:pull` first.
 
 - **`image-manifest.json` is checked into git** and listed as an input of every Turbo task that reads it. Changes to the manifest invalidate those caches.
@@ -45,9 +45,9 @@ paths:
 - **The host answers an AVIF request with WebP when the image is too large to encode as AVIF** (seen at 1600px wide). The `Content-Type` is correct, so browsers decode it; do not assume a `.avif` variant holds AVIF.
 - **Older objects remain in the bucket** at `images/{hash}/original.{ext}` and `images/{hash}/avif-{width}w.avif` from before the host existed. Nothing references them.
 
-## Dev middleware (`serveContentAssets`)
+## Dev middleware (`serve-generated-assets`)
 
-- Serves images from `/courses/`, `/content/`, and `/writing/` paths during development. If a new content directory is added, it must also be added to this middleware.
+- The content-assets middleware of the `serve-generated-assets` plugin (`applications/website/plugins/vite/content-development-plugins.ts`) serves images from the `/courses/`, `/projects/` and `/writing/` prefixes (`contentAssetPathPrefixes`) during development, with range support. If a new content directory is added, add it there.
 
 ## Sync script (`bun images:sync`)
 
@@ -63,7 +63,7 @@ paths:
 - **Preserve explicit attributes.** The plugin must carry over user-specified `loading`, `decoding`, `fetchpriority`, `width`, `height`, and any `data-*` or other attributes from the original `<img>`. Only add computed defaults when the attribute is absent.
 - **`imageIndex` must increment after manifest lookup**, not before. Otherwise an unmanifested image consumes the first-image priority slot and the first real enhanced image misses `fetchpriority="high"`.
 - **Use `decodeURIComponent` on the URL with its query and fragment already stripped**, as both `image-discovery.ts` and the plugin do. `decodeURI` leaves reserved characters such as `%23` encoded, so a file named `a#b.png` would get a different key in each place.
-- **mdsvex VFile compatibility.** mdsvex passes `{ contents, filename }` to unified, but its bundled VFile stores the path as `file.filename` (not `file.path`). Read `file.path ?? file.filename ?? file.history[0]`.
+- **mdsvex VFile compatibility.** mdsvex passes `{ contents, filename }` to unified, but its bundled VFile stores the path as `file.filename` (not `file.path`). Read it through `sourceFileName` in `packages/markdown/src/source-file-name.ts` (`file.path ?? file.filename ?? file.history[0]`).
 - **Use `path.relative` for manifest keys**, not string replacement on absolute paths. String replacement is brittle across platforms and can yield absolute paths that never match.
 
 ## Build configuration
@@ -73,5 +73,5 @@ paths:
 ## When modifying image handling
 
 - If changing the manifest schema, update `packages/utilities/image-manifest.ts` types.
-- If changing discovery logic, ensure `sync-images.ts` and `check-image-manifest.ts` all handle the updated return shape.
+- If changing discovery logic, ensure `sync-images.ts`, `image-manifest-check.ts` (behind `check-image-manifest.ts`) and `verify-image-sources.ts` all handle the updated return shape.
 - The rehype plugin operates on hast (HTML AST), not Svelte AST. Use `unist-util-visit` and `hastscript` — never MagicString or manual string building.
