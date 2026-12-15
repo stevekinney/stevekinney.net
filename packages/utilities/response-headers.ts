@@ -1,5 +1,7 @@
+import { HOME_TWIN_PATH } from './agent-text-paths.ts';
 import { IMAGE_HOST } from './image-manifest.ts';
 import { IMMUTABLE_CACHE_CONTROL } from './image-variants.ts';
+import { url as siteOrigin } from './metadata.ts';
 import { PLAYGROUND_URL_PREFIX, playgroundResponseHeaders } from './tailwind-playground-policy.ts';
 
 /**
@@ -61,6 +63,19 @@ export const extensionlessContentTypes: Record<string, string> = {
  */
 export const PLAIN_TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
 
+/**
+ * Markdown twins. Cloudflare serves `.md` as a download type, so the type is named here. The
+ * canonical `Link` points a search engine at the HTML page, using the splat the rule matched:
+ * `/writing/x.md` becomes `https://stevekinney.com/writing/x`. The home page's twin is the one
+ * path whose HTML page is not its twin's path minus `.md`, so its rule detaches the splat's
+ * `Link` and sets the origin: `_headers` applies every matching rule, and `/index.md` would
+ * otherwise carry two canonicals.
+ */
+export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
+
+/** Agents find `llms.txt` files by convention, so search has no need to index them. */
+export const NOINDEX = 'noindex';
+
 export type ResponseHeaderRule = {
   /** A path with at most one `*` splat, or `:name` placeholders that stop at a slash. */
   pattern: string;
@@ -79,6 +94,11 @@ export type ResponseHeaderRule = {
  * deployment is still reaching every location; the alternative is revalidating every chunk on
  * every visit. Playground files keep a 404 for minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
  *
+ * `/*.md` accepts the same trade: a request for a `.md` path that has no twin answers 404 with the
+ * HTML 404 page labelled `text/markdown` and a canonical `Link` to a page that does not exist.
+ * Naming only the known twin paths would need a rule per top-level directory and would drift
+ * whenever a section is added, so the mislabelled 404 body is accepted; the status is still 404.
+ *
  * One `:file` placeholder covers a playground stylesheet and both URLs of a playground document:
  * the `.html` URL pages embed and the extensionless path `_redirects` rewrites it to. It cannot
  * say "64 hex characters", so it also covers any other single path segment in the directory,
@@ -94,6 +114,24 @@ export const responseHeaderRules: readonly ResponseHeaderRule[] = [
     }),
   ),
   { pattern: '/*.txt', set: { 'Content-Type': PLAIN_TEXT_CONTENT_TYPE } },
+  ...[
+    '/llms.txt',
+    '/llms-full.txt',
+    '/courses/:course/llms.txt',
+    '/courses/:course/llms-full.txt',
+  ].map((pattern): ResponseHeaderRule => ({ pattern, set: { 'X-Robots-Tag': NOINDEX } })),
+  {
+    pattern: '/*.md',
+    set: {
+      'Content-Type': MARKDOWN_CONTENT_TYPE,
+      Link: `<${siteOrigin}/:splat>; rel="canonical"`,
+    },
+  },
+  {
+    pattern: HOME_TWIN_PATH,
+    detach: ['Link'],
+    set: { Link: `<${siteOrigin}/>; rel="canonical"` },
+  },
   {
     pattern: `${PLAYGROUND_URL_PREFIX}:file`,
     detach: Object.keys(siteResponseHeaders),
@@ -139,12 +177,16 @@ const patternExpression = (pattern: string): RegExp =>
     `^${pattern
       .split(/(\*|:[A-Za-z]\w*)/)
       .map((part) => {
-        if (part === '*') return '.*';
-        if (part.startsWith(':')) return '[^/]+';
+        if (part === '*') return '(?<splat>.*)';
+        if (part.startsWith(':')) return `(?<${part.slice(1)}>[^/]+)`;
         return escapeRegularExpression(part);
       })
       .join('')}$`,
   );
+
+/** Cloudflare lets a header value name the splat or a placeholder the path matched. */
+const substitutePlaceholders = (value: string, captured: Record<string, string>): string =>
+  value.replace(/:([A-Za-z]\w*)/g, (placeholder, name: string) => captured[name] ?? placeholder);
 
 /**
  * The headers Cloudflare sends for a path, by its documented merge rules. Header names are
@@ -157,9 +199,12 @@ export const resolveResponseHeaders = (
   const headers = new Map<string, string>();
 
   for (const rule of rules) {
-    if (!patternExpression(rule.pattern).test(pathname)) continue;
+    const match = patternExpression(rule.pattern).exec(pathname);
+    if (!match) continue;
+    const captured = { ...match.groups } as Record<string, string>;
     for (const name of rule.detach ?? []) headers.delete(name.toLowerCase());
-    for (const [name, value] of Object.entries(rule.set ?? {})) {
+    for (const [name, rawValue] of Object.entries(rule.set ?? {})) {
+      const value = substitutePlaceholders(rawValue, captured);
       const key = name.toLowerCase();
       const inherited = headers.get(key);
       headers.set(key, inherited === undefined ? value : `${inherited}, ${value}`);

@@ -207,12 +207,12 @@ for (const pagePath of [
       'href',
       `https://stevekinney.com${pagePath}`,
     );
-    const exported = await request.get(`${pagePath}/llms.txt`);
+    const exported = await request.get(`${pagePath}.md`);
     expect(exported.ok()).toBe(true);
-    // The export is UTF-8; without the charset a browser shows its punctuation as mojibake.
-    expect(exported.headers()['content-type']).toBe('text/plain; charset=utf-8');
+    // The twin is UTF-8; without the charset a browser shows its punctuation as mojibake.
+    expect(exported.headers()['content-type']).toBe('text/markdown; charset=utf-8');
     const text = await exported.text();
-    expect(text).toContain(`Description: ${route.description}`);
+    expect(text).toContain(`> ${route.description.replace(/\s+/g, ' ').trim()}`);
     expect(text).toContain(`Canonical: https://stevekinney.com${pagePath}`);
     if (route.modified) {
       expect(new Date(route.modified).toISOString()).toBe(route.modified);
@@ -225,10 +225,10 @@ for (const pagePath of [
     if (route.contentType === 'lesson') {
       expect(schema!.datePublished).toBeUndefined();
       await expect(page.locator('meta[property="article:published_time"]')).toHaveCount(0);
-      expect(text).not.toMatch(/^Date:/m);
+      expect(text).not.toMatch(/^Published:/m);
     } else {
       expect(schema!.datePublished).toBe(new Date(route.date).toISOString());
-      expect(text).toContain(`Date: ${route.date}`);
+      expect(text).toMatch(new RegExp(`^Published: ${route.date}( ·|$)`, 'm'));
     }
   });
 }

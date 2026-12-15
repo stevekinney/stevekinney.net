@@ -144,6 +144,8 @@
         "../../packages/scripts/sync-generated-browser-assets.ts",
         "../../packages/scripts/response-headers-build.ts",
         "../../packages/scripts/finalize-website-build.ts",
+        "../../packages/scripts/agent-text-build.ts",
+        "../../packages/scripts/html-to-markdown.ts",
         "../../packages/scripts/open-graph/**/*.ts",
         "../../packages/scripts/worktree/ports.ts",
         "../../image-manifest.json",

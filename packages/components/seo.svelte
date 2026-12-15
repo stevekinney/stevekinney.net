@@ -2,7 +2,7 @@
   import { page } from '$app/state';
   import { dev } from '$app/environment';
   import { formatPageTitle } from '$lib/format-page-title';
-  import { createLlmsAlternatePath } from '$lib/llms-path';
+  import { describedByPath, markdownTwinPath } from '@stevekinney/utilities/agent-text-paths';
   import {
     author,
     language,
@@ -73,7 +73,9 @@
 
   const dateIso = $derived(date ? new Date(date).toISOString() : undefined);
   const modifiedIso = $derived(modified ? new Date(modified).toISOString() : undefined);
-  const llmsAlternatePath = $derived(createLlmsAlternatePath(page.url.pathname));
+  // llms.txt version 2: the page's Markdown twin, and the llms.txt that describes the page.
+  const markdownTwin = $derived(markdownTwinPath(page.url.pathname));
+  const describedBy = $derived(describedByPath(page.url.pathname));
 </script>
 
 <svelte:head>
@@ -90,9 +92,8 @@
     title="Steve Kinney's Writing"
     href="/writing/rss"
   />
-  {#if llmsAlternatePath}
-    <link rel="alternate" type="text/plain" title="LLM-readable content" href={llmsAlternatePath} />
-  {/if}
+  <link rel="alternate" type="text/markdown" title="Markdown version" href={markdownTwin} />
+  <link rel="describedby" type="text/plain" title="llms.txt" href={describedBy} />
 
   <meta name="robots" content="index, follow" />
   <meta name="author" content={author} />
