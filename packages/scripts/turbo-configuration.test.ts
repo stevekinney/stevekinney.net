@@ -55,10 +55,10 @@ describe('turbo generated asset graph', () => {
     expect(tasks['@stevekinney/scripts#content:build']?.inputs).toEqual(
       expect.arrayContaining([
         'build-artifacts.ts',
-        '../utilities/tailwind-playground.ts',
-        '../utilities/tailwind-playground-types.ts',
-        '../utilities/tailwind-playground-metadata.ts',
-        '../utilities/write-formatted-json.ts',
+        '../utilities/**/*.ts',
+        '!../utilities/**/*.test.ts',
+        // `validation.ts` checks that an experiment route has a page.
+        '../../applications/website/src/routes/experiments/**/+page.svelte',
       ]),
     );
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.inputs).toEqual(
@@ -81,11 +81,25 @@ describe('turbo generated asset graph', () => {
     );
     expect(tasks['@stevekinney/scripts#content:validate']?.inputs).toEqual(
       expect.arrayContaining([
-        'build-artifacts.ts',
-        '../utilities/write-formatted-json.ts',
-        '../utilities/tailwind-playground-types.ts',
-        '../utilities/tailwind-playground-metadata.ts',
+        '../utilities/**/*.ts',
+        '!../utilities/**/*.test.ts',
+        '../../applications/website/src/routes/experiments/**/+page.svelte',
       ]),
+    );
+    // Neither task imports these, so editing them must not invalidate the collected content.
+    for (const taskName of [
+      '@stevekinney/scripts#content:build',
+      '@stevekinney/scripts#content:validate',
+    ]) {
+      expect(tasks[taskName]?.inputs).not.toContain('check-content-metadata.ts');
+      expect(tasks[taskName]?.inputs).not.toContain('run-with-content-history.ts');
+    }
+    // These write files the build report reads, so a cache hit has to restore them.
+    expect(tasks['@stevekinney/scripts#playgrounds:build']?.outputs).toContain(
+      '../../tmp/build-report/playground-build-metrics.json',
+    );
+    expect(tasks['@stevekinney/scripts#content-enhancements:build']?.outputs).toContain(
+      '../../tmp/build-report/enhancement-build-metrics.json',
     );
     expect(tasks['@stevekinney/scripts#test:unit']?.inputs).toEqual(
       expect.arrayContaining([
@@ -167,6 +181,7 @@ describe('turbo generated asset graph', () => {
     );
     expect(tasks['@stevekinney/scripts#content-enhancements:build']?.outputs).toEqual([
       '../../applications/website/.generated/content-enhancements/**',
+      '../../tmp/build-report/enhancement-build-metrics.json',
     ]);
     expect(tasks['@stevekinney/scripts#playgrounds:build']?.dependsOn).toContain(
       '@stevekinney/scripts#content:build',
