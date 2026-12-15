@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -8,18 +7,19 @@ import {
   __testing,
   regenerateGeneratedContent,
 } from '../../plugins/vite/regenerate-generated-content';
+import { contentDevelopmentPaths } from '../../plugins/vite/content-development-plugins.ts';
 
-type BuildTask = 'content' | 'enhancements' | 'playgrounds';
+type BuildTask = 'content' | 'enhancements' | 'playgrounds' | 'open-graph';
 
 type CommandRecord = { command: string; arguments: readonly string[] };
 
 type FakeChildProcess = EventEmitter & { kill: () => void };
 
-type ServerEventName = 'add' | 'change' | 'unlink';
+type ServerEventName = 'add' | 'change' | 'unlink' | 'unlinkDir';
 
 type FakeServer = {
   config: { logger: { error: (message: string) => void } };
-  watcher: EventEmitter & { add: (path: string) => void };
+  watcher: EventEmitter & { add: (paths: string | string[]) => void };
   httpServer: EventEmitter;
   moduleGraph: { invalidateAll: () => void };
   ws: { send: (message: { type: string }) => void };
@@ -70,6 +70,9 @@ const configurePlugin = (
     enhancementDependencyPath: string;
     playgroundDependencyPath: string;
     sharedBuildDependencyPath: string;
+    openGraphDependencyPath?: string;
+    existenceDependency?: string;
+    additionalDependency?: string;
     debounceMs?: number;
     spawnProcess?: (command: string, args: readonly string[]) => FakeChildProcess;
   },
@@ -78,6 +81,7 @@ const configurePlugin = (
   const plugin = regenerateGeneratedContent({
     contentBuildScriptPath: '/content-build.ts',
     playgroundsBuildScriptPath: '/playgrounds-build.ts',
+    openGraphBuildScriptPath: '/open-graph-build.ts',
     contentEnhancementsBuildScriptPath: '/content-enhancements-build.ts',
     workingDirectory: '/',
     contentDirectories: [options.contentDirectory],
@@ -86,6 +90,11 @@ const configurePlugin = (
     enhancementDependencyPaths: [options.enhancementDependencyPath],
     playgroundDependencyPaths: [options.playgroundDependencyPath],
     sharedBuildDependencyPaths: [options.sharedBuildDependencyPath],
+    openGraphDependencyPaths: [
+      options.openGraphDependencyPath ?? '/workspace/packages/scripts/open-graph',
+    ],
+    existenceDependencies: options.existenceDependency ? [options.existenceDependency] : [],
+    additionalDependencies: options.additionalDependency ? [options.additionalDependency] : [],
     debounceMs: options.debounceMs ?? 1,
     ...(options.spawnProcess
       ? {
@@ -170,16 +179,21 @@ describe('regenerateGeneratedContent', () => {
     expect(events).toEqual(['/content-build.ts', '/playgrounds-build.ts']);
 
     children[1]?.emit('exit', 0);
-    expect(events).toEqual([
-      '/content-build.ts',
-      '/playgrounds-build.ts',
-      '/content-enhancements-build.ts',
-    ]);
+    expect(events).toEqual(['/content-build.ts', '/playgrounds-build.ts', '/open-graph-build.ts']);
 
     children[2]?.emit('exit', 0);
     expect(events).toEqual([
       '/content-build.ts',
       '/playgrounds-build.ts',
+      '/open-graph-build.ts',
+      '/content-enhancements-build.ts',
+    ]);
+
+    children[3]?.emit('exit', 0);
+    expect(events).toEqual([
+      '/content-build.ts',
+      '/playgrounds-build.ts',
+      '/open-graph-build.ts',
       '/content-enhancements-build.ts',
       'invalidate',
       'reload',
@@ -221,24 +235,27 @@ describe('regenerateGeneratedContent', () => {
 
     children[0]?.emit('exit', 0);
     children[1]?.emit('exit', 0);
+    children[2]?.emit('exit', 0);
 
     expect(events).toEqual([
       '/content-build.ts',
       '/playgrounds-build.ts',
+      '/open-graph-build.ts',
       '/content-enhancements-build.ts',
     ]);
 
-    children[2]?.emit('exit', 0);
+    children[3]?.emit('exit', 0);
     expect(events).toEqual([
       '/content-build.ts',
       '/playgrounds-build.ts',
+      '/open-graph-build.ts',
       '/content-enhancements-build.ts',
       'invalidate',
       'reload',
     ]);
   });
 
-  it('classifies source and recipe changes into the smallest affected task sets', () => {
+  describe('task classification', () => {
     const root = '/workspace';
     const context = {
       contentRoots: [path.join(root, 'courses')],
@@ -253,54 +270,293 @@ describe('regenerateGeneratedContent', () => {
         path.join(root, 'packages/scripts/playground-document.ts'),
         path.join(root, 'packages/scripts/tailwind-playground.css'),
       ],
+      openGraphDependencies: [
+        path.join(root, 'packages/scripts/open-graph'),
+        path.join(root, 'packages/scripts/open-graph-build.ts'),
+      ],
       sharedBuildDependencies: [
         path.join(root, 'packages/scripts/build-artifacts.ts'),
         path.join(root, 'packages/scripts/content-paths.ts'),
         path.join(root, 'bun.lock'),
       ],
+      additionalDependencies: [
+        path.join(root, 'packages/markdown/src'),
+        path.join(root, 'image-manifest.json'),
+      ],
+      existenceDependencies: [path.join(root, 'applications/website/static')],
     };
 
-    const tasks = (filePath: string): BuildTask[] =>
-      __testing.tasksForChangedPath(filePath, context) as BuildTask[];
+    const tasks = (
+      filePath: string,
+      event: 'add' | 'change' | 'unlink' | 'unlinkDir' = 'change',
+    ): BuildTask[] => __testing.tasksForChangedPath(filePath, context, event) as BuildTask[];
 
-    expect(tasks(path.join(root, 'courses/tailwind/example.md'))).toEqual([
-      'content',
-      'playgrounds',
+    it('sends a markdown edit through content, playgrounds and Open Graph, in that order', () => {
+      expect(tasks(path.join(root, 'courses/tailwind/example.md'))).toEqual([
+        'content',
+        'playgrounds',
+        'open-graph',
+      ]);
+    });
+
+    it('sends a media edit through content only', () => {
+      expect(tasks(path.join(root, 'courses/tailwind/figure.png'))).toEqual(['content']);
+      expect(tasks(path.join(root, 'courses/tailwind/clip.mp4'))).toEqual(['content']);
+    });
+
+    it('routes each recipe to the smallest set of tasks that reads it', () => {
+      expect(tasks(path.join(root, 'packages/content-enhancements/src/enhance-tables.ts'))).toEqual(
+        ['enhancements'],
+      );
+      expect(tasks(path.join(root, 'packages/scripts/content-enhancements-build.ts'))).toEqual([
+        'enhancements',
+      ]);
+      for (const file of [
+        'tailwind-playground.css',
+        'playgrounds-build.ts',
+        'playground-document.ts',
+      ]) {
+        expect(tasks(path.join(root, 'packages/scripts', file))).toEqual(['playgrounds']);
+      }
+      expect(tasks(path.join(root, 'packages/scripts/open-graph/template.ts'))).toEqual([
+        'open-graph',
+      ]);
+      expect(tasks(path.join(root, 'packages/scripts/open-graph-build.ts'))).toEqual([
+        'open-graph',
+      ]);
+      expect(tasks(path.join(root, 'packages/scripts/content-repository/markdown.ts'))).toEqual([
+        'content',
+        'playgrounds',
+        'open-graph',
+      ]);
+      expect(tasks(path.join(root, 'packages/utilities/tailwind-playground-metadata.ts'))).toEqual([
+        'content',
+        'playgrounds',
+        'open-graph',
+      ]);
+      expect(tasks(path.join(root, 'packages/markdown/src/remark-callouts.ts'))).toEqual([
+        'content',
+        'playgrounds',
+      ]);
+    });
+
+    it('rebuilds everything when a shared build input changes', () => {
+      for (const file of [
+        'packages/scripts/build-artifacts.ts',
+        'bun.lock',
+        'packages/scripts/content-paths.ts',
+      ]) {
+        expect(tasks(path.join(root, file))).toEqual([
+          'content',
+          'playgrounds',
+          'open-graph',
+          'enhancements',
+        ]);
+      }
+    });
+
+    it('ignores an edit to a static file but rebuilds content when one is added or removed', () => {
+      const stylesheet = path.join(root, 'applications/website/static/robots.txt');
+      expect(tasks(stylesheet, 'change')).toEqual([]);
+      expect(tasks(stylesheet, 'add')).toEqual(['content']);
+      expect(tasks(stylesheet, 'unlink')).toEqual(['content']);
+    });
+
+    it('treats a removed directory like the files it held', () => {
+      expect(tasks(path.join(root, 'courses/tailwind'), 'unlinkDir')).toEqual([
+        'content',
+        'playgrounds',
+        'open-graph',
+      ]);
+      expect(
+        tasks(path.join(root, 'packages/content-enhancements/src/tables'), 'unlinkDir'),
+      ).toEqual(['enhancements']);
+      expect(tasks(path.join(root, 'packages/scripts/content-repository'), 'unlinkDir')).toEqual([
+        'content',
+        'playgrounds',
+        'open-graph',
+      ]);
+      expect(tasks(path.join(root, 'elsewhere'), 'unlinkDir')).toEqual([]);
+    });
+
+    it('does not mistake a directory change for a markdown file', () => {
+      expect(tasks(path.join(root, 'courses/tailwind'), 'change')).toEqual([]);
+    });
+
+    it('ignores files that merely share a prefix with a watched path', () => {
+      expect(tasks(path.join(root, 'courses-extra/example.md'))).toEqual([]);
+    });
+  });
+
+  it('rebuilds content when a content directory is removed', async () => {
+    const events: string[] = [];
+    const server = makeServer(events);
+    configurePlugin(
+      {
+        contentDirectory: '/workspace/courses',
+        contentDependencyPath: '/workspace/packages/scripts/content-repository',
+        enhancementDirectory: '/workspace/packages/content-enhancements/src',
+        enhancementDependencyPath: '/workspace/packages/scripts/content-enhancements-build.ts',
+        playgroundDependencyPath: '/workspace/packages/scripts/playgrounds-build.ts',
+        sharedBuildDependencyPath: '/workspace/packages/scripts/build-artifacts.ts',
+        spawnProcess: (_command, args) => {
+          events.push(args[1] ?? 'missing-script');
+          return makeChild(() => {});
+        },
+      },
+      server,
+    );
+
+    server.watcher.emit('unlinkDir' satisfies ServerEventName, '/workspace/courses/old-course');
+    await waitForTimer();
+
+    expect(events).toEqual(['/content-build.ts']);
+  });
+
+  it('leaves an edited static file to Vite and runs nothing', async () => {
+    const commands: CommandRecord[] = [];
+    const server = makeServer();
+    const plugin = configurePlugin(
+      {
+        contentDirectory: '/workspace/courses',
+        contentDependencyPath: '/workspace/packages/scripts/content-repository',
+        enhancementDirectory: '/workspace/packages/content-enhancements/src',
+        enhancementDependencyPath: '/workspace/packages/scripts/content-enhancements-build.ts',
+        playgroundDependencyPath: '/workspace/packages/scripts/playgrounds-build.ts',
+        sharedBuildDependencyPath: '/workspace/packages/scripts/build-artifacts.ts',
+        existenceDependency: '/workspace/applications/website/static',
+        spawnProcess: (command, args) => {
+          commands.push({ command, arguments: args });
+          return makeChild(() => {});
+        },
+      },
+      server,
+    );
+    const staticFile = '/workspace/applications/website/static/robots.txt';
+
+    server.watcher.emit('change' satisfies ServerEventName, staticFile);
+    await waitForTimer();
+    expect(commands).toEqual([]);
+    expect(plugin.hotUpdate.handler({ file: staticFile, type: 'update' } as never)).toBe(undefined);
+
+    server.watcher.emit('add' satisfies ServerEventName, staticFile);
+    await waitForTimer();
+    expect(commands).toEqual([{ command: 'bun', arguments: ['run', '/content-build.ts'] }]);
+  });
+
+  it('skips the playgrounds task for a media edit and for an unrelated Open Graph input', async () => {
+    const events: string[] = [];
+    const server = makeServer(events);
+    const children: FakeChildProcess[] = [];
+    configurePlugin(
+      {
+        contentDirectory: '/workspace/courses',
+        contentDependencyPath: '/workspace/packages/scripts/content-repository',
+        enhancementDirectory: '/workspace/packages/content-enhancements/src',
+        enhancementDependencyPath: '/workspace/packages/scripts/content-enhancements-build.ts',
+        playgroundDependencyPath: '/workspace/packages/scripts/playgrounds-build.ts',
+        sharedBuildDependencyPath: '/workspace/packages/scripts/build-artifacts.ts',
+        spawnProcess: (_command, args) => {
+          events.push(args[1] ?? 'missing-script');
+          const child = makeChild(() => {});
+          children.push(child);
+          return child;
+        },
+      },
+      server,
+    );
+
+    server.watcher.emit('change' satisfies ServerEventName, '/workspace/courses/figure.png');
+    await waitForTimer();
+    children[0]?.emit('exit', 0);
+    expect(events).toEqual(['/content-build.ts', 'invalidate', 'reload']);
+
+    server.watcher.emit(
+      'change' satisfies ServerEventName,
+      '/workspace/packages/scripts/open-graph/template.ts',
+    );
+    await waitForTimer();
+    children[1]?.emit('exit', 0);
+    expect(events).toEqual([
+      '/content-build.ts',
+      'invalidate',
+      'reload',
+      '/open-graph-build.ts',
+      'invalidate',
+      'reload',
     ]);
-    expect(tasks(path.join(root, 'packages/content-enhancements/src/enhance-tables.ts'))).toEqual([
-      'enhancements',
+  });
+
+  it('runs Open Graph generation after content and before the reload on a markdown edit', async () => {
+    const events: string[] = [];
+    const server = makeServer(events);
+    const children: FakeChildProcess[] = [];
+    configurePlugin(
+      {
+        contentDirectory: '/workspace/courses',
+        contentDependencyPath: '/workspace/packages/scripts/content-repository',
+        enhancementDirectory: '/workspace/packages/content-enhancements/src',
+        enhancementDependencyPath: '/workspace/packages/scripts/content-enhancements-build.ts',
+        playgroundDependencyPath: '/workspace/packages/scripts/playgrounds-build.ts',
+        sharedBuildDependencyPath: '/workspace/packages/scripts/build-artifacts.ts',
+        spawnProcess: (_command, args) => {
+          events.push(args[1] ?? 'missing-script');
+          const child = makeChild(() => {});
+          children.push(child);
+          return child;
+        },
+      },
+      server,
+    );
+
+    server.watcher.emit('change' satisfies ServerEventName, '/workspace/courses/example.md');
+    await waitForTimer();
+    for (const child of [0, 1, 2]) {
+      children[child]?.emit('exit', 0);
+    }
+
+    expect(events).toEqual([
+      '/content-build.ts',
+      '/playgrounds-build.ts',
+      '/open-graph-build.ts',
+      'invalidate',
+      'reload',
     ]);
-    expect(tasks(path.join(root, 'packages/scripts/content-enhancements-build.ts'))).toEqual([
-      'enhancements',
-    ]);
-    expect(tasks(path.join(root, 'packages/scripts/tailwind-playground.css'))).toEqual([
-      'playgrounds',
-    ]);
-    expect(tasks(path.join(root, 'packages/scripts/playgrounds-build.ts'))).toEqual([
-      'playgrounds',
-    ]);
-    expect(tasks(path.join(root, 'packages/scripts/playground-document.ts'))).toEqual([
-      'playgrounds',
-    ]);
-    expect(tasks(path.join(root, 'packages/scripts/content-repository/markdown.ts'))).toEqual([
-      'content',
-      'playgrounds',
-    ]);
-    expect(tasks(path.join(root, 'packages/utilities/tailwind-playground-metadata.ts'))).toEqual([
-      'content',
-      'playgrounds',
-    ]);
-    expect(tasks(path.join(root, 'packages/scripts/build-artifacts.ts'))).toEqual([
-      'content',
-      'playgrounds',
-      'enhancements',
-    ]);
-    expect(tasks(path.join(root, 'bun.lock'))).toEqual(['content', 'playgrounds', 'enhancements']);
-    expect(tasks(path.join(root, 'packages/scripts/content-paths.ts'))).toEqual([
-      'content',
-      'playgrounds',
-      'enhancements',
-    ]);
+  });
+
+  it('watches every source and dependency path, replacing the separate watcher plugin', () => {
+    const added: string[] = [];
+    const server = makeServer();
+    server.watcher.add = (paths) => added.push(...[paths].flat());
+
+    configurePlugin(
+      {
+        contentDirectory: '/workspace/courses',
+        contentDependencyPath: '/workspace/packages/scripts/content-repository',
+        enhancementDirectory: '/workspace/packages/content-enhancements/src',
+        enhancementDependencyPath: '/workspace/packages/scripts/content-enhancements-build.ts',
+        playgroundDependencyPath: '/workspace/packages/scripts/playgrounds-build.ts',
+        sharedBuildDependencyPath: '/workspace/packages/scripts/build-artifacts.ts',
+        openGraphDependencyPath: '/workspace/packages/scripts/open-graph',
+        existenceDependency: '/workspace/applications/website/static',
+        additionalDependency: '/workspace/packages/markdown/src',
+      },
+      server,
+    );
+
+    expect(added.sort()).toEqual(
+      [
+        '/workspace/courses',
+        '/workspace/packages/scripts/content-repository',
+        '/workspace/packages/content-enhancements/src',
+        '/workspace/packages/scripts/content-enhancements-build.ts',
+        '/workspace/packages/scripts/playgrounds-build.ts',
+        '/workspace/packages/scripts/build-artifacts.ts',
+        '/workspace/packages/scripts/open-graph',
+        '/workspace/applications/website/static',
+        '/workspace/packages/markdown/src',
+      ].sort(),
+    );
   });
 
   it('does not reload stale content after a failed prerequisite and queued enhancement', async () => {
@@ -363,6 +619,16 @@ describe('regenerateGeneratedContent', () => {
       '/content-enhancements-build.ts',
       '/content-build.ts',
       '/playgrounds-build.ts',
+      '/open-graph-build.ts',
+    ]);
+
+    children[4]?.emit('exit', 0);
+    expect(events).toEqual([
+      '/content-build.ts',
+      '/content-enhancements-build.ts',
+      '/content-build.ts',
+      '/playgrounds-build.ts',
+      '/open-graph-build.ts',
       'invalidate',
       'reload',
     ]);
@@ -399,15 +665,22 @@ describe('regenerateGeneratedContent', () => {
     await waitForTimer();
     children[1]?.emit('exit', 0);
     children[2]?.emit('exit', 0);
-    expect(events).toEqual(['/content-build.ts', '/content-build.ts', '/playgrounds-build.ts']);
-
-    server.watcher.emit('change', '/workspace/packages/content-enhancements/src/enhance-tables.ts');
-    await waitForTimer();
     children[3]?.emit('exit', 0);
     expect(events).toEqual([
       '/content-build.ts',
       '/content-build.ts',
       '/playgrounds-build.ts',
+      '/open-graph-build.ts',
+    ]);
+
+    server.watcher.emit('change', '/workspace/packages/content-enhancements/src/enhance-tables.ts');
+    await waitForTimer();
+    children[4]?.emit('exit', 0);
+    expect(events).toEqual([
+      '/content-build.ts',
+      '/content-build.ts',
+      '/playgrounds-build.ts',
+      '/open-graph-build.ts',
       '/content-enhancements-build.ts',
       'invalidate',
       'reload',
@@ -459,25 +732,26 @@ describe('regenerateGeneratedContent', () => {
     expect(server.watcher.listenerCount('change')).toBe(0);
   });
 
-  it('watches frontmatter as a content dependency for development builds', async () => {
-    const viteConfiguration = await readFile(
-      path.resolve(import.meta.dirname, '../../vite.config.ts'),
-      'utf8',
-    );
+  it('lists frontmatter as a content dependency and content-paths as a shared one', () => {
+    const paths = contentDevelopmentPaths('/workspace');
 
-    expect(viteConfiguration).toContain("path.join(utilitiesDirectory, 'frontmatter.ts')");
-    expect(viteConfiguration).toContain("path.join(scriptsDirectory, 'content-metadata.ts')");
-    const sharedDependencies = viteConfiguration.match(
-      /const sharedBuildDependencyPaths = \[([\s\S]*?)\];/,
-    )?.[1];
-    const contentDependencies = viteConfiguration.match(
-      /const contentDependencyPaths = \[([\s\S]*?)\];/,
-    )?.[1];
-    expect(sharedDependencies).toContain("path.join(scriptsDirectory, 'content-paths.ts')");
-    expect(contentDependencies).not.toContain("path.join(scriptsDirectory, 'content-paths.ts')");
-    expect(contentDependencies).toContain("path.join(utilitiesDirectory, 'routes.ts')");
-    expect(contentDependencies).toContain(
-      "path.join(utilitiesDirectory, 'write-formatted-json.ts')",
+    expect(paths.contentDependencyPaths).toContain('/workspace/packages/utilities/frontmatter.ts');
+    expect(paths.contentDependencyPaths).toContain(
+      '/workspace/packages/scripts/content-metadata.ts',
+    );
+    expect(paths.contentDependencyPaths).toContain('/workspace/packages/utilities/routes.ts');
+    expect(paths.contentDependencyPaths).toContain(
+      '/workspace/packages/utilities/write-formatted-json.ts',
+    );
+    expect(paths.contentDependencyPaths).not.toContain(
+      '/workspace/packages/scripts/content-paths.ts',
+    );
+    expect(paths.sharedBuildDependencyPaths).toContain(
+      '/workspace/packages/scripts/content-paths.ts',
+    );
+    expect(paths.contentBuildScriptPath).toBe('/workspace/packages/scripts/content-build.ts');
+    expect(paths.contentEnhancementsBuildHashPath).toBe(
+      '/workspace/applications/website/.generated/content-enhancements/.build-hash',
     );
   });
 });

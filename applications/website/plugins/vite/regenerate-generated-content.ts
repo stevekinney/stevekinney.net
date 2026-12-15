@@ -2,13 +2,22 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import type { HotUpdateOptions, PluginOption } from 'vite';
 
-type BuildTask = 'content' | 'enhancements' | 'playgrounds';
+type BuildTask = 'content' | 'playgrounds' | 'open-graph' | 'enhancements';
 type SpawnProcess = typeof spawn;
+/** The watcher events that can change what a build produces. */
+type WatchEvent = 'add' | 'change' | 'unlink' | 'unlinkDir';
 
 type RegenerateGeneratedContentOptions = {
+  /** Rebuilds content and playgrounds on any change, such as the markdown pipeline's sources. */
   additionalDependencies?: readonly string[];
+  /**
+   * Inputs the content build only checks for existence (for example, a link's target under
+   * `static/`). Adding or removing one rebuilds content; editing one does nothing.
+   */
+  existenceDependencies?: readonly string[];
   contentBuildScriptPath: string;
   playgroundsBuildScriptPath: string;
+  openGraphBuildScriptPath: string;
   contentEnhancementsBuildScriptPath: string;
   workingDirectory: string;
   contentDirectories: readonly string[];
@@ -16,12 +25,14 @@ type RegenerateGeneratedContentOptions = {
   enhancementSourceDirectories: readonly string[];
   enhancementDependencyPaths: readonly string[];
   playgroundDependencyPaths: readonly string[];
+  openGraphDependencyPaths: readonly string[];
   sharedBuildDependencyPaths: readonly string[];
   debounceMs?: number;
   spawnProcess?: SpawnProcess;
 };
 
-const orderedTasks: BuildTask[] = ['content', 'playgrounds', 'enhancements'];
+/** Content runs first: playgrounds and Open Graph images both read what it generates. */
+const orderedTasks: BuildTask[] = ['content', 'playgrounds', 'open-graph', 'enhancements'];
 
 const isInsideAny = (absolutePath: string, roots: readonly string[]): boolean =>
   roots.some((root) => absolutePath === root || absolutePath.startsWith(root + path.sep));
@@ -34,10 +45,8 @@ const orderTasks = (tasks: Iterable<BuildTask>): BuildTask[] => {
 const normalizePaths = (paths: readonly string[]): string[] =>
   paths.map((value) => path.resolve(value));
 
-const hasPathMatch = (absolutePath: string, paths: readonly string[]): boolean =>
-  paths.some(
-    (candidate) => absolutePath === candidate || absolutePath.startsWith(candidate + path.sep),
-  );
+const markdownPattern = /\.(md|toml)$/i;
+const mediaPattern = /\.(png|jpe?g|gif|svg|webp|avif|mp4|webm|ogv|mp3|wav|ogg|m4a|flac|pdf)$/i;
 
 const tasksForChangedPath = (
   changedPath: string,
@@ -47,40 +56,52 @@ const tasksForChangedPath = (
     enhancementRoots: readonly string[];
     enhancementDependencies: readonly string[];
     playgroundDependencies: readonly string[];
+    openGraphDependencies?: readonly string[];
     sharedBuildDependencies: readonly string[];
     additionalDependencies?: readonly string[];
+    existenceDependencies?: readonly string[];
   },
+  event: WatchEvent = 'change',
 ): BuildTask[] => {
   const absolutePath = path.resolve(changedPath);
+  // A removed directory takes its files with it, and the watcher may not report each one.
+  const isDirectory = event === 'unlinkDir';
+  const hasExtension = (pattern: RegExp): boolean => isDirectory || pattern.test(absolutePath);
 
-  if (
-    /\.(md|toml|png|jpe?g|gif|svg|webp|avif|mp4|webm|ogv|mp3|wav|ogg|m4a|flac|pdf)$/i.test(
-      absolutePath,
-    ) &&
-    isInsideAny(absolutePath, options.contentRoots)
-  ) {
+  if (isInsideAny(absolutePath, options.contentRoots)) {
+    // Titles and descriptions come from the markdown and feed the Open Graph images.
+    if (hasExtension(markdownPattern)) return ['content', 'playgrounds', 'open-graph'];
+    // A media file changes what content links to, never the text a playground or card is built from.
+    if (hasExtension(mediaPattern)) return ['content'];
+  }
+
+  if (isInsideAny(absolutePath, options.contentDependencies)) {
+    return ['content', 'playgrounds', 'open-graph'];
+  }
+
+  if (isInsideAny(absolutePath, options.additionalDependencies ?? [])) {
     return ['content', 'playgrounds'];
   }
 
-  if (hasPathMatch(absolutePath, options.contentDependencies)) {
-    return ['content', 'playgrounds'];
+  if (event !== 'change' && isInsideAny(absolutePath, options.existenceDependencies ?? [])) {
+    return ['content'];
   }
 
-  if (hasPathMatch(absolutePath, options.additionalDependencies ?? [])) {
-    return ['content', 'playgrounds'];
+  if (isInsideAny(absolutePath, options.sharedBuildDependencies)) {
+    return ['content', 'playgrounds', 'open-graph', 'enhancements'];
   }
 
-  if (hasPathMatch(absolutePath, options.sharedBuildDependencies)) {
-    return ['content', 'playgrounds', 'enhancements'];
-  }
-
-  if (hasPathMatch(absolutePath, options.playgroundDependencies)) {
+  if (isInsideAny(absolutePath, options.playgroundDependencies)) {
     return ['playgrounds'];
   }
 
+  if (isInsideAny(absolutePath, options.openGraphDependencies ?? [])) {
+    return ['open-graph'];
+  }
+
   if (
-    (/\.(ts|css)$/i.test(absolutePath) && isInsideAny(absolutePath, options.enhancementRoots)) ||
-    hasPathMatch(absolutePath, options.enhancementDependencies)
+    (hasExtension(/\.(ts|css)$/i) && isInsideAny(absolutePath, options.enhancementRoots)) ||
+    isInsideAny(absolutePath, options.enhancementDependencies)
   ) {
     return ['enhancements'];
   }
@@ -101,32 +122,44 @@ export function regenerateGeneratedContent(
   const enhancementDependencies = normalizePaths(options.enhancementDependencyPaths);
   const playgroundDependencies = normalizePaths(options.playgroundDependencyPaths);
   const sharedBuildDependencies = normalizePaths(options.sharedBuildDependencyPaths);
+  const openGraphDependencies = normalizePaths(options.openGraphDependencyPaths);
   const additionalDependencies = normalizePaths(options.additionalDependencies ?? []);
+  const existenceDependencies = normalizePaths(options.existenceDependencies ?? []);
   const spawnProcess = options.spawnProcess ?? spawn;
 
-  const getTasks = (changedPath: string): BuildTask[] =>
-    tasksForChangedPath(changedPath, {
-      contentRoots,
-      contentDependencies,
-      enhancementRoots,
-      enhancementDependencies,
-      playgroundDependencies,
-      sharedBuildDependencies,
-      additionalDependencies,
-    });
+  const getTasks = (changedPath: string, event: WatchEvent): BuildTask[] =>
+    tasksForChangedPath(
+      changedPath,
+      {
+        contentRoots,
+        contentDependencies,
+        enhancementRoots,
+        enhancementDependencies,
+        playgroundDependencies,
+        openGraphDependencies,
+        sharedBuildDependencies,
+        additionalDependencies,
+        existenceDependencies,
+      },
+      event,
+    );
 
   const commandByTask: Record<BuildTask, readonly string[]> = {
     content: ['run', options.contentBuildScriptPath],
     enhancements: ['run', options.contentEnhancementsBuildScriptPath],
     playgrounds: ['run', options.playgroundsBuildScriptPath, '--development'],
+    // Hash-cached: an image whose title and description are unchanged is never rendered again.
+    'open-graph': ['run', options.openGraphBuildScriptPath],
   };
+
+  const hotUpdateEvents = { create: 'add', update: 'change', delete: 'unlink' } as const;
 
   return {
     name: 'regenerate-generated-content',
     hotUpdate: {
       order: 'pre',
       handler(context: HotUpdateOptions) {
-        if (getTasks(context.file).length > 0) return [];
+        if (getTasks(context.file, hotUpdateEvents[context.type]).length > 0) return [];
       },
     },
     configureServer(server) {
@@ -206,9 +239,11 @@ export function regenerateGeneratedContent(
 
       const debounceMs = options.debounceMs ?? 150;
 
-      const handleChange = (filePath: string): void => {
+      const handlers = new Map<WatchEvent, (filePath: string) => void>();
+
+      const handleChange = (event: WatchEvent, filePath: string): void => {
         if (isClosed) return;
-        const tasks = getTasks(filePath);
+        const tasks = getTasks(filePath, event);
         if (tasks.length === 0) return;
 
         for (const task of tasks) debouncedTasks.add(task);
@@ -229,17 +264,34 @@ export function regenerateGeneratedContent(
         pendingTasks = new Set();
         staleTasks = new Set();
         debouncedTasks = new Set();
-        server.watcher.off('add', handleChange);
-        server.watcher.off('change', handleChange);
-        server.watcher.off('unlink', handleChange);
+        for (const [event, handler] of handlers) server.watcher.off(event, handler);
+        handlers.clear();
         activeChild?.kill();
         activeChild = undefined;
         isRunning = false;
       };
 
-      server.watcher.on('add', handleChange);
-      server.watcher.on('change', handleChange);
-      server.watcher.on('unlink', handleChange);
+      for (const event of ['add', 'change', 'unlink', 'unlinkDir'] as const) {
+        const handler = (filePath: string): void => handleChange(event, filePath);
+        handlers.set(event, handler);
+        server.watcher.on(event, handler);
+      }
+
+      // Vite's watcher disables globbing, so these are literal paths; a directory is watched
+      // recursively. Paths outside the application root are not watched unless added here.
+      server.watcher.add(
+        [
+          contentRoots,
+          additionalDependencies,
+          existenceDependencies,
+          contentDependencies,
+          enhancementRoots,
+          enhancementDependencies,
+          playgroundDependencies,
+          openGraphDependencies,
+          sharedBuildDependencies,
+        ].flat(),
+      );
       server.httpServer?.once('close', cleanup);
     },
   };

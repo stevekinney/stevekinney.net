@@ -28,9 +28,13 @@ declare module 'sharp' {
   export = sharp;
 }
 
-/** Injected at build time by Vite define — the content-enhancements bundle build hash for cache busting. */
-declare const __CONTENT_ENHANCEMENTS_BUILD_HASH__: string;
 /** Injected at build time by Vite define — digest of the Open Graph template, fonts, and renderer. */
 declare const __OPEN_GRAPH_RENDER_DIGEST__: string;
 /** Only defined by the dev server. Read it behind `import.meta.env.DEV`. */
 declare const __WORKSPACE_ROOT__: string;
+
+/** The content-enhancements bundle's build hash for cache busting, read fresh from `.build-hash`. */
+declare module 'virtual:content-enhancements-build-hash' {
+  const buildHash: string;
+  export default buildHash;
+}

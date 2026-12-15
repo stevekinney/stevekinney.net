@@ -31,5 +31,6 @@ Content routes (`/writing/*`, `/courses/*`, `/courses/*/*`) render prerendered H
 ## Vite dev-server plugins
 
 - Live at `applications/website/plugins/vite/`. They are app-local because they encode this repository's directory layout; do not hoist to a shared package unless a second app emerges.
-- `content-development-plugins.ts` returns the plugins in their intended order. Always register through the factory rather than picking individual plugins — ordering between watcher registration, content rebuild triggers, and dev-only middleware matters.
-- Watched inputs are globs (`packages/content-enhancements/src/**/*.{ts,css}`, `writing/**/*.{md,toml}`, `courses/**/*.{md,toml}`), not enumerated paths. Add a new enhancement source file inside the package and the watcher picks it up for free.
+- `content-development-plugins.ts` returns the plugins in their intended order (`regenerate-generated-content`, `emit-generated-assets`, `serve-generated-assets`, `content-enhancements-build-hash`). Always register through the factory rather than picking individual plugins — the dev middlewares' order matters (content assets last).
+- Watched inputs are literal paths, not globs (Vite's watcher disables globbing): a directory such as `packages/content-enhancements/src` is watched recursively, so a new enhancement source file is picked up for free. The regenerator adds them to the watcher itself.
+- The `?v=` on the enhancement script comes from `virtual:content-enhancements-build-hash`, which reads `.build-hash` each time it is loaded; the regenerator invalidates the module graph after a rebuild.
