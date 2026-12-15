@@ -64,12 +64,14 @@ export const listDatedPages = async (
  * Every path whose history dates a page: each dated page's folder, relative to the repository,
  * without its tests and specs. The content revision that keys the content build's cache follows
  * these paths as well as Markdown and TOML, so a commit or a revert that changes a page's date also
- * changes the key, and Turbo cannot restore dates computed before that commit.
+ * changes the key, and Turbo cannot restore dates computed before that commit. A repository with
+ * no routes folder (the temporary repositories the content workflow tests build) has none.
  */
 export const listDatedPagePathspec = async (
   root: string = repositoryRoot,
   routesRoot: string = websiteRoutesRoot,
 ): Promise<string[]> => {
+  if (!existsSync(routesRoot)) return [];
   const folders = (await listDatedPages(routesRoot)).map(({ folder }) =>
     path.relative(root, folder),
   );

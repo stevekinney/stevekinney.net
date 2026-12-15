@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import path from 'node:path';
+
 import { repositoryRoot, websiteRoutesRoot } from './content-paths.ts';
 import { CONTENT_HISTORY_PATHSPEC } from './content-repository/git-history.ts';
 import { listDatedPagePathspec } from './content-repository/page-dates.ts';
@@ -27,7 +29,7 @@ async function git(root: string, argumentsList: string[]): Promise<string> {
  */
 export async function resolveContentRevision(
   root = repositoryRoot,
-  routesRoot = websiteRoutesRoot,
+  routesRoot = path.join(root, path.relative(repositoryRoot, websiteRoutesRoot)),
 ): Promise<string> {
   const datedPagePathspec = await listDatedPagePathspec(root, routesRoot);
   const child = Bun.spawn(
