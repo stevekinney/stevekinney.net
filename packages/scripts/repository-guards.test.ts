@@ -41,6 +41,26 @@ describe('repository guards path gating', () => {
     expect(decide(['courses/a/course.toml'])).toEqual(['images: skip', 'content: run']);
   });
 
+  test('every other input of content validation runs it', () => {
+    // Content links point at static files and experiment routes, and the Markdown package
+    // decides what a document contains, so each of these can break validation on its own.
+    for (const file of [
+      'applications/website/static/robots.txt',
+      'applications/website/src/routes/experiments/agent-editor/+page.svelte',
+      'packages/markdown/src/obsidian-normalization.ts',
+    ])
+      expect(decide([file])).toEqual(['images: skip', 'content: run']);
+  });
+
+  test('other website routes and styles skip content validation', () => {
+    expect(
+      decide([
+        'applications/website/src/routes/experiments/agent-editor/editor.svelte',
+        'applications/website/src/app.css',
+      ]),
+    ).toEqual(['images: skip', 'content: skip']);
+  });
+
   test('an image path runs the image check only', () => {
     expect(decide(['writing/images/a.png'])).toEqual(['images: run', 'content: skip']);
   });

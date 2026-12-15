@@ -11,9 +11,11 @@ if [ -z "$STAGED_FILES" ]; then
 fi
 
 # The one place that says which staged paths each guard cares about (extended regular expressions).
-# Content validation reads Markdown, TOML, the image manifest and the code that collects and
-# validates them. The image check compares referenced images with the manifest.
-CONTENT_PATHS='\.(md|toml)$|^image-manifest\.json$|^packages/scripts/|^packages/utilities/'
+# Content validation reads Markdown, TOML, the image manifest, the static files and experiment
+# pages that links point at, and the code that collects, parses and validates them. Keep this in
+# step with the inputs of content:validate in turbo.json. The image check compares referenced
+# images with the manifest.
+CONTENT_PATHS='\.(md|toml)$|^image-manifest\.json$|^packages/(scripts|utilities)/|^packages/markdown/src/|^applications/website/static/|^applications/website/src/routes/experiments/.*\+page\.svelte$'
 IMAGE_PATHS='\.(md|avif|gif|jpe?g|png|svg|webp|mp4|webm|mov|mp3|pdf)$|^image-manifest\.json$'
 
 staged_matches() {
