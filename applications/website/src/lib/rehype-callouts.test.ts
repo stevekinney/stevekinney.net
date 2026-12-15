@@ -114,4 +114,20 @@ describe('rehypeCallouts', () => {
     expect(output).not.toContain('data-callout=');
     expect(output).toContain('[!NOTE] This is ordinary text');
   });
+
+  it('leaves a document of ordinary quotes untouched', async () => {
+    const output = await render('> Just a quotation\n> with a [!note] in the middle\n\n> Another');
+
+    expect(output).not.toContain('data-callout');
+    expect(output.match(/<blockquote>/g)).toHaveLength(2);
+  });
+
+  it('keeps an ordinary quote nested in a callout as a quote', async () => {
+    const output = await render('> [!tip] Outer\n> > Quoted [!warning] text\n> > more');
+
+    expect(output).toContain('data-callout="tip"');
+    expect(output).not.toContain('data-callout="warning"');
+    expect(output).toContain('<blockquote>');
+    expect(output).not.toContain('obsidian-ordinary-quote');
+  });
 });

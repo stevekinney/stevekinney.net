@@ -50,6 +50,17 @@ const mdsvexOptions: MdsvexOptions = {
       { manifestPath: playgroundManifestPath, workspaceRoot },
     ]),
   ],
+  // The order is load-bearing, and `src/lib/rehype-plugin-order.test.ts` pins it:
+  //   1. identifiers: restores footnote content and embed heading IDs from their markers, so
+  //      rehype-slug sees real headings and does not overwrite an explicit ID.
+  //   2. callouts: runs on blockquotes before anything else rewrites their content.
+  //   3. slug: assigns IDs to the headings that are left.
+  //   4. unwrap-images: lifts an image out of a lone paragraph so enhance-images can wrap it in a
+  //      `<picture>` without producing a `<p>` that holds a `<picture>`.
+  //   5. enhance-images: resolves each image against the manifest, after unwrapping.
+  //   6. math: lowers math markers and renders MathJax last among the rewriters, so it never sees
+  //      markers the earlier passes still need.
+  //   7. validate identifiers: checks the finished tree, so it must come last.
   rehypePlugins: [
     asPluggable(rehypeObsidianIdentifiers),
     asPluggable(rehypeCallouts),
@@ -59,6 +70,8 @@ const mdsvexOptions: MdsvexOptions = {
       rehypeEnhanceImages,
       {
         manifestPath: imageManifestPath,
+        repositoryRoot: workspaceRoot,
+        staticRoot: join(__dirname, 'static'),
         firstImagePriority: true,
         strictManifest: strictImageManifest,
       },

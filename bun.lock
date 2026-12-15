@@ -75,8 +75,6 @@
         "prettier": "^3.9.6",
         "prettier-plugin-svelte": "^4.1.1",
         "prettier-plugin-tailwindcss": "^0.8.1",
-        "rehype-slug": "^6.0.0",
-        "rehype-unwrap-images": "^1.0.0",
         "remark-gfm": "^4.0.1",
         "remark-parse": "^11.0.0",
         "satori": "^0.33.4",
@@ -120,6 +118,8 @@
         "@stevekinney/markdown": "workspace:*",
         "@stevekinney/scripts": "workspace:*",
         "@stevekinney/utilities": "workspace:*",
+        "rehype-slug": "^6.0.0",
+        "rehype-unwrap-images": "^1.0.0",
       },
     },
     "packages/components": {

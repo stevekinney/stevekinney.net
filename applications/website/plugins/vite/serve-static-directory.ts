@@ -2,6 +2,8 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Connect } from 'vite';
 
+import { escapesRoot } from '@stevekinney/utilities/path-containment';
+
 type StaticHeaders = Record<string, number | string>;
 
 type ServeStaticDirectoryOptions = {
@@ -47,7 +49,7 @@ export function serveStaticDirectory(
 
     const filePath = path.resolve(rootDirectory, relativeFilePath);
     const relativeToRoot = path.relative(rootDirectory, filePath);
-    if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) return next();
+    if (escapesRoot(relativeToRoot)) return next();
 
     try {
       const fileStat = await stat(filePath);

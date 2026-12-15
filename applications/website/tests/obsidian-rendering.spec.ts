@@ -80,8 +80,9 @@ test('normalized Obsidian content supports keyboard folding, media, and math in 
   const result = await compile(normalized.markdown, { rehypePlugins: plugins });
   const require = createRequire(import.meta.url);
   const stylesheet = await readFile(require.resolve('rehype-callouts/theme/obsidian'), 'utf8');
+  const mathStylesheet = await getObsidianMathStylesheet();
   await page.setContent(
-    `<style>${stylesheet}${getObsidianMathStylesheet()}</style><div data-content-document>${result!.code}</div>`,
+    `<style>${stylesheet}${mathStylesheet}</style><div data-content-document>${result!.code}</div>`,
   );
   await expect(page.locator('[data-content-document]')).toHaveCount(1);
   const callout = page.locator('details');

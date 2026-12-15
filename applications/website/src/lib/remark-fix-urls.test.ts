@@ -146,13 +146,28 @@ describe('fixMarkdownUrls', () => {
         },
       ],
     };
-    const file = new VFile({
-      path: 'C:\\repository\\content\\courses\\figma\\page.md',
-      cwd: 'C:\\repository',
-    });
-    fixMarkdownUrls()(tree, file, () => {});
+    const file = new VFile({ path: '/repository/courses/figma/page.md', cwd: '/repository' });
+    fixMarkdownUrls('courses')(tree, file, () => {});
     const [url] = collectUrls(tree);
     expect(url).toBe('/courses/storybook/');
+  });
+
+  it('leaves relative links alone in a file outside every content root, but still tags affiliates', () => {
+    const tree = fromMarkdown(
+      '[Next](./next.md) [Master.dev](https://master.dev/)\n\n[ref]: ./other.md',
+    ) as Root;
+    const file = new VFile({ path: '/repository/scratch/note.md', cwd: '/repository' });
+    fixMarkdownUrls(['writing', 'courses'])(tree, file, () => {});
+    expect(collectUrls(tree)).toEqual([
+      './next.md',
+      'https://master.dev/?utm_source=kinney&utm_medium=social&code=kinney',
+    ]);
+    expect(collectDefinitionUrls(tree)).toEqual(['./other.md']);
+  });
+
+  it('does not treat a directory that merely shares a root prefix as inside the root', () => {
+    const [url] = apply('[Next](./next.md)', '/repository/writing-drafts/post.md');
+    expect(url).toBe('./next.md');
   });
 
   it('treats Windows absolute URLs as external', () => {

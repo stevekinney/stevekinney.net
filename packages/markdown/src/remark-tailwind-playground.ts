@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -7,6 +7,8 @@ import {
   playgroundFingerprint,
   resolveTailwindPlaygroundTitle,
 } from '@stevekinney/utilities/tailwind-playground-metadata';
+import { escapesRoot } from '@stevekinney/utilities/path-containment';
+import { parseEmbeddedSourceMarker } from './obsidian-embedded-source-marker.ts';
 import { PLAYGROUND_URL_PREFIX } from '@stevekinney/utilities/tailwind-playground-policy';
 import type { PlaygroundManifest } from '@stevekinney/utilities/tailwind-playground-types';
 import type { Code, Heading, Html, Parent, PhrasingContent, Root } from 'mdast';
@@ -19,24 +21,15 @@ type VFileWithFilename = VFile & { filename?: string };
 
 type RemarkTailwindPlaygroundOptions = {
   manifest?: PlaygroundManifest;
+  /** Required unless `manifest` is given: the generated `manifest.json` to read. */
   manifestPath?: string;
   workspaceRoot?: string;
 };
-
-const DEFAULT_MANIFEST_PATH = path.resolve(
-  process.cwd(),
-  'applications',
-  'website',
-  '.generated',
-  'playgrounds',
-  'manifest.json',
-);
 
 const playgroundHtmlUrlPattern = new RegExp(`^${PLAYGROUND_URL_PREFIX}[a-f0-9]{64}\\.html$`);
 const playgroundCssUrlPattern = new RegExp(`^${PLAYGROUND_URL_PREFIX}[a-f0-9]{64}\\.css$`);
 const digestPattern = /^[a-f0-9]{64}$/;
 const obsidianHeadingAnchorPattern = /^<span data-obsidian-heading="[^"]*">$/;
-const embeddedSourceMarkerPattern = /^<!-- obsidian-embedded-source: ([^\s]+) -->$/;
 
 const escapeAttribute = (value: string): string =>
   value
@@ -51,20 +44,28 @@ const escapeAttribute = (value: string): string =>
 const normalizePath = (sourcePath: string, workspaceRoot: string): string => {
   const resolvedPath = path.resolve(sourcePath);
   const relativePath = path.relative(workspaceRoot, resolvedPath);
-  return relativePath.startsWith('..') || path.isAbsolute(relativePath)
-    ? resolvedPath
-    : relativePath.split(path.sep).join('/');
+  return escapesRoot(relativePath) ? resolvedPath : relativePath.split(path.sep).join('/');
 };
+
+// Every page reads the same manifest, so keep the parsed copy until the file changes. The size and
+// modification time are the same stamp the development server's regeneration changes.
+const manifestCache = new Map<string, { stamp: string; manifest: PlaygroundManifest }>();
 
 const loadManifestSync = (manifestPath: string): PlaygroundManifest => {
   if (!existsSync(manifestPath)) {
     throw new Error(`Tailwind playground manifest is missing: ${manifestPath}`);
   }
 
+  const { mtimeMs, size } = statSync(manifestPath);
+  const stamp = `${mtimeMs}:${size}`;
+  const cached = manifestCache.get(manifestPath);
+  if (cached?.stamp === stamp) return cached.manifest;
+
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
   if (manifest.version !== 1 || !Array.isArray(manifest.examples)) {
     throw new Error(`Tailwind playground manifest has an unsupported shape: ${manifestPath}`);
   }
+  manifestCache.set(manifestPath, { stamp, manifest });
   return manifest;
 };
 
@@ -131,15 +132,10 @@ const loadRawSource = (filePath: string): string | undefined => {
 
 type PlaygroundHeading = { line: number; title: string; owner: number };
 
-const embeddedSourceMarkerOf = (node: { type: string; value?: string }): string | undefined => {
-  if (node.type !== 'html' || typeof node.value !== 'string') return;
-  const marker = embeddedSourceMarkerPattern.exec(node.value.trim());
-  if (!marker) return;
-  return marker[1]!
-    .split('/')
-    .map((segment) => decodeURIComponent(segment))
-    .join('/');
-};
+const embeddedSourceMarkerOf = (node: { type: string; value?: string }): string | undefined =>
+  node.type === 'html' && typeof node.value === 'string'
+    ? parseEmbeddedSourceMarker(node.value)
+    : undefined;
 
 /**
  * Give every node an owner: 0 for the host note, and a distinct number for each embedded region.
@@ -309,7 +305,10 @@ const hasTailwindPlaygroundWork = (tree: Root): boolean => {
 export default function remarkTailwindPlayground(
   options: RemarkTailwindPlaygroundOptions = {},
 ): Transformer<Root> {
-  const manifestPath = options.manifestPath ?? DEFAULT_MANIFEST_PATH;
+  const { manifestPath } = options;
+  if (!options.manifest && !manifestPath) {
+    throw new Error('remarkTailwindPlayground needs a `manifestPath` or a `manifest`.');
+  }
   const workspaceRoot = path.resolve(options.workspaceRoot ?? process.cwd());
 
   return function transformer(tree: Root, file: VFileWithFilename): void {
@@ -317,7 +316,7 @@ export default function remarkTailwindPlayground(
     if (filePath && !filePath.endsWith('.md')) return;
     if (!hasTailwindPlaygroundWork(tree)) return;
 
-    const manifest = options.manifest ?? loadManifestSync(manifestPath);
+    const manifest = options.manifest ?? loadManifestSync(manifestPath as string);
     const normalizedSourcePath = normalizePath(filePath, workspaceRoot);
     const rawSource = loadRawSource(filePath);
     const owners = collectOwners(tree, normalizedSourcePath);
@@ -403,6 +402,9 @@ export default function remarkTailwindPlayground(
       return index + 3;
     };
 
+    const where = (node: { position?: Code['position'] }): string =>
+      `${filePath || 'document'}:${node.position?.start.line ?? 1}`;
+
     visit(tree, (node, index, parent) => {
       if (node.type === 'html') {
         const sourcePath = embeddedSourceMarkerOf(node);
@@ -414,9 +416,14 @@ export default function remarkTailwindPlayground(
       }
       if (node.type !== 'code') return;
       const sourcePath = currentSourcePath;
-      const result = handleCode(node, index, parent);
-      currentSourcePath = sourcePath;
-      return result;
+      try {
+        return handleCode(node, index, parent);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`${message} (at ${where(node)})`, { cause: error });
+      } finally {
+        currentSourcePath = sourcePath;
+      }
     });
   };
 }

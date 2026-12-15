@@ -15,6 +15,7 @@ import {
   sourceLine,
   type SourceEdit,
 } from './obsidian-source-edits.ts';
+import { embeddedSourceMarker } from './obsidian-embedded-source-marker.ts';
 import { parseObsidianSource } from './obsidian-syntax.ts';
 import type {
   NormalizationContext,
@@ -35,8 +36,6 @@ const htmlIdReferencePattern =
 const encodedPath = (value: string): string => value.split('/').map(encodeURIComponent).join('/');
 // Playground bookkeeping only needs source markers around embedded `html` and `css` fences.
 const htmlFencePattern = /^[ \t>]*(?:`{3,}|~{3,})[ \t]*(?:html|css)\b/mu;
-const embeddedSourceMarker = (sourcePath: string): string =>
-  `<!-- obsidian-embedded-source: ${encodeURIComponent(sourcePath)} -->`;
 const wikiEmbedParts = (inner: string): { reference: string; alias?: string } => {
   let pipe = -1;
   for (let index = 0; index < inner.length; index += 1) {

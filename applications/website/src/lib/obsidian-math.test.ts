@@ -47,8 +47,15 @@ describe('rehypeObsidianMath', () => {
     await expect(render(marker('\\notacommand', 'inline'))).rejects.toThrow('Invalid Obsidian TeX');
   });
 
-  it('exports a nonempty global stylesheet', () => {
-    expect(getObsidianMathStylesheet()).toMatch(/mjx-container|math/);
+  it('exports a nonempty global stylesheet, computed once', async () => {
+    expect(await getObsidianMathStylesheet()).toMatch(/mjx-container|math/);
+    expect(getObsidianMathStylesheet()).toBe(getObsidianMathStylesheet());
+  });
+
+  it('leaves a document without math untouched', async () => {
+    await expect(render('<p>No equations, just a <code>math</code> word.</p>')).resolves.toContain(
+      'No equations',
+    );
   });
   it('preserves ordinary colored markup and valid colored equations', async () => {
     await expect(render('<svg><path fill="red" /></svg>')).resolves.toContain('fill="red"');

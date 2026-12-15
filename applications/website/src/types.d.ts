@@ -23,14 +23,6 @@ declare module '*.toml' {
   export default value;
 }
 
-declare module 'rehype-unwrap-images' {
-  export default import('unified').Plugin;
-}
-
-declare module 'rehype-slug' {
-  export default import('unified').Plugin;
-}
-
 declare module 'sharp' {
   const sharp: typeof import('sharp/lib');
   export = sharp;

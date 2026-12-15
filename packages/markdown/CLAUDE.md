@@ -12,9 +12,12 @@ Remark/rehype plugins consumed by mdsvex and the content pipeline. Keep changes 
 ## Behaviour to preserve across edits
 
 - `remark-callouts` encodes variant (`NOTE` / `TIP` / `IMPORTANT` / `WARNING` / `CAUTION`) and fold state (`+` or `-` after `]`) on separate `data-` attributes. Class names are a styling layer; attributes are the contract.
-- `remark-fix-urls` treats its second argument as `[writingRoot, coursesRoot]`. Rewrites happen relative to the file's physical location; do not try to resolve through the generated route map — the transform runs before routes exist.
+- `remark-fix-urls` takes the list of content roots (`svelte.config.ts` passes the writing and courses directories) and has no default. Rewrites happen relative to the file's physical location; do not try to resolve through the generated route map — the transform runs before routes exist. A file outside every root keeps its relative links as written (affiliate parameters are still added); a test pins that.
 - `remark-tailwind-playground` extracts the sanitized HTML with DOMPurify and emits a placeholder element plus a `data-tailwind-playground-html` attribute. The runtime enhancer reads that attribute, so changing its name breaks the playground enhancer silently.
-- `rehype-enhance-images` reads `file.path ?? file.filename ?? file.history[0]`. mdsvex's bundled `VFile` stores the path as `filename`, not `path` — do not "simplify" this to `file.path`.
+- Every plugin names the source file through `source-file-name.ts` (`file.path ?? file.filename ?? file.history[0]`). mdsvex's bundled `VFile` stores the path as `filename`, not `path` — do not "simplify" this to `file.path`.
+- `rehype-enhance-images` resolves manifest keys from the `repositoryRoot` and `staticRoot` options (`svelte.config.ts` passes both); the defaults come from the working directory and exist for tests.
+- `rehype-obsidian-math` is asynchronous: MathJax loads on the first document that has math, and `getObsidianMathStylesheet()` returns a memoized promise. `rehype-obsidian-markers.ts` holds `decodeMarker`, shared with the identifiers plugin; the two visitors stay separate passes because their order relative to `rehype-slug`, `rehype-unwrap-images` and the validator matters (see the comment above `rehypePlugins` in `svelte.config.ts`).
+- `remark-tailwind-playground` caches the parsed manifest by path, size and modification time, so regenerating the manifest is picked up without a restart. It needs `manifestPath` or `manifest`; it has no default path.
 
 ## Obsidian pipeline rules
 

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -615,5 +615,62 @@ ${code}
 
     expect(tree.children).toHaveLength(1);
     expect(tree.children[0].type).toBe('code');
+  });
+
+  it('names the file and line when a stale manifest rejects a block', async () => {
+    const code = '<button>Stale</button>';
+    await writeManifest([example(0, code)]);
+    const tree: Root = {
+      type: 'root',
+      children: [
+        {
+          type: 'code',
+          lang: 'html',
+          meta: 'tailwind height=192',
+          value: '<button>Changed</button>',
+          position: { start: { line: 7, column: 1 }, end: { line: 9, column: 4 } },
+        } as Code,
+      ],
+    };
+    expect(() => run(tree)).toThrow(new RegExp(`fingerprint changed.*\\(at ${sourcePath}:7\\)`));
+  });
+
+  it('reads the manifest once per change rather than once per page', async () => {
+    const code = '<button>Cached</button>';
+    await writeManifest([example(0, code)]);
+    await utimes(manifestPath, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+    const before = await stat(manifestPath);
+    run(makeTree('html', 'tailwind height=192', code));
+
+    // Same size and modification time: a cached manifest answers without reading the file again.
+    await writeFile(
+      manifestPath,
+      (await readFile(manifestPath, 'utf8')).replace(/"height":192/, '"height":999'),
+    );
+    await utimes(manifestPath, before.atime, before.mtime);
+    const cached = run(makeTree('html', 'tailwind height=192', code));
+    expect(htmlNodes(cached)[0].value).toContain('height="192"');
+
+    // A newer modification time means the file changed and must be read again.
+    await utimes(manifestPath, before.atime, new Date(before.mtimeMs + 5000));
+    const reloaded = run(makeTree('html', 'tailwind height=192', code));
+    expect(htmlNodes(reloaded)[0].value).toContain('height="999"');
+  });
+
+  it('keeps a source inside a directory named with leading dots relative to the workspace', async () => {
+    const code = '<button>Dots</button>';
+    const dottedSource = path.join(temporaryDirectory, '..notes', 'lesson.md');
+    await mkdir(path.dirname(dottedSource), { recursive: true });
+    await writeFile(dottedSource, '# x\n');
+    await writeManifest([example(0, code, { sourcePath: '..notes/lesson.md' })]);
+    const tree = makeTree('html', 'tailwind height=192', code);
+    transformWithManifest()(tree, new VFile({ path: dottedSource }));
+    expect(htmlNodes(tree)[0].value).toContain('<figure');
+  });
+
+  it('requires a manifest path or a manifest', () => {
+    expect(() => remarkTailwindPlayground({ workspaceRoot: temporaryDirectory })).toThrow(
+      /manifestPath/,
+    );
   });
 });

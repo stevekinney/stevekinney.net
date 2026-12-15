@@ -1,12 +1,11 @@
-import { Buffer } from 'node:buffer';
-
-import type { Element, Root, Text, RootContent } from 'hast';
+import type { Element, Root, RootContent } from 'hast';
 import type { Raw } from 'mdast-util-to-hast';
-import { AllPackages } from 'mathjax-full/js/input/tex/AllPackages.js';
-import rehypeMathjax from 'rehype-mathjax';
 import type { Plugin } from 'unified';
-import { visit } from 'unist-util-visit';
+import { EXIT, visit } from 'unist-util-visit';
 import type { VFile } from 'vfile';
+
+import { decodeMarker } from './rehype-obsidian-markers.ts';
+import { sourceFileName } from './source-file-name.ts';
 
 const MATH_MARKER_ATTRIBUTES = [
   'data-obsidian-math',
@@ -14,15 +13,27 @@ const MATH_MARKER_ATTRIBUTES = [
   'dataObsidianMath',
   'dataDisplay',
 ] as const;
-const MATHJAX_OPTIONS = {
-  svg: { fontCache: 'none' as const },
-  tex: {
-    packages: AllPackages.filter((name) => name !== 'noerrors' && name !== 'noundefined'),
-    formatError: (_jax: unknown, error: unknown): never => {
-      throw error;
+type Renderer = (tree: Root, file: VFile) => void;
+
+// MathJax is large, so it loads on the first document that has math and never for the rest.
+const createRenderer = async (): Promise<Renderer> => {
+  const [{ default: rehypeMathjax }, { AllPackages }] = await Promise.all([
+    import('rehype-mathjax'),
+    import('mathjax-full/js/input/tex/AllPackages.js'),
+  ]);
+  return rehypeMathjax({
+    svg: { fontCache: 'none' as const },
+    tex: {
+      packages: AllPackages.filter((name) => name !== 'noerrors' && name !== 'noundefined'),
+      formatError: (_jax: unknown, error: unknown): never => {
+        throw error;
+      },
     },
-  },
+  }) as unknown as Renderer;
 };
+
+let sharedRenderer: Promise<Renderer> | undefined;
+const getRenderer = (): Promise<Renderer> => (sharedRenderer ??= createRenderer());
 
 const rawValue = (value: unknown): string | undefined => {
   if (
@@ -43,7 +54,7 @@ const mathCode = (encoded: string, display: string): Element => ({
   properties: {
     className: ['language-math', display === 'block' ? 'math-display' : 'math-inline'],
   },
-  children: [{ type: 'text', value: decodeMath(encoded) }],
+  children: [{ type: 'text', value: decodeMarker(encoded, 'math marker encoding') }],
 });
 
 const isMathMarker = (node: Element): boolean => {
@@ -56,14 +67,6 @@ const isMathMarker = (node: Element): boolean => {
   return Object.keys(node.properties ?? {}).every((key) =>
     MATH_MARKER_ATTRIBUTES.includes(key as (typeof MATH_MARKER_ATTRIBUTES)[number]),
   );
-};
-
-const decodeMath = (encoded: string): string => {
-  if (!/^[A-Za-z0-9_-]+$/u.test(encoded)) throw new Error('Invalid Obsidian math marker encoding.');
-  const decoded = Buffer.from(encoded, 'base64url');
-  if (decoded.toString('base64url') !== encoded)
-    throw new Error('Invalid Obsidian math marker encoding.');
-  return decoded.toString('utf8');
 };
 
 const lowerMarkers = (tree: Root): void => {
@@ -115,16 +118,7 @@ const lowerMarkers = (tree: Root): void => {
       if (isMathMarker(child)) {
         const display = child.properties['data-display'] ?? child.properties.dataDisplay;
         const encoded = child.properties['data-obsidian-math'] ?? child.properties.dataObsidianMath;
-        const value = decodeMath(String(encoded));
-        const text: Text = { type: 'text', value };
-        parent.children[index] = {
-          type: 'element',
-          tagName: 'code',
-          properties: {
-            className: ['language-math', display === 'block' ? 'math-display' : 'math-inline'],
-          },
-          children: [text],
-        };
+        parent.children[index] = mathCode(String(encoded), String(display));
         continue;
       }
       walk(child);
@@ -166,28 +160,47 @@ const removeStyles = (tree: Root, originalStyles: ReadonlySet<Element>): void =>
   walk(tree);
 };
 
-/** mdsvex stores the source file as `filename`, which vfile does not map onto `path`. */
-const sourceFileName = (file: VFile): string =>
-  file.path ?? (file as unknown as { filename?: string }).filename ?? file.history[0] ?? 'document';
+const MATH_CLASS_NAMES = ['language-math', 'math-inline', 'math-display'];
 
-const renderMath = rehypeMathjax(MATHJAX_OPTIONS) as unknown as (tree: Root, file: VFile) => void;
+/** Whether a document has anything for MathJax: authored math classes or an unlowered marker. */
+const hasMath = (tree: Root): boolean => {
+  let found = false;
+  visit(tree, (node) => {
+    if (found) return EXIT;
+    if (node.type === 'raw') {
+      found = node.value.includes('data-obsidian-math=');
+    } else if (node.type === 'element') {
+      const classes = node.properties?.className;
+      found =
+        (Array.isArray(classes) &&
+          classes.some((name) => MATH_CLASS_NAMES.includes(String(name)))) ||
+        'data-obsidian-math' in (node.properties ?? {}) ||
+        'dataObsidianMath' in (node.properties ?? {});
+    }
+    return found ? EXIT : undefined;
+  });
+  return found;
+};
 
-const rehypeObsidianMath: Plugin<[], Root> = () => (tree, file) => {
+const rehypeObsidianMath: Plugin<[], Root> = () => async (tree, file) => {
+  if (!hasMath(tree)) return;
   lowerMarkers(tree);
   const originalStyles = new Set<Element>();
   visit(tree, 'element', (node) => {
     if (node.tagName === 'style') originalStyles.add(node);
   });
-  renderMath(tree, file);
+  (await getRenderer())(tree, file);
   if (
     containsMathError(tree) ||
     file.messages.some((message) => message.source === 'rehype-mathjax')
   )
-    throw new Error(`Invalid Obsidian TeX in ${sourceFileName(file)}.`);
+    throw new Error(`Invalid Obsidian TeX in ${sourceFileName(file) ?? 'document'}.`);
   removeStyles(tree, originalStyles);
 };
 
-export const getObsidianMathStylesheet = (): string => {
+let stylesheet: Promise<string> | undefined;
+
+const renderStylesheet = async (): Promise<string> => {
   const tree: Root = {
     type: 'root',
     children: [
@@ -199,14 +212,8 @@ export const getObsidianMathStylesheet = (): string => {
       },
     ],
   };
-  const file = { path: 'obsidian-math.css' } as VFile;
-  const stylesheetTree = tree as Root & { children: Root['children'] };
-  const stylesheetRenderer = rehypeMathjax(MATHJAX_OPTIONS) as unknown as (
-    tree: Root,
-    file: VFile,
-  ) => void;
-  stylesheetRenderer(stylesheetTree, file);
-  const style = stylesheetTree.children.find(
+  (await getRenderer())(tree, { path: 'obsidian-math.css' } as VFile);
+  const style = tree.children.find(
     (child) => child.type === 'element' && child.tagName === 'style',
   );
   if (!style || style.type !== 'element') throw new Error('MathJax did not generate a stylesheet.');
@@ -215,5 +222,8 @@ export const getObsidianMathStylesheet = (): string => {
     .map((child) => child.value)
     .join('');
 };
+
+/** The stylesheet MathJax emits for rendered math. Computed once per process. */
+export const getObsidianMathStylesheet = (): Promise<string> => (stylesheet ??= renderStylesheet());
 
 export default rehypeObsidianMath;
