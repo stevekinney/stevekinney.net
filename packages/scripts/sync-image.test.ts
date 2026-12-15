@@ -13,7 +13,13 @@ import {
 } from '@stevekinney/utilities/image-manifest';
 
 import { manifestHashOf } from './image-sources.ts';
-import { TARGET_WIDTHS, processImage, type EnsureObject } from './sync-image.ts';
+import {
+  MAXIMUM_SOURCE_WIDTH,
+  SourceTooWideError,
+  TARGET_WIDTHS,
+  processImage,
+  type EnsureObject,
+} from './sync-image.ts';
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -60,8 +66,8 @@ const options = { backfillSources: false, rebuild: false };
 
 describe('processImage', () => {
   test('uploads a raster as it is on disk and describes it, never touching the file', async () => {
-    // Wider than anything the site serves; the stored source must still be the file itself.
-    const bytes = await png(6000);
+    // Wider than the widest published copy; the stored source must still be the file itself.
+    const bytes = await png(4000);
     const { source, filePath } = await stage('wide.png', bytes);
     const { ensureObject, uploads } = recordingBucket();
 
@@ -72,9 +78,37 @@ describe('processImage', () => {
       `${sourceObjectKey('writing/wide.png', hash)} image/png ${bytes.length}`,
     ]);
     expect((await readFile(filePath)).equals(bytes)).toBe(true);
-    expect(result.entry).toMatchObject({ hash, width: 1600, height: 3, avif: [480, 960, 1600] });
+    expect(result.entry).toMatchObject({ hash, width: 1600, height: 4, avif: [480, 960, 1600] });
     expect(result.entry.lqip).toStartWith('data:image/webp;base64,');
     expect(result).toMatchObject({ uploaded: 1, skipped: false });
+  });
+
+  test('refuses a source wider than the limit, naming it, without uploading or writing it', async () => {
+    const bytes = await png(MAXIMUM_SOURCE_WIDTH + 1, 1);
+    const { source, filePath } = await stage('huge.png', bytes);
+    const { ensureObject, uploads } = recordingBucket();
+
+    const error = await processImage(
+      source,
+      createEmptyImageManifest(),
+      options,
+      ensureObject,
+    ).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(SourceTooWideError);
+    expect((error as Error).message).toContain('writing/huge.png');
+    expect((error as Error).message).toContain(`${MAXIMUM_SOURCE_WIDTH + 1}px`);
+    expect((error as Error).message).toContain(`${MAXIMUM_SOURCE_WIDTH}px`);
+    expect((error as Error).message).toContain('Resize');
+    expect(uploads).toEqual([]);
+    expect((await readFile(filePath)).equals(bytes)).toBe(true);
+  });
+
+  test('accepts a source exactly at the limit', async () => {
+    const { source } = await stage('edge.png', await png(MAXIMUM_SOURCE_WIDTH, 1));
+    const { ensureObject, uploads } = recordingBucket();
+    await processImage(source, createEmptyImageManifest(), options, ensureObject);
+    expect(uploads).toHaveLength(1);
   });
 
   test('offers only the AVIF widths a smaller source can fill', async () => {

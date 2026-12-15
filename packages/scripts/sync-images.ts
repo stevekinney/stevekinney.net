@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import path from 'node:path';
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 import { discoverAllImages } from '@stevekinney/utilities/image-discovery';
 import {
   SELF_PORTRAIT,
@@ -22,7 +23,7 @@ import {
   imageObjectExists,
   putImageObject,
 } from './image-storage.ts';
-import { processImage, type EnsureObject } from './sync-image.ts';
+import { SourceTooWideError, processImage, type EnsureObject } from './sync-image.ts';
 
 // Every upload is a wrangler process, so this stays well below the sharp-only limit it replaced.
 const CONCURRENCY = 4;
@@ -90,9 +91,33 @@ const main = async (): Promise<void> => {
 
   console.log('Processing images...');
   const sources = [...allImages.values()];
-  const results = await mapWithConcurrency(sources, CONCURRENCY, (source) =>
-    processImage(source, existingManifest, { backfillSources, rebuild }, ensureObject),
-  );
+  const tooWide: SourceTooWideError[] = [];
+  const processed = await mapWithConcurrency(sources, CONCURRENCY, async (source) => {
+    try {
+      return await processImage(
+        source,
+        existingManifest,
+        { backfillSources, rebuild },
+        ensureObject,
+      );
+    } catch (error) {
+      if (!(error instanceof SourceTooWideError)) throw error;
+      tooWide.push(error);
+      return undefined;
+    }
+  });
+  if (tooWide.length > 0) {
+    console.error(
+      `\n${tooWide.length} source image(s) are too wide, so the manifest was not written:`,
+    );
+    for (const error of tooWide.sort((a, b) =>
+      compareByCodeUnit(a.repositoryRelativePath, b.repositoryRelativePath),
+    ))
+      console.error(`  - ${error.message}`);
+    process.exitCode = 1;
+    return;
+  }
+  const results = processed.filter((result) => result !== undefined);
 
   // Build new manifest
   const newManifest = createEmptyImageManifest();

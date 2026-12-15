@@ -31,6 +31,23 @@ export const TARGET_WIDTHS: readonly VariantWidth[] = [480, 960, PUBLISHED_WIDTH
 
 const RASTERIZABLE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg']);
 
+// Nothing wider is ever served. The sync stores the file exactly as it is on disk, so a wider
+// source is refused rather than scaled down in place or uploaded at full size.
+export const MAXIMUM_SOURCE_WIDTH = 5120;
+
+/** A raster source wider than `MAXIMUM_SOURCE_WIDTH`: it is not uploaded and the sync fails. */
+export class SourceTooWideError extends Error {
+  constructor(
+    readonly repositoryRelativePath: string,
+    readonly width: number,
+  ) {
+    super(
+      `${repositoryRelativePath} is ${width}px wide, over the ${MAXIMUM_SOURCE_WIDTH}px limit. ` +
+        `Resize it to ${MAXIMUM_SOURCE_WIDTH}px wide or less (for example \`sips --resampleWidth ${MAXIMUM_SOURCE_WIDTH} ${repositoryRelativePath}\`), then run the sync again. Nothing was uploaded for this file.`,
+    );
+  }
+}
+
 const VIDEO_MIME_TYPES: Record<string, string> = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
@@ -96,6 +113,13 @@ export const processImage = async (
   // `images:pull` rely on. Nothing here ever writes to the author's file.
   const bytes = await readFile(source.resolvedPath);
   const hash = manifestHashOf(bytes);
+
+  if (RASTERIZABLE_EXTENSIONS.has(extension)) {
+    const { width } = await sharp(bytes).metadata();
+    if (width !== undefined && width > MAXIMUM_SOURCE_WIDTH) {
+      throw new SourceTooWideError(key, width);
+    }
+  }
 
   const videoMimeType = VIDEO_EXTENSIONS.has(extension) ? VIDEO_MIME_TYPES[extension] : undefined;
   const contentType =
