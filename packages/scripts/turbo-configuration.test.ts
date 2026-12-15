@@ -165,6 +165,17 @@ describe('turbo generated asset graph', () => {
         '../../applications/website/src/routes/experiments/*/experiment.ts',
       ]),
     );
+    // The build runs and imports only these scripts, so editing image tooling must not rebuild it.
+    const buildInputs = tasks['@stevekinney/website#build']?.inputs ?? [];
+    expect(buildInputs).not.toContain('../../packages/scripts/*.ts');
+    expect(buildInputs).toEqual(
+      expect.arrayContaining([
+        '../../packages/scripts/content-paths.ts',
+        '../../packages/scripts/run-with-sharp-runtime.ts',
+        '../../packages/scripts/sync-generated-browser-assets.ts',
+        '../../packages/scripts/response-headers-build.ts',
+      ]),
+    );
     for (const taskName of ['@stevekinney/website#build', '@stevekinney/website#dev']) {
       expect(tasks[taskName]?.dependsOn).toContain('@stevekinney/scripts#open-graph:build');
     }
