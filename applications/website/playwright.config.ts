@@ -1,7 +1,14 @@
 import type { PlaywrightTestConfig } from '@playwright/test';
 
+import { checkoutPorts } from '../../packages/scripts/worktree/ports.ts';
+
+// The main checkout and CI keep 4445; a linked worktree gets its own preview and inspector ports,
+// so two checkouts' suites never share a server.
+const ports = checkoutPorts(import.meta.dirname);
 const defaultHost = '127.0.0.1';
-const defaultPort = 4445;
+const defaultPort = ports.preview;
+const inspectorArgument =
+  ports.inspector === undefined ? '' : ` --inspector-port ${ports.inspector}`;
 const port = Number(process.env.PLAYWRIGHT_PORT ?? defaultPort);
 const rawBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://${defaultHost}:${port}`;
 const previewUrl = new URL(rawBaseURL);
@@ -22,7 +29,7 @@ const videoMode = browserChannel ? 'off' : 'retain-on-failure';
 const config: PlaywrightTestConfig = {
   webServer: useWebServer
     ? {
-        command: `bun run preview -- --ip ${previewHost} --port ${previewPort}`,
+        command: `bun run preview -- --ip ${previewHost} --port ${previewPort}${inspectorArgument}`,
         url: resolvedBaseURL,
         timeout: 240000,
         reuseExistingServer: false,

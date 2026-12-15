@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "bun packages/scripts/run-with-content-history.ts turbo run dev --filter=@stevekinney/website",
+    "dev:worktree": "bun packages/scripts/worktree/dev.ts",
+    "worktree:bootstrap": "bun packages/scripts/worktree/bootstrap.ts",
     "build": "bun packages/scripts/run-with-content-history.ts turbo run build --filter=@stevekinney/website",
     "build:report": "bunx build-report",
     "check-build-budget": "bun packages/scripts/build-report/check-build-budget.ts",
