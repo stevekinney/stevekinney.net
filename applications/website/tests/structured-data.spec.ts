@@ -67,6 +67,32 @@ test('writing post JSON-LD contains Article schema with required fields', async 
   expect(author.name).toBe('Steve Kinney');
 });
 
+test('home page JSON-LD describes the author once, with a stable @id', async ({ page }) => {
+  await page.goto('/');
+  const items = getSchemaItems(await getJsonLd(page));
+  const people = items.filter((item) => item['@type'] === 'Person');
+  expect(people).toHaveLength(1);
+  expect(people[0]['@id']).toBe('https://stevekinney.com/#person');
+  expect(
+    (items.find((item) => item['@type'] === 'WebSite')!.author as Record<string, unknown>)['@id'],
+  ).toBe('https://stevekinney.com/#person');
+});
+
+test('writing post JSON-LD contains a Home, Writing, post BreadcrumbList', async ({ page }) => {
+  await page.goto('/writing/setup-python');
+  const items = getSchemaItems(await getJsonLd(page));
+  const breadcrumb = items.find((item) => item['@type'] === 'BreadcrumbList');
+  expect(breadcrumb, 'BreadcrumbList schema should be present on writing post').toBeTruthy();
+  const listItems = breadcrumb!.itemListElement as Record<string, unknown>[];
+  expect(listItems.map((item) => item.name)).toEqual(['Home', 'Writing', expect.any(String)]);
+  expect(listItems.map((item) => new URL(item.item as string).pathname)).toEqual([
+    '/',
+    '/writing',
+    '/writing/setup-python',
+  ]);
+  expect(items.filter((item) => item['@type'] === 'Person')).toHaveLength(0);
+});
+
 test('course index page JSON-LD contains Course schema with hasCourseInstance', async ({
   page,
 }) => {

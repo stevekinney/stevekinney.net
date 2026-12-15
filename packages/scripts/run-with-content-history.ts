@@ -1,6 +1,9 @@
 #!/usr/bin/env bun
-import { repositoryRoot } from './content-paths.ts';
+import path from 'node:path';
+
+import { repositoryRoot, websiteRoutesRoot } from './content-paths.ts';
 import { CONTENT_HISTORY_PATHSPEC } from './content-repository/git-history.ts';
+import { listDatedPagePathspec } from './content-repository/page-dates.ts';
 
 async function git(root: string, argumentsList: string[]): Promise<string> {
   const child = Bun.spawn(['git', ...argumentsList], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
@@ -15,15 +18,20 @@ async function git(root: string, argumentsList: string[]): Promise<string> {
 
 /**
  * The newest commit the content history can see. `collectContentHistory` reads only Markdown and
- * TOML changes (the same pathspec and history options as its change log), so a commit that touches
- * neither leaves its result unchanged. Keying the cache on this commit rather than `HEAD` lets
- * code-only commits keep the same Turbo hashes. A repository with no such commit falls back to
- * `HEAD`.
+ * TOML changes (the same pathspec and history options as its change log), and `collectPageDates`
+ * reads the source folders of the pages that have no Markdown (`listDatedPagePathspec`), so a
+ * commit that touches none of them leaves its result unchanged. Keying the cache on this commit
+ * rather than `HEAD` lets other code-only commits keep the same Turbo hashes. A repository with no
+ * such commit falls back to `HEAD`.
  *
  * `--sparse` is what the change log uses, and it lists every commit, so the first commit with a
  * raw change line is found by reading the log until one appears, then stopping git.
  */
-export async function resolveContentRevision(root = repositoryRoot): Promise<string> {
+export async function resolveContentRevision(
+  root = repositoryRoot,
+  routesRoot = path.join(root, path.relative(repositoryRoot, websiteRoutesRoot)),
+): Promise<string> {
+  const datedPagePathspec = await listDatedPagePathspec(root, routesRoot);
   const child = Bun.spawn(
     [
       'git',
@@ -37,6 +45,7 @@ export async function resolveContentRevision(root = repositoryRoot): Promise<str
       'HEAD',
       '--',
       ...CONTENT_HISTORY_PATHSPEC,
+      ...datedPagePathspec,
     ],
     { cwd: root, stdout: 'pipe', stderr: 'pipe' },
   );

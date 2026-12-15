@@ -38,7 +38,8 @@ type RepositoryState = {
 };
 
 const ZERO_HASH = /^0+$/;
-const TARGET = /^(?:writing\/[^/]+\.md|courses\/[^/]+\/(?:README\.md|index\.toml|[^/]+\.md))$/;
+const TARGET =
+  /^(?:writing\/[^/]+\.md|projects\/[^/]+\.md|courses\/[^/]+\/(?:README\.md|index\.toml|[^/]+\.md))$/;
 /** The only paths whose changes the history reads; anything else cannot alter its result. */
 export const CONTENT_HISTORY_PATHSPEC = [':(glob)**/*.md', ':(glob)**/*.toml'] as const;
 const isMarkdown = (filePath: string): boolean => filePath.endsWith('.md');
@@ -235,7 +236,8 @@ const markdownSemantic = (contents: string, includesDate: boolean): string => {
     return JSON.stringify({ raw: normalized });
   }
   const data = parsed.data as Record<string, unknown>;
-  const fields = includesDate ? ['title', 'description', 'date'] : ['title', 'description'];
+  // A project's title is its `name`.
+  const fields = includesDate ? ['title', 'description', 'date'] : ['title', 'name', 'description'];
   const frontmatter = Object.fromEntries(
     fields
       .filter((key) => data[key] !== undefined)
@@ -359,6 +361,7 @@ export const collectContentHistory = async (
       '--',
       'writing',
       'courses',
+      'projects',
     ]),
   ).filter((filePath) => TARGET.test(filePath));
   const raw = await runGit(repositoryRoot, [

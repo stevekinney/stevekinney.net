@@ -66,6 +66,8 @@ export type ProjectIndexEntry = {
   productionUrl?: string;
   writingPath?: string;
   youtubeUrl?: string;
+  /** The last commit that changed the project's name, description or body. */
+  modified?: string;
   slug: string;
   sourcePath: string;
   sourceHash: string;
@@ -149,4 +151,9 @@ export type GeneratedContent = {
   lessons: LessonIndexEntry[];
   projects: ProjectIndexEntry[];
   prerenderEntries: GeneratedContentPrerenderEntries;
+  /**
+   * The date of the last commit that touched each page whose source is a route folder, by route
+   * path: `/privacy`, `/terms` and each `/experiments/<slug>`. Absent from older generated files.
+   */
+  pageDates?: Record<string, string>;
 };

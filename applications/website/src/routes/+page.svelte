@@ -38,6 +38,8 @@
 
 <SEO {title} {description} {jsonLd} />
 
+<h1 class="sr-only">{title}</h1>
+
 <div class="space-y-10">
   <div class="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
     <div>
