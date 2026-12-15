@@ -14,7 +14,7 @@
     previewStyle,
     summarizeContrast,
   } from './display';
-  import { bodyClasses, headingClasses, measureClasses } from './field-styles';
+  import { bodyClasses, measureClasses } from './field-styles';
   import type { Theme } from './generate-theme';
   import ModeToggle from './mode-toggle.svelte';
   import type { ContrastEntry, RoleName, ThemeMode } from './roles';
@@ -51,9 +51,8 @@
   const rowKey = (entry: ContrastEntry): string => entry.description;
 </script>
 
-<section aria-labelledby="contrast-heading" class="space-y-4">
-  <div class="flex max-w-3xl flex-wrap items-center justify-between gap-3">
-    <h2 id="contrast-heading" class={headingClasses}>Contrast report</h2>
+<div class="space-y-4">
+  <div class="flex max-w-3xl flex-wrap items-center justify-end gap-3">
     <ModeToggle label="Contrast report mode" {mode} onchange={onmodechange} />
   </div>
   <p class={bodyClasses} data-testid="contrast-summary">
@@ -173,4 +172,4 @@
       </Disclosure>
     </div>
   {/if}
-</section>
+</div>

@@ -14,14 +14,7 @@
 
   import CodeText from './code-text.svelte';
   import { countLines } from './display';
-  import {
-    bodyClasses,
-    fieldClasses,
-    headingClasses,
-    hintClasses,
-    labelClasses,
-    measureClasses,
-  } from './field-styles';
+  import { fieldClasses, hintClasses, labelClasses, measureClasses } from './field-styles';
   import type { OutputFile, OutputFileId, SetupPromptTarget } from './output-files';
   import type { StylesheetOptions } from './stylesheet';
 
@@ -78,15 +71,7 @@
   });
 </script>
 
-<section aria-labelledby="output-heading" class="space-y-4">
-  <div class="space-y-1">
-    <h2 id="output-heading" class={headingClasses}>Files</h2>
-    <p class={bodyClasses}>
-      A stylesheet for <code>Tailwind</code> and <code>shadcn</code>, token files in the Design
-      Tokens Community Group format (2025.10), and a short implementation brief for an agent.
-    </p>
-  </div>
-
+<div class="space-y-4">
   <div class="space-y-1.5">
     <label for="output-file" class={labelClasses}>Choose a file</label>
     <select
@@ -185,7 +170,7 @@
       >
     {/snippet}
   </ExportBlock>
-</section>
+</div>
 
 <style>
   code span {

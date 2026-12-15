@@ -4,7 +4,7 @@
 
   import { colorToHex, formatOklch } from './color-math';
   import { semanticColorNames } from './configuration';
-  import { bodyClasses, headingClasses } from './field-styles';
+  import { bodyClasses } from './field-styles';
   import type { Theme } from './generate-theme';
   import { namedColors } from './palette';
   import ScaleSwatches from './scale-swatches.svelte';
@@ -44,15 +44,7 @@
   ]);
 </script>
 
-<section aria-labelledby="scales-heading" class="space-y-6">
-  <div class="space-y-1">
-    <h2 id="scales-heading" class={headingClasses}>Scales</h2>
-    <p class={bodyClasses}>
-      Every scale runs from 50 to 950. Each swatch shows its step and hex. The OKLCH values are in
-      the table at the end of this section.
-    </p>
-  </div>
-
+<div class="space-y-6">
   {#each groups as group (group.id)}
     <section aria-labelledby="scales-{group.id}" class="space-y-4">
       <div class="space-y-1">
@@ -124,4 +116,4 @@
       </div>
     {/if}
   </Disclosure>
-</section>
+</div>
