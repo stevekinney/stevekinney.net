@@ -6,18 +6,23 @@ import { visit } from 'unist-util-visit';
 
 const parser = unified().use(remarkParse).use(remarkMath);
 
-/** Mask executable regions while retaining UTF-16 offsets, code literals, and math. */
-export const maskObsidianProtectedSource = (source: string): string => {
+const frontmatterPattern = /^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+
+/** Length of the leading frontmatter block, including its fences, or 0 when there is none. */
+export const frontmatterLength = (source: string): number =>
+  frontmatterPattern.exec(source)?.[0].length ?? 0;
+
+const maskProtectedRegions = (source: string): string => {
   const characters = source.split('');
   const ranges: Array<{ start: number; end: number }> = [];
   const mask = (start: number, end: number): void => {
     for (let index = start; index < end; index++)
       if (characters[index] !== '\n' && characters[index] !== '\r') characters[index] = ' ';
   };
-  const frontmatter = /^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(source);
-  if (frontmatter) {
-    ranges.push({ start: 0, end: frontmatter[0].length });
-    mask(0, frontmatter[0].length);
+  const frontmatterEnd = frontmatterLength(source);
+  if (frontmatterEnd) {
+    ranges.push({ start: 0, end: frontmatterEnd });
+    mask(0, frontmatterEnd);
   }
   if (!source.includes('{') && !source.includes('<')) return characters.join('');
   visit(parser.parse(characters.join('')), (node) => {
@@ -62,4 +67,16 @@ export const maskObsidianProtectedSource = (source: string): string => {
     }
   }
   return characters.join('');
+};
+
+const maskedSources = new Map<string, string>();
+
+/** Mask executable regions while retaining UTF-16 offsets, code literals, and math. */
+export const maskObsidianProtectedSource = (source: string): string => {
+  const cached = maskedSources.get(source);
+  if (cached !== undefined) return cached;
+  const masked = maskProtectedRegions(source);
+  if (maskedSources.size >= 128) maskedSources.delete(maskedSources.keys().next().value!);
+  maskedSources.set(source, masked);
+  return masked;
 };

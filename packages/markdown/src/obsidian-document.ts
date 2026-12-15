@@ -2,13 +2,12 @@ import { maskSvelteComponentTags } from './svelte-component-tags.ts';
 import GithubSlugger from 'github-slugger';
 import { toString } from 'mdast-util-to-string';
 import { applySourceEdits, escapeMarkdownLabel, type SourceEdit } from './obsidian-source-edits.ts';
-import { maskObsidianProtectedSource } from './obsidian-protected-source.ts';
+import { frontmatterLength, maskObsidianProtectedSource } from './obsidian-protected-source.ts';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import type { Root } from 'mdast';
 
-import { parseObsidianSource } from './obsidian-syntax.ts';
+import { parseGfmMarkdown, parseObsidianSource } from './obsidian-syntax.ts';
 import type { ObsidianDiagnostic, PublicationDocument, ObsidianNode } from './obsidian-types.ts';
 
 export type ObsidianDocumentMetadata = {
@@ -60,12 +59,6 @@ const maskProtected = (source: string, nodes: readonly ObsidianNode[]): string =
       if (characters[index] !== '\n' && characters[index] !== '\r') characters[index] = ' ';
     }
   }
-  const frontmatter = source.match(/^(?:\uFEFF)?---(?:\r?\n|$)[\s\S]*?\r?\n---(?:\r?\n|$)/u);
-  if (frontmatter) {
-    for (let index = 0; index < frontmatter[0].length; index += 1) {
-      if (characters[index] !== '\n' && characters[index] !== '\r') characters[index] = ' ';
-    }
-  }
   return characters.join('');
 };
 
@@ -76,8 +69,8 @@ const protectedRanges = (
   const ranges = nodes
     .filter((node) => node.type === 'comment' || node.type === 'blockDefinition')
     .map((node) => node.position);
-  const frontmatter = source.match(/^(?:\uFEFF)?---(?:\r?\n|$)[\s\S]*?\r?\n---(?:\r?\n|$)/u);
-  if (frontmatter) ranges.push({ start: 0, end: frontmatter[0].length });
+  const frontmatterEnd = frontmatterLength(source);
+  if (frontmatterEnd) ranges.push({ start: 0, end: frontmatterEnd });
   return ranges;
 };
 
@@ -119,7 +112,7 @@ const collectHtmlIds = (source: string, nodes: readonly ObsidianNode[]): string[
 
   const htmlIds: string[] = [];
   const protectedSourceRanges = protectedRanges(source, nodes);
-  for (const node of collectNodes(parser.parse(source))) {
+  for (const node of collectNodes(parseGfmMarkdown(source))) {
     const candidate = node as Positioned & { type?: string; value?: string };
     if (candidate.type !== 'html' || typeof candidate.value !== 'string') continue;
     const position = offsets(candidate);
@@ -141,11 +134,6 @@ const collectHtmlIds = (source: string, nodes: readonly ObsidianNode[]): string[
   return htmlIds;
 };
 
-const bodyStartOf = (source: string): number => {
-  const frontmatter = source.match(/^(?:\uFEFF)?---(?:\r?\n|$)[\s\S]*?\r?\n---(?:\r?\n|$)/u);
-  return frontmatter ? frontmatter[0].length : 0;
-};
-
 /** Builds and caches positioned metadata for one publication document identity. */
 export const getObsidianDocumentMetadata = (
   document: PublicationDocument,
@@ -156,12 +144,13 @@ export const getObsidianDocumentMetadata = (
   const source = document.source;
   const parsed = parseObsidianSource(source);
   const tree = parsed.nodes.some((node) => node.type === 'blockDefinition')
-    ? (parser.parse(maskProtected(source, parsed.nodes)) as Root)
+    ? parseGfmMarkdown(maskProtected(source, parsed.nodes))
     : parsed.tree;
   const slugger = new GithubSlugger();
   const headings: ObsidianDocumentMetadata['headings'] = [];
   const htmlIds = collectHtmlIds(source, parsed.nodes);
-  const headingNodes = collectNodes(tree).filter((node) => {
+  const treeNodes = collectNodes(tree);
+  const headingNodes = treeNodes.filter((node) => {
     const candidate = node as Positioned & { type?: string };
     return candidate.type === 'heading';
   });
@@ -191,17 +180,17 @@ export const getObsidianDocumentMetadata = (
   const definitions: ObsidianDocumentMetadata['definitions'] = [];
   const occupied = new Map<string, string>();
   for (const heading of headings) occupied.set(heading.id, 'heading');
+  const blockNodes = treeNodes.filter((node) => {
+    const candidate = node as Positioned & { type?: string };
+    return ['paragraph', 'list', 'blockquote', 'table', 'heading', 'code'].includes(
+      candidate.type ?? '',
+    );
+  });
   for (const marker of parsed.nodes.filter((node) => node.type === 'blockDefinition')) {
     const lineStart = source.lastIndexOf('\n', marker.position.start - 1) + 1;
     const lineEnd = source.indexOf('\n', marker.position.end);
     const standalone =
       source.slice(lineStart, lineEnd < 0 ? source.length : lineEnd).trim() === `^${marker.value}`;
-    const blockNodes = collectNodes(tree).filter((node) => {
-      const candidate = node as Positioned & { type?: string };
-      return ['paragraph', 'list', 'blockquote', 'table', 'heading', 'code'].includes(
-        candidate.type ?? '',
-      );
-    });
     const candidates = standalone ? tree.children : blockNodes;
     const container = [...candidates]
       .filter((node) => {
@@ -246,7 +235,7 @@ export const getObsidianDocumentMetadata = (
       markerEnd: marker.position.end,
     });
   }
-  for (const node of collectNodes(tree)) {
+  for (const node of treeNodes) {
     const candidate = node as Positioned & { type?: string; identifier?: string };
     if (candidate.type !== 'definition' && candidate.type !== 'footnoteDefinition') continue;
     const position = offsets(candidate);
@@ -264,7 +253,7 @@ export const getObsidianDocumentMetadata = (
     blocks,
     htmlIds,
     definitions,
-    bodyStart: bodyStartOf(source),
+    bodyStart: frontmatterLength(source),
     diagnostics,
   };
   cache.set(document, metadata);

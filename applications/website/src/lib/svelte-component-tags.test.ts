@@ -52,6 +52,25 @@ describe('maskSvelteComponentTags', () => {
     );
   });
 
+  it('keeps going past a quote or > inside a JavaScript comment in an expression', () => {
+    const block = "<Example value={a /* it's > */ + b}>x";
+    expect(maskSvelteComponentTags(block)).toBe(`${' '.repeat(block.length - 1)}x`);
+    const line = "<Example value={a // don't >\n}>x";
+    expect(maskSvelteComponentTags(line)).toBe(`${' '.repeat(line.length - 1)}x`);
+  });
+
+  it('keeps going past a backtick inside a template literal substitution', () => {
+    const nested = '<Example value={`a ${"`"} > b`}>x';
+    expect(maskSvelteComponentTags(nested)).toBe(`${' '.repeat(nested.length - 1)}x`);
+    const braces = '<Example value={`${{ a: "}" }.a} >`}>x';
+    expect(maskSvelteComponentTags(braces)).toBe(`${' '.repeat(braces.length - 1)}x`);
+  });
+
+  it('does not treat // in an unquoted attribute value as a comment', () => {
+    const source = '<Example href=http://example.com>x';
+    expect(maskSvelteComponentTags(source)).toBe(`${' '.repeat(source.length - 1)}x`);
+  });
+
   it('ignores lower-case HTML elements and a bare less-than sign', () => {
     const source = '<div>a < b</div> <p>text</p>';
     expect(maskSvelteComponentTags(source)).toBe(source);
@@ -91,6 +110,11 @@ describe('findSvelteComponentRegions', () => {
   it('does not count a nested self-closing tag of the same name as a level', () => {
     const source = '<Box>a <Box /> b</Box> tail';
     expect(regionTexts(source)).toEqual(['<Box>a <Box /> b</Box>']);
+  });
+
+  it('does not end a region at a closing tag inside a JavaScript comment in an expression', () => {
+    const source = "<Example>{a /* it's </Example> */}</Example>";
+    expect(regionTexts(source)).toEqual([source]);
   });
 
   it('keeps sibling regions separate', () => {

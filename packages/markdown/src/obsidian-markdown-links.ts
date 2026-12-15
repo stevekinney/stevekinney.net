@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { RootContent } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { getObsidianDocumentMetadata } from './obsidian-document.ts';
-import { resolveObsidianReference } from './obsidian-resolver.ts';
+import { findPublicationDocument, resolveObsidianReference } from './obsidian-resolver.ts';
 import { sourceLine, type SourceEdit } from './obsidian-source-edits.ts';
 import { parseObsidianSource } from './obsidian-syntax.ts';
 import type {
@@ -16,6 +16,15 @@ export type MarkdownLinkOptions = {
   hostSourcePath?: string;
   localIds?: ReadonlyMap<string, string>;
   footnotePrefix?: string;
+};
+/** Decode a URL fragment; an Obsidian `^id` block fragment becomes its `block-id` identifier. */
+const decodeFragment = (fragment: string): string | undefined => {
+  try {
+    const id = decodeURIComponent(fragment);
+    return id.startsWith('^') ? `block-${id.slice(1)}` : id;
+  } catch {
+    return undefined;
+  }
 };
 const external = (url: string): boolean => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url);
 
@@ -69,14 +78,11 @@ export const normalizeMarkdownLinks = (
     fragment: string,
     start: number,
   ): string => {
-    let id: string;
-    try {
-      id = decodeURIComponent(fragment);
-    } catch {
+    const id = decodeFragment(fragment);
+    if (id === undefined) {
       issue(start, `Malformed Markdown fragment: ${fragment}`);
       return fragment;
     }
-    if (id.startsWith('^')) id = `block-${id.slice(1)}`;
     const metadata = getObsidianDocumentMetadata(document);
     if (
       !metadata.headings.some((heading) => heading.id === id) &&
@@ -100,19 +106,15 @@ export const normalizeMarkdownLinks = (
       const queryString = query < 0 ? '' : beforeFragment.slice(query);
       let destination: string | undefined;
       if (!target && fragment) {
-        let id: string;
-        try {
-          id = decodeURIComponent(fragment);
-        } catch {
+        const id = decodeFragment(fragment);
+        if (id === undefined) {
           issue(start, `Malformed Markdown fragment: ${fragment}`);
           return;
         }
-        const mapped = options.localIds?.get(id.startsWith('^') ? `block-${id.slice(1)}` : id);
+        const mapped = options.localIds?.get(id);
         if (mapped) destination = `#${encodeURIComponent(mapped)}`;
         else if (options.embedded) {
-          const document = context.publicationIndex.documents.find(
-            (candidate) => candidate.sourcePath === context.sourcePath,
-          );
+          const document = findPublicationDocument(context.publicationIndex, context.sourcePath);
           if (document) {
             const validated = validateFragment(document, fragment, start);
             destination = `${document.route}${queryString}#${encodeURIComponent(validated)}`;
@@ -120,9 +122,7 @@ export const normalizeMarkdownLinks = (
         }
       } else if (!target && queryString && options.embedded) {
         // Query-only links from an embedded note keep pointing at that note's route.
-        const document = context.publicationIndex.documents.find(
-          (candidate) => candidate.sourcePath === context.sourcePath,
-        );
+        const document = findPublicationDocument(context.publicationIndex, context.sourcePath);
         if (document) destination = document.route + queryString;
       } else if (target) {
         // Resolve the query-free target so query parameters do not affect document lookup.

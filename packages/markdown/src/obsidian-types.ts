@@ -49,15 +49,7 @@ export type NormalizedMarkdown = {
 };
 
 export type ObsidianNode = {
-  type:
-    | 'wikiLink'
-    | 'embed'
-    | 'comment'
-    | 'blockReference'
-    | 'blockDefinition'
-    | 'inlineMath'
-    | 'math'
-    | 'highlight';
+  type: 'wikiLink' | 'embed' | 'comment' | 'blockDefinition' | 'inlineMath' | 'math' | 'highlight';
   value: string;
   alias?: string;
   display?: 'inline' | 'block';
@@ -68,4 +60,10 @@ export type ObsidianSourceAst = {
   tree: Root;
   source: string;
   nodes: readonly ObsidianNode[];
+};
+
+/** The private build artifact that carries every published document, normalized in advance. */
+export type GeneratedObsidianContent = {
+  publicationIndex: PublicationIndex;
+  documents: Record<string, NormalizedMarkdown>;
 };

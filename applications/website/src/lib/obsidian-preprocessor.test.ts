@@ -2,7 +2,11 @@ import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { obsidianPreprocessor } from '@stevekinney/markdown/obsidian-preprocessor';
+import {
+  obsidianPreprocessor,
+  readGeneratedObsidianContent,
+  readGeneratedObsidianContentAsync,
+} from '@stevekinney/markdown/obsidian-preprocessor';
 import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normalization';
 import type { PublicationDocument } from '@stevekinney/markdown/obsidian-types';
 
@@ -108,6 +112,20 @@ describe('obsidianPreprocessor artifact cache', () => {
     await writeFile(artifactPath, artifactFor([only]));
     const preprocessor = obsidianPreprocessor({ artifactPath, repositoryRoot });
     expect(await run(preprocessor, 'elsewhere', 'Unpublished.\n')).toBeUndefined();
+  });
+
+  it('tells the reader how to generate an artifact that is missing', async () => {
+    const preprocessor = obsidianPreprocessor({
+      artifactPath: path.join(temporaryDirectory, 'absent.json'),
+      repositoryRoot,
+    });
+    await expect(run(preprocessor, 'only', 'x')).rejects.toThrow('bun run content:build');
+    expect(() =>
+      readGeneratedObsidianContent(path.join(temporaryDirectory, 'absent.json')),
+    ).toThrow(/absent\.json.*bun run content:build/u);
+    await expect(
+      readGeneratedObsidianContentAsync(path.join(temporaryDirectory, 'absent.json')),
+    ).rejects.toThrow('bun run content:build');
   });
 
   it('names the artifact when it is not a valid artifact', async () => {

@@ -16,6 +16,13 @@ Remark/rehype plugins consumed by mdsvex and the content pipeline. Keep changes 
 - `remark-tailwind-playground` extracts the sanitized HTML with DOMPurify and emits a placeholder element plus a `data-tailwind-playground-html` attribute. The runtime enhancer reads that attribute, so changing its name breaks the playground enhancer silently.
 - `rehype-enhance-images` reads `file.path ?? file.filename ?? file.history[0]`. mdsvex's bundled `VFile` stores the path as `filename`, not `path` — do not "simplify" this to `file.path`.
 
+## Obsidian pipeline rules
+
+- `applySourceEdits` throws on overlapping edits and names the file and both offset ranges. Never rely on a later edit being dropped; skip the nested edit at the call site (footnote references inside a definition are skipped this way).
+- Reference lookups go through the per-index tables in `obsidian-resolver.ts` (`findPublicationDocument`, `resolveObsidianReference`). Do not scan `publicationIndex.documents` or `.attachments` linearly; an index is treated as immutable once built.
+- Trees from `parseObsidianSource` and `parseGfmMarkdown` are cached and shared. Treat them as read-only.
+- Footnote lowering lives inside `obsidian-normalization.ts`; a reference it cannot pair becomes a diagnostic with the file, line and offset.
+
 ## Things that look wrong but aren't
 
 - Some plugins take options as a tuple `[plugin, options]` while others don't. That's the unified contract — a plugin function is valid, and so is `[plugin, options]`.
@@ -23,5 +30,5 @@ Remark/rehype plugins consumed by mdsvex and the content pipeline. Keep changes 
 
 ## Modifying the package
 
-- Unit tests live at `applications/website/src/lib/remark-*.test.ts` and `src/lib/remark-tailwind-playground.test.ts`. Run them with `bun run test:unit`.
+- Unit tests live in `applications/website/src/lib/`: `remark-*.test.ts`, `rehype-*.test.ts`, `obsidian-*.test.ts` and `svelte-component-tags.test.ts`. Run them with `bun run test:unit`.
 - Build-time coverage comes from `bun run content:validate` and the Playwright `content-pages.spec.ts` integration tests — they exercise the plugins against real site content.

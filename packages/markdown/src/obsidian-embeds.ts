@@ -7,7 +7,7 @@ import remarkParse from 'remark-parse';
 import { visit } from 'unist-util-visit';
 import { getObsidianDocumentMetadata } from './obsidian-document.ts';
 import { normalizeMarkdownLinks } from './obsidian-markdown-links.ts';
-import { resolveObsidianReference } from './obsidian-resolver.ts';
+import { findPublicationDocument, resolveObsidianReference } from './obsidian-resolver.ts';
 import {
   applySourceEdits,
   escapeMarkdownLabel,
@@ -208,9 +208,7 @@ export const normalizeObsidianReferences = (
 ): NormalizedMarkdown => {
   const diagnostics: ObsidianDiagnostic[] = [];
   const dependencies = new Set<string>();
-  const host = context.publicationIndex.documents.find(
-    (document) => document.sourcePath === context.sourcePath,
-  );
+  const host = findPublicationDocument(context.publicationIndex, context.sourcePath);
   const document =
     host?.source === source
       ? host
@@ -244,7 +242,7 @@ export const normalizeObsidianReferences = (
       diagnostics.push(...metadata.diagnostics);
       return metadata;
     };
-    if (prefix || /\^[\w-]+\s*(?:\r?\n|$)/m.test(source)) {
+    if (prefix || /\^[A-Za-z0-9-]+\s*(?:\r?\n|$)/m.test(source)) {
       for (const heading of documentMetadata().headings)
         if (heading.start >= start && heading.end <= end)
           localIds.set(heading.id, `${prefix}${heading.id}`);

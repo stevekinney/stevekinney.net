@@ -70,6 +70,22 @@ const maskCurrencyMarkers = (source: string): string => {
 
 const parsedSources = new Map<string, ObsidianSourceAst>();
 
+const gfmParser = unified().use(remarkParse).use(remarkGfm);
+const parsedGfm = new Map<string, Root>();
+
+/**
+ * Parse plain GFM Markdown, remembering recent results so the stages that read the same text
+ * (document metadata, footnote lowering) share one parse. Callers must treat the tree as read-only.
+ */
+export const parseGfmMarkdown = (source: string): Root => {
+  const cached = parsedGfm.get(source);
+  if (cached) return cached;
+  const tree = gfmParser.parse(source) as Root;
+  if (parsedGfm.size >= 128) parsedGfm.delete(parsedGfm.keys().next().value!);
+  parsedGfm.set(source, tree);
+  return tree;
+};
+
 /** Parse Obsidian Markdown while retaining source offsets for supported syntax. */
 export const parseObsidianSource = (source: string): ObsidianSourceAst => {
   const cached = parsedSources.get(source);
