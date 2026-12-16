@@ -34,7 +34,7 @@ const listHashInputsForRoot = async (
   cacheKeyPrefix: string,
   patterns: readonly string[],
 ): Promise<HashInput[]> => {
-  const matches = await fg(patterns, {
+  const matches = await fg([...patterns], {
     cwd: rootDirectory,
     absolute: true,
     onlyFiles: true,

@@ -29,6 +29,7 @@ Command-line scripts that produce the website's generated artifacts. The build p
 
 ## Modifying the package
 
+- Types: `bun run check:scripts` from the repository root runs `tsc` over this package (`tsconfig.json`, `figures/` included) and the root `tests/` folder. Static Validation runs it, so a type error here fails CI.
 - Unit tests: `bun test` from this directory. `content-repository.test.ts` and `build-report/build-report.test.ts` cover the two main graphs.
 - `bunfig.toml` at the repository root sets `[test] root = "applications/website/src"`, so a bare `bun test` there ignores the Playwright specs; scripts here use `bun:test` directly and don't need that scope.
 - When adding a new script: wire the shebang + bin entry + Turbo inputs in the same commit. A script that only a root `package.json` script runs by file path (such as `open-graph-build.ts`, run through `open-graph:build`) needs no bin entry. Otherwise the script works locally and breaks in CI, or Turbo silently returns stale output.
