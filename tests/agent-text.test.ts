@@ -39,7 +39,7 @@ const walk = async (directory: string): Promise<string[]> =>
     )
     .sort();
 
-const files = await walk(buildDirectory).catch(() => []);
+const files: string[] = await walk(buildDirectory).catch(() => []);
 if (files.length === 0) {
   throw new Error(`No build output at ${buildDirectory}. Run \`bun run build\` first.`);
 }
@@ -260,6 +260,37 @@ describe('redirects', () => {
         problems.push(`${source}.md should send ${status} to ${expected}`);
     }
     expect(problems).toEqual([]);
+  });
+});
+
+describe('the Markdown rewrite', () => {
+  /**
+   * The paths the zone's `Accept: text/markdown` rewrite skips by name ("Cloudflare zone rules" in
+   * the root CLAUDE.md). It also skips any path with a dot or a trailing slash, and everything
+   * under `/_app/`, `/generated/` and `/cdn-cgi/`.
+   */
+  const SKIPPED_BY_NAME = ['/writing/rss'];
+
+  /**
+   * The rewrite sends every other path to its twin, and only a page has one, so a file served at
+   * such a path answers 404 to a Markdown request unless the rule names it. Catches a new file at
+   * an extensionless path, such as another feed, and a named path the build no longer serves. When
+   * it fails, change the rule in the zone and this list together. Review on 2027-06-15.
+   */
+  test('every file at a path the rewrite would send to a twin is one the rule skips by name', () => {
+    const rewritten = files
+      .map((file) => `/${file}`)
+      .filter(
+        (servedPath) =>
+          !servedPath.includes('.') &&
+          !servedPath.startsWith('/_app/') &&
+          !servedPath.startsWith('/generated/') &&
+          !servedPath.startsWith('/cdn-cgi/') &&
+          // Host configuration, never served.
+          servedPath !== '/_headers' &&
+          servedPath !== '/_redirects',
+      );
+    expect(rewritten).toEqual(SKIPPED_BY_NAME);
   });
 });
 

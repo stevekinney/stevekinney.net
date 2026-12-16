@@ -162,6 +162,8 @@ export const buildCourseEntry = async (
         ? loadMarkdownSourceFromRaw(lessonPath, cachedSource, issues)
         : await loadMarkdownSource(lessonPath, issues);
     const sourcePath = lessonSource.sourcePath;
+    // Lessons publish no tags, but a malformed value is still an issue, as it is for a post.
+    normalizeListProperty(lessonSource, 'tags', issues);
 
     lessons.push({
       title: requiredString(sourcePath, lessonSource.data.title, 'title', issues),
@@ -170,7 +172,6 @@ export const buildCourseEntry = async (
       slug: lessonSlug,
       courseSlug,
       courseTitle,
-      tags: normalizeListProperty(lessonSource, 'tags', issues),
       sourcePath,
       sourceHash: lessonSource.sourceHash,
       path: `/courses/${courseSlug}/${lessonSlug}`,
