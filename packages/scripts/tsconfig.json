@@ -1,0 +1,11 @@
+{
+  // Type-checks the scripts, their tests and the figure tools with `bun run check:scripts`. Nothing
+  // compiles them: Bun and Node run the TypeScript sources directly.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["bun", "node"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

@@ -13,6 +13,7 @@
 - `bun test:unit -- [test file path]` - Run specific test
 - `bun storybook` - Run Storybook on port 6006
 - `bun run build:report` - Write `tmp/build-report/website-build-report.{json,md}` after a build
+- `bun run zone:check` - Compare the Cloudflare zone's rules with `packages/scripts/zone-rules/zone-rules.json` (needs `cf`; see Cloudflare zone rules)
 - `bun images:sync` - Upload new content images to R2 through `wrangler` and rewrite `image-manifest.json`
 - `bun run figures:check <id>` - Draw a course figure from its source into `tmp/figures/` and check its layout (`figures:build` writes it beside its lessons, `figures:verify` proves every source still rebuilds its published file; macOS and `uv` only, see `packages/scripts/figures/README.md`)
 
@@ -92,9 +93,9 @@ runtime routes. Anything that needs a server is produced at build time or does n
 
 ### Cloudflare zone rules
 
-Four settings live in the `stevekinney.com` zone, not in this repository. Change them in the dashboard or through the API, and update this list in the same pull request.
+Four settings live in the `stevekinney.com` zone, not in the build. The three rules are recorded verbatim in `packages/scripts/zone-rules/zone-rules.json`, and `bun run zone:check` compares that file with the zone: every rule of those three phases, in order, and no rules in any other phase. It reads the zone with Cloudflare's `cf` command line (`cf auth login`, or `CLOUDFLARE_API_TOKEN` with a token that can read the zone's rulesets) and changes nothing; CI does not run it. Change a rule in the dashboard or through the API, then update `zone-rules.json` and this list in the same pull request, and run `bun run zone:check`.
 
-- **Markdown for agents** (a URL rewrite rule, phase `http_request_transform`): a request whose `Accept` contains `text/markdown` gets the page's twin. `/` becomes `/index.md`, and any other path with no dot and no trailing slash, outside `/_app/`, `/generated/` and Cloudflare's own `/cdn-cgi/`, and other than `/writing/rss`, gets `.md` appended. `/writing/rss` is the only file the build serves at such a path; `tests/agent-text.test.ts` fails when that list changes, so the rule and its named paths change together. The rewrite runs before `_redirects`, so every exact extensionless redirect needs a `.md` companion (the same test file fails one without), and every response carries `Vary: Accept`. It is two rules, one for `/` and one for every other path; to turn it off, disable both under Rules in the dashboard, or `PUT` the zone's `http_request_transform` entrypoint with no rules.
+- **Markdown for agents** (a URL rewrite rule, phase `http_request_transform`): a request whose `Accept` contains `text/markdown` gets the page's twin. `/` becomes `/index.md`, and any other path with no dot and no trailing slash, outside `/_app/`, `/generated/` and Cloudflare's own `/cdn-cgi/`, and other than `/writing/rss`, gets `.md` appended. `/writing/rss` is the only file the build serves at such a path; `tests/agent-text.test.ts` reads the named paths and prefixes from the rule's expression in `zone-rules.json` and fails when the build serves a file the rule would rewrite, so the rule and the build change together. The rewrite runs before `_redirects`, so every exact extensionless redirect needs a `.md` companion (the same test file fails one without), and every response carries `Vary: Accept`. It is two rules, one for `/` and one for every other path; to turn it off, disable both under Rules in the dashboard, or `PUT` the zone's `http_request_transform` entrypoint with no rules.
 - **www to apex** (a redirect rule, phase `http_request_dynamic_redirect`): `www.stevekinney.com` answers 308 with the same path and query on `https://stevekinney.com`.
 - **Do not cache missing immutable chunks** (a response header rule, phase `http_response_headers_transform`): a 404 under `/_app/immutable/` gets `Cache-Control: public, max-age=0, must-revalidate`, replacing the year-long lifetime `_headers` gives every path there.
 - **Crawler Hints** (Caching → Configuration) is on (since 2026-12-15), so Cloudflare tells IndexNow search engines when a page changes. It is a dashboard setting that an API token cannot change.
@@ -168,6 +169,6 @@ The generated-content pipeline is the seam that makes prerendering deterministic
 
 ## Testing Checkpoints
 
-- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, and all unit tests concurrently (`packages/scripts/run-in-parallel.ts`; it exits with the first failing command's code). Run this before pushing structural changes.
+- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, `tsc` over `packages/scripts` and `tests/` (`bun run check:scripts`), and all unit tests concurrently (`packages/scripts/run-in-parallel.ts`; it exits with the first failing command's code). Run this before pushing structural changes.
 - **`bun run test:integration`** runs Playwright specs in `applications/website/tests/`. Content-page specs assert exactly one `data-content-document` wrapper per page — this is a regression guard against nested wrappers that would run enhancers twice.
 - **`bun run test:build-output`** builds, then runs `bunx vitest run --dir tests`: the post-build tests under `tests/` that read `applications/website/build` (Open Graph metadata, agent text). The Build job in CI runs the same command after the build.
