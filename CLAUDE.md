@@ -164,6 +164,6 @@ The generated-content pipeline is the seam that makes prerendering deterministic
 
 ## Testing Checkpoints
 
-- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, and all unit tests concurrently (`packages/scripts/run-in-parallel.ts`; it exits with the first failing command's code). Run this before pushing structural changes.
+- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, `tsc` over `packages/scripts` and `tests/` (`bun run check:scripts`), and all unit tests concurrently (`packages/scripts/run-in-parallel.ts`; it exits with the first failing command's code). Run this before pushing structural changes.
 - **`bun run test:integration`** runs Playwright specs in `applications/website/tests/`. Content-page specs assert exactly one `data-content-document` wrapper per page — this is a regression guard against nested wrappers that would run enhancers twice.
 - **`bun run test:build-output`** builds, then runs `bunx vitest run --dir tests`: the post-build tests under `tests/` that read `applications/website/build` (Open Graph metadata, agent text). The Build job in CI runs the same command after the build.

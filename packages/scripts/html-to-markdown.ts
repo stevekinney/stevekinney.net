@@ -55,10 +55,12 @@ const classNames = (element: Element): string[] => {
   return Array.isArray(value) ? value.map(String) : typeof value === 'string' ? [value] : [];
 };
 
-const isHidden = (element: Element): boolean =>
-  element.properties?.hidden !== undefined && element.properties.hidden !== false
-    ? true
-    : element.properties?.ariaHidden === 'true' || element.properties?.ariaHidden === true;
+const isHidden = (element: Element): boolean => {
+  if (element.properties?.hidden !== undefined && element.properties.hidden !== false) return true;
+  // hast types aria-hidden as the attribute's string, but a tree built in code can hold a boolean.
+  const ariaHidden: unknown = element.properties?.ariaHidden;
+  return ariaHidden === 'true' || ariaHidden === true;
+};
 
 const collapse = (text: string): string => text.replace(/\s+/gu, ' ');
 

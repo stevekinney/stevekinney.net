@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import satori from 'satori';
+import type { SharpConstructor } from 'sharp';
 
 import type { OpenGraphPageInput } from '@stevekinney/utilities/open-graph-hash';
 
@@ -24,7 +25,7 @@ type SatoriFont = {
  */
 export const createOpenGraphRenderer = (): OpenGraphRenderer => {
   let fontsPromise: Promise<SatoriFont[]> | undefined;
-  let sharpPromise: Promise<typeof import('sharp')> | undefined;
+  let sharpPromise: Promise<SharpConstructor> | undefined;
 
   const loadFonts = (): Promise<SatoriFont[]> => {
     fontsPromise ??= Promise.all(
@@ -38,7 +39,7 @@ export const createOpenGraphRenderer = (): OpenGraphRenderer => {
     return fontsPromise;
   };
 
-  const loadSharp = (): Promise<typeof import('sharp')> => {
+  const loadSharp = (): Promise<SharpConstructor> => {
     sharpPromise ??= import('sharp').then((module) => module.default);
     return sharpPromise;
   };
