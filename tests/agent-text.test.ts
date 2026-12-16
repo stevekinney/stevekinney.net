@@ -267,7 +267,7 @@ describe('the Markdown rewrite', () => {
   /**
    * The paths the zone's `Accept: text/markdown` rewrite skips by name ("Cloudflare zone rules" in
    * the root CLAUDE.md). It also skips any path with a dot or a trailing slash, and everything
-   * under `/_app/` and `/generated/`.
+   * under `/_app/`, `/generated/` and `/cdn-cgi/`.
    */
   const SKIPPED_BY_NAME = ['/writing/rss'];
 
@@ -285,6 +285,7 @@ describe('the Markdown rewrite', () => {
           !servedPath.includes('.') &&
           !servedPath.startsWith('/_app/') &&
           !servedPath.startsWith('/generated/') &&
+          !servedPath.startsWith('/cdn-cgi/') &&
           // Host configuration, never served.
           servedPath !== '/_headers' &&
           servedPath !== '/_redirects',
