@@ -13,6 +13,10 @@ import {
 import { url as canonicalSiteUrl } from '@stevekinney/utilities/metadata';
 
 import { findBuiltPages } from '../packages/scripts/agent-text-build.ts';
+import {
+  markdownRewriteSkippedPaths,
+  markdownRewriteSkippedPrefixes,
+} from '../packages/scripts/zone-rules/zone-rules.ts';
 
 /**
  * Facts about the built site's agent-facing text: the Markdown twins, the `llms.txt` indexes, their
@@ -265,32 +269,32 @@ describe('redirects', () => {
 
 describe('the Markdown rewrite', () => {
   /**
-   * The paths the zone's `Accept: text/markdown` rewrite skips by name ("Cloudflare zone rules" in
-   * the root CLAUDE.md). It also skips any path with a dot or a trailing slash, and everything
-   * under `/_app/`, `/generated/` and `/cdn-cgi/`.
+   * The zone's `Accept: text/markdown` rewrite skips these exact paths and prefixes, besides any
+   * path with a dot or a trailing slash. Both come from its expression in
+   * `packages/scripts/zone-rules/zone-rules.json`, which `bun run zone:check` compares with the zone.
    */
-  const SKIPPED_BY_NAME = ['/writing/rss'];
+  const skippedByName = markdownRewriteSkippedPaths();
+  const skippedPrefixes = markdownRewriteSkippedPrefixes();
 
   /**
    * The rewrite sends every other path to its twin, and only a page has one, so a file served at
    * such a path answers 404 to a Markdown request unless the rule names it. Catches a new file at
    * an extensionless path, such as another feed, and a named path the build no longer serves. When
-   * it fails, change the rule in the zone and this list together. Review on 2027-06-15.
+   * it fails, change the rule in zone-rules.json and in the zone together. Review on 2027-06-15.
    */
   test('every file at a path the rewrite would send to a twin is one the rule skips by name', () => {
+    expect(skippedPrefixes.length).toBeGreaterThan(0);
     const rewritten = files
       .map((file) => `/${file}`)
       .filter(
         (servedPath) =>
           !servedPath.includes('.') &&
-          !servedPath.startsWith('/_app/') &&
-          !servedPath.startsWith('/generated/') &&
-          !servedPath.startsWith('/cdn-cgi/') &&
+          !skippedPrefixes.some((prefix) => servedPath.startsWith(prefix)) &&
           // Host configuration, never served.
           servedPath !== '/_headers' &&
           servedPath !== '/_redirects',
       );
-    expect(rewritten).toEqual(SKIPPED_BY_NAME);
+    expect(rewritten).toEqual(skippedByName);
   });
 });
 
