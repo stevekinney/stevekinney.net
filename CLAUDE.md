@@ -6,6 +6,7 @@
 - `bun build` - Build for production
 - `bun run preview` - Serve `applications/website/build` with `wrangler dev`, as Cloudflare will
 - `bun run deploy` - Build, then `wrangler deploy` the static assets (Worker `website`)
+- `bun run live:check` - Check the deployed site: Markdown twins and `llms.txt`, search signals, and the zone's Markdown rewrite (`agent-text`, `search-signals`, `zone-rewrite`; `--origin` to point elsewhere). Run it after a deploy or a zone change
 - `bun lint` - Run ESLint and Prettier checks
 - `bun format` - Format code with Prettier
 - `bun test:unit` - Run Vitest tests
@@ -97,7 +98,11 @@ Four settings live in the `stevekinney.com` zone, not in the build. The three ru
 - **Markdown for agents** (a URL rewrite rule, phase `http_request_transform`): a request whose `Accept` contains `text/markdown` gets the page's twin. `/` becomes `/index.md`, and any other path with no dot and no trailing slash, outside `/_app/`, `/generated/` and Cloudflare's own `/cdn-cgi/`, and other than `/writing/rss`, gets `.md` appended. `/writing/rss` is the only file the build serves at such a path; `tests/agent-text.test.ts` reads the named paths and prefixes from the rule's expression in `zone-rules.json` and fails when the build serves a file the rule would rewrite, so the rule and the build change together. The rewrite runs before `_redirects`, so every exact extensionless redirect needs a `.md` companion (the same test file fails one without), and every response carries `Vary: Accept`. It is two rules, one for `/` and one for every other path; to turn it off, disable both under Rules in the dashboard, or `PUT` the zone's `http_request_transform` entrypoint with no rules.
 - **www to apex** (a redirect rule, phase `http_request_dynamic_redirect`): `www.stevekinney.com` answers 308 with the same path and query on `https://stevekinney.com`.
 - **Do not cache missing immutable chunks** (a response header rule, phase `http_response_headers_transform`): a 404 under `/_app/immutable/` gets `Cache-Control: public, max-age=0, must-revalidate`, replacing the year-long lifetime `_headers` gives every path there.
-- **Crawler Hints** (Caching → Configuration) is meant to be on, so Cloudflare tells IndexNow search engines when a page changes. It is a dashboard setting that an API token cannot change.
+- **Crawler Hints** (Caching → Configuration) is on (since 2026-12-15), so Cloudflare tells IndexNow search engines when a page changes. It is a dashboard setting that an API token cannot change.
+
+### Search engines
+
+The site is the URL-prefix property `https://stevekinney.com/` in Google Search Console, with `sitemap.xml` submitted, and Bing Webmaster Tools imported that property and its sitemap from Search Console (both 2026-12-15). Ownership rests on the `google-site-verification` TXT record on the apex in the zone's DNS, not on any file or tag in the build: deleting that record unverifies the site in both. Bing learns of changed pages through Crawler Hints' IndexNow notices; nothing in the build submits to IndexNow.
 
 ## Images
 
