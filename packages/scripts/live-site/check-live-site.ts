@@ -7,6 +7,8 @@
  */
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { url as canonicalOrigin } from '@stevekinney/utilities/metadata';
+
 import { runAgentTextChecks } from './agent-text-checks.ts';
 import { createReporter, type LiveContext } from './live-site-support.ts';
 import { runSearchSignalsChecks } from './search-signals-checks.ts';
@@ -49,6 +51,7 @@ const main = async (): Promise<number> => {
   const report = createReporter();
   const context: LiveContext = {
     origin: (values.origin ?? '').replace(/\/+$/, ''),
+    canonicalOrigin,
     redirectsPath: values.redirects
       ? path.resolve(values.redirects)
       : path.join(repositoryRoot, 'applications/website/static/_redirects'),

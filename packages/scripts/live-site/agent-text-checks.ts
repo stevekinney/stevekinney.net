@@ -23,7 +23,11 @@ const textFiles = [
 ];
 
 /** Markdown twins, llms.txt files, the retired per-page llms.txt redirect, and head links. */
-export const runAgentTextChecks = async ({ origin, report }: LiveContext): Promise<void> => {
+export const runAgentTextChecks = async ({
+  origin,
+  canonicalOrigin,
+  report,
+}: LiveContext): Promise<void> => {
   for (const [twin, page] of twins) {
     const response = once(() => fetchLive(`${origin}${twin}`));
     await report.check(`${twin} status`, async () => (await response()).status, '200');
@@ -35,7 +39,7 @@ export const runAgentTextChecks = async ({ origin, report }: LiveContext): Promi
     await report.check(
       `${twin} canonical`,
       async () => (await response()).header('link'),
-      `<${origin}${page}>; rel="canonical"`,
+      `<${canonicalOrigin}${page}>; rel="canonical"`,
     );
   }
 
@@ -50,7 +54,7 @@ export const runAgentTextChecks = async ({ origin, report }: LiveContext): Promi
     async () =>
       countMatchingLines(
         await body(),
-        (line) => line === `Canonical: ${origin}/writing/agent-loops`,
+        (line) => line === `Canonical: ${canonicalOrigin}/writing/agent-loops`,
       ),
     '1',
   );

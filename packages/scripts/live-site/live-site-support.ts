@@ -1,6 +1,13 @@
 /** What every live-site suite shares: a reporter that prints PASS and FAIL lines, and `fetch`. */
 
-export type LiveContext = { origin: string; redirectsPath: string; report: Reporter };
+export type LiveContext = {
+  /** Where requests go: the live site, or a preview passed with `--origin`. */
+  origin: string;
+  /** The origin the build writes into canonical links, the sitemap and structured data. */
+  canonicalOrigin: string;
+  redirectsPath: string;
+  report: Reporter;
+};
 
 export type Reporter = {
   /** Compare what `actual` yields with `expected`. A thrown error fails the check instead. */

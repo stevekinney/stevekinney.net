@@ -40,6 +40,7 @@ const firstMatch = async (url: string, pattern: RegExp): Promise<string> => {
 /** The zone's `Accept: text/markdown` rewrite, against the deployed `_redirects` file. */
 export const runZoneRewriteChecks = async ({
   origin,
+  canonicalOrigin,
   redirectsPath,
   report,
 }: LiveContext): Promise<void> => {
@@ -50,9 +51,9 @@ export const runZoneRewriteChecks = async ({
   const projectPath = await (async (): Promise<string> => {
     try {
       const sitemap = (await fetchLive(`${origin}/sitemap.xml`)).text;
-      const escaped = origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = canonicalOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const match = sitemap.match(new RegExp(`<loc>${escaped}/projects/[^<\\n]*</loc>`));
-      return match ? match[0].replace(`<loc>${origin}`, '').replace('</loc>', '') : '';
+      return match ? match[0].replace(`<loc>${canonicalOrigin}`, '').replace('</loc>', '') : '';
     } catch {
       return '';
     }

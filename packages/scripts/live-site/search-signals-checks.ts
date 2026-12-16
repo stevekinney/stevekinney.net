@@ -18,7 +18,11 @@ const h1Pages = [
 ];
 
 /** The sitemap, robots.txt, security.txt, h1 counts, lazy widget markers, feed and Person id. */
-export const runSearchSignalsChecks = async ({ origin, report }: LiveContext): Promise<void> => {
+export const runSearchSignalsChecks = async ({
+  origin,
+  canonicalOrigin,
+  report,
+}: LiveContext): Promise<void> => {
   const sitemap = once(async () => (await fetchLive(`${origin}/sitemap.xml`)).text);
   const urls = async (): Promise<number> =>
     countMatchingLines(await sitemap(), (line) => line.includes('<url>'));
@@ -43,14 +47,16 @@ export const runSearchSignalsChecks = async ({ origin, report }: LiveContext): P
   await report.check(
     'sitemap lists the home page',
     async () =>
-      countMatchingLines(await sitemap(), (line) => line.includes(`<loc>${origin}/</loc>`)),
+      countMatchingLines(await sitemap(), (line) =>
+        line.includes(`<loc>${canonicalOrigin}/</loc>`),
+      ),
     '1',
   );
   await report.check(
     'sitemap lists an experiment',
     async () =>
       countMatchingLines(await sitemap(), (line) =>
-        line.includes(`<loc>${origin}/experiments/compact-or-clear</loc>`),
+        line.includes(`<loc>${canonicalOrigin}/experiments/compact-or-clear</loc>`),
       ),
     '1',
   );
@@ -68,7 +74,10 @@ export const runSearchSignalsChecks = async ({ origin, report }: LiveContext): P
   await report.check(
     'robots.txt Sitemap',
     async () =>
-      countMatchingLines(await robots(), (line) => line === `Sitemap: ${origin}/sitemap.xml`),
+      countMatchingLines(
+        await robots(),
+        (line) => line === `Sitemap: ${canonicalOrigin}/sitemap.xml`,
+      ),
     '1',
   );
 
@@ -152,7 +161,7 @@ export const runSearchSignalsChecks = async ({ origin, report }: LiveContext): P
     async () =>
       yesNo(
         countMatchingLines((await fetchLive(`${origin}/`)).text, (line) =>
-          line.includes(`${origin}/#person`),
+          line.includes(`${canonicalOrigin}/#person`),
         ) > 0,
       ),
     'yes',
