@@ -154,6 +154,32 @@ describe('discoverAllImages', () => {
     expect(result.missing).toHaveLength(1);
   });
 
+  it('keeps an image in a repository directory whose name starts with two dots', async () => {
+    const repositoryRoot = await mkdtemp(path.join(os.tmpdir(), 'image-discovery-'));
+    temporaryDirectories.push(repositoryRoot);
+    await mkdir(path.join(repositoryRoot, 'writing'), { recursive: true });
+    await mkdir(path.join(repositoryRoot, '..assets'), { recursive: true });
+    await writeFile(path.join(repositoryRoot, 'writing/note.md'), '![](../..assets/present.png)\n');
+    await writeFile(path.join(repositoryRoot, '..assets/present.png'), 'image');
+
+    const result = await discoverAllImages(['writing/**/*.md'], repositoryRoot);
+
+    expect([...result.images.keys()]).toEqual(['..assets/present.png']);
+    expect(result.missing).toEqual([]);
+  });
+
+  it('reports the manifest key of a missing image in a directory named with two dots', async () => {
+    const repositoryRoot = await mkdtemp(path.join(os.tmpdir(), 'image-discovery-'));
+    temporaryDirectories.push(repositoryRoot);
+    await mkdir(path.join(repositoryRoot, 'writing'), { recursive: true });
+    await writeFile(path.join(repositoryRoot, 'writing/note.md'), '![](../..assets/absent.png)\n');
+
+    const result = await discoverAllImages(['writing/**/*.md'], repositoryRoot);
+
+    expect(result.missing).toHaveLength(1);
+    expect(result.missing[0].repositoryRelativePath).toBe('..assets/absent.png');
+  });
+
   it('ignores escaped wiki attachment syntax', async () => {
     const repositoryRoot = await mkdtemp(path.join(os.tmpdir(), 'image-discovery-'));
     temporaryDirectories.push(repositoryRoot);

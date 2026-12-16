@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { url as canonicalSiteUrl } from '../applications/website/src/lib/metadata';
+import { url as canonicalSiteUrl } from '@stevekinney/utilities/metadata';
 
 type Scenario = {
   name: string;
@@ -155,7 +155,7 @@ describe('Open Graph metadata', () => {
       const builtImageUrl = expectRequiredMetadata(builtMetadata);
 
       // To regenerate a fixture: serve a production build locally, fetch the page HTML,
-      // and replace the fixture file. Run `bun run test:og-metadata` to confirm it passes.
+      // and replace the fixture file. Run `bun run test:build-output` to confirm it passes.
       //
       // The image's `?v=` value is left out of the comparison: it follows the
       // template, fonts, and renderer, so it changes without the page changing.

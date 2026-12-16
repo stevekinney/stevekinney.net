@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { highlightCodeBlock } from './src/lib/code-block.ts';
-import { url as siteUrl } from './src/lib/metadata.ts';
+import { url as siteUrl } from '@stevekinney/utilities/metadata';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -102,7 +102,8 @@ const config: Config = {
     // The site is static files only. `fallback` writes the 404 page the host
     // serves for unknown URLs; it also makes the adapter skip its own `strict`
     // check, so the guarantee that every route is prerendered comes from the
-    // root layout's `prerender = true` and `handleUnseenRoutes` below.
+    // root layout's `prerender = true`, and from `handleHttpError` below, which
+    // fails the build on any HTTP error except the few it names.
     adapter: staticAdapter({
       strict: true,
       fallback: '404.html',

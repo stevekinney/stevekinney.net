@@ -82,12 +82,21 @@ runtime routes. Anything that needs a server is produced at build time or does n
   artifact the build job produced, after the integration tests pass, and never runs for a
   pull request. It skips with a notice when the `CLOUDFLARE_API_TOKEN` or
   `CLOUDFLARE_ACCOUNT_ID` secret is missing.
-- **`build/_headers` is generated.** `response-headers-build` writes it at the end of the build
+- **`build/_headers` is generated.** `finalize-website-build.ts` writes it, through `response-headers-build.ts`, at the end of the build
   from the one policy in `packages/utilities/response-headers.ts`. Never hand-write a
-  `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`.
+  `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`, each exact extensionless one with a `.md` companion (see Cloudflare zone rules).
 - **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for pages served
   from the proxied `stevekinney.com` zone. The build emits no beacon and needs no token, so the
   `*.workers.dev` URL reports nothing. The Content Security Policy allows the beacon's origins.
+
+### Cloudflare zone rules
+
+Four settings live in the `stevekinney.com` zone, not in this repository. Change them in the dashboard or through the API, and update this list in the same pull request.
+
+- **Markdown for agents** (a URL rewrite rule, phase `http_request_transform`): a request whose `Accept` contains `text/markdown` gets the page's twin. `/` becomes `/index.md`, and any other path with no dot and no trailing slash, outside `/_app/`, `/generated/` and Cloudflare's own `/cdn-cgi/`, and other than `/writing/rss`, gets `.md` appended. `/writing/rss` is the only file the build serves at such a path; `tests/agent-text.test.ts` fails when that list changes, so the rule and its named paths change together. The rewrite runs before `_redirects`, so every exact extensionless redirect needs a `.md` companion (the same test file fails one without), and every response carries `Vary: Accept`. It is two rules, one for `/` and one for every other path; to turn it off, disable both under Rules in the dashboard, or `PUT` the zone's `http_request_transform` entrypoint with no rules.
+- **www to apex** (a redirect rule, phase `http_request_dynamic_redirect`): `www.stevekinney.com` answers 308 with the same path and query on `https://stevekinney.com`.
+- **Do not cache missing immutable chunks** (a response header rule, phase `http_response_headers_transform`): a 404 under `/_app/immutable/` gets `Cache-Control: public, max-age=0, must-revalidate`, replacing the year-long lifetime `_headers` gives every path there.
+- **Crawler Hints** (Caching → Configuration) is meant to be on, so Cloudflare tells IndexNow search engines when a page changes. It is a dashboard setting that an API token cannot change.
 
 ## Images
 
@@ -95,11 +104,11 @@ Content images, videos, audio and PDFs are not in git: `.gitignore` excludes the
 `courses/`, `writing/` and `projects/`, and a fresh clone builds from `image-manifest.json`
 alone. `bun images:pull` downloads the files to their manifest paths (no credential needed);
 run it in a new checkout or worktree before editing images or moving Markdown. The pre-commit
-hook runs the sync when a referenced file on disk is new or changed. `bun images:sync` uploads each image's
+hook runs the sync when a commit stages Markdown, an image or the manifest and a referenced file on disk is new or changed. `bun images:sync` uploads each image's
 source file with `wrangler` to the R2 bucket `stevekinney-net-assets` and records it in
 `image-manifest.json`. Every image URL path is a bucket key: a source is
 `images/<hash>/source.<ext>` and a resized copy is `variants/<source key>/w960-q85.avif`. The
-image host Worker in `applications/image-host` renders a resized copy the first time its key is
+image host Worker in `applications/images` renders a resized copy the first time its key is
 asked for and stores it there; it renders only the widths in `VARIANT_WIDTHS`
 (`packages/utilities/image-variants.ts`). The sync asks for every copy before a page links to it,
 and pages load them from the bucket's own domain, `images.stevekinney.com` (`IMAGE_HOST`), where
@@ -125,33 +134,35 @@ Workspaces live under `applications/*` and `packages/*`.
 
 - `applications/website/` — the SvelteKit site. Routes, components, and the prerendered content pipeline all live here.
 - `applications/website/plugins/vite/` — Vite dev-server plugins that keep the content pipeline alive during development. They are app-local because they assume this repository's layout; they are not a shared package. `content-development-plugins.ts` returns them in their intended order — register through that factory rather than picking individual plugins.
-- `packages/content-enhancements/` — `@stevekinney/content-enhancements`. Browser-side progressive enhancement for prerendered HTML. `content-enhancements.ts` is the loader; the `enhance-*.ts` files are plain `(node) => { destroy }` functions (not Svelte `use:` actions, despite the older filenames). `copy-code-block-as-image.ts` is a shared helper used by both code-block and mermaid enhancements. `packages/scripts/content-build.ts` bundles the package into `applications/website/.generated/content-enhancements/`.
-- `packages/markdown/` — `@stevekinney/markdown`. mdsvex/remark/rehype transforms consumed by `svelte.config.ts` and the content pipeline (remark-callouts, remark-escape-comparators, remark-fix-urls, remark-tailwind-playground, rehype-enhance-images).
-- `packages/scripts/` — the Bun-driven content pipeline. `content-build.ts` generates `applications/website/.generated/`; `content-repository/` holds the collection and validation graph; `build-report/` holds the decomposed post-build report pipeline. `figures/` holds the sources of the courses' drawn figures and the manual tools that build and check them; nothing in the site build or CI runs it.
+- `packages/content-enhancements/` — `@stevekinney/content-enhancements`. Browser-side progressive enhancement for prerendered HTML. `content-enhancements.ts` is the loader; the `enhance-*.ts` files are plain `(node) => { destroy }` functions (not Svelte `use:` actions, despite the older filenames). `copy-code-block-as-image.ts` is a shared helper used by both code-block and mermaid enhancements. `packages/scripts/content-enhancements-build.ts` bundles the package into `applications/website/.generated/content-enhancements/`.
+- `packages/markdown/` — `@stevekinney/markdown`. mdsvex/remark/rehype transforms consumed by `svelte.config.ts` and the content pipeline (rehype-callouts, remark-escape-comparators, remark-fix-urls, remark-tailwind-playground, rehype-enhance-images), plus the Obsidian family: the `obsidian-*` normalizer and preprocessor that run before mdsvex, and `rehype-obsidian-identifiers` and `rehype-obsidian-math`, which run in it.
+- `packages/scripts/` — the Bun-driven content pipeline. `content-build.ts` generates the content data, Obsidian and playground inputs under `applications/website/.generated/`, and the other `*-build.ts` scripts generate the rest; `content-repository/` holds the collection and validation graph; `build-report/` holds the decomposed post-build report pipeline. `figures/` holds the sources of the courses' drawn figures and the manual tools that build and check them; nothing in the site build or CI runs it.
 - `packages/components/` and `packages/utilities/` — shared Svelte components and TypeScript utilities.
 
 ## Content Pipeline
 
 The generated-content pipeline is the seam that makes prerendering deterministic and fast:
 
-1. **Collect** (`packages/scripts/content-repository/`): walk `writing/` and `courses/`, parse frontmatter, build routes, and surface validation issues.
-2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, and a bundled `.generated/content-enhancements/` tree. The enhancement bundle is skipped when a hash of `packages/content-enhancements/src/**/*.ts` matches the sidecar `.build-hash` — so Turbo's cache restore keeps working and repeated invocations are no-ops.
+1. **Collect** (`packages/scripts/content-repository/collect.ts`): walk `writing/`, `courses/` and `projects/`, parse frontmatter, build routes, and surface validation issues. Dates come from Git history: the root scripts run through `run-with-content-history.ts`, which unshallows a shallow clone and passes the newest commit that touched Markdown, TOML or the route folder of a page with no Markdown (each experiment, privacy and terms, whose sitemap dates come from that history) as `CONTENT_GIT_REVISION`, so any other code-only commit keeps the same Turbo hashes. Only tasks that list that variable in their `env` in `turbo.json` hash it.
+2. **Build** (`packages/scripts/content-build.ts`): emit `.generated/content-data.json`, `obsidian-content.json`, `obsidian-math.css`, `playground-inputs.json` and `site-tailwind-candidates.txt`; each file is rewritten only when its bytes change. Separate tasks build the rest: `playgrounds-build.ts` compiles the playground documents, and `content-enhancements-build.ts` bundles `.generated/content-enhancements/`, skipping the bundle when its input hash (the package sources, `packages/utilities`, the lockfile and runtime versions) matches the hash in the sidecar `.build-metadata.json`, so Turbo's cache restore keeps working and repeated invocations are no-ops.
    **Open Graph images** (`packages/scripts/open-graph-build.ts`) are a separate step after content build: one JPEG per page in `.generated/open-graph/<hash>.jpg` plus a route-to-hash `manifest.json`. The hash covers the page's title and description and a render digest of the template source, the font bytes, the encoder settings, and the satori/sharp versions, so an image is rendered only when its file is missing and nothing is bumped by hand. `<SEO>` rebuilds the same hash from its own props for the `?v=` value — a page and the generator must therefore agree on the title and description (`open-graph/routes.ts`). Vite emits each image at `<page path>/open-graph.jpg` with the client bundle.
-3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production the `sync-generated-browser-assets.ts` script copies the bundle into the static adapter output.
+3. **Serve** in dev: `applications/website/plugins/vite/` plugins watch content and enhancement sources, re-run the build script on change, and serve the generated bundle and workspace images under stable URL prefixes. In production `finalize-website-build.ts` copies the bundle into the static adapter output (`sync-generated-browser-assets.ts`), then writes `_headers`.
 4. **Render** while prerendering: server-only routes call `renderWritingDocument` / `renderCourseDocument` / `renderLessonDocument` in `applications/website/src/lib/server/content-documents.ts`, which renders the mdsvex-compiled Svelte module to HTML. The route wraps the HTML in a single `<div data-content-document>` — never nest this element, the browser-side enhancer walks every match independently.
 5. **Enhance** in the browser: `content-enhancements.ts` lazy-loads the matching enhancers, runs them once per content document, and tracks their `destroy` callbacks for cleanup on `pagehide`.
+6. **Agent text**: every page also exists as Markdown. `src/lib/server/agent-text.ts` renders the twins of posts, courses, lessons, projects and the listing pages, plus `/llms.txt` and each course's `llms.txt` index, from the generated content data and `$lib/experiments/registry`, with links made absolute by `src/lib/server/markdown-links.ts`. After the Vite build, `finalize-website-build.ts` runs `agent-text-build.ts`, which writes a twin from the rendered `<main>` for any page left without one. Twins live at the page's path plus `.md` (`/index.md` for the home page) and are never redirects. Per-page `llms.txt` files are gone, redirected by `static/_redirects`. `tests/agent-text.test.ts` (run by the Build job through `bunx vitest run --dir tests`) proves the set of pages equals the set of twins, every link is absolute, every sitemap URL is reachable from an index, and every page's head links exist.
 
 ## Architecture
 
 - SvelteKit with file-based routing, prerendered by `adapter-static` and served by Cloudflare as static assets
 - MDSvex for markdown content (layouts live in `src/lib/markdown/`)
-- TypeScript for type safety (see `.claude/rules/typescript.md`)
+- TypeScript for type safety
 - Vitest (website) and `bun:test` (scripts) for unit testing
 - Playwright for integration tests under `applications/website/tests/`
 - Storybook for component documentation
-- Turbo for task orchestration — every cacheable task lists its inputs explicitly in `turbo.json`, including content-enhancement sources as a single `**/*.ts` glob so the dev glob and Turbo cache stay in sync.
+- Turbo for task orchestration — every cacheable task lists its inputs explicitly in `turbo.json`, and the dev regenerator in `applications/website/plugins/vite/content-development-plugins.ts` mirrors the content, playground, enhancement and Open Graph inputs, so a new input goes in both.
 
 ## Testing Checkpoints
 
-- **`bun run continuous-integration:validate`** runs content validation, image compatibility, lint, svelte-check, and all unit tests. Run this before pushing structural changes.
+- **`bun run continuous-integration:validate`** runs content validation, the image manifest check, lint, svelte-check, and all unit tests concurrently (`packages/scripts/run-in-parallel.ts`; it exits with the first failing command's code). Run this before pushing structural changes.
 - **`bun run test:integration`** runs Playwright specs in `applications/website/tests/`. Content-page specs assert exactly one `data-content-document` wrapper per page — this is a regression guard against nested wrappers that would run enhancers twice.
+- **`bun run test:build-output`** builds, then runs `bunx vitest run --dir tests`: the post-build tests under `tests/` that read `applications/website/build` (Open Graph metadata, agent text). The Build job in CI runs the same command after the build.

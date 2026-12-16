@@ -21,7 +21,7 @@ export type Experiment = ExperimentMetadata & {
 };
 
 /** The title and description of the `/experiments` index page itself. */
-export { experimentsIndex } from '$lib/index-pages';
+export { experimentsIndex } from '@stevekinney/utilities/index-pages';
 
 // Discovering experiments by convention means adding one never edits a shared
 // file, so experiments built on separate branches merge without conflicts.

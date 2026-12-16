@@ -5,8 +5,14 @@ import path from 'node:path';
 
 import { IMAGE_HOST, sourceImageUrl, sourceObjectKey } from '@stevekinney/utilities/image-manifest';
 
-import { digestOf, pullSource, verifySource, type SourceFetcher } from './image-sources.ts';
-import { fetchImageObject } from './image-storage.ts';
+import {
+  digestOf,
+  pullSource,
+  pullSources,
+  verifySource,
+  type SourceFetcher,
+} from './image-sources.ts';
+import { ImageStorageError, fetchImageObject } from './image-storage.ts';
 
 const sourcePath = 'courses/example/assets/diagram.png';
 const bytes = Buffer.from('the untouched source file');
@@ -151,5 +157,40 @@ describe('fetchImageObject', () => {
     await expect(fetchImageObject(sourceKey, respond({ status: 503 }))).rejects.toThrow(
       'Unexpected status 503 from GET',
     );
+  });
+});
+
+describe('pullSources', () => {
+  test('records a network failure as that image failing and still pulls the rest', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'pull-sources-'));
+    try {
+      const goodPath = 'courses/example/good.png';
+      const brokenPath = 'courses/example/broken.png';
+      const brokenEntry = { ...entry, hash: 'ffffffffffffffff' };
+      const report = await pullSources(
+        [
+          [brokenPath, brokenEntry],
+          [goodPath, entry],
+        ],
+        directory,
+        async (objectKey) => {
+          if (objectKey === sourceObjectKey(brokenPath, brokenEntry.hash)) {
+            throw new ImageStorageError('https://host/broken did not answer within 30 seconds.');
+          }
+          return bytes;
+        },
+        2,
+      );
+
+      expect(report).toEqual({
+        written: 1,
+        alreadyPresent: 0,
+        differing: [],
+        failures: [`${brokenPath}: https://host/broken did not answer within 30 seconds.`],
+      });
+      expect((await readFile(path.join(directory, goodPath))).equals(bytes)).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

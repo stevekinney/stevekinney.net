@@ -9,24 +9,18 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PLAYGROUND_CONTENT_SECURITY_POLICY } from '@stevekinney/utilities/tailwind-playground-policy';
-import { contentDevelopmentPlugins } from '../../plugins/vite/content-development-plugins.ts';
+import {
+  contentDevelopmentPlugins,
+  type ContentDevelopmentPaths,
+} from '../../plugins/vite/content-development-plugins.ts';
 import { regenerateGeneratedContent } from '../../plugins/vite/regenerate-generated-content.ts';
+import { runMiddleware } from './middleware-harness.ts';
 
-type Middleware = (
-  request: { url?: string },
-  response: {
-    setHeader: (name: string, value: number | string) => void;
-    end: (content: Buffer) => void;
-  },
-  next: () => void,
-) => void | Promise<void>;
+type Middleware = Parameters<typeof runMiddleware>[0];
 
 type PluginWithServerHook = {
   name: string;
-  configureServer: (server: {
-    middlewares: { use: (middleware: Middleware) => void };
-    watcher?: { add: (watchedPath: string) => void };
-  }) => void;
+  configureServer: (server: { middlewares: { use: (middleware: Middleware) => void } }) => void;
 };
 
 type PluginWithGenerateBundle = {
@@ -34,80 +28,57 @@ type PluginWithGenerateBundle = {
   generateBundle: () => Promise<void>;
 };
 
-const isPluginWithServerHook = (
-  candidate: unknown,
-  name: string,
-): candidate is PluginWithServerHook => {
-  if (!candidate || typeof candidate !== 'object') return false;
-
-  const plugin = candidate as { configureServer?: unknown; name?: unknown };
-  return plugin.name === name && typeof plugin.configureServer === 'function';
+type PluginWithBuildHashModule = {
+  name: string;
+  resolveId: (id: string) => string | null;
+  load: (id: string) => string | null;
 };
 
-const isPluginWithGenerateBundle = (
-  candidate: unknown,
-  name: string,
-): candidate is PluginWithGenerateBundle => {
-  if (!candidate || typeof candidate !== 'object') return false;
-
-  const plugin = candidate as { generateBundle?: unknown; name?: unknown };
-  return plugin.name === name && typeof plugin.generateBundle === 'function';
+const findNamed = <Plugin>(name: string, options: Parameters<typeof makePlugins>[0]): Plugin => {
+  const plugin = makePlugins(options).find(
+    (candidate) => (candidate as { name?: unknown }).name === name,
+  );
+  if (!plugin) throw new Error(`Expected to find Vite plugin '${name}'.`);
+  return plugin as Plugin;
 };
 
 type PluginOptions = {
-  contentDirectory?: string;
-  contentDependencyPath?: string;
-  enhancementSourceDirectory?: string;
-  enhancementDependencyPath?: string;
-  playgroundDependencyPath?: string;
-  sharedBuildDependencyPath?: string;
-  generatedEnhancementsDirectory: string;
-  generatedPlaygroundsDirectory: string;
-  playgroundManifestPath: string;
-  generatedOpenGraphDirectory: string;
+  isProductionBuild?: boolean;
+  paths: Partial<ContentDevelopmentPaths>;
 };
 
 const makePlugins = (options: PluginOptions): unknown[] =>
   contentDevelopmentPlugins({
-    workspaceRoot: '/',
-    contentDirectories: options.contentDirectory ? [options.contentDirectory] : [],
-    contentAssetPathPrefixes: ['/courses/', '/writing/'],
-    enhancementSourceDirectories: options.enhancementSourceDirectory
-      ? [options.enhancementSourceDirectory]
-      : [],
-    contentDependencyPaths: options.contentDependencyPath ? [options.contentDependencyPath] : [],
-    enhancementDependencyPaths: options.enhancementDependencyPath
-      ? [options.enhancementDependencyPath]
-      : [],
-    playgroundDependencyPaths: options.playgroundDependencyPath
-      ? [options.playgroundDependencyPath]
-      : [],
-    sharedBuildDependencyPaths: options.sharedBuildDependencyPath
-      ? [options.sharedBuildDependencyPath]
-      : [],
-    contentBuildScriptPath: '/content-build.ts',
-    playgroundsBuildScriptPath: '/playgrounds-build.ts',
-    contentEnhancementsBuildScriptPath: '/content-enhancements-build.ts',
-    contentBuildWorkingDirectory: temporaryDirectory,
-    generatedEnhancementsDirectory: options.generatedEnhancementsDirectory,
-    generatedEnhancementsUrlPrefix: '/generated/content-enhancements/',
-    generatedPlaygroundsDirectory: options.generatedPlaygroundsDirectory,
-    playgroundManifestPath: options.playgroundManifestPath,
-    generatedOpenGraphDirectory: options.generatedOpenGraphDirectory,
+    workspaceRoot: temporaryDirectory,
+    isProductionBuild: options.isProductionBuild,
+    paths: {
+      contentBuildScriptPath: '/content-build.ts',
+      playgroundsBuildScriptPath: '/playgrounds-build.ts',
+      openGraphBuildScriptPath: '/open-graph-build.ts',
+      contentEnhancementsBuildScriptPath: '/content-enhancements-build.ts',
+      workingDirectory: temporaryDirectory,
+      contentAssetPathPrefixes: ['/courses/', '/writing/'],
+      ...options.paths,
+    },
   }) as unknown[];
 
-const findPlugin = (name: string, options: PluginOptions): PluginWithServerHook => {
-  const plugin = makePlugins(options).find((candidate) => isPluginWithServerHook(candidate, name));
-  if (!plugin) throw new Error(`Expected to find Vite plugin '${name}'.`);
-  return plugin;
+/** Registers the dev middlewares and returns them in the order the plugin added them. */
+const serveMiddlewares = (options: PluginOptions): Middleware[] => {
+  const middlewares: Middleware[] = [];
+  findNamed<PluginWithServerHook>('serve-generated-assets', options).configureServer({
+    middlewares: { use: (middleware) => middlewares.push(middleware) },
+  });
+  return middlewares;
 };
 
-const findBuildPlugin = (name: string, options: PluginOptions): PluginWithGenerateBundle => {
-  const plugin = makePlugins(options).find((candidate) =>
-    isPluginWithGenerateBundle(candidate, name),
-  );
-  if (!plugin) throw new Error(`Expected to find Vite plugin '${name}'.`);
-  return plugin;
+/** Runs the middlewares as Connect would: the first one to answer wins, the rest never see it. */
+const requestThroughChain = async (middlewares: Middleware[], url: string, method = 'GET') => {
+  for (const middleware of middlewares) {
+    const result = await runMiddleware(middleware, { url, method });
+    if (!result.passedThrough) return result;
+    if (result.error) throw result.error;
+  }
+  return null;
 };
 
 const digest = (content: string): string => createHash('sha256').update(content).digest('hex');
@@ -124,8 +95,8 @@ describe('contentDevelopmentPlugins', () => {
     generatedEnhancementsDirectory = path.join(temporaryDirectory, 'content-enhancements');
     generatedPlaygroundsDirectory = path.join(temporaryDirectory, 'playgrounds');
     playgroundManifestPath = path.join(generatedPlaygroundsDirectory, 'manifest.json');
-    await mkdir(generatedEnhancementsDirectory, { recursive: true });
     generatedOpenGraphDirectory = path.join(temporaryDirectory, 'open-graph');
+    await mkdir(generatedEnhancementsDirectory, { recursive: true });
     await mkdir(generatedPlaygroundsDirectory, { recursive: true });
     await mkdir(generatedOpenGraphDirectory, { recursive: true });
   });
@@ -135,12 +106,28 @@ describe('contentDevelopmentPlugins', () => {
     await rm(temporaryDirectory, { recursive: true, force: true });
   });
 
-  const pluginOptions = (): PluginOptions => ({
-    generatedEnhancementsDirectory,
-    generatedPlaygroundsDirectory,
-    playgroundManifestPath,
-    generatedOpenGraphDirectory,
+  const pluginOptions = (extra: Partial<ContentDevelopmentPaths> = {}): PluginOptions => ({
+    paths: {
+      generatedEnhancementsDirectory,
+      generatedPlaygroundsDirectory,
+      playgroundManifestPath,
+      generatedOpenGraphDirectory,
+      contentEnhancementsMetadataPath: path.join(
+        generatedEnhancementsDirectory,
+        '.build-metadata.json',
+      ),
+      ...extra,
+    },
   });
+
+  const emitAssets = async (options: PluginOptions = pluginOptions()) => {
+    const emitted: Array<{ fileName: string; source: Uint8Array | string }> = [];
+    const plugin = findNamed<PluginWithGenerateBundle>('emit-generated-assets', options);
+    await plugin.generateBundle.call({
+      emitFile: (asset: { fileName: string; source: Uint8Array | string }) => emitted.push(asset),
+    });
+    return emitted;
+  };
 
   const writeOpenGraphCache = async (): Promise<void> => {
     await writeFile(path.join(generatedOpenGraphDirectory, 'aaaaaaaaaaaaaaaa.jpg'), 'home');
@@ -155,14 +142,17 @@ describe('contentDevelopmentPlugins', () => {
     );
   };
 
+  const writePlaygroundManifest = (files: Record<string, string>): Promise<void> =>
+    writeFile(
+      playgroundManifestPath,
+      JSON.stringify({ version: 1, examples: [], files, configurationCount: 1 }),
+    );
+
   it('emits each Open Graph image at its page path', async () => {
     await writeOpenGraphCache();
-    const emitted: Array<{ fileName: string; source: Uint8Array | string }> = [];
+    await writePlaygroundManifest({});
 
-    const plugin = findBuildPlugin('emit-generated-open-graph-images', pluginOptions());
-    await plugin.generateBundle.call({
-      emitFile: (asset: { fileName: string; source: Uint8Array | string }) => emitted.push(asset),
-    });
+    const emitted = await emitAssets();
 
     expect(
       Object.fromEntries(emitted.map((asset) => [asset.fileName, asset.source.toString()])),
@@ -171,84 +161,108 @@ describe('contentDevelopmentPlugins', () => {
 
   it('fails the build when a manifest route has no cached Open Graph image', async () => {
     await writeOpenGraphCache();
+    await writePlaygroundManifest({});
     await rm(path.join(generatedOpenGraphDirectory, 'bbbbbbbbbbbbbbbb.jpg'));
 
-    const plugin = findBuildPlugin('emit-generated-open-graph-images', pluginOptions());
-    await expect(plugin.generateBundle.call({ emitFile: () => undefined })).rejects.toThrow(
-      /ENOENT/,
+    await expect(emitAssets()).rejects.toThrow(/ENOENT/);
+  });
+
+  it('names the missing Open Graph manifest and the command that creates it', async () => {
+    await writePlaygroundManifest({});
+
+    await expect(emitAssets()).rejects.toThrow(
+      new RegExp(`Missing ${generatedOpenGraphDirectory}/manifest.json.*open-graph:build`),
+    );
+  });
+
+  it('names the missing playground manifest and the command that creates it', async () => {
+    await writeOpenGraphCache();
+
+    await expect(emitAssets()).rejects.toThrow(
+      new RegExp(`Missing ${playgroundManifestPath}.*playgrounds:build`),
     );
   });
 
   it('serves Open Graph images by page path in development', async () => {
     await writeOpenGraphCache();
-    const middlewares: Middleware[] = [];
-    findPlugin('serve-generated-open-graph-images', pluginOptions()).configureServer({
-      middlewares: { use: (middleware: Middleware) => middlewares.push(middleware) },
-    });
-    const middleware = middlewares[0];
-    if (!middleware) throw new Error('Expected plugin to register middleware.');
+    const middlewares = serveMiddlewares(pluginOptions());
 
-    const request = async (
-      url: string,
-    ): Promise<{ body: string | null; type?: number | string }> => {
-      const headers = new Map<string, number | string>();
-      let body: string | null = null;
-      await middleware(
-        { url },
-        {
-          setHeader: (name, value) => headers.set(name, value),
-          end: (content) => {
-            body = content.toString('utf8');
-          },
-        },
-        () => {},
-      );
-      return { body, type: headers.get('Content-Type') };
-    };
-
-    expect(await request('/open-graph.jpg?v=1')).toEqual({ body: 'home', type: 'image/jpeg' });
-    expect(await request('/projects/open-graph.jpg')).toEqual({
-      body: 'projects',
-      type: 'image/jpeg',
-    });
+    const home = await requestThroughChain(middlewares, '/open-graph.jpg?v=1');
+    expect(home?.body).toBe('home');
+    expect(home?.headers.get('Content-Type')).toBe('image/jpeg');
+    expect((await requestThroughChain(middlewares, '/projects/open-graph.jpg'))?.body).toBe(
+      'projects',
+    );
     // A page without an image, and the wrong extension, fall through to SvelteKit.
-    expect((await request('/writing/open-graph.jpg')).body).toBeNull();
-    expect((await request('/projects/open-graph.png')).body).toBeNull();
+    expect(await requestThroughChain(middlewares, '/writing/open-graph.jpg')).toBeNull();
+    expect(await requestThroughChain(middlewares, '/projects/open-graph.png')).toBeNull();
   });
 
-  it('registers every selected content, enhancement, playground, and shared dependency path', () => {
-    const contentDirectory = path.join(temporaryDirectory, 'courses');
-    const contentDependencyPath = path.join(temporaryDirectory, 'content-repository', 'collect.ts');
-    const enhancementSourceDirectory = path.join(temporaryDirectory, 'content-enhancements');
-    const enhancementDependencyPath = path.join(
-      temporaryDirectory,
-      'content-enhancements-build.ts',
+  it('falls through when no Open Graph manifest has been generated yet', async () => {
+    const middlewares = serveMiddlewares(pluginOptions());
+    expect(await requestThroughChain(middlewares, '/open-graph.jpg')).toBeNull();
+  });
+
+  it('picks up a regenerated Open Graph manifest without a restart', async () => {
+    await writeOpenGraphCache();
+    const middlewares = serveMiddlewares(pluginOptions());
+    expect(await requestThroughChain(middlewares, '/writing/open-graph.jpg')).toBeNull();
+
+    await writeFile(path.join(generatedOpenGraphDirectory, 'cccccccccccccccc.jpg'), 'writing');
+    await writeFile(
+      path.join(generatedOpenGraphDirectory, 'manifest.json'),
+      JSON.stringify({
+        renderDigest: 'digest',
+        extension: 'jpg',
+        routes: { '/': 'aaaaaaaaaaaaaaaa', '/writing': 'cccccccccccccccc' },
+      }),
     );
-    const playgroundDependencyPath = path.join(temporaryDirectory, 'tailwind-playground.css');
-    const sharedBuildDependencyPath = path.join(temporaryDirectory, 'build-artifacts.ts');
-    const addedPaths: string[] = [];
 
-    findPlugin('watch-content-directories', {
-      ...pluginOptions(),
-      contentDirectory,
-      contentDependencyPath,
-      enhancementSourceDirectory,
-      enhancementDependencyPath,
-      playgroundDependencyPath,
-      sharedBuildDependencyPath,
-    }).configureServer({
-      middlewares: { use: () => {} },
-      watcher: { add: (watchedPath: string) => addedPaths.push(watchedPath) },
-    });
+    expect((await requestThroughChain(middlewares, '/writing/open-graph.jpg'))?.body).toBe(
+      'writing',
+    );
+  });
 
-    expect(addedPaths).toEqual([
-      contentDirectory,
-      contentDependencyPath,
-      enhancementSourceDirectory,
-      enhancementDependencyPath,
-      playgroundDependencyPath,
-      sharedBuildDependencyPath,
-    ]);
+  it('registers the middlewares in a fixed order, with content assets last', async () => {
+    await writeOpenGraphCache();
+    // The same URL is a content asset on disk and a page's Open Graph image; the image must win.
+    await mkdir(path.join(temporaryDirectory, 'writing'), { recursive: true });
+    await writeFile(path.join(temporaryDirectory, 'writing', 'open-graph.jpg'), 'content asset');
+    await writeFile(path.join(temporaryDirectory, 'writing', 'diagram.png'), 'diagram');
+    await writeFile(path.join(generatedOpenGraphDirectory, 'cccccccccccccccc.jpg'), 'card');
+    await writeFile(
+      path.join(generatedOpenGraphDirectory, 'manifest.json'),
+      JSON.stringify({
+        renderDigest: 'digest',
+        extension: 'jpg',
+        routes: { '/writing': 'cccccccccccccccc' },
+      }),
+    );
+
+    const middlewares = serveMiddlewares(pluginOptions());
+
+    expect(middlewares).toHaveLength(4);
+    expect((await requestThroughChain(middlewares, '/writing/open-graph.jpg'))?.body).toBe('card');
+    expect((await requestThroughChain(middlewares, '/writing/diagram.png'))?.body).toBe('diagram');
+    // Only the last middleware serves workspace files.
+    expect((await runMiddleware(middlewares[3]!, { url: '/writing/diagram.png' })).body).toBe(
+      'diagram',
+    );
+    expect(
+      (await runMiddleware(middlewares[0]!, { url: '/writing/diagram.png' })).passedThrough,
+    ).toBe(true);
+  });
+
+  it('serves content assets from the workspace by prefix, and nothing outside the prefixes', async () => {
+    await mkdir(path.join(temporaryDirectory, 'courses'), { recursive: true });
+    await writeFile(path.join(temporaryDirectory, 'courses', 'figure.svg'), '<svg/>');
+    await writeFile(path.join(temporaryDirectory, 'secret.png'), 'secret');
+    const middlewares = serveMiddlewares(pluginOptions());
+
+    const figure = await requestThroughChain(middlewares, '/courses/figure.svg');
+    expect(figure?.body).toBe('<svg/>');
+    expect(figure?.headers.get('Content-Type')).toBe('image/svg+xml');
+    expect(await requestThroughChain(middlewares, '/secret.png')).toBeNull();
   });
 
   it('refreshes committed history on later rebuilds without changing the parent revision', async () => {
@@ -294,6 +308,7 @@ describe('contentDevelopmentPlugins', () => {
     const plugin = regenerateGeneratedContent({
       contentBuildScriptPath: buildScript,
       playgroundsBuildScriptPath: playgroundsBuildScript,
+      openGraphBuildScriptPath: playgroundsBuildScript,
       contentEnhancementsBuildScriptPath: playgroundsBuildScript,
       workingDirectory: temporaryDirectory,
       contentDirectories: [contentDirectory],
@@ -301,6 +316,7 @@ describe('contentDevelopmentPlugins', () => {
       enhancementSourceDirectories: [],
       enhancementDependencyPaths: [],
       playgroundDependencyPaths: [],
+      openGraphDependencyPaths: [],
       sharedBuildDependencyPaths: [],
       debounceMs: 0,
     });
@@ -312,7 +328,7 @@ describe('contentDevelopmentPlugins', () => {
     ) {
       throw new Error('Expected a content regeneration server hook.');
     }
-    const watcher = new EventEmitter();
+    const watcher = Object.assign(new EventEmitter(), { add: () => {} });
     const events = new EventEmitter();
     Reflect.apply(plugin.configureServer, undefined, [
       {
@@ -348,145 +364,73 @@ describe('contentDevelopmentPlugins', () => {
   it('serves generated CSS enhancement assets during development', async () => {
     await writeFile(path.join(generatedEnhancementsDirectory, 'enhancements.css'), 'body {}\n');
 
-    const middlewares: Middleware[] = [];
-    findPlugin('serve-generated-content-enhancements', pluginOptions()).configureServer({
-      middlewares: { use: (middleware: Middleware) => middlewares.push(middleware) },
-    });
-
-    const headers = new Map<string, number | string>();
-    let body = '';
-    const middleware = middlewares[0];
-    if (!middleware) throw new Error('Expected plugin to register middleware.');
-
-    await middleware(
-      { url: '/generated/content-enhancements/enhancements.css' },
-      {
-        setHeader: (name, value) => headers.set(name, value),
-        end: (content) => {
-          body = content.toString('utf8');
-        },
-      },
-      () => {
-        throw new Error('Expected middleware to serve the generated CSS asset.');
-      },
+    const result = await requestThroughChain(
+      serveMiddlewares(pluginOptions()),
+      '/generated/content-enhancements/enhancements.css',
     );
 
-    expect(headers.get('Content-Type')).toBe('text/css; charset=utf-8');
-    expect(body).toBe('body {}\n');
+    expect(result?.headers.get('Content-Type')).toBe('text/css; charset=utf-8');
+    expect(result?.body).toBe('body {}\n');
   });
 
   it('serves manifest-listed playground documents with the shared policy', async () => {
     const htmlFile = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html';
     const html = '<!doctype html>\n';
     await writeFile(path.join(generatedPlaygroundsDirectory, htmlFile), html);
-    await writeFile(
-      playgroundManifestPath,
-      JSON.stringify({
-        version: 1,
-        examples: [],
-        files: { [htmlFile]: digest(html) },
-        configurationCount: 1,
-      }),
+    await writePlaygroundManifest({ [htmlFile]: digest(html) });
+
+    const result = await requestThroughChain(
+      serveMiddlewares(pluginOptions()),
+      `/generated/playgrounds/${htmlFile}`,
     );
 
-    const middlewares: Middleware[] = [];
-    findPlugin('serve-generated-tailwind-playgrounds', pluginOptions()).configureServer({
-      middlewares: { use: (middleware: Middleware) => middlewares.push(middleware) },
-    });
-
-    const headers = new Map<string, number | string>();
-    let body = '';
-    const middleware = middlewares[0];
-    if (!middleware) throw new Error('Expected plugin to register middleware.');
-
-    await middleware(
-      { url: `/generated/playgrounds/${htmlFile}` },
-      {
-        setHeader: (name, value) => headers.set(name, value),
-        end: (content) => {
-          body = content.toString('utf8');
-        },
-      },
-      () => {
-        throw new Error('Expected middleware to serve the playground document.');
-      },
-    );
-
-    expect(headers.get('Content-Type')).toBe('text/html; charset=utf-8');
-    expect(headers.get('Content-Security-Policy')).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
-    expect(headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
-    expect(headers.get('Cache-Control')).toBe('no-cache');
-    expect(body).toBe(html);
+    expect(result?.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
+    expect(result?.headers.get('Content-Security-Policy')).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
+    expect(result?.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    expect(result?.headers.get('Cache-Control')).toBe('no-cache');
+    expect(result?.body).toBe(html);
   });
 
   it('serves retained dev playground hashes without requiring current manifest membership', async () => {
     const htmlFile = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.html';
     await writeFile(path.join(generatedPlaygroundsDirectory, htmlFile), '<!doctype html>\n');
-    await writeFile(
-      playgroundManifestPath,
-      JSON.stringify({ version: 1, examples: [], files: {}, configurationCount: 0 }),
+    await writePlaygroundManifest({});
+
+    const result = await requestThroughChain(
+      serveMiddlewares(pluginOptions()),
+      `/generated/playgrounds/${htmlFile}`,
     );
 
-    const middlewares: Middleware[] = [];
-    findPlugin('serve-generated-tailwind-playgrounds', pluginOptions()).configureServer({
-      middlewares: { use: (middleware: Middleware) => middlewares.push(middleware) },
-    });
+    expect(result?.body).toBe('<!doctype html>\n');
+  });
 
-    let served = false;
-    const middleware = middlewares[0];
-    if (!middleware) throw new Error('Expected plugin to register middleware.');
+  it('serves playground documents before any manifest exists', async () => {
+    const htmlFile = 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.html';
+    await writeFile(path.join(generatedPlaygroundsDirectory, htmlFile), '<!doctype html>\n');
 
-    await middleware(
-      { url: `/generated/playgrounds/${htmlFile}` },
-      {
-        setHeader: () => {},
-        end: () => {
-          served = true;
-        },
-      },
-      () => {
-        throw new Error('Expected retained hash to be served in dev.');
-      },
+    const result = await requestThroughChain(
+      serveMiddlewares(pluginOptions()),
+      `/generated/playgrounds/${htmlFile}`,
     );
 
-    expect(served).toBe(true);
+    expect(result?.body).toBe('<!doctype html>\n');
   });
 
   it('serves playground CSS without the document sandbox policy', async () => {
     const cssFile = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.css';
     const css = 'body {}\n';
     await writeFile(path.join(generatedPlaygroundsDirectory, cssFile), css);
-    await writeFile(
-      playgroundManifestPath,
-      JSON.stringify({
-        version: 1,
-        examples: [],
-        files: { [cssFile]: digest(css) },
-        configurationCount: 1,
-      }),
+    await writePlaygroundManifest({ [cssFile]: digest(css) });
+
+    const result = await requestThroughChain(
+      serveMiddlewares(pluginOptions()),
+      `/generated/playgrounds/${cssFile}`,
     );
 
-    const middlewares: Middleware[] = [];
-    findPlugin('serve-generated-tailwind-playgrounds', pluginOptions()).configureServer({
-      middlewares: { use: (middleware: Middleware) => middlewares.push(middleware) },
-    });
-
-    const headers = new Map<string, number | string>();
-    const middleware = middlewares[0];
-    if (!middleware) throw new Error('Expected plugin to register middleware.');
-
-    await middleware(
-      { url: `/generated/playgrounds/${cssFile}` },
-      { setHeader: (name, value) => headers.set(name, value), end: () => {} },
-      () => {
-        throw new Error('Expected middleware to serve the playground CSS asset.');
-      },
-    );
-
-    expect(headers.get('Content-Type')).toBe('text/css; charset=utf-8');
-    expect(headers.get('Content-Security-Policy')).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
-    expect(headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
-    expect(headers.get('Cache-Control')).toBe('no-cache');
+    expect(result?.headers.get('Content-Type')).toBe('text/css; charset=utf-8');
+    expect(result?.headers.get('Content-Security-Policy')).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
+    expect(result?.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    expect(result?.headers.get('Cache-Control')).toBe('no-cache');
   });
 
   it('emits only manifest-listed playground files whose bytes match their digests', async () => {
@@ -496,43 +440,77 @@ describe('contentDevelopmentPlugins', () => {
     const css = 'body {}\n';
     await writeFile(path.join(generatedPlaygroundsDirectory, htmlFile), html);
     await writeFile(path.join(generatedPlaygroundsDirectory, cssFile), css);
-    await writeFile(
-      playgroundManifestPath,
-      JSON.stringify({
-        version: 1,
-        examples: [],
-        files: { [htmlFile]: digest(html), [cssFile]: digest(css) },
-        configurationCount: 1,
-      }),
-    );
+    await writePlaygroundManifest({ [htmlFile]: digest(html), [cssFile]: digest(css) });
+    await writeOpenGraphCache();
 
-    const emitted: Array<{ fileName: string; source: Uint8Array | string }> = [];
-    const plugin = findBuildPlugin('emit-generated-tailwind-playgrounds', pluginOptions());
-    await plugin.generateBundle.call({
-      emitFile: (asset: { fileName: string; source: Uint8Array | string }) => emitted.push(asset),
-    });
+    const emitted = await emitAssets();
 
-    expect(emitted.map((asset) => asset.fileName).sort()).toEqual(
-      [`generated/playgrounds/${htmlFile}`, `generated/playgrounds/${cssFile}`].sort(),
-    );
+    expect(
+      emitted
+        .map((asset) => asset.fileName)
+        .filter((fileName) => fileName.startsWith('generated/'))
+        .sort(),
+    ).toEqual([`generated/playgrounds/${htmlFile}`, `generated/playgrounds/${cssFile}`].sort());
   });
 
   it('rejects emitted playground files when the manifest digest is stale', async () => {
     const htmlFile = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html';
     await writeFile(path.join(generatedPlaygroundsDirectory, htmlFile), '<!doctype html>\n');
-    await writeFile(
-      playgroundManifestPath,
-      JSON.stringify({
-        version: 1,
-        examples: [],
-        files: { [htmlFile]: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
-        configurationCount: 1,
-      }),
-    );
+    await writePlaygroundManifest({
+      [htmlFile]: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    });
+    await writeOpenGraphCache();
 
-    const plugin = findBuildPlugin('emit-generated-tailwind-playgrounds', pluginOptions());
-    await expect(plugin.generateBundle.call({ emitFile: () => undefined })).rejects.toThrow(
-      /digest mismatch/,
-    );
+    await expect(emitAssets()).rejects.toThrow(/digest mismatch/);
+  });
+
+  describe('the enhancement bundle build hash', () => {
+    const loadBuildHash = (options: PluginOptions): string | null => {
+      const plugin = findNamed<PluginWithBuildHashModule>(
+        'content-enhancements-build-hash',
+        options,
+      );
+      const resolved = plugin.resolveId('virtual:content-enhancements-build-hash');
+      if (!resolved) throw new Error('Expected the virtual module to resolve.');
+      return plugin.load(resolved);
+    };
+
+    it('resolves only its own module', () => {
+      const plugin = findNamed<PluginWithBuildHashModule>(
+        'content-enhancements-build-hash',
+        pluginOptions(),
+      );
+      expect(plugin.resolveId('./something-else')).toBeNull();
+      expect(plugin.load('./something-else')).toBeNull();
+    });
+
+    it('serves the hash currently on disk, so a rebuild changes it without a restart', async () => {
+      const hashPath = path.join(generatedEnhancementsDirectory, '.build-metadata.json');
+      await writeFile(hashPath, JSON.stringify({ hash: 'first', files: {} }));
+      expect(loadBuildHash(pluginOptions())).toBe('export default "first";');
+
+      await writeFile(hashPath, JSON.stringify({ hash: 'second', files: {} }));
+      expect(loadBuildHash(pluginOptions())).toBe('export default "second";');
+    });
+
+    it('falls back to dev outside a production build when the bundle has not been built', () => {
+      expect(loadBuildHash(pluginOptions())).toBe("export default 'dev';");
+    });
+
+    it('fails a production build that has no hash, naming the file and the command', () => {
+      expect(() => loadBuildHash({ ...pluginOptions(), isProductionBuild: true })).toThrow(
+        /Missing .*\.build-metadata\.json\. Run `bun run content-enhancements:build`/,
+      );
+    });
+
+    it('serves the hash to a production build that has one', async () => {
+      await writeFile(
+        path.join(generatedEnhancementsDirectory, '.build-metadata.json'),
+        JSON.stringify({ hash: 'abc123', files: {} }),
+      );
+      expect(loadBuildHash({ ...pluginOptions(), isProductionBuild: true })).toBe(
+        'export default "abc123";',
+      );
+    });
   });
 });

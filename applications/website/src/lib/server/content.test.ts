@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  findCourseForLessonSlug,
   getCourseRoute,
+  getGeneratedContent,
   getLessonRoute,
   getPostIndex,
   getPrerenderEntries,
@@ -51,18 +51,8 @@ describe('generated content lookups', () => {
     });
   });
 
-  it('normalizes legacy markdown course slugs before looking up generated routes', () => {
-    const course = getCourseRoute('testing.md');
-
-    expect(course).toMatchObject({
-      contentType: 'course',
-      courseSlug: 'testing',
-      sourcePath: 'courses/testing/README.md',
-    });
-  });
-
-  it('preserves the legacy lesson-slug redirect behavior only for unique lesson slugs', () => {
-    expect(findCourseForLessonSlug('the-basics')).toBe('testing');
+  it('does not resolve a `.md` course address: those belong to the Markdown twins', () => {
+    expect(getCourseRoute('testing.md')).toBeNull();
   });
 
   it('keeps the writing index sorted for listing pages and feeds', () => {
@@ -77,7 +67,7 @@ describe('generated content lookups', () => {
     expect(first.name.localeCompare(second.name)).toBeLessThanOrEqual(0);
   });
 
-  it('prerenders canonical content detail routes and omits legacy markdown entries', () => {
+  it('prerenders canonical content detail routes and never a `.md` address', () => {
     const entries = getPrerenderEntries();
 
     expect(entries.writing).toContainEqual({ slug: 'setup-python' });
@@ -91,5 +81,23 @@ describe('generated content lookups', () => {
     expect(entries.lessons).not.toContainEqual({ course: 'testing', lesson: 'the-basics.md' });
 
     expect(entries.projects).toContainEqual({ project: 'weft' });
+  });
+
+  it('lists every piece of content once, with no `.md` entry', () => {
+    const entries = getPrerenderEntries();
+    const content = getGeneratedContent();
+
+    expect(entries.writing).toHaveLength(content.writing.length);
+    expect(entries.courses).toHaveLength(content.courses.length);
+    expect(entries.lessons).toHaveLength(content.lessons.length);
+    expect(entries.projects).toHaveLength(content.projects.length);
+    for (const entry of [
+      ...entries.writing,
+      ...entries.courses,
+      ...entries.lessons,
+      ...entries.projects,
+    ]) {
+      for (const value of Object.values(entry)) expect(value.toLowerCase()).not.toMatch(/\.md$/);
+    }
   });
 });

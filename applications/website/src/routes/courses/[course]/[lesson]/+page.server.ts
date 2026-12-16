@@ -1,4 +1,4 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 
 import type { RepositoryPath } from '$lib/repository-path';
 import { getCourseEntry, getLessonRoute, getPrerenderEntries } from '$lib/server/content';
@@ -10,15 +10,8 @@ export const prerender = true;
 export const csr = false;
 
 export const load: PageServerLoad = async ({ params }) => {
-  const rawLesson = params.lesson;
-  const lessonSlug = rawLesson.replace(/\.md$/i, '');
-
-  if (rawLesson !== lessonSlug) {
-    throw redirect(308, `/courses/${params.course}/${lessonSlug}`);
-  }
-
   const course = getCourseEntry(params.course);
-  const lesson = getLessonRoute(params.course, lessonSlug);
+  const lesson = getLessonRoute(params.course, params.lesson);
 
   if (!course || !lesson) {
     throw error(404, 'Lesson not found');

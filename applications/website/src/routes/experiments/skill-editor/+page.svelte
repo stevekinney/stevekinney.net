@@ -21,7 +21,7 @@
   import HistoryButtons from '$lib/experiments/history-buttons.svelte';
   import MarkdownEditor from '$lib/experiments/markdown-editor.svelte';
   import PasteBox from '$lib/experiments/paste-box.svelte';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';

@@ -28,6 +28,13 @@ export const TRANSFORMABLE_CONTENT_TYPES: ReadonlySet<string> = new Set([
   'image/gif',
 ]);
 
+/**
+ * What every stored image object and every immutable response says about caching. Keys are
+ * content-addressed, so the bytes behind one never change. Shared by the host, the upload script
+ * and the website's header policy so they cannot disagree.
+ */
+export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
 /** Every variant is encoded at this quality; it is part of the stored key. */
 export const VARIANT_QUALITY = 85;
 /** The format of a variant whose URL names none. */

@@ -89,8 +89,8 @@ jobs:
           key: ${{ runner.os }}-open-graph-${{ hashFiles('applications/website/.generated/open-graph/manifest.json') }}
 
       # Read the build above. The Integration job checks HTTP responses on its Wrangler preview.
-      - name: Run OG metadata tests
-        run: bunx vitest run tests/og-metadata.test.ts
+      - name: Run build output tests
+        run: bunx vitest run --dir tests
 
       - name: Check build budget
         run: bun run check-build-budget

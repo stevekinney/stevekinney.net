@@ -3,12 +3,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
+  createEmptyImageManifest,
   parseImageManifest,
   sourceObjectKey,
   type ImageManifest,
   type ImageManifestEntry,
 } from '@stevekinney/utilities/image-manifest';
 
+import { mapWithConcurrency } from './image-repository.ts';
 import { ImageStorageError } from './image-storage.ts';
 
 /**
@@ -23,31 +25,30 @@ export type SourceFetcher = (objectKey: string) => Promise<Buffer | null>;
 export const digestOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 
 /** The manifest stores the first 16 hex characters of the digest. */
+export const manifestHashOf = (bytes: Buffer): string => digestOf(bytes).slice(0, 16);
+
 export const matchesManifestHash = (bytes: Buffer, entry: Pick<ImageManifestEntry, 'hash'>) =>
   digestOf(bytes).startsWith(entry.hash) && entry.hash.length === 16;
 
-/** Run an async function over items with at most `limit` running at once, keeping their order. */
-export const mapWithConcurrency = async <T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> => {
-  const results: R[] = [];
-  let index = 0;
-
-  const next = async (): Promise<void> => {
-    while (index < items.length) {
-      const currentIndex = index++;
-      results[currentIndex] = await fn(items[currentIndex]);
+/**
+ * Reads the manifest, refusing one that is not in the current format: treating an unreadable
+ * manifest as empty would re-upload every image. With `createIfMissing`, a file that does not exist
+ * yet is an empty manifest.
+ */
+export const readImageManifest = async (
+  manifestPath: string,
+  { createIfMissing = false }: { createIfMissing?: boolean } = {},
+): Promise<ImageManifest> => {
+  let raw: string;
+  try {
+    raw = await readFile(manifestPath, 'utf8');
+  } catch (error) {
+    if (createIfMissing && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return createEmptyImageManifest();
     }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => next()));
-  return results;
-};
-
-export const readImageManifest = async (manifestPath: string): Promise<ImageManifest> => {
-  const manifest = parseImageManifest(JSON.parse(await readFile(manifestPath, 'utf8')));
+    throw error;
+  }
+  const manifest = parseImageManifest(JSON.parse(raw));
   if (!manifest) {
     throw new ImageStorageError(`${manifestPath} is not a manifest in the current format.`);
   }
@@ -130,4 +131,56 @@ export const pullSource = async (
   await mkdir(path.dirname(targetPath), { recursive: true });
   await writeFile(targetPath, stored);
   return { status: 'written' };
+};
+
+export type PullReport = {
+  written: number;
+  alreadyPresent: number;
+  /** Local files that differ from the manifest and were left alone. */
+  differing: string[];
+  /** Entries that could not be pulled, each with the reason. */
+  failures: string[];
+};
+
+/**
+ * Pulls every entry, collecting what happened to each. A bucket or network failure on one entry is
+ * recorded as that entry's failure instead of ending the whole pull.
+ */
+export const pullSources = async (
+  entries: [string, ImageManifestEntry][],
+  outputDirectory: string,
+  fetchSource: SourceFetcher,
+  concurrency: number,
+): Promise<PullReport> => {
+  const report: PullReport = { written: 0, alreadyPresent: 0, differing: [], failures: [] };
+
+  await mapWithConcurrency(entries, concurrency, async ([sourcePath, entry]) => {
+    const targetPath = path.resolve(outputDirectory, sourcePath);
+    let result: SourcePull;
+    try {
+      result = await pullSource(sourcePath, entry, targetPath, fetchSource);
+    } catch (error) {
+      if (!(error instanceof ImageStorageError)) throw error;
+      report.failures.push(`${sourcePath}: ${error.message}`);
+      return;
+    }
+    switch (result.status) {
+      case 'written':
+        report.written++;
+        break;
+      case 'already-present':
+        report.alreadyPresent++;
+        break;
+      case 'local-differs-from-manifest':
+        report.differing.push(sourcePath);
+        break;
+      case 'missing-from-storage':
+        report.failures.push(`${sourcePath}: no source object in the bucket`);
+        break;
+      case 'storage-differs-from-manifest':
+        report.failures.push(`${sourcePath}: the bucket's source does not match the manifest hash`);
+        break;
+    }
+  });
+  return report;
 };

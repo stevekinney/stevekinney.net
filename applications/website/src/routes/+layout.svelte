@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dev } from '$app/environment';
   import { page } from '$app/stores';
-  import { author } from '$lib/metadata';
+  import { author } from '@stevekinney/utilities/metadata';
   import { toDataAttributes } from '$lib/to-data-attributes';
   import { merge } from '$merge';
   import Github from '@icons-pack/svelte-simple-icons/icons/SiGithub';
@@ -96,11 +96,12 @@
 >
   <!-- Site header -->
   <header>
-    <h1 class="whitespace-nowrap xl:order-1">
+    <!-- Not a heading: every page names itself with the one `h1` inside `main`. -->
+    <div class="whitespace-nowrap xl:order-1">
       <a href="/" class="text-black dark:text-white" aria-label={`${author}'s homepage`}>
         <SiteWordmark />
       </a>
-    </h1>
+    </div>
   </header>
 
   <!-- Navigation -->

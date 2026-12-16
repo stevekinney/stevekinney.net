@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -7,7 +7,7 @@ import { obsidianPreprocessor } from '@stevekinney/markdown/obsidian-preprocesso
 import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normalization';
 
 import type { ContentRepository } from './content-repository/types.ts';
-import { coursesRoot, repositoryRoot, writingRoot } from './content-paths.ts';
+import { coursesRoot, projectsRoot, repositoryRoot, writingRoot } from './content-paths.ts';
 import { collectContentRepository } from './content-repository/collect.ts';
 import { attachmentMimeType } from './content-repository/publication.ts';
 import { buildRepositoryHash } from './content-repository/builders.ts';
@@ -78,7 +78,7 @@ describe('collectContentRepository', () => {
     const route = repository.routes['/writing/setup-python'];
 
     expect(route.sourceHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(route.llmsPath).toBe('/writing/setup-python/llms.txt');
+    expect(route).not.toHaveProperty('llmsPath');
     expect(route.openGraphPath).toBe('/writing/setup-python/open-graph.jpg');
   });
 
@@ -123,29 +123,51 @@ describe('collectContentRepository', () => {
     });
   });
 
-  test('includes canonical and legacy prerender entries for long-form content routes', async () => {
+  test('lists one prerender entry per page and none for a .md address, which is a twin', async () => {
     const repository = await repositoryPromise;
+    const { writing, courses, lessons, projects } = repository.prerenderEntries;
 
-    expect(repository.prerenderEntries.writing).toContainEqual({ slug: 'setup-python' });
-    expect(repository.prerenderEntries.writing).toContainEqual({ slug: 'setup-python.md' });
-    expect(repository.prerenderEntries.courses).toContainEqual({ course: 'testing' });
-    expect(repository.prerenderEntries.courses).toContainEqual({ course: 'testing.md' });
-    expect(repository.prerenderEntries.courses).toContainEqual({ course: 'the-basics.md' });
-    expect(repository.prerenderEntries.lessons).toContainEqual({
-      course: 'testing',
-      lesson: 'the-basics',
-    });
-    expect(repository.prerenderEntries.lessons).toContainEqual({
-      course: 'testing',
-      lesson: 'the-basics.md',
-    });
-    expect(repository.prerenderEntries.projects).toContainEqual({ project: 'weft' });
+    expect(writing).toContainEqual({ slug: 'setup-python' });
+    expect(courses).toContainEqual({ course: 'testing' });
+    expect(lessons).toContainEqual({ course: 'testing', lesson: 'the-basics' });
+    expect(projects).toContainEqual({ project: 'weft' });
+    expect(writing).toHaveLength(repository.writing.length);
+    expect(courses).toHaveLength(repository.courses.length);
+    expect(lessons).toHaveLength(repository.lessons.length);
+    const addresses = [
+      ...writing.map(({ slug }) => slug),
+      ...courses.map(({ course }) => course),
+      ...lessons.map(({ lesson }) => lesson),
+    ];
+    expect(addresses.filter((address) => address.endsWith('.md'))).toEqual([]);
   });
 
   test('extracts canonical Tailwind playground definitions', async () => {
     const repository = await repositoryPromise;
     expect(repository.playgrounds.length).toBeGreaterThan(0);
     expect(repository.playgrounds.every((playground) => playground.height > 0)).toBe(true);
+  });
+
+  test('reports a project with unparsable frontmatter as an issue instead of throwing', async () => {
+    const projectPath = path.join(
+      projectsRoot,
+      `${createTemporaryName('zz-content-bad-project')}.md`,
+    );
+    try {
+      await writeTextFile(projectPath, '---\nname: [unclosed\n---\n\nBody.\n');
+
+      const repository = await collectContentRepository();
+
+      expect(
+        repository.validationIssues.some(
+          (issue) =>
+            issue.file === `projects/${path.basename(projectPath)}` &&
+            issue.message.startsWith('Cannot parse frontmatter'),
+        ),
+      ).toBe(true);
+    } finally {
+      await rm(projectPath, { force: true });
+    }
   });
 
   test('reports missing course readmes, reserved slugs, broken links, and bad course contents', async () => {
@@ -244,9 +266,9 @@ describe('collectContentRepository', () => {
       const hostNormalized = first.normalizedDocuments[hostSourcePath];
 
       expect(hostDocument?.aliases).toEqual(['Fixture Host']);
-      expect(
-        first.writing.find((item) => item.sourcePath === hostSourcePath)?.tags,
-      ).toBeUndefined();
+      const hostEntry = first.writing.find((item) => item.sourcePath === hostSourcePath);
+      expect(hostEntry).toBeDefined();
+      expect(hostEntry).not.toHaveProperty('tags');
       expect(
         first.publicationIndex.documents.some(
           (item) =>
@@ -409,5 +431,24 @@ describe('collectContentRepository', () => {
     } finally {
       await rm(artifactPath, { force: true });
     }
+  });
+});
+
+describe('buildRepositoryHash ordering', () => {
+  test('orders source files by code unit so every machine computes the same hash', () => {
+    // Locale collation would put `a.md` before `README.md`; code-unit order puts `README.md` first.
+    const history = { modified: new Map<string, string>(), courses: new Map<string, string>() };
+    const hash = buildRepositoryHash(
+      new Map([
+        ['a.md', '1'],
+        ['README.md', '2'],
+      ]),
+      history,
+    );
+    const expected = createHash('sha256')
+      .update('README.md:2|a.md:1')
+      .update(JSON.stringify({ modified: [], courses: [] }))
+      .digest('hex');
+    expect(hash).toBe(expected);
   });
 });

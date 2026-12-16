@@ -78,6 +78,8 @@ describe('maskSvelteComponentTags', () => {
   it('still reads a slash after a value as division', () => {
     const source = "<Example value={a / b / 'x>'} />x";
     expect(maskSvelteComponentTags(source)).toBe(`${' '.repeat(source.length - 1)}x`);
+    for (const postfix of ['<Example value={count++ / total} />x', '<Example value={n-- / 2} />x'])
+      expect(maskSvelteComponentTags(postfix)).toBe(`${' '.repeat(postfix.length - 1)}x`);
   });
 
   it('does not treat // in an unquoted attribute value as a comment', () => {

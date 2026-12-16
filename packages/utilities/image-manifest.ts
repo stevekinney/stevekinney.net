@@ -4,7 +4,7 @@
  * smaller size from it on request. The host below is the only place the image origin is written
  * down. This module is imported by browser code; keep it free of `node:` imports.
  */
-import { variantObjectKey, type VariantOptions } from './image-variants.ts';
+import { VARIANT_WIDTHS, variantObjectKey, type VariantOptions } from './image-variants.ts';
 
 /**
  * The origin every published image URL points at: the image bucket's own public domain. Every URL
@@ -143,13 +143,25 @@ export const SELF_PORTRAIT = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The first 16 hex characters of a SHA-256 digest. */
+const MANIFEST_HASH = /^[0-9a-f]{16}$/;
+
+const isDimension = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+// A width outside VARIANT_WIDTHS has no stored variant, and building its URL throws, so it is
+// refused here rather than during a page render.
+const isVariantWidthList = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.every((width) => (VARIANT_WIDTHS as readonly unknown[]).includes(width));
+
 const isImageManifestEntry = (value: unknown): value is ImageManifestEntry =>
   isRecord(value) &&
   typeof value.hash === 'string' &&
-  typeof value.width === 'number' &&
-  typeof value.height === 'number' &&
-  Array.isArray(value.avif) &&
-  value.avif.every((width) => typeof width === 'number') &&
+  MANIFEST_HASH.test(value.hash) &&
+  isDimension(value.width) &&
+  isDimension(value.height) &&
+  isVariantWidthList(value.avif) &&
   (value.lqip === undefined || typeof value.lqip === 'string') &&
   (value.videoMimeType === undefined || typeof value.videoMimeType === 'string');
 

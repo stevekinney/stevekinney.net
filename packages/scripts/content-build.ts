@@ -13,7 +13,7 @@ import {
   generatedObsidianMathStylesheetPath,
 } from './content-paths.ts';
 import { collectContentRepository } from './content-repository/collect.ts';
-import { reportMetadataIssues } from './content-metadata.ts';
+import { reportMetadataIssues } from './content-repository/audit.ts';
 
 const main = async (): Promise<void> => {
   console.log('Collecting content sources.');
@@ -45,6 +45,7 @@ const main = async (): Promise<void> => {
     lessons: repository.lessons,
     projects: repository.projects,
     prerenderEntries: repository.prerenderEntries,
+    pageDates: repository.pageDates,
   };
 
   const didWriteContentData = await writeArtifact(

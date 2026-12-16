@@ -1,4 +1,4 @@
-import metadata from '../../../applications/website/src/lib/metadata.ts';
+import metadata from '@stevekinney/utilities/metadata';
 
 /**
  * Types for the OpenGraph image components

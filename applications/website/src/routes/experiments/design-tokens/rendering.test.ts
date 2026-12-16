@@ -95,7 +95,7 @@ describe('server rendering', () => {
 
   it('renders the contrast report in words', () => {
     const { body } = render(ContrastReport, {
-      props: { theme, mode: 'light', onmodechange: noop },
+      props: { theme, mode: 'light' },
     });
 
     // It opens on the pairs under their ratio. The passing ones are behind a button.

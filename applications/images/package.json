@@ -1,0 +1,14 @@
+{
+  "name": "@stevekinney/images",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bunx wrangler dev",
+    "deploy": "bunx wrangler deploy",
+    "types": "bunx wrangler types",
+    "check": "bunx wrangler types --check && bunx tsc -p ."
+  },
+  "dependencies": {
+    "@stevekinney/utilities": "workspace:*"
+  }
+}

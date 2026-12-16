@@ -1,7 +1,16 @@
-import { author, language, description as siteDescription, url } from '$lib/metadata';
+import {
+  author,
+  language,
+  description as siteDescription,
+  url,
+} from '@stevekinney/utilities/metadata';
+
+/** The one identifier every page uses for the site's author. */
+export const PERSON_ID = `${url}/#person`;
 
 const PERSON = {
   '@type': 'Person',
+  '@id': PERSON_ID,
   name: author,
   url,
   description: siteDescription,
@@ -17,12 +26,24 @@ const PERSON = {
   ],
   sameAs: [
     'https://github.com/stevekinney',
-    'https://twitter.com/stevekinney',
-    'https://linkedin.com/in/stevekinney',
-    'https://instagram.com/stevekinney',
+    'https://x.com/stevekinney',
+    'https://www.linkedin.com/in/stevekinney',
+    'https://www.instagram.com/stevekinney',
     'https://www.youtube.com/channel/UChXe-1_Jh91Z_CM3ppH39Xg',
   ],
 };
+
+/**
+ * How every node other than the Person itself points at the author: by `@id`, with the name and
+ * address a consumer needs when it cannot fetch the page that defines the Person. It adds no
+ * other property, so a page holds the full Person only where it describes the author.
+ */
+export const personReference = () => ({
+  '@type': 'Person',
+  '@id': PERSON_ID,
+  name: author,
+  url,
+});
 
 const normalizeSchemaDate = (value: string): string => {
   const date = new Date(value);
@@ -45,7 +66,7 @@ export function buildWebSiteSchema() {
     name: author,
     url,
     description: siteDescription,
-    author: PERSON,
+    author: personReference(),
   };
 }
 
@@ -79,8 +100,8 @@ export function buildArticleSchema({
     url: articleUrl,
     image: imageUrl,
     inLanguage: language,
-    author: PERSON,
-    publisher: PERSON,
+    author: personReference(),
+    publisher: personReference(),
   };
 }
 
@@ -103,7 +124,7 @@ export function buildCourseSchema({
     name,
     description,
     url: courseUrl,
-    provider: PERSON,
+    provider: personReference(),
     inLanguage: language,
     ...(datePublished ? { datePublished: normalizeSchemaDate(datePublished) } : {}),
     ...(dateModified ? { dateModified: normalizeSchemaDate(dateModified) } : {}),
@@ -133,7 +154,7 @@ export function buildLessonSchema({
     description,
     url: lessonUrl,
     learningResourceType: 'Lesson',
-    author: PERSON,
+    author: personReference(),
     inLanguage: language,
     ...(dateModified ? { dateModified: normalizeSchemaDate(dateModified) } : {}),
     isPartOf: {

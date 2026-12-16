@@ -27,6 +27,7 @@ const config: Linter.Config[] = [
       '.svelte-kit',
       '**/.svelte-kit',
       '**/.wrangler/**',
+      'applications/images/worker-configuration.d.ts',
       '**/.turbo',
       '**/build/**',
       '**/.svelte-kit/**',

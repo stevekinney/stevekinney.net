@@ -1,6 +1,6 @@
-import { writingIndex } from '$lib/index-pages';
+import { writingIndex } from '@stevekinney/utilities/index-pages';
 import { getPostIndex } from '$lib/server/content';
-import { paginate } from '$lib/pagination';
+import { paginate } from '@stevekinney/utilities/pagination';
 import type { PageServerLoad } from './$types';
 
 export const prerender = true;

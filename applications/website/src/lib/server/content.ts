@@ -19,19 +19,6 @@ const writingIndexBySlug = new Map(content.writing.map((entry) => [entry.slug, e
 const courseIndexBySlug = new Map(content.courses.map((entry) => [entry.slug, entry]));
 const projectIndexBySlug = new Map(content.projects.map((entry) => [entry.slug, entry]));
 
-const lessonSlugCourseMap = content.lessons.reduce<Map<string, string | null>>((map, lesson) => {
-  const existing = map.get(lesson.slug);
-  if (existing && existing !== lesson.courseSlug) {
-    map.set(lesson.slug, null);
-  } else if (!map.has(lesson.slug)) {
-    map.set(lesson.slug, lesson.courseSlug);
-  }
-
-  return map;
-}, new Map<string, string | null>());
-
-const normalizeLegacyMarkdownSlug = (value: string): string => value.replace(/\.md$/i, '');
-
 export const getGeneratedContent = (): GeneratedContent => content;
 
 export const getPostIndex = (): WritingIndexEntry[] => content.siteIndex.posts;
@@ -47,7 +34,7 @@ export const getWritingEntry = (slug: string): WritingIndexEntry | null =>
   writingIndexBySlug.get(slug) ?? null;
 
 export const getCourseEntry = (slug: string): CourseIndexEntry | null =>
-  courseIndexBySlug.get(normalizeLegacyMarkdownSlug(slug)) ?? null;
+  courseIndexBySlug.get(slug) ?? null;
 
 export const getProjectEntry = (slug: string): ProjectIndexEntry | null =>
   projectIndexBySlug.get(slug) ?? null;
@@ -58,7 +45,7 @@ export const getWritingRoute = (slug: string): WritingContentRoute | null => {
 };
 
 export const getCourseRoute = (courseSlug: string): CourseContentRoute | null => {
-  const route = getRouteByPath(`/courses/${normalizeLegacyMarkdownSlug(courseSlug)}`);
+  const route = getRouteByPath(`/courses/${courseSlug}`);
   return route?.contentType === 'course' ? route : null;
 };
 
@@ -75,18 +62,15 @@ export const getProjectRoute = (projectSlug: string): ProjectContentRoute | null
   return route?.contentType === 'project' ? route : null;
 };
 
-// Legacy `.md` URLs are not published: production has always answered them with a 404.
-const filterLegacyMarkdownEntries = <T extends Record<string, string>>(entries: T[]): T[] =>
-  entries.filter((entry) =>
-    Object.values(entry).every((value) => !value.toLowerCase().endsWith('.md')),
-  );
-
+/**
+ * The parameters each content page route prerenders, taken from the content itself. The collector
+ * also lists a `.md` variant of every slug, left over from the redirects that used to answer those
+ * URLs. `.md` addresses now belong to the Markdown twins (the `[slug].md` routes under `src/routes`), so a page
+ * route must never prerender them.
+ */
 export const getPrerenderEntries = () => ({
-  writing: filterLegacyMarkdownEntries(content.prerenderEntries.writing),
-  courses: filterLegacyMarkdownEntries(content.prerenderEntries.courses),
-  lessons: filterLegacyMarkdownEntries(content.prerenderEntries.lessons),
-  projects: content.prerenderEntries.projects,
+  writing: content.writing.map(({ slug }) => ({ slug })),
+  courses: content.courses.map(({ slug }) => ({ course: slug })),
+  lessons: content.lessons.map(({ courseSlug, slug }) => ({ course: courseSlug, lesson: slug })),
+  projects: content.projects.map(({ slug }) => ({ project: slug })),
 });
-
-export const findCourseForLessonSlug = (lessonSlug: string): string | null =>
-  lessonSlugCourseMap.get(lessonSlug) ?? null;

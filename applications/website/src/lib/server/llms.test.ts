@@ -82,16 +82,37 @@ vi.mock('$lib/server/load-raw-content', () => ({
   loadRawProjectContent: async () => 'project-body',
 }));
 
-import { renderCourseExport, renderLessonExport, renderWritingExport } from './llms';
-import { GET as getFullExport } from '../../routes/llms-full.txt/+server';
-import { GET } from '../../routes/[...path]/llms.txt/+server';
+import {
+  listCourse,
+  renderCourseExport,
+  renderLessonExport,
+  renderSiteFullText,
+  renderWritingExport,
+} from './llms';
 
 describe('LLM content exports', () => {
-  it('returns 404 for a missing lesson in an existing course', async () => {
-    const event = { params: { path: 'courses/testing/missing-lesson' } } as Parameters<
-      typeof GET
-    >[0];
-    await expect(GET(event)).rejects.toMatchObject({ status: 404 });
+  it('rejects a missing lesson in an existing course', async () => {
+    await expect(renderLessonExport('testing', 'missing-lesson')).rejects.toThrow(
+      "Lesson route not found for 'testing/missing-lesson'.",
+    );
+  });
+
+  it('lists lessons in contents order, related ones after their parent, then the rest', () => {
+    const listing = listCourse(state.course);
+
+    expect(listing.lessons.map((lesson) => lesson.slug)).toEqual([
+      'the-basics',
+      'exercises',
+      'zed-lesson',
+    ]);
+    expect(listing.additional.map((lesson) => lesson.slug)).toEqual(['zed-lesson']);
+    expect(listing.sections[0]?.entries.map((entry) => entry.target)).toEqual([
+      'https://play.tailwindcss.com/',
+      '/courses/testing/the-basics',
+      '/courses/testing/exercises',
+      '/courses/testing/the-basics',
+      'https://example.com/tool?mode=full',
+    ]);
   });
 
   it('preserves index and related links before slug-sorted additional lessons', async () => {
@@ -136,25 +157,18 @@ describe('LLM content exports', () => {
     expect(writing).toContain('Modified: 2024-02-01T00:00:00.000Z');
   });
 
-  it('uses contextual headings in the aggregate export', async () => {
-    const response = await getFullExport();
-    const output = await response.text();
+  it('keeps courses out of the aggregate export and links their own full text instead', async () => {
+    const output = await renderSiteFullText();
     const headings: Array<{ depth: number; text: string }> = [];
     visit(unified().use(remarkParse).parse(output), 'heading', (node) => {
       headings.push({ depth: node.depth, text: toString(node) });
     });
 
-    expect(output).toContain('## Course Walkthroughs\n\n### Testing');
-    expect(output).not.toContain('## Course Walkthroughs\n\n# Testing');
-    expect(output).toContain('#### The Basics');
-    expect(output).not.toContain('\n### The Basics\n\nURL:');
-    expect(output).toContain('#### Course body heading');
-    expect(output).toContain('##### Course subheading');
-    expect(output).toContain('#### Setext body heading with *inline formatting*');
-    expect(output).toContain('```md\n# literal\n```');
-    expect(output).toContain('##### Lesson body heading');
-    expect(output).toContain('###### Lesson subheading');
-    expect(output).toContain('```md\n# literal lesson\n```');
+    expect(output).toContain(
+      '## Course Walkthroughs\n\n- [Testing](https://stevekinney.com/courses/testing/llms-full.txt): Learn testing.',
+    );
+    expect(output).not.toContain('the-basics-body');
+    expect(output).not.toContain('Course body heading');
     expect(headings.filter(({ depth }) => depth === 1).map(({ text }) => text)).toEqual([
       'Steve Kinney',
     ]);
@@ -163,8 +177,18 @@ describe('LLM content exports', () => {
       'Course Walkthroughs',
       'Projects',
     ]);
-    expect(headings.filter(({ depth }) => depth === 3).map(({ text }) => text)).toEqual([
-      'Testing',
-    ]);
+  });
+
+  it('keeps contextual headings in a course export embedded at a deeper level', async () => {
+    const output = await renderCourseExport(state.course, { headingLevel: 3 });
+
+    expect(output).toContain('#### The Basics');
+    expect(output).toContain('#### Course body heading');
+    expect(output).toContain('##### Course subheading');
+    expect(output).toContain('#### Setext body heading with *inline formatting*');
+    expect(output).toContain('```md\n# literal\n```');
+    expect(output).toContain('##### Lesson body heading');
+    expect(output).toContain('###### Lesson subheading');
+    expect(output).toContain('```md\n# literal lesson\n```');
   });
 });

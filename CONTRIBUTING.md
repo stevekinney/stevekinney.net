@@ -40,7 +40,7 @@ Set `PLAYWRIGHT_BASE_URL` or `PLAYWRIGHT_PORT` if you use a different host/port.
 
 ## Content authoring
 
-Content lives in `writing/` and `courses/`. A writing post and a course landing page use `title`, `description`, and `date` frontmatter. Course lessons use `title` and `description` and have no publication date. Keep descriptions nonempty, plain text, unique across writing and courses, and at or below 160 Unicode codepoints. Titles and descriptions are entered by the author; `modified` is computed from semantic Git changes and is not hand-authored. The root Turbo commands capture the Git revision used for that computation. The 160-character description limit is our editorial rule; [Google specifies no fixed maximum](https://developers.google.com/search/docs/appearance/snippet). Titles over 60 Unicode code points receive advisory guidance.
+Content lives in `writing/` and `courses/`. A writing post and a course landing page use `title`, `description`, and `date` frontmatter. Course lessons use `title` and `description` and have no publication date. Keep descriptions nonempty, plain text, unique across writing and courses, and at or below 160 Unicode codepoints. Titles and descriptions are entered by the author; `modified` is computed from semantic Git changes and is not hand-authored. The root commands pass Turbo the newest commit that touched Markdown or TOML as `CONTENT_GIT_REVISION`, which that computation reads. The 160-character description limit is our editorial rule; [Google specifies no fixed maximum](https://developers.google.com/search/docs/appearance/snippet). Titles over 60 Unicode code points receive advisory guidance.
 
 The supported metadata commands are:
 
@@ -72,9 +72,9 @@ After adding or changing an image, run:
 bun images:sync
 ```
 
-It uploads each image's source file with `wrangler` (then asks the image host Worker in `applications/image-host` to render and store each smaller size the site links to) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change. Nothing deletes an object from the bucket.
+It uploads each image's source file with `wrangler` (then asks the image host Worker in `applications/images` to render and store each smaller size the site links to) and rewrites `image-manifest.json`, which you commit. Uploading needs a `bunx wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with R2 write access; without either the script stops with instructions. `--dry-run` reports what would change. Nothing deletes an object from the bucket.
 
-The pre-commit hook does this for you. Image files are never staged, so on every commit it compares the images the Markdown references with the manifest; when a file on disk is new or changed it runs the sync and stages `image-manifest.json`. A reference to an image that is neither on disk nor in the manifest fails the commit. A file nothing references is never uploaded and exists only on your machine.
+The pre-commit hook does this for you. Image files are never staged, so whenever a commit stages Markdown, an image file or the manifest it compares the images the Markdown references with the manifest; when a file on disk is new or changed it runs the sync and stages `image-manifest.json`. A reference to an image that is neither on disk nor in the manifest fails the commit. A file nothing references is never uploaded and exists only on your machine.
 
 The manifest stores no URLs. The image host is one constant, `IMAGE_HOST` in `packages/utilities/image-manifest.ts`, and every published URL is derived from it. `bun run images:check` verifies the manifest without touching the network, and `bun images:verify` downloads every source and checks its hash.
 

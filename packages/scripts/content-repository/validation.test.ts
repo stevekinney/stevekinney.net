@@ -3,10 +3,16 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { Root } from 'mdast';
 import type { CourseContentsData } from '@stevekinney/utilities/content-types';
 
 import type { ContentValidationIssue } from './types.ts';
-import { isExperimentRoute, optionalStringArray, validateCourseContents } from './validation.ts';
+import {
+  isExperimentRoute,
+  optionalStringArray,
+  validateCourseContents,
+  validateMarkdownLinks,
+} from './validation.ts';
 
 const collect = (
   contents: CourseContentsData | undefined,
@@ -191,5 +197,28 @@ describe('isExperimentRoute', () => {
     expect(isExperimentRoute('/writing/model-calculator', routesRoot)).toBe(false);
     expect(isExperimentRoute('/experiments/model-calculator/extra', routesRoot)).toBe(false);
     expect(isExperimentRoute('/experiments/../courses', routesRoot)).toBe(false);
+  });
+});
+
+describe('validateMarkdownLinks containment', () => {
+  const link = (url: string): Root => ({
+    type: 'root',
+    children: [{ type: 'paragraph', children: [{ type: 'link', url, children: [] }] }],
+  });
+  const run = (url: string): ContentValidationIssue[] => {
+    const issues: ContentValidationIssue[] = [];
+    validateMarkdownLinks('writing/example.md', link(url), new Set(), new Set(), new Set(), issues);
+    return issues;
+  };
+
+  test('refuses a relative link that leaves the content roots', () => {
+    expect(run('../../../outside.md').map((issue) => issue.message)).toEqual([
+      "Relative link escapes content roots: '../../../outside.md'.",
+    ]);
+  });
+
+  test('does not treat a directory whose name starts with two dots as an escape', () => {
+    const messages = run('..notes/page.md').map((issue) => issue.message);
+    expect(messages.some((message) => message.includes('escapes'))).toBe(false);
   });
 });

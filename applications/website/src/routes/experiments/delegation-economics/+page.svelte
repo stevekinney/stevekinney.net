@@ -9,7 +9,7 @@
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   import { isSessionFile } from '../model-calculator/session-files';

@@ -73,12 +73,15 @@ const keywordsBeforeOperand = new Set([
 /**
  * Whether the `/` at `cursor` starts a regular expression literal. It does where an operand may
  * begin: after an operator or an opening bracket, or after a keyword such as `return`. After a
- * name, a number, a closing bracket or a string it divides.
+ * name, a number, a closing bracket, a string or a postfix `++` or `--` it divides.
  */
 const startsRegularExpression = (source: string, cursor: number): boolean => {
   let at = cursor - 1;
   while (at >= 0 && /\s/u.test(source[at])) at--;
   if (at < 0) return true;
+  // `++` and `--` before a slash are postfix (a regular expression cannot be incremented), so the
+  // slash follows a value and divides.
+  if ((source[at] === '+' || source[at] === '-') && source[at - 1] === source[at]) return false;
   if ('({[,;:=!&|?+-*%<>~^'.includes(source[at])) return true;
   const word = /[A-Za-z_$][\w$]*$/u.exec(source.slice(0, at + 1))?.[0];
   return word !== undefined && keywordsBeforeOperand.has(word);

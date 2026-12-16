@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** Stable byte digest used for artifact names and cache integrity checks. */
@@ -13,7 +13,10 @@ export const writeArtifact = async (
 ): Promise<boolean> => {
   const bytes = Buffer.from(contents);
   try {
-    if ((await readFile(filePath)).equals(bytes)) return false;
+    // A different size is a different file, so the existing bytes (up to 20 MB) are only read
+    // when the sizes agree and the contents have to be compared.
+    if ((await stat(filePath)).size === bytes.length && (await readFile(filePath)).equals(bytes))
+      return false;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }

@@ -1,13 +1,31 @@
 import { createHash } from 'node:crypto';
 
-import { author, description as siteDescription, title as siteTitle, url } from '$lib/metadata';
+import {
+  author,
+  description as siteDescription,
+  title as siteTitle,
+  url,
+} from '@stevekinney/utilities/metadata';
+import { absoluteHtml } from '$lib/server/absolute-html';
 import { getPostIndex } from '$lib/server/content';
-import { toHtml } from 'hast-util-to-html';
-import { h } from 'hastscript';
-import prettier from 'prettier';
+import { renderWritingDocument } from '$lib/server/content-documents';
 
 export const prerender = true;
-const now = new Date();
+
+// XML 1.0 forbids most control characters, even escaped.
+// eslint-disable-next-line no-control-regex
+const FORBIDDEN_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
+
+const escapeXml = (value: string): string =>
+  value
+    .replace(FORBIDDEN_CHARACTERS, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
+const element = (name: string, value: string, attributes = ''): string =>
+  `<${name}${attributes}>${escapeXml(value)}</${name}>`;
 
 export async function GET() {
   const posts = getPostIndex();
@@ -16,36 +34,43 @@ export async function GET() {
     return effective > latest ? effective : latest;
   }, new Date(0));
 
-  const entries = posts.map(({ slug, title, date, description, modified }) => {
-    const effectiveModified = modified ?? date;
-    return h('entry', [
-      h('title', title),
-      h('summary', description),
-      h('link', { type: 'text/html', href: `${url}/writing/${slug}` }),
-      h('id', `${url}/writing/${slug}`),
-      h('published', new Date(date).toISOString()),
-      h('updated', new Date(effectiveModified).toISOString()),
-      h('author', [h('name', author), h('uri', url)]),
-    ]);
-  });
+  const entries = await Promise.all(
+    posts.map(async ({ slug, title, date, description, modified, sourcePath }) => {
+      const postUrl = `${url}/writing/${slug}`;
+      const effectiveModified = modified ?? date;
+      const content = absoluteHtml(await renderWritingDocument(sourcePath), postUrl);
 
-  const feed = h('feed', { xmlns: 'http://www.w3.org/2005/Atom' }, [
-    h('title', siteTitle),
-    h('subtitle', siteDescription),
-    h('author', [h('name', author)]),
-    h('id', `${url}/writing/rss`),
-    h('link', { type: 'text/html', href: url }),
-    h('updated', updated.toISOString()),
-    h('rights', `Copyright © ${now.getFullYear()}, ${siteTitle}`),
+      return [
+        '  <entry>',
+        `    ${element('title', title)}`,
+        `    ${element('summary', description)}`,
+        `    <link rel="alternate" type="text/html" href="${escapeXml(postUrl)}"/>`,
+        `    ${element('id', postUrl)}`,
+        `    <published>${new Date(date).toISOString()}</published>`,
+        `    <updated>${new Date(effectiveModified).toISOString()}</updated>`,
+        `    <author>${element('name', author)}${element('uri', url)}</author>`,
+        `    ${element('content', content, ' type="html"')}`,
+        '  </entry>',
+      ].join('\n');
+    }),
+  );
+
+  // The copyright year follows the newest post, so the same content always writes the same feed.
+  const xml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom">',
+    `  ${element('title', siteTitle)}`,
+    `  ${element('subtitle', siteDescription)}`,
+    `  <author>${element('name', author)}</author>`,
+    `  ${element('id', `${url}/writing/rss`)}`,
+    `  <link rel="alternate" type="text/html" href="${escapeXml(url)}"/>`,
+    `  <link rel="self" type="application/atom+xml" href="${escapeXml(`${url}/writing/rss`)}"/>`,
+    `  <updated>${updated.toISOString()}</updated>`,
+    `  ${element('rights', `Copyright © ${updated.getUTCFullYear()}, ${siteTitle}`)}`,
     ...entries,
-  ]);
-
-  const xml = await prettier.format(`<?xml version="1.0" encoding="utf-8"?>\n${toHtml(feed)}`, {
-    parser: 'html',
-    printWidth: 100,
-    tabWidth: 2,
-    htmlWhitespaceSensitivity: 'ignore',
-  });
+    '</feed>',
+    '',
+  ].join('\n');
 
   return new Response(xml, {
     headers: {

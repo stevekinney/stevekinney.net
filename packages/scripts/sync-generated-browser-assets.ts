@@ -1,6 +1,5 @@
-#!/usr/bin/env bun
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -8,32 +7,12 @@ import {
   directoryExists,
   generatedContentEnhancementsDirectory,
   websiteBuildRoot,
-  websiteSvelteKitClientRoot,
 } from './content-paths.ts';
 
 const metadataSchema = z.object({
   hash: z.string(),
   files: z.record(z.string(), z.string().regex(/^[a-f0-9]{64}$/)),
 });
-
-type GeneratedAssetTarget = {
-  adapter: 'client' | 'static';
-  basePath: string;
-  targetPath: string;
-};
-
-const generatedAssetTargets: GeneratedAssetTarget[] = [
-  {
-    adapter: 'static',
-    basePath: websiteBuildRoot,
-    targetPath: path.resolve(websiteBuildRoot, 'generated', 'content-enhancements'),
-  },
-  {
-    adapter: 'client',
-    basePath: websiteSvelteKitClientRoot,
-    targetPath: path.resolve(websiteSvelteKitClientRoot, 'generated', 'content-enhancements'),
-  },
-];
 
 const readGeneratedEnhancementFiles = async (sourceDirectory: string): Promise<string[]> => {
   const metadataPath = path.join(sourceDirectory, '.build-metadata.json');
@@ -52,50 +31,39 @@ const readGeneratedEnhancementFiles = async (sourceDirectory: string): Promise<s
   return files;
 };
 
-/** The static adapter output is what gets deployed, so a build without it has nothing to sync into. */
-const assertStaticAdapterOutput = async (
-  targets: readonly GeneratedAssetTarget[],
-): Promise<void> => {
-  const staticTarget = targets.find((target) => target.adapter === 'static');
-  if (!staticTarget) throw new Error('Missing generated asset target for the static adapter.');
-  if (await directoryExists(staticTarget.basePath)) return;
-  throw new Error(`Static adapter output is missing at ${staticTarget.basePath}.`);
-};
-
+/**
+ * Copies the enhancement bundle into `<buildRoot>/generated/content-enhancements`. The static
+ * adapter output is what gets deployed, so a build without it has nothing to sync into. Each file
+ * is copied beside its destination and renamed over it, so a file is never missing or half written,
+ * and files the bundle no longer lists are removed afterwards.
+ */
 export const syncGeneratedAssets = async (
   sourceDirectory = generatedContentEnhancementsDirectory,
-  targets = generatedAssetTargets,
+  buildRoot = websiteBuildRoot,
 ): Promise<void> => {
-  const sourceExists = await directoryExists(sourceDirectory);
-  if (!sourceExists) {
+  if (!(await directoryExists(sourceDirectory))) {
     throw new Error(`Generated content enhancement assets are missing at ${sourceDirectory}.`);
   }
 
   const files = await readGeneratedEnhancementFiles(sourceDirectory);
-  await assertStaticAdapterOutput(targets);
-
-  for (const target of targets) {
-    const targetRootExists = await directoryExists(target.basePath);
-
-    if (!targetRootExists) {
-      continue;
-    }
-
-    await rm(target.targetPath, { recursive: true, force: true });
-    await mkdir(target.targetPath, { recursive: true });
-    await Promise.all(
-      files.map((filename) =>
-        cp(path.join(sourceDirectory, filename), path.join(target.targetPath, filename)),
-      ),
-    );
+  if (!(await directoryExists(buildRoot))) {
+    throw new Error(`Static adapter output is missing at ${buildRoot}.`);
   }
+
+  const targetPath = path.resolve(buildRoot, 'generated', 'content-enhancements');
+  await mkdir(targetPath, { recursive: true });
+  await Promise.all(
+    files.map(async (filename) => {
+      const temporaryPath = path.join(targetPath, `.${filename}.${process.pid}.tmp`);
+      await cp(path.join(sourceDirectory, filename), temporaryPath);
+      await rename(temporaryPath, path.join(targetPath, filename));
+    }),
+  );
+
+  const wanted = new Set(files);
+  await Promise.all(
+    (await readdir(targetPath))
+      .filter((entry) => !wanted.has(entry))
+      .map((entry) => rm(path.join(targetPath, entry), { recursive: true, force: true })),
+  );
 };
-
-if (import.meta.main) {
-  try {
-    await syncGeneratedAssets();
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-}

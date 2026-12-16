@@ -24,19 +24,20 @@ The Flowershow wikilink parser is pinned to `3.4.0`: the investigated `4.0.0` ar
 
 ## Exports
 
-| Export                          | Responsibility                                                     |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `./obsidian-normalization`      | Shared normalization entry point                                   |
-| `./obsidian-types`              | Publication index, context, result, diagnostic, and mapping types  |
-| `./obsidian-syntax`             | Positioned Obsidian syntax                                         |
-| `./obsidian-preprocessor`       | Private generated-artifact loader and Svelte preprocessor          |
-| `./rehype-callouts`             | Callout rendering and site aliases                                 |
-| `./rehype-obsidian-identifiers` | Embedded heading IDs and final collision validation                |
-| `./rehype-obsidian-math`        | Final math rendering and stylesheet generation                     |
-| `./remark-escape-comparators`   | Prose comparator escaping for mdsvex                               |
-| `./remark-fix-urls`             | Site-specific canonical Markdown routes                            |
-| `./remark-tailwind-playground`  | Sanitized HTML previews for the exact `tailwind` metadata token    |
-| `./rehype-enhance-images`       | Validated manifest lookup, responsive images, and video attributes |
+| Export                              | Responsibility                                                     |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `./obsidian-normalization`          | Shared normalization entry point                                   |
+| `./obsidian-types`                  | Publication index, context, result, diagnostic, and mapping types  |
+| `./obsidian-syntax`                 | Positioned Obsidian syntax                                         |
+| `./obsidian-preprocessor`           | Private generated-artifact loader and Svelte preprocessor          |
+| `./obsidian-embedded-source-marker` | Comment that brackets an embedded note's region, and its parser    |
+| `./rehype-callouts`                 | Callout rendering and site aliases                                 |
+| `./rehype-obsidian-identifiers`     | Embedded heading IDs and final collision validation                |
+| `./rehype-obsidian-math`            | Final math rendering and stylesheet generation                     |
+| `./remark-escape-comparators`       | Prose comparator escaping for mdsvex                               |
+| `./remark-fix-urls`                 | Site-specific canonical Markdown routes                            |
+| `./remark-tailwind-playground`      | Static iframe previews for the exact `tailwind` metadata token     |
+| `./rehype-enhance-images`           | Validated manifest lookup, responsive images, and video attributes |
 
 ## Verification
 
@@ -44,7 +45,7 @@ From the repository root, use its pinned Bun and Node versions:
 
 ```sh
 bun run continuous-integration:validate
-bun run test:og-metadata
+bun run test:build-output
 with-turborepo-cache bun run build
 bun run test:integration
 ```

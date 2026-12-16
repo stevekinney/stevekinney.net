@@ -7,9 +7,10 @@
   import { startingPointMessage } from '$lib/experiments/starting-point';
   import VerdictPanel from '$lib/experiments/verdict-panel.svelte';
   import { connectWebMcpTools } from '$lib/experiments/web-mcp/connect';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
+  import Explanation from './explanation.svelte';
   import { assessCache } from './calibrate';
   import type { Calibration } from './calibrate';
   import ContextPaste from './context-paste.svelte';
@@ -266,17 +267,13 @@
 
   <section aria-labelledby="explanation-heading" class="space-y-6">
     <h2 id="explanation-heading" class={headingClasses}>How this is calculated</h2>
-    <LazySection
-      name="the explanation"
-      load={() => import('./explanation.svelte')}
-      props={{
-        model,
-        destination,
-        rates: inputs.rates,
-        switchRates: inputs.switchRates,
-        ttl: scenario.ttl,
-        updated: data.pricing.updated,
-      }}
+    <Explanation
+      {model}
+      {destination}
+      rates={inputs.rates}
+      switchRates={inputs.switchRates}
+      ttl={scenario.ttl}
+      updated={data.pricing.updated}
     />
   </section>
 </div>

@@ -11,9 +11,9 @@
   import SEO from '$lib/components/seo.svelte';
   import coursesData from '$lib/courses.toml';
   import type { Recording } from '$lib/recording-types';
-  import { description, title } from '$lib/metadata';
+  import { description, title } from '@stevekinney/utilities/metadata';
   import { buildPersonSchema, buildWebSiteSchema } from '$lib/structured-data';
-  import { POSTS_PER_PAGE } from '$lib/pagination';
+  import { POSTS_PER_PAGE } from '@stevekinney/utilities/pagination';
   import Biography from './biography.md';
 
   const recordings = coursesData.recording as Recording[];
@@ -37,6 +37,8 @@
 </script>
 
 <SEO {title} {description} {jsonLd} />
+
+<h1 class="sr-only">{title}</h1>
 
 <div class="space-y-10">
   <div class="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">

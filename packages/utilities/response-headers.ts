@@ -1,4 +1,7 @@
+import { HOME_TWIN_PATH } from './agent-text-paths.ts';
 import { IMAGE_HOST } from './image-manifest.ts';
+import { IMMUTABLE_CACHE_CONTROL } from './image-variants.ts';
+import { url as siteOrigin } from './metadata.ts';
 import { PLAYGROUND_URL_PREFIX, playgroundResponseHeaders } from './tailwind-playground-policy.ts';
 
 /**
@@ -35,14 +38,22 @@ export const SITE_CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-
 export const siteResponseHeaders: Record<string, string> = {
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Content-Security-Policy': SITE_CONTENT_SECURITY_POLICY,
 };
+
+/**
+ * Sent with every response beside the site policy. The zone's rewrite rule answers an
+ * extensionless request that accepts Markdown with that page's twin ("Cloudflare zone rules" in the
+ * root CLAUDE.md), so a page's URL has two representations and a cache downstream of Cloudflare
+ * must key on Accept. Cloudflare's own cache ignores `Vary`; the rewrite runs before it, so its
+ * keys already differ by path. Playground documents keep it too, harmlessly: their rule replaces
+ * only the security policy.
+ */
+export const contentNegotiationHeaders: Record<string, string> = { Vary: 'Accept' };
 
 /**
  * Cloudflare takes the Content-Type from the file extension, so a file without one is served
@@ -62,6 +73,19 @@ export const extensionlessContentTypes: Record<string, string> = {
  */
 export const PLAIN_TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
 
+/**
+ * Markdown twins. Cloudflare serves `.md` as a download type, so the type is named here. The
+ * canonical `Link` points a search engine at the HTML page, using the splat the rule matched:
+ * `/writing/x.md` becomes `https://stevekinney.com/writing/x`. The home page's twin is the one
+ * path whose HTML page is not its twin's path minus `.md`, so its rule detaches the splat's
+ * `Link` and sets the origin: `_headers` applies every matching rule, and `/index.md` would
+ * otherwise carry two canonicals.
+ */
+export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
+
+/** Agents find `llms.txt` files by convention, so search has no need to index them. */
+export const NOINDEX = 'noindex';
+
 export type ResponseHeaderRule = {
   /** A path with at most one `*` splat, or `:name` placeholders that stop at a slash. */
   pattern: string;
@@ -75,10 +99,17 @@ export type ResponseHeaderRule = {
  * the 404 page served at a matching path. That page is the whole application, so no rule may
  * leave a path without a Content-Security-Policy and a framing policy.
  *
- * `/_app/immutable/*` accepts the other half of that trade: a missing chunk answers 404 with the
- * year-long immutable lifetime. The exposure is a browser asking for a chunk in the moments a
- * deployment is still reaching every location; the alternative is revalidating every chunk on
- * every visit. Playground files keep a 404 for minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
+ * `/_app/immutable/*` is the other half of that trade: here a missing chunk would answer 404 with
+ * the year-long immutable lifetime, because `_headers` cannot tell a 404 from a 200. The zone's
+ * "Do not cache missing immutable chunks" rule ("Cloudflare zone rules" in the root CLAUDE.md)
+ * replaces that with `max-age=0, must-revalidate` on a 404, so a chunk asked for while a deployment
+ * is still reaching every location is not cached as missing. Playground files keep a 404 for
+ * minutes instead (see `PLAYGROUND_CACHE_CONTROL`).
+ *
+ * `/*.md` accepts the same trade: a request for a `.md` path that has no twin answers 404 with the
+ * HTML 404 page labelled `text/markdown` and a canonical `Link` to a page that does not exist.
+ * Naming only the known twin paths would need a rule per top-level directory and would drift
+ * whenever a section is added, so the mislabelled 404 body is accepted; the status is still 404.
  *
  * One `:file` placeholder covers a playground stylesheet and both URLs of a playground document:
  * the `.html` URL pages embed and the extensionless path `_redirects` rewrites it to. It cannot
@@ -86,7 +117,7 @@ export type ResponseHeaderRule = {
  * including one that is a 404.
  */
 export const responseHeaderRules: readonly ResponseHeaderRule[] = [
-  { pattern: '/*', set: siteResponseHeaders },
+  { pattern: '/*', set: { ...siteResponseHeaders, ...contentNegotiationHeaders } },
   { pattern: '/_app/immutable/*', set: { 'Cache-Control': IMMUTABLE_CACHE_CONTROL } },
   ...Object.entries(extensionlessContentTypes).map(
     ([pattern, contentType]): ResponseHeaderRule => ({
@@ -95,6 +126,24 @@ export const responseHeaderRules: readonly ResponseHeaderRule[] = [
     }),
   ),
   { pattern: '/*.txt', set: { 'Content-Type': PLAIN_TEXT_CONTENT_TYPE } },
+  ...[
+    '/llms.txt',
+    '/llms-full.txt',
+    '/courses/:course/llms.txt',
+    '/courses/:course/llms-full.txt',
+  ].map((pattern): ResponseHeaderRule => ({ pattern, set: { 'X-Robots-Tag': NOINDEX } })),
+  {
+    pattern: '/*.md',
+    set: {
+      'Content-Type': MARKDOWN_CONTENT_TYPE,
+      Link: `<${siteOrigin}/:splat>; rel="canonical"`,
+    },
+  },
+  {
+    pattern: HOME_TWIN_PATH,
+    detach: ['Link'],
+    set: { Link: `<${siteOrigin}/>; rel="canonical"` },
+  },
   {
     pattern: `${PLAYGROUND_URL_PREFIX}:file`,
     detach: Object.keys(siteResponseHeaders),
@@ -140,12 +189,16 @@ const patternExpression = (pattern: string): RegExp =>
     `^${pattern
       .split(/(\*|:[A-Za-z]\w*)/)
       .map((part) => {
-        if (part === '*') return '.*';
-        if (part.startsWith(':')) return '[^/]+';
+        if (part === '*') return '(?<splat>.*)';
+        if (part.startsWith(':')) return `(?<${part.slice(1)}>[^/]+)`;
         return escapeRegularExpression(part);
       })
       .join('')}$`,
   );
+
+/** Cloudflare lets a header value name the splat or a placeholder the path matched. */
+const substitutePlaceholders = (value: string, captured: Record<string, string>): string =>
+  value.replace(/:([A-Za-z]\w*)/g, (placeholder, name: string) => captured[name] ?? placeholder);
 
 /**
  * The headers Cloudflare sends for a path, by its documented merge rules. Header names are
@@ -158,9 +211,12 @@ export const resolveResponseHeaders = (
   const headers = new Map<string, string>();
 
   for (const rule of rules) {
-    if (!patternExpression(rule.pattern).test(pathname)) continue;
+    const match = patternExpression(rule.pattern).exec(pathname);
+    if (!match) continue;
+    const captured = { ...match.groups } as Record<string, string>;
     for (const name of rule.detach ?? []) headers.delete(name.toLowerCase());
-    for (const [name, value] of Object.entries(rule.set ?? {})) {
+    for (const [name, rawValue] of Object.entries(rule.set ?? {})) {
+      const value = substitutePlaceholders(rawValue, captured);
       const key = name.toLowerCase();
       const inherited = headers.get(key);
       headers.set(key, inherited === undefined ? value : `${inherited}, ${value}`);

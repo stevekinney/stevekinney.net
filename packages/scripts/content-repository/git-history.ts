@@ -1,3 +1,4 @@
+import { compareByCodeUnit } from '@stevekinney/utilities/compare-by-code-unit';
 import { parseFrontmatter, toDateString } from '@stevekinney/utilities/frontmatter';
 
 export type ContentHistory = {
@@ -37,7 +38,8 @@ type RepositoryState = {
 };
 
 const ZERO_HASH = /^0+$/;
-const TARGET = /^(?:writing\/[^/]+\.md|courses\/[^/]+\/(?:README\.md|index\.toml|[^/]+\.md))$/;
+const TARGET =
+  /^(?:writing\/[^/]+\.md|projects\/[^/]+\.md|courses\/[^/]+\/(?:README\.md|index\.toml|[^/]+\.md))$/;
 /** The only paths whose changes the history reads; anything else cannot alter its result. */
 export const CONTENT_HISTORY_PATHSPEC = [':(glob)**/*.md', ':(glob)**/*.toml'] as const;
 const isMarkdown = (filePath: string): boolean => filePath.endsWith('.md');
@@ -212,7 +214,7 @@ const stable = (value: unknown): unknown => {
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => compareByCodeUnit(left, right))
         .map(([key, item]) => [key, stable(item)]),
     );
   }
@@ -234,7 +236,8 @@ const markdownSemantic = (contents: string, includesDate: boolean): string => {
     return JSON.stringify({ raw: normalized });
   }
   const data = parsed.data as Record<string, unknown>;
-  const fields = includesDate ? ['title', 'description', 'date'] : ['title', 'description'];
+  // A project's title is its `name`.
+  const fields = includesDate ? ['title', 'description', 'date'] : ['title', 'name', 'description'];
   const frontmatter = Object.fromEntries(
     fields
       .filter((key) => data[key] !== undefined)
@@ -297,7 +300,7 @@ const cloneState = (state: RepositoryState): RepositoryState => ({
 const courseFingerprint = (files: Map<string, FileState>, slug: string): string => {
   const entries = [...files.entries()]
     .filter(([filePath]) => courseFor(filePath) === slug)
-    .sort(([left], [right]) => left.localeCompare(right));
+    .sort(([left], [right]) => compareByCodeUnit(left, right));
   return JSON.stringify(entries.map(([filePath, state]) => [filePath, state.semanticId]));
 };
 
@@ -358,6 +361,7 @@ export const collectContentHistory = async (
       '--',
       'writing',
       'courses',
+      'projects',
     ]),
   ).filter((filePath) => TARGET.test(filePath));
   const raw = await runGit(repositoryRoot, [

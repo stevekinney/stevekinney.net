@@ -160,7 +160,7 @@ Another stable line.
     await writeFixture(
       root,
       'run-content-metadata.ts',
-      `import { auditContentMetadata, reportMetadataIssues } from ${JSON.stringify(path.join(repositoryRoot, 'packages/scripts/content-metadata.ts'))};
+      `import { auditContentMetadata, reportMetadataIssues } from ${JSON.stringify(path.join(repositoryRoot, 'packages/scripts/content-repository/audit.ts'))};
 const result = await auditContentMetadata({ root: process.cwd(), fix: true, paths: process.argv.slice(2).filter((value) => value !== '--fix') });
 reportMetadataIssues(result.issues);
 if (result.issues.some((issue) => issue.severity !== 'warning')) process.exit(1);

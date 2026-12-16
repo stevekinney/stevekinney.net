@@ -5,7 +5,7 @@
   import SEO from '$lib/components/seo.svelte';
   import coursesData from '$lib/courses.toml';
   import type { Recording } from '$lib/recording-types';
-  import { url } from '$lib/metadata';
+  import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema } from '$lib/structured-data';
 
   const recordings = coursesData.recording as Recording[];
@@ -16,6 +16,8 @@
 </script>
 
 <SEO title={data.title} description={data.description} {jsonLd} />
+
+<h1 class="sr-only">Courses</h1>
 
 <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
   <aside class="space-y-4" aria-labelledby="walkthroughs-heading">

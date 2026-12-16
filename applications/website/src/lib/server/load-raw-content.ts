@@ -15,6 +15,7 @@ import {
   getProjectRoute,
   getWritingRoute,
 } from '$lib/server/content';
+import { absolutizeMarkdownLinks } from '$lib/server/markdown-links';
 
 // Read from disk while prerendering. Importing it (even with `?url`) would make
 // Vite publish this build-only artifact, tens of megabytes, as a public asset.
@@ -166,14 +167,14 @@ const loadPublishedContent = (): Promise<GeneratedObsidianContent> => {
   return publishedContent;
 };
 
-const loadPublishedSource = async (sourcePath: string): Promise<string> => {
-  const published = await loadPublishedContent();
-  const document = published.documents[sourcePath];
-  if (!document || document.diagnostics.length)
-    throw new Error(`No valid published content for '${sourcePath}'.`);
-  // Machine-readable endpoints retain readable TeX instead of the HTML transport marker.
-  return rewritePublishedAttachments(
-    stripEmbeddedSourceMarkers(document.markdown)
+// Machine-readable endpoints retain readable TeX instead of the HTML transport marker.
+export const decodePublishedMarkdown = (
+  markdown: string,
+  sourcePath: string,
+  publicationIndex: PublicationIndex,
+): string =>
+  rewritePublishedAttachments(
+    stripEmbeddedSourceMarkers(markdown)
       .replace(
         /<(span|div) data-obsidian-footnote="([A-Za-z0-9_-]+)"><\/\1>/g,
         (_marker, _tag: string, encoded: string) =>
@@ -187,14 +188,25 @@ const loadPublishedSource = async (sourcePath: string): Promise<string> => {
         },
       ),
     sourcePath,
-    published.publicationIndex,
+    publicationIndex,
   );
+
+const loadPublishedSource = async (sourcePath: string): Promise<string> => {
+  const published = await loadPublishedContent();
+  const document = published.documents[sourcePath];
+  if (!document || document.diagnostics.length)
+    throw new Error(`No valid published content for '${sourcePath}'.`);
+  return decodePublishedMarkdown(document.markdown, sourcePath, published.publicationIndex);
 };
 
 export function stripFrontmatter(content: string): string {
   const match = content.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
   return match ? content.slice(match[0].length).trim() : content.trim();
 }
+
+/** Frontmatter off and every link absolute: the form every plain-text export publishes. */
+const exportMarkdown = (raw: string, sourcePath: string): string =>
+  absolutizeMarkdownLinks(stripFrontmatter(raw), sourcePath).markdown;
 
 export async function loadRawWritingContent(slug: string): Promise<string> {
   const route = getWritingRoute(slug);
@@ -203,7 +215,7 @@ export async function loadRawWritingContent(slug: string): Promise<string> {
   }
 
   const raw = await loadPublishedSource(route.sourcePath);
-  return stripFrontmatter(raw);
+  return exportMarkdown(raw, route.sourcePath);
 }
 
 export async function loadRawCourseReadme(courseSlug: string): Promise<string> {
@@ -213,7 +225,7 @@ export async function loadRawCourseReadme(courseSlug: string): Promise<string> {
   }
 
   const raw = await loadPublishedSource(route.sourcePath);
-  return stripFrontmatter(raw);
+  return exportMarkdown(raw, route.sourcePath);
 }
 
 export async function loadRawCourseLesson(courseSlug: string, lessonSlug: string): Promise<string> {
@@ -223,7 +235,7 @@ export async function loadRawCourseLesson(courseSlug: string, lessonSlug: string
   }
 
   const raw = await loadPublishedSource(route.sourcePath);
-  return stripFrontmatter(raw);
+  return exportMarkdown(raw, route.sourcePath);
 }
 
 export async function loadRawProjectContent(projectSlug: string): Promise<string> {
@@ -233,5 +245,5 @@ export async function loadRawProjectContent(projectSlug: string): Promise<string
   }
 
   const raw = await loadPublishedSource(route.sourcePath);
-  return stripFrontmatter(raw);
+  return exportMarkdown(raw, route.sourcePath);
 }

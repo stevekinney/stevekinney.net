@@ -6,8 +6,9 @@ import { normalizeObsidianMarkdown } from '@stevekinney/markdown/obsidian-normal
 import type { NormalizedMarkdown } from '@stevekinney/markdown/obsidian-types';
 
 import { coursesRoot, projectsRoot, writingRoot, repositoryRoot } from '../content-paths.ts';
-import { auditContentMetadata } from '../content-metadata.ts';
+import { auditContentMetadata } from './audit.ts';
 
+import { collectPageDates } from './page-dates.ts';
 import {
   buildCourseEntry,
   buildPrerenderEntries,
@@ -88,7 +89,9 @@ export const collectContentRepository = async (): Promise<ContentRepository> => 
           : loadMarkdownSourceFromRaw(file, raw, sourceValidationIssues);
       }),
     ),
-    Promise.all(projectFiles.sort().map((file) => loadMarkdownSource(file))),
+    Promise.all(
+      projectFiles.sort().map((file) => loadMarkdownSource(file, sourceValidationIssues)),
+    ),
   ]);
   const validationIssues: ContentValidationIssue[] = [
     ...metadataAudit.issues,
@@ -102,7 +105,9 @@ export const collectContentRepository = async (): Promise<ContentRepository> => 
     }),
   );
   const projectEntries = await Promise.all(
-    projectSources.map((source) => buildProjectEntry(source, validationIssues)),
+    projectSources.map((source) =>
+      buildProjectEntry(source, validationIssues, metadataAudit.history),
+    ),
   );
   const courseEntries = (
     await Promise.all(
@@ -257,6 +262,7 @@ export const collectContentRepository = async (): Promise<ContentRepository> => 
     courses: siteIndex.courses,
     lessons,
     projects: siteIndex.projects,
+    pageDates: await collectPageDates(),
     prerenderEntries: buildPrerenderEntries(
       writingEntries,
       courseEntries,
