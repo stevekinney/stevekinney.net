@@ -9,6 +9,8 @@
 
 <SEO title={data.title} description={data.description} />
 
+<h1 class="sr-only">{data.title}</h1>
+
 <WritingPostList posts={data.posts} />
 
 <Pagination

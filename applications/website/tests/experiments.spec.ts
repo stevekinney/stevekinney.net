@@ -115,9 +115,16 @@ for (const slug of slugs) {
       await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
 
       expect(await page.title()).toContain(title);
-      // The site header wraps the wordmark in its own `h1`, so count only the page's.
+      // The wordmark is not a heading, so the whole page has one `h1`, inside `main`.
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(1);
       expect(errors).toEqual([]);
+    });
+
+    test('loads every lazy section, leaving no placeholder behind', async ({ page }) => {
+      await openExperiment(page, path);
+
+      await expect(page.locator('main [data-lazy-placeholder]')).toHaveCount(0);
     });
 
     test('ends with links to two or three other experiments, once', async ({ page }) => {

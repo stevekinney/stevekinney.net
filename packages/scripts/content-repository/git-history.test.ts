@@ -103,6 +103,23 @@ describe('collectContentHistory', () => {
     expect(history.courses.get('demo')).toBe('2024-01-03T00:00:00.000Z');
   });
 
+  test('dates a project by its name, description and body, not its links', async () => {
+    const repositoryRoot = await createRepository();
+    await mkdir(path.join(repositoryRoot, 'projects'), { recursive: true });
+    const file = path.join(repositoryRoot, 'projects', 'weft.md');
+    const source = (name: string, link: string): string =>
+      `---\nname: ${name}\ngithubUrl: ${link}\ndescription: A\n---\n\nBody\n`;
+    await writeFile(file, source('Weft', 'https://github.com/a/b'));
+    await commit(repositoryRoot, 'add', '2024-01-02T10:00:00Z');
+    await writeFile(file, source('Weft', 'https://github.com/a/c'));
+    await commit(repositoryRoot, 'move the repository', '2024-01-03T10:00:00Z');
+    await writeFile(file, source('Weft 2', 'https://github.com/a/c'));
+    await commit(repositoryRoot, 'rename', '2024-01-04T10:00:00Z');
+
+    const history = await collectContentHistory(repositoryRoot, 'HEAD');
+    expect(history.modified.get('projects/weft.md')).toBe('2024-01-04T10:00:00.000Z');
+  });
+
   test('rejects repositories without a HEAD commit', async () => {
     const repositoryRoot = await createRepository();
     await expect(collectContentHistory(repositoryRoot, 'HEAD')).rejects.toThrow(/no HEAD/i);

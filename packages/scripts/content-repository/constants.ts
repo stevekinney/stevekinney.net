@@ -1,6 +1,6 @@
 export const writingReservedSlugs = new Set(['page', 'rss', 'open-graph.jpg', 'llms.txt']);
 export const courseReservedSlugs = new Set(['open-graph.jpg', 'llms.txt']);
-export const lessonReservedSlugs = new Set(['open-graph.jpg', 'llms.txt']);
+export const lessonReservedSlugs = new Set(['open-graph.jpg', 'llms.txt', 'llms-full.txt']);
 export const projectReservedSlugs = new Set(['open-graph.jpg', 'llms.txt']);
 export const staticRoutes = new Set([
   '/',

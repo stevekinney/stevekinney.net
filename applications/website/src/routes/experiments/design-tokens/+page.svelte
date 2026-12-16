@@ -22,11 +22,13 @@
   import type { ConfigurationActions } from './configuration-actions';
   import { summarizeContrast, themeAnnouncement } from './display';
   import { experiment } from './experiment';
+  import { bodyClasses, headingClasses } from './field-styles';
   import { generateTheme, safeGenerateTheme } from './generate-theme';
   import type { Theme } from './generate-theme';
   import { googleFontsStylesheet } from './google-fonts';
   import { buildOutputFiles, buildSetupPrompt } from './output-files';
   import type { OutputFileId, SetupPromptTarget } from './output-files';
+  import ModeToggle from './mode-toggle.svelte';
   import Preview from './preview.svelte';
   import type { ThemeMode } from './roles';
   import type { StylesheetOptions } from './stylesheet';
@@ -351,7 +353,14 @@
   <!-- Everything below the preview loads after the page is interactive, to keep the first chunk
        small. The files come first: they are what the page is for, and the scales and the contrast
        report are reference. -->
-  <div id="files" class="scroll-mt-6">
+  <section id="files" aria-labelledby="files-heading" class="scroll-mt-6 space-y-4">
+    <div class="space-y-1">
+      <h2 id="files-heading" class={headingClasses}>Files</h2>
+      <p class={bodyClasses}>
+        A stylesheet for <code>Tailwind</code> and <code>shadcn</code>, token files in the Design
+        Tokens Community Group format (2025.10), and a short implementation brief for an agent.
+      </p>
+    </div>
     <LazySection
       load={() => import('./output-panel.svelte')}
       props={{
@@ -367,15 +376,40 @@
       }}
       name="the files"
     />
-  </div>
+  </section>
 
-  <LazySection load={() => import('./scales-section.svelte')} props={{ theme }} name="the scales" />
+  <section aria-labelledby="scales-heading" class="space-y-6">
+    <div class="space-y-1">
+      <h2 id="scales-heading" class={headingClasses}>Scales</h2>
+      <p class={bodyClasses}>
+        Every scale runs from 50 to 950. Each swatch shows its step and hex. The OKLCH values are in
+        the table at the end of this section.
+      </p>
+    </div>
+    <LazySection
+      load={() => import('./scales-section.svelte')}
+      props={{ theme }}
+      name="the scales"
+    />
+  </section>
 
-  <LazySection
-    load={() => import('./contrast-report.svelte')}
-    props={{ theme, mode: previewMode, onmodechange: setPreviewMode }}
-    name="the contrast report"
-  />
+  <section aria-labelledby="contrast-heading" class="space-y-4">
+    <div class="max-w-3xl space-y-1">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="contrast-heading" class={headingClasses}>Contrast report</h2>
+        <ModeToggle label="Contrast report mode" mode={previewMode} onchange={setPreviewMode} />
+      </div>
+      <p class={bodyClasses}>
+        Every foreground and background pair the theme uses, checked against the ratio its role
+        needs, in light and dark mode. Pairs that fall short are listed first.
+      </p>
+    </div>
+    <LazySection
+      load={() => import('./contrast-report.svelte')}
+      props={{ theme, mode: previewMode }}
+      name="the contrast report"
+    />
+  </section>
 
   <p role="status" class="sr-only" data-testid="theme-announcement">{announcement}</p>
 </div>

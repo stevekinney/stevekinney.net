@@ -13,7 +13,7 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<h2 class="sr-only">Writing</h2>
+<h1 class="sr-only">Writing</h1>
 
 <WritingPostList posts={data.posts} />
 

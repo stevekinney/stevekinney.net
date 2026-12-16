@@ -5,9 +5,12 @@ import {
   ANALYTICS_SCRIPT_ORIGIN,
   CONTENT_ASSET_ORIGIN,
   MAXIMUM_HEADER_LINE_LENGTH,
+  MARKDOWN_CONTENT_TYPE,
   MAXIMUM_HEADER_RULES,
+  NOINDEX,
   PLAIN_TEXT_CONTENT_TYPE,
   SITE_CONTENT_SECURITY_POLICY,
+  contentNegotiationHeaders,
   extensionlessContentTypes,
   renderHeadersFile,
   resolveResponseHeaders,
@@ -24,6 +27,14 @@ import {
 
 const lowercaseKeys = (headers: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
+
+/** What the site-wide rule gives every path: the site policy and `Vary: Accept`. */
+const siteWideHeaders = lowercaseKeys({ ...siteResponseHeaders, ...contentNegotiationHeaders });
+/** A playground file replaces the site policy with its own and keeps `Vary: Accept`. */
+const playgroundHeaders = lowercaseKeys({
+  ...playgroundResponseHeaders(true),
+  ...contentNegotiationHeaders,
+});
 
 const documentHash = 'a'.repeat(64);
 const stylesheetHash = 'b'.repeat(64);
@@ -46,7 +57,13 @@ const sitePaths = [
 describe('site response headers', () => {
   it('sends the site policy, and nothing else, with pages and unhashed assets', () => {
     for (const pathname of sitePaths) {
-      expect(resolveResponseHeaders(pathname)).toEqual(lowercaseKeys(siteResponseHeaders));
+      expect(resolveResponseHeaders(pathname)).toEqual(siteWideHeaders);
+    }
+  });
+
+  it('tells caches that a page and its twin vary by Accept', () => {
+    for (const pathname of ['/', '/index.md', '/writing/agent-loops', '/writing/agent-loops.md']) {
+      expect(resolveResponseHeaders(pathname).vary, pathname).toBe('Accept');
     }
   });
 
@@ -86,7 +103,7 @@ describe('site response headers', () => {
       '/_app/immutable/assets/0.abc123.css',
     ]) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'cache-control': IMMUTABLE_CACHE_CONTROL,
       });
     }
@@ -99,7 +116,7 @@ describe('site response headers', () => {
     );
     for (const [pathname, contentType] of Object.entries(extensionlessContentTypes)) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'content-type': contentType,
       });
     }
@@ -107,15 +124,13 @@ describe('site response headers', () => {
 
   it('declares UTF-8 for plain text at any depth, and leaves other types to their extension', () => {
     for (const pathname of [
-      '/llms.txt',
-      '/llms-full.txt',
       '/robots.txt',
       '/.well-known/security.txt',
       '/writing/agent-loops/llms.txt',
       '/courses/tailwind/building-a-button/llms.txt',
     ]) {
       expect(resolveResponseHeaders(pathname)).toEqual({
-        ...lowercaseKeys(siteResponseHeaders),
+        ...siteWideHeaders,
         'content-type': PLAIN_TEXT_CONTENT_TYPE,
       });
     }
@@ -125,15 +140,77 @@ describe('site response headers', () => {
   });
 });
 
+describe('Markdown twins and llms.txt files', () => {
+  const canonical = (pathname: string): string => resolveResponseHeaders(pathname).link ?? '';
+
+  it('types a twin as Markdown and points its canonical Link at the HTML page', () => {
+    for (const [twin, page] of [
+      ['/writing/agent-loops.md', '/writing/agent-loops'],
+      ['/courses/tailwind/building-a-button.md', '/courses/tailwind/building-a-button'],
+      ['/courses/tailwind.md', '/courses/tailwind'],
+      ['/writing/page/2.md', '/writing/page/2'],
+      ['/privacy.md', '/privacy'],
+    ]) {
+      const headers = resolveResponseHeaders(twin);
+      expect(headers['content-type'], twin).toBe(MARKDOWN_CONTENT_TYPE);
+      expect(headers.link, twin).toBe(`<https://stevekinney.com${page}>; rel="canonical"`);
+      expect(headers['x-robots-tag'], twin).toBeUndefined();
+      expect(headers['content-security-policy'], twin).toBeTruthy();
+    }
+  });
+
+  it('gives /index.md exactly one canonical, pointing at the home page', () => {
+    expect(canonical('/index.md')).toBe('<https://stevekinney.com/>; rel="canonical"');
+    expect(canonical('/index.md')).not.toContain(',');
+    expect(resolveResponseHeaders('/index.md')['content-type']).toBe(MARKDOWN_CONTENT_TYPE);
+  });
+
+  it('renders the home page detach after the splat rule that would add a second canonical', () => {
+    const file = renderHeadersFile();
+    expect(file).toContain('/*.md\n  Content-Type');
+    expect(file).toContain(
+      '/index.md\n  ! Link\n  Link: <https://stevekinney.com/>; rel="canonical"',
+    );
+    expect(file.indexOf('/*.md')).toBeLessThan(file.indexOf('/index.md'));
+  });
+
+  it('keeps every llms.txt and llms-full.txt file out of search and in UTF-8 plain text', () => {
+    for (const pathname of [
+      '/llms.txt',
+      '/llms-full.txt',
+      '/courses/tailwind/llms.txt',
+      '/courses/tailwind/llms-full.txt',
+    ]) {
+      expect(resolveResponseHeaders(pathname)).toEqual({
+        ...siteWideHeaders,
+        'content-type': PLAIN_TEXT_CONTENT_TYPE,
+        'x-robots-tag': NOINDEX,
+      });
+    }
+  });
+
+  it('does not noindex pages or twins', () => {
+    for (const pathname of [...sitePaths, '/writing/agent-loops.md', '/robots.txt']) {
+      expect(resolveResponseHeaders(pathname)['x-robots-tag'], pathname).toBeUndefined();
+    }
+  });
+});
+
 describe('playground response headers', () => {
   it('sends playground documents the shared playground policy and only that', () => {
     for (const pathname of playgroundDocumentPaths) {
       const headers = resolveResponseHeaders(pathname);
 
-      expect(headers).toEqual(lowercaseKeys(playgroundResponseHeaders(true)));
+      expect(headers).toEqual(playgroundHeaders);
       expect(headers['content-security-policy']).toBe(PLAYGROUND_CONTENT_SECURITY_POLICY);
       expect(headers['x-frame-options']).toBe('SAMEORIGIN');
       expect(headers['cache-control']).toBe(PLAYGROUND_CACHE_CONTROL);
+    }
+  });
+
+  it('keeps playground documents out of search', () => {
+    for (const pathname of [...playgroundDocumentPaths, playgroundStylesheetPath]) {
+      expect(resolveResponseHeaders(pathname)['x-robots-tag']).toBe(NOINDEX);
     }
   });
 
@@ -151,9 +228,7 @@ describe('playground response headers', () => {
   // rule lifting the document policy from `*.css` would serve the application unsandboxed and
   // frameable at every missing stylesheet URL.
   it('sends playground stylesheets the same policy as the documents', () => {
-    expect(resolveResponseHeaders(playgroundStylesheetPath)).toEqual(
-      lowercaseKeys(playgroundResponseHeaders(true)),
-    );
+    expect(resolveResponseHeaders(playgroundStylesheetPath)).toEqual(playgroundHeaders);
   });
 
   // A hashed URL that is a 404 now can be published by the next deployment, so a browser may
@@ -180,7 +255,7 @@ describe('playground response headers', () => {
       `/generated/playgrounds/${documentHash}.html/extra`,
       `/generated/playgroundsx/${documentHash}.html`,
     ]) {
-      expect(resolveResponseHeaders(pathname)).toEqual(lowercaseKeys(siteResponseHeaders));
+      expect(resolveResponseHeaders(pathname)).toEqual(siteWideHeaders);
     }
   });
 
@@ -226,6 +301,7 @@ describe('merged header rules', () => {
   it('applies exactly one value of each header to every response', () => {
     const single = new Set([
       ...Object.values(siteResponseHeaders),
+      ...Object.values(contentNegotiationHeaders),
       ...Object.values(playgroundResponseHeaders(true)),
       ...Object.values(extensionlessContentTypes),
       IMMUTABLE_CACHE_CONTROL,
@@ -257,6 +333,10 @@ describe('merged header rules', () => {
 describe('rendered _headers file', () => {
   const file = renderHeadersFile();
   const lines = file.trimEnd().split('\n');
+
+  it('holds fewer than 100 rules, the most Cloudflare accepts', () => {
+    expect(lines.filter((line) => line.startsWith('/')).length).toBeLessThan(MAXIMUM_HEADER_RULES);
+  });
 
   it('stays within the limits Cloudflare enforces', () => {
     expect(responseHeaderRules.length).toBeLessThanOrEqual(MAXIMUM_HEADER_RULES);

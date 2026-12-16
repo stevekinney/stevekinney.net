@@ -99,7 +99,7 @@ test('places LinkedIn share metadata before canonical and feed links', async ({ 
       image: findPosition('meta[property="og:image"]'),
       canonical: findPosition('link[rel="canonical"]'),
       writingFeed: findPosition('link[rel="alternate"][type="application/atom+xml"]'),
-      llmsAlternate: findPosition('link[rel="alternate"][type="text/plain"]'),
+      llmsAlternate: findPosition('link[rel="alternate"][type="text/markdown"]'),
     };
   });
 

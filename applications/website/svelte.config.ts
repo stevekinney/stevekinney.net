@@ -102,7 +102,8 @@ const config: Config = {
     // The site is static files only. `fallback` writes the 404 page the host
     // serves for unknown URLs; it also makes the adapter skip its own `strict`
     // check, so the guarantee that every route is prerendered comes from the
-    // root layout's `prerender = true` and `handleUnseenRoutes` below.
+    // root layout's `prerender = true`, and from `handleHttpError` below, which
+    // fails the build on any HTTP error except the few it names.
     adapter: staticAdapter({
       strict: true,
       fallback: '404.html',

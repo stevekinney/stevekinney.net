@@ -67,6 +67,32 @@ test('writing post JSON-LD contains Article schema with required fields', async 
   expect(author.name).toBe('Steve Kinney');
 });
 
+test('home page JSON-LD describes the author once, with a stable @id', async ({ page }) => {
+  await page.goto('/');
+  const items = getSchemaItems(await getJsonLd(page));
+  const people = items.filter((item) => item['@type'] === 'Person');
+  expect(people).toHaveLength(1);
+  expect(people[0]['@id']).toBe('https://stevekinney.com/#person');
+  expect(
+    (items.find((item) => item['@type'] === 'WebSite')!.author as Record<string, unknown>)['@id'],
+  ).toBe('https://stevekinney.com/#person');
+});
+
+test('writing post JSON-LD contains a Home, Writing, post BreadcrumbList', async ({ page }) => {
+  await page.goto('/writing/setup-python');
+  const items = getSchemaItems(await getJsonLd(page));
+  const breadcrumb = items.find((item) => item['@type'] === 'BreadcrumbList');
+  expect(breadcrumb, 'BreadcrumbList schema should be present on writing post').toBeTruthy();
+  const listItems = breadcrumb!.itemListElement as Record<string, unknown>[];
+  expect(listItems.map((item) => item.name)).toEqual(['Home', 'Writing', expect.any(String)]);
+  expect(listItems.map((item) => new URL(item.item as string).pathname)).toEqual([
+    '/',
+    '/writing',
+    '/writing/setup-python',
+  ]);
+  expect(items.filter((item) => item['@type'] === 'Person')).toHaveLength(0);
+});
+
 test('course index page JSON-LD contains Course schema with hasCourseInstance', async ({
   page,
 }) => {
@@ -181,12 +207,12 @@ for (const pagePath of [
       'href',
       `https://stevekinney.com${pagePath}`,
     );
-    const exported = await request.get(`${pagePath}/llms.txt`);
+    const exported = await request.get(`${pagePath}.md`);
     expect(exported.ok()).toBe(true);
-    // The export is UTF-8; without the charset a browser shows its punctuation as mojibake.
-    expect(exported.headers()['content-type']).toBe('text/plain; charset=utf-8');
+    // The twin is UTF-8; without the charset a browser shows its punctuation as mojibake.
+    expect(exported.headers()['content-type']).toBe('text/markdown; charset=utf-8');
     const text = await exported.text();
-    expect(text).toContain(`Description: ${route.description}`);
+    expect(text).toContain(`> ${route.description.replace(/\s+/g, ' ').trim()}`);
     expect(text).toContain(`Canonical: https://stevekinney.com${pagePath}`);
     if (route.modified) {
       expect(new Date(route.modified).toISOString()).toBe(route.modified);
@@ -199,10 +225,10 @@ for (const pagePath of [
     if (route.contentType === 'lesson') {
       expect(schema!.datePublished).toBeUndefined();
       await expect(page.locator('meta[property="article:published_time"]')).toHaveCount(0);
-      expect(text).not.toMatch(/^Date:/m);
+      expect(text).not.toMatch(/^Published:/m);
     } else {
       expect(schema!.datePublished).toBe(new Date(route.date).toISOString());
-      expect(text).toContain(`Date: ${route.date}`);
+      expect(text).toMatch(new RegExp(`^Published: ${route.date}( ·|$)`, 'm'));
     }
   });
 }

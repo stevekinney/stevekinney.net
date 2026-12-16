@@ -45,7 +45,7 @@ From the repository root, use its pinned Bun and Node versions:
 
 ```sh
 bun run continuous-integration:validate
-bun run test:og-metadata
+bun run test:build-output
 with-turborepo-cache bun run build
 bun run test:integration
 ```

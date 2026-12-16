@@ -94,7 +94,15 @@ export const contentDevelopmentPaths = (workspaceRoot: string): ContentDevelopme
       path.join(workspaceRoot, 'image-manifest.json'),
     ],
     // The content build only checks that a linked static file exists, so editing one is a no-op.
-    existenceDependencies: [path.join(website, 'static')],
+    existenceDependencies: [
+      path.join(website, 'static'),
+      // Each page here is dated by its last commit (`pageDates`), so editing one changes nothing
+      // until it is committed; adding or removing one adds or removes a date. Mirrors the
+      // `@stevekinney/scripts#content:build` inputs in `turbo.json`.
+      path.join(website, 'src', 'routes', 'experiments'),
+      path.join(website, 'src', 'routes', 'privacy'),
+      path.join(website, 'src', 'routes', 'terms'),
+    ],
     enhancementSourceDirectories: [
       path.resolve(workspaceRoot, 'packages', 'content-enhancements', 'src'),
     ],

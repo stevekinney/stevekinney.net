@@ -5,11 +5,11 @@
   import PullRequest from '$lib/components/pull-request.svelte';
   import SEO from '$lib/components/seo.svelte';
   import { url } from '@stevekinney/utilities/metadata';
-  import { buildArticleSchema } from '$lib/structured-data';
+  import { buildArticleSchema, buildBreadcrumbSchema } from '$lib/structured-data';
 
   const { data } = $props();
 
-  const articleJsonLd = $derived(
+  const jsonLd = $derived([
     buildArticleSchema({
       title: data.meta.title,
       description: data.meta.description,
@@ -18,7 +18,12 @@
       articleUrl: `${url}/writing/${data.slug}`,
       imageUrl: `${url}/writing/${data.slug}/open-graph.jpg`,
     }),
-  );
+    buildBreadcrumbSchema([
+      { name: 'Home', url },
+      { name: 'Writing', url: `${url}/writing` },
+      { name: data.meta.title, url: `${url}/writing/${data.slug}` },
+    ]),
+  ]);
 </script>
 
 <SEO
@@ -27,7 +32,7 @@
   date={data.meta.date}
   modified={data.meta.modified}
   type="article"
-  jsonLd={articleJsonLd}
+  {jsonLd}
 />
 
 <ContentEnhancements />

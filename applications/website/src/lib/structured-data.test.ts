@@ -7,6 +7,8 @@ import {
   buildLessonSchema,
   serializeJsonLd,
   buildWebSiteSchema,
+  PERSON_ID,
+  personReference,
 } from './structured-data';
 
 describe('buildWebSiteSchema', () => {
@@ -28,6 +30,54 @@ describe('buildPersonSchema', () => {
     const schema = buildPersonSchema();
     expect(schema['@type']).toBe('Person');
     expect(schema).not.toHaveProperty('@context');
+  });
+});
+
+describe('the author', () => {
+  it('has one identifier, on the canonical origin', () => {
+    expect(PERSON_ID).toBe('https://stevekinney.com/#person');
+    expect(buildPersonSchema()['@id']).toBe(PERSON_ID);
+  });
+
+  it('lists profile pages on their current addresses', () => {
+    const { sameAs } = buildPersonSchema();
+
+    expect(sameAs).toContain('https://x.com/stevekinney');
+    expect(sameAs.join(' ')).not.toContain('twitter.com');
+    for (const profile of sameAs) expect(profile).toMatch(/^https:\/\//);
+  });
+
+  it('is described once, and every other node points at it by @id', () => {
+    const nodes = [
+      buildWebSiteSchema(),
+      buildArticleSchema({
+        title: 'T',
+        description: 'D',
+        datePublished: '2024-01-01',
+        articleUrl: 'https://stevekinney.com/writing/t',
+        imageUrl: 'https://stevekinney.com/writing/t/open-graph.jpg',
+      }),
+      buildCourseSchema({
+        name: 'C',
+        description: 'D',
+        courseUrl: 'https://stevekinney.com/courses/c',
+      }),
+      buildLessonSchema({
+        name: 'L',
+        description: 'D',
+        lessonUrl: 'https://stevekinney.com/courses/c/l',
+        courseName: 'C',
+        courseUrl: 'https://stevekinney.com/courses/c',
+      }),
+    ];
+    const references = nodes.flatMap((node) => {
+      const fields = node as Record<string, unknown>;
+      return [fields.author, fields.publisher, fields.provider].filter(Boolean);
+    });
+
+    expect(references.length).toBeGreaterThanOrEqual(5);
+    for (const reference of references) expect(reference).toEqual(personReference());
+    expect(Object.keys(personReference()).sort()).toEqual(['@id', '@type', 'name', 'url']);
   });
 });
 

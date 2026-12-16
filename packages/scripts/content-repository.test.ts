@@ -78,7 +78,7 @@ describe('collectContentRepository', () => {
     const route = repository.routes['/writing/setup-python'];
 
     expect(route.sourceHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(route.llmsPath).toBe('/writing/setup-python/llms.txt');
+    expect(route).not.toHaveProperty('llmsPath');
     expect(route.openGraphPath).toBe('/writing/setup-python/open-graph.jpg');
   });
 
@@ -123,23 +123,23 @@ describe('collectContentRepository', () => {
     });
   });
 
-  test('includes canonical and legacy prerender entries for long-form content routes', async () => {
+  test('lists one prerender entry per page and none for a .md address, which is a twin', async () => {
     const repository = await repositoryPromise;
+    const { writing, courses, lessons, projects } = repository.prerenderEntries;
 
-    expect(repository.prerenderEntries.writing).toContainEqual({ slug: 'setup-python' });
-    expect(repository.prerenderEntries.writing).toContainEqual({ slug: 'setup-python.md' });
-    expect(repository.prerenderEntries.courses).toContainEqual({ course: 'testing' });
-    expect(repository.prerenderEntries.courses).toContainEqual({ course: 'testing.md' });
-    expect(repository.prerenderEntries.courses).toContainEqual({ course: 'the-basics.md' });
-    expect(repository.prerenderEntries.lessons).toContainEqual({
-      course: 'testing',
-      lesson: 'the-basics',
-    });
-    expect(repository.prerenderEntries.lessons).toContainEqual({
-      course: 'testing',
-      lesson: 'the-basics.md',
-    });
-    expect(repository.prerenderEntries.projects).toContainEqual({ project: 'weft' });
+    expect(writing).toContainEqual({ slug: 'setup-python' });
+    expect(courses).toContainEqual({ course: 'testing' });
+    expect(lessons).toContainEqual({ course: 'testing', lesson: 'the-basics' });
+    expect(projects).toContainEqual({ project: 'weft' });
+    expect(writing).toHaveLength(repository.writing.length);
+    expect(courses).toHaveLength(repository.courses.length);
+    expect(lessons).toHaveLength(repository.lessons.length);
+    const addresses = [
+      ...writing.map(({ slug }) => slug),
+      ...courses.map(({ course }) => course),
+      ...lessons.map(({ lesson }) => lesson),
+    ];
+    expect(addresses.filter((address) => address.endsWith('.md'))).toEqual([]);
   });
 
   test('extracts canonical Tailwind playground definitions', async () => {
@@ -266,9 +266,9 @@ describe('collectContentRepository', () => {
       const hostNormalized = first.normalizedDocuments[hostSourcePath];
 
       expect(hostDocument?.aliases).toEqual(['Fixture Host']);
-      expect(
-        first.writing.find((item) => item.sourcePath === hostSourcePath)?.tags,
-      ).toBeUndefined();
+      const hostEntry = first.writing.find((item) => item.sourcePath === hostSourcePath);
+      expect(hostEntry).toBeDefined();
+      expect(hostEntry).not.toHaveProperty('tags');
       expect(
         first.publicationIndex.documents.some(
           (item) =>

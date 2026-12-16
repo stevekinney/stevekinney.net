@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agent-text-paths": "./agent-text-paths.ts",
     "./affiliate-url": "./affiliate-url.ts",
     "./compare-by-code-unit": "./compare-by-code-unit.ts",
     "./content-types": "./content-types.ts",

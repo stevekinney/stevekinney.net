@@ -48,8 +48,6 @@ import {
 const compareByDate = (left: { date: string }, right: { date: string }): number =>
   new Date(right.date).getTime() - new Date(left.date).getTime();
 
-const unique = <T>(values: T[]): T[] => [...new Set(values)];
-
 const loadCourseContentsSource = async (
   absolutePath: string,
   issues: ContentValidationIssue[],
@@ -164,6 +162,8 @@ export const buildCourseEntry = async (
         ? loadMarkdownSourceFromRaw(lessonPath, cachedSource, issues)
         : await loadMarkdownSource(lessonPath, issues);
     const sourcePath = lessonSource.sourcePath;
+    // Lessons publish no tags, but a malformed value is still an issue, as it is for a post.
+    normalizeListProperty(lessonSource, 'tags', issues);
 
     lessons.push({
       title: requiredString(sourcePath, lessonSource.data.title, 'title', issues),
@@ -172,7 +172,6 @@ export const buildCourseEntry = async (
       slug: lessonSlug,
       courseSlug,
       courseTitle,
-      tags: normalizeListProperty(lessonSource, 'tags', issues),
       sourcePath,
       sourceHash: lessonSource.sourceHash,
       path: `/courses/${courseSlug}/${lessonSlug}`,
@@ -208,6 +207,7 @@ export const buildCourseEntry = async (
 export const buildProjectEntry = async (
   source: MarkdownSource,
   issues: ContentValidationIssue[],
+  history: ContentHistory,
 ): Promise<ProjectRecord> => {
   const { data, sourceHash, sourcePath } = source;
   const slug = path.basename(source.absolutePath, '.md');
@@ -229,6 +229,7 @@ export const buildProjectEntry = async (
     ...(productionUrl ? { productionUrl } : {}),
     ...(writingPath ? { writingPath } : {}),
     ...(youtubeUrl ? { youtubeUrl } : {}),
+    ...(history.modified.has(sourcePath) ? { modified: history.modified.get(sourcePath) } : {}),
     slug,
     sourcePath,
     sourceHash,
@@ -247,7 +248,6 @@ export const buildRoutes = (
   for (const entry of writingEntries) {
     routes.set(entry.path, {
       ...entry,
-      llmsPath: `${entry.path}/llms.txt`,
       openGraphPath: `${entry.path}/open-graph.jpg`,
       contentType: 'writing',
     });
@@ -262,7 +262,6 @@ export const buildRoutes = (
       modified: course.modified,
       sourcePath: course.sourcePath,
       sourceHash: course.sourceHash,
-      llmsPath: `${course.path}/llms.txt`,
       openGraphPath: `${course.path}/open-graph.jpg`,
       contentType: 'course',
       courseSlug: course.slug,
@@ -277,7 +276,6 @@ export const buildRoutes = (
         modified: lesson.modified,
         sourcePath: lesson.sourcePath,
         sourceHash: lesson.sourceHash,
-        llmsPath: `${lesson.path}/llms.txt`,
         openGraphPath: `${lesson.path}/open-graph.jpg`,
         contentType: 'lesson',
         courseSlug: lesson.courseSlug,
@@ -292,9 +290,9 @@ export const buildRoutes = (
       path: project.path,
       title: project.name,
       description: project.description,
+      ...(project.modified ? { modified: project.modified } : {}),
       sourcePath: project.sourcePath,
       sourceHash: project.sourceHash,
-      llmsPath: `${project.path}/llms.txt`,
       openGraphPath: `${project.path}/open-graph.jpg`,
       contentType: 'project',
       projectSlug: project.slug,
@@ -369,40 +367,9 @@ export const buildPrerenderEntries = (
   courseEntries: CourseRecord[],
   lessonEntries: ContentRepository['lessons'],
   projectEntries: ProjectIndexEntry[],
-): GeneratedContent['prerenderEntries'] => {
-  const uniqueLessonRedirectSlugs = lessonEntries
-    .reduce<Map<string, string | null>>((map, lesson) => {
-      const existing = map.get(lesson.slug);
-      if (existing && existing !== lesson.courseSlug) {
-        map.set(lesson.slug, null);
-      } else if (!map.has(lesson.slug)) {
-        map.set(lesson.slug, lesson.courseSlug);
-      }
-
-      return map;
-    }, new Map<string, string | null>())
-    .entries();
-
-  const legacyCourseRedirectEntries = unique([
-    ...courseEntries.map((entry) => `${entry.slug}.md`),
-    ...[...uniqueLessonRedirectSlugs]
-      .filter(([, courseSlug]) => courseSlug !== null)
-      .map(([lessonSlug]) => `${lessonSlug}.md`),
-  ]).map((course) => ({ course }));
-
-  return {
-    writing: [
-      ...writingEntries.map((entry) => ({ slug: entry.slug })),
-      ...writingEntries.map((entry) => ({ slug: `${entry.slug}.md` })),
-    ],
-    courses: [
-      ...courseEntries.map((entry) => ({ course: entry.slug })),
-      ...legacyCourseRedirectEntries,
-    ],
-    lessons: [
-      ...lessonEntries.map((entry) => ({ course: entry.courseSlug, lesson: entry.slug })),
-      ...lessonEntries.map((entry) => ({ course: entry.courseSlug, lesson: `${entry.slug}.md` })),
-    ],
-    projects: projectEntries.map((entry) => ({ project: entry.slug })),
-  };
-};
+): GeneratedContent['prerenderEntries'] => ({
+  writing: writingEntries.map((entry) => ({ slug: entry.slug })),
+  courses: courseEntries.map((entry) => ({ course: entry.slug })),
+  lessons: lessonEntries.map((entry) => ({ course: entry.courseSlug, lesson: entry.slug })),
+  projects: projectEntries.map((entry) => ({ project: entry.slug })),
+});
