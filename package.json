@@ -22,6 +22,7 @@
     "sync": "bun packages/scripts/run-with-content-history.ts turbo run sync --filter=@stevekinney/website",
     "check": "bun packages/scripts/run-with-content-history.ts turbo run check --filter=@stevekinney/website --filter=@stevekinney/images",
     "check:scripts": "tsc -p packages/scripts && tsc -p tests",
+    "zone:check": "bun packages/scripts/zone-rules/check-zone-rules.ts",
     "check:watch": "bun packages/scripts/run-with-content-history.ts turbo run check:watch --filter=@stevekinney/website",
     "lint": "prettier --cache --check . && eslint --cache .",
     "format": "prettier --write .",

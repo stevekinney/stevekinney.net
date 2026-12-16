@@ -1,0 +1,67 @@
+{
+  "zone": "stevekinney.com",
+  "zoneId": "732437dff61b4fdbff53041cac40c962",
+  "phases": {
+    "http_request_transform": [
+      {
+        "description": "Markdown for agents: the home page",
+        "expression": "(http.request.uri.path eq \"/\" and any(http.request.headers[\"accept\"][*] contains \"text/markdown\"))",
+        "action": "rewrite",
+        "action_parameters": {
+          "uri": {
+            "path": {
+              "value": "/index.md"
+            }
+          }
+        },
+        "enabled": true
+      },
+      {
+        "description": "Markdown for agents: every other page",
+        "expression": "(any(http.request.headers[\"accept\"][*] contains \"text/markdown\") and http.request.uri.path ne \"/\" and not ends_with(http.request.uri.path, \"/\") and not http.request.uri.path contains \".\" and not starts_with(http.request.uri.path, \"/_app/\") and not starts_with(http.request.uri.path, \"/generated/\") and not starts_with(http.request.uri.path, \"/cdn-cgi/\") and http.request.uri.path ne \"/writing/rss\")",
+        "action": "rewrite",
+        "action_parameters": {
+          "uri": {
+            "path": {
+              "expression": "concat(http.request.uri.path, \".md\")"
+            }
+          }
+        },
+        "enabled": true
+      }
+    ],
+    "http_request_dynamic_redirect": [
+      {
+        "description": "www to apex",
+        "expression": "(http.host eq \"www.stevekinney.com\")",
+        "action": "redirect",
+        "action_parameters": {
+          "from_value": {
+            "preserve_query_string": true,
+            "status_code": 308,
+            "target_url": {
+              "expression": "concat(\"https://stevekinney.com\", http.request.uri.path)"
+            }
+          }
+        },
+        "enabled": true
+      }
+    ],
+    "http_response_headers_transform": [
+      {
+        "description": "Do not cache missing immutable chunks",
+        "expression": "(http.response.code eq 404 and starts_with(http.request.uri.path, \"/_app/immutable/\"))",
+        "action": "rewrite",
+        "action_parameters": {
+          "headers": {
+            "Cache-Control": {
+              "operation": "set",
+              "value": "public, max-age=0, must-revalidate"
+            }
+          }
+        },
+        "enabled": true
+      }
+    ]
+  }
+}
