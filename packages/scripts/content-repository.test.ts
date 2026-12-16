@@ -266,9 +266,9 @@ describe('collectContentRepository', () => {
       const hostNormalized = first.normalizedDocuments[hostSourcePath];
 
       expect(hostDocument?.aliases).toEqual(['Fixture Host']);
-      expect(
-        first.writing.find((item) => item.sourcePath === hostSourcePath)?.tags,
-      ).toBeUndefined();
+      const hostEntry = first.writing.find((item) => item.sourcePath === hostSourcePath);
+      expect(hostEntry).toBeDefined();
+      expect(hostEntry).not.toHaveProperty('tags');
       expect(
         first.publicationIndex.documents.some(
           (item) =>
