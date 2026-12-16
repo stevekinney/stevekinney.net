@@ -45,7 +45,8 @@
     "content:fix": "bun packages/scripts/content-repository/audit.ts --fix",
     "playgrounds:build": "bun packages/scripts/run-with-content-history.ts turbo run playgrounds:build --filter=@stevekinney/scripts",
     "content-enhancements:build": "bun packages/scripts/run-with-content-history.ts turbo run content-enhancements:build --filter=@stevekinney/scripts",
-    "open-graph:build": "bun packages/scripts/run-with-content-history.ts turbo run open-graph:build --filter=@stevekinney/scripts"
+    "open-graph:build": "bun packages/scripts/run-with-content-history.ts turbo run open-graph:build --filter=@stevekinney/scripts",
+    "live:check": "bun packages/scripts/live-site/check-live-site.ts"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^5.3.1",
