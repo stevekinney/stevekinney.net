@@ -84,10 +84,19 @@ runtime routes. Anything that needs a server is produced at build time or does n
   `CLOUDFLARE_ACCOUNT_ID` secret is missing.
 - **`build/_headers` is generated.** `finalize-website-build.ts` writes it, through `response-headers-build.ts`, at the end of the build
   from the one policy in `packages/utilities/response-headers.ts`. Never hand-write a
-  `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`.
+  `_headers` file. Redirects are hand-written in `applications/website/static/_redirects`, each exact extensionless one with a `.md` companion (see Cloudflare zone rules).
 - **Analytics** is Cloudflare Web Analytics, injected by Cloudflare at the edge for pages served
   from the proxied `stevekinney.com` zone. The build emits no beacon and needs no token, so the
   `*.workers.dev` URL reports nothing. The Content Security Policy allows the beacon's origins.
+
+### Cloudflare zone rules
+
+Four settings live in the `stevekinney.com` zone, not in this repository. Change them in the dashboard or through the API, and update this list in the same pull request.
+
+- **Markdown for agents** (a URL rewrite rule, phase `http_request_transform`): a request whose `Accept` contains `text/markdown` gets the page's twin. `/` becomes `/index.md`, and any other path with no dot and no trailing slash, outside `/_app/` and `/generated/` and other than `/writing/rss`, gets `.md` appended. The rewrite runs before `_redirects`, so every exact extensionless redirect needs a `.md` companion (`tests/agent-text.test.ts` fails one without), and every response carries `Vary: Accept`.
+- **www to apex** (a redirect rule, phase `http_request_dynamic_redirect`): `www.stevekinney.com` answers 308 with the same path and query on `https://stevekinney.com`.
+- **Do not cache missing immutable chunks** (a response header rule, phase `http_response_headers_transform`): a 404 under `/_app/immutable/` gets `Cache-Control: public, max-age=0, must-revalidate`, replacing the year-long lifetime `_headers` gives every path there.
+- **Crawler Hints** (Caching → Configuration) is meant to be on, so Cloudflare tells IndexNow search engines when a page changes. It is a dashboard setting that an API token cannot change.
 
 ## Images
 

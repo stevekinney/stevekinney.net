@@ -87,7 +87,6 @@ export type ContentRouteBase = {
   modified?: string;
   sourcePath: string;
   sourceHash: string;
-  llmsPath: string;
   openGraphPath: string;
   contentType: ContentType;
 };
