@@ -118,6 +118,14 @@
   line-height: 1.5;
 }
 
+/* The page cuts off what runs past its edge, so a table too wide for a phone scrolls by itself. */
+@media (max-width: 899px) {
+  .prose :where(table):not(:where(.not-prose, .not-prose *)) {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 .prose > :first-child {
   margin-top: 0;
 }
