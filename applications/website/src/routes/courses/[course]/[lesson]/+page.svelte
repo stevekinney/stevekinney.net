@@ -1,11 +1,14 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import Abstract from '$lib/components/abstract.svelte';
+  import AsideLinks from '$lib/components/aside-links.svelte';
   import ContentEnhancements from '$lib/components/content-enhancements.svelte';
-  import Date from '$lib/components/date.svelte';
+  import Masthead from '$lib/components/masthead.svelte';
   import OpenInObsidian from '$lib/components/open-in-obsidian.svelte';
   import PullRequest from '$lib/components/pull-request.svelte';
+  import ReadingLayout from '$lib/components/reading-layout.svelte';
   import SEO from '$lib/components/seo.svelte';
-  import { getLessonNavigation } from '$lib/lesson-navigation';
+  import { findCourseSection, getLessonNavigation, lessonHref } from '$lib/lesson-navigation';
   import { url } from '@stevekinney/utilities/metadata';
   import { buildBreadcrumbSchema, buildLessonSchema } from '$lib/structured-data';
 
@@ -28,8 +31,17 @@
   ]);
 
   const lessonNavigation = $derived(getLessonNavigation(data.course.contents, page.params.lesson));
-  const prevLesson = $derived(lessonNavigation.previous);
+  const previousLesson = $derived(lessonNavigation.previous);
   const nextLesson = $derived(lessonNavigation.next);
+
+  const section = $derived(findCourseSection(data.course.contents, page.params.lesson));
+  const sectionLessons = $derived(
+    (section?.item ?? []).map(({ href, title }) => {
+      const address = lessonHref(data.course.slug, href);
+      return { href: address, label: title, current: address === page.url.pathname };
+    }),
+  );
+  const contents = $derived(data.headings.map(({ id, text }) => ({ href: `#${id}`, label: text })));
 </script>
 
 <SEO
@@ -41,65 +53,75 @@
 
 <ContentEnhancements />
 
-<OpenInObsidian repositoryPath={data.sourcePath} />
+<Masthead title={data.title} />
 
-<div class="space-y-10">
-  <nav aria-label="Breadcrumb" class="space-y-2">
-    <ol class="flex gap-2">
-      <li>
-        <a href="/courses" class="text-primary-600 dark:text-primary-200 block">Courses</a>
-      </li>
-      <li aria-hidden="true">&rarr;</li>
-      <li>
-        <a href="/courses/{data.course.slug}" class="text-primary-600 dark:text-primary-200 block">
-          {data.course.title}
-        </a>
-      </li>
-    </ol>
-  </nav>
-  <hgroup class="space-y-2">
-    <h1 class="text-4xl font-bold">{data.title}</h1>
-  </hgroup>
+<ReadingLayout asideLabel="About this lesson">
+  {#snippet aside()}
+    <p>
+      <a class="underlined font-bold" href="/courses/{data.course.slug}">{data.course.title}</a>
+    </p>
+    {#if section?.title}
+      <AsideLinks named title={section.title} links={sectionLessons} />
+    {/if}
+    <AsideLinks title="On this page" links={contents} />
+  {/snippet}
 
+  <OpenInObsidian repositoryPath={data.sourcePath} />
+  <Abstract label="About this lesson" text={data.description} />
   <div data-content-document>
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
     {@html data.contentHtml}
   </div>
 
-  {#if prevLesson || nextLesson}
-    <nav aria-label="Lesson navigation" class="flex justify-between gap-4">
-      <div>
-        {#if prevLesson}
-          <a
-            rel="prev"
-            href="/courses/{data.course.slug}/{prevLesson.slug}"
-            class="text-primary-600 dark:text-primary-200 flex flex-col"
+  {#if previousLesson || nextLesson}
+    <nav aria-label="Lesson navigation">
+      {#if nextLesson}
+        <a class="next" rel="next" href="/courses/{data.course.slug}/{nextLesson.slug}">
+          <span>Next</span>
+          <span class="title">{nextLesson.title}</span>
+        </a>
+      {/if}
+      {#if previousLesson}
+        <p>
+          Previous:
+          <a class="underlined" rel="prev" href="/courses/{data.course.slug}/{previousLesson.slug}"
+            >{previousLesson.title}</a
           >
-            <span class="text-xs text-slate-500 dark:text-gray-400">Previous</span>
-            <span>{prevLesson.title}</span>
-          </a>
-        {/if}
-      </div>
-      <div class="text-right">
-        {#if nextLesson}
-          <a
-            rel="next"
-            href="/courses/{data.course.slug}/{nextLesson.slug}"
-            class="text-primary-600 dark:text-primary-200 flex flex-col"
-          >
-            <span class="text-xs text-slate-500 dark:text-gray-400">Next</span>
-            <span>{nextLesson.title}</span>
-          </a>
-        {/if}
-      </div>
+        </p>
+      {/if}
     </nav>
   {/if}
 
-  {#if data.modified}
-    <p class="my-6 text-right text-sm text-slate-500 dark:text-gray-400">
-      Last modified on <Date date={data.modified} />.
-    </p>
-  {/if}
-</div>
+  <PullRequest repositoryPath={data.sourcePath} modified={data.modified} />
+</ReadingLayout>
 
-<PullRequest repositoryPath={data.sourcePath} />
+<style>
+  nav {
+    padding-top: 40px;
+  }
+
+  nav,
+  .next span {
+    display: block;
+  }
+
+  .next,
+  p {
+    font-size: 17px;
+    color: var(--soft);
+  }
+
+  .next .title {
+    font-size: var(--title-next);
+    line-height: 1.04;
+    color: var(--ink);
+  }
+
+  .next:hover .title {
+    text-shadow: var(--bend);
+  }
+
+  nav p {
+    padding-top: 14px;
+  }
+</style>

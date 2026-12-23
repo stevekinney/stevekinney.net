@@ -129,7 +129,7 @@ function getMermaid(): Promise<typeof import('mermaid')> {
           signalTextColor: '#d6deeb',
           activationBkgColor: '#1d3b53',
           activationBorderColor: '#7e57c2',
-          sequenceNumberColor: '#011627',
+          sequenceNumberColor: '#0d0d0d',
           loopTextColor: '#c792ea',
 
           // Gantt chart
@@ -151,11 +151,11 @@ function getMermaid(): Promise<typeof import('mermaid')> {
           nodeBorder: '#7e57c2',
           mainBkg: '#1d3b53',
           nodeBkg: '#1d3b53',
-          edgeLabelBackground: '#011627',
+          edgeLabelBackground: '#0d0d0d',
 
           // Relationships
           relationColor: '#7e8fa3',
-          relationLabelBackground: '#011627',
+          relationLabelBackground: '#0d0d0d',
           relationLabelColor: '#d6deeb',
         },
       });
@@ -294,7 +294,7 @@ function fixNodeLabelContrast(wrapper: HTMLElement): void {
 
     const luminance = relativeLuminance(rgb);
     // Light backgrounds need dark text; dark backgrounds need light text.
-    const textColor = luminance > 0.5 ? '#011627' : '#d6deeb';
+    const textColor = luminance > 0.5 ? '#0d0d0d' : '#d6deeb';
 
     const labels = node.querySelectorAll<HTMLElement | SVGElement>(
       '.nodeLabel, foreignObject span, foreignObject p, text',

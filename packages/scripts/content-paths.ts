@@ -36,11 +36,6 @@ export const contentEnhancementsPackageRoot = path.resolve(
   'packages',
   'content-enhancements',
 );
-const contentEnhancementsSourceDirectory = path.resolve(contentEnhancementsPackageRoot, 'src');
-export const contentEnhancementsEntryPath = path.resolve(
-  contentEnhancementsSourceDirectory,
-  'content-enhancements.ts',
-);
 export const generatedContentEnhancementsDirectory = path.resolve(
   generatedContentDirectory,
   'content-enhancements',

@@ -2,6 +2,7 @@
   import { Plus } from '@lucide/svelte';
   import { onMount, tick } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import Button from '$lib/components/button';
   import PasteBox from '$lib/experiments/paste-box.svelte';
@@ -138,12 +139,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Is the difference real, or just noise?
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Is the difference real, or just noise?" />
+
+<div class="space-y-12 pt-11">
+  <header class="space-y-3">
+    <p class="introduction">
       You tried a new way of working and it felt faster. Whether five timings can prove it depends
       less on the timings than on how you collected them. Choose a design for both your grid and the
       example. A is your usual way of working and B is the new one.

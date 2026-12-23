@@ -1,16 +1,19 @@
 <script lang="ts">
-  import CourseContentsSidebar from '$lib/course-contents-sidebar.svelte';
+  import { page } from '$app/state';
+  import CourseLessons from '$lib/course-lessons.svelte';
   import type { Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
-  const { children, data }: { children?: Snippet; data: LayoutData } = $props();
+  const { children, data }: { children: Snippet; data: LayoutData } = $props();
 </script>
 
-<div class="grid grid-cols-1 gap-8 lg:grid-cols-[calc(100%_-_20rem)18rem]">
-  <section class="max-w-full">
-    {@render children?.()}
-  </section>
-  {#if data.contents}
-    <CourseContentsSidebar data={data.contents} courseSlug={data.course.slug} />
-  {/if}
-</div>
+{@render children()}
+
+{#if data.contents?.section.length}
+  <CourseLessons
+    contents={data.contents}
+    courseSlug={data.course.slug}
+    currentPath={page.url.pathname}
+    title={page.params.lesson ? 'Every Lesson' : 'Lessons'}
+  />
+{/if}

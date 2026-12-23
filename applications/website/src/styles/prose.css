@@ -1,0 +1,227 @@
+/*
+ * Everything Markdown renders to. The typography plugin supplies the defaults; these are the site's
+ * own sizes. They sit outside a cascade layer so they win over the plugin's utilities.
+ */
+.prose {
+  --tw-prose-body: var(--ink);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-links: var(--ink);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-counters: var(--soft);
+  --tw-prose-bullets: var(--soft);
+  --tw-prose-hr: var(--ink);
+  --tw-prose-quotes: var(--ink);
+  --tw-prose-quote-borders: var(--accent);
+  --tw-prose-captions: var(--soft);
+  --tw-prose-code: var(--ink);
+  --tw-prose-th-borders: var(--ink);
+  --tw-prose-td-borders: var(--color-slate-300);
+
+  font-size: 18px;
+  line-height: 1.62;
+}
+
+@media (prefers-color-scheme: dark) {
+  .prose {
+    --tw-prose-td-borders: var(--color-slate-700);
+  }
+}
+
+@media (max-width: 899px) {
+  .prose {
+    font-size: 17px;
+  }
+}
+
+.prose :where(p, ul, ol, dl):not(:where(.not-prose, .not-prose *, .callout *, li *)) {
+  margin-block: 0 20px;
+}
+
+.prose :where(p):not(:where(.not-prose *)) {
+  text-wrap: pretty;
+}
+
+.prose :where(h2):not(:where(.not-prose, .not-prose *)) {
+  margin: 52px 0 16px;
+  font-family: var(--font-serif);
+  font-size: var(--title-heading);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.prose :where(h3, h4):not(:where(.not-prose, .not-prose *)) {
+  margin: 12px 0 8px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.prose :where(h4):not(:where(.not-prose, .not-prose *)) {
+  font-size: 18px;
+}
+
+.prose :where(a):not(:where(.not-prose, .not-prose *)) {
+  font-weight: 600;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.prose :where(a:hover):not(:where(.not-prose, .not-prose *)) {
+  color: var(--accent);
+}
+
+.prose :where(strong):not(:where(.not-prose, .not-prose *)) {
+  font-weight: 700;
+}
+
+.prose :where(blockquote):not(:where(.not-prose, .not-prose *)) {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.prose :where(code):not(:where(pre *, .not-prose, .not-prose *)) {
+  font-size: 0.88em;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.prose :where(h2 code):not(:where(.not-prose, .not-prose *)) {
+  font-size: 0.76em;
+}
+
+/* The highlighter writes its theme's background on each block, and the block's box has its own. */
+[data-language] pre.shiki {
+  background: none !important;
+}
+
+.prose :where(code):not(:where(.not-prose, .not-prose *))::before,
+.prose :where(code):not(:where(.not-prose, .not-prose *))::after {
+  content: none;
+}
+
+.prose :where(img, picture, video, figure):not(:where(.not-prose, .not-prose *)) {
+  margin-block: 10px 32px;
+}
+
+.prose :where(picture img, figure img):not(:where(.not-prose, .not-prose *)) {
+  margin-block: 0;
+}
+
+.prose :where(table):not(:where(.not-prose, .not-prose *)) {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+/*
+ * The browser adds a contents list before the first heading. A wide page already has one beside the
+ * article, so only a phone shows this one.
+ */
+@media (min-width: 900px) {
+  .prose > nav[aria-label='On this page'] {
+    display: none;
+  }
+}
+
+/* A note is a black slab in the light theme and a white one in the dark theme, whatever its kind. */
+.callout {
+  padding: 26px 30px;
+  border-radius: 0;
+  margin-block: 10px 32px;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--paper);
+  background: var(--ink);
+  mix-blend-mode: normal;
+
+  --tw-prose-body: var(--paper);
+  --tw-prose-bold: var(--paper);
+  --tw-prose-links: var(--paper);
+  --tw-prose-code: var(--paper);
+  --tw-prose-headings: var(--paper);
+  --tw-prose-counters: var(--paper);
+  --tw-prose-bullets: var(--paper);
+  --tw-prose-quotes: var(--paper);
+  --tw-prose-th-borders: var(--paper);
+}
+
+.callout :where(a, strong, code, li, h3, h4) {
+  color: inherit;
+}
+
+.callout a:hover {
+  color: inherit;
+}
+
+.callout a {
+  text-decoration-color: currentcolor;
+}
+
+.callout-title {
+  gap: 0.6rem;
+  padding: 0;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: inherit;
+}
+
+.callout-title-icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.callout-content > * {
+  margin-block: 0 14px;
+}
+
+.callout-content > :first-child {
+  margin-top: 10px;
+}
+
+.callout-content > :last-child {
+  margin-bottom: 0;
+}
+
+.callout-content:empty {
+  display: none;
+}
+
+/* A note inside a note is outlined, so the two don't run together. */
+.callout .callout {
+  padding: 18px 20px;
+  margin-block: 0 14px;
+  font-size: 1em;
+  border: 1.5px solid currentcolor;
+}
+
+.callout .callout .callout-title {
+  font-size: 24px;
+}
+
+@media (max-width: 899px) {
+  .prose > .callout {
+    width: calc(100% + 2 * var(--side));
+    max-width: none;
+    padding-inline: 20px;
+    margin-inline: calc(var(--side) * -1);
+  }
+}
+
+@media (forced-colors: active) {
+  .callout {
+    border: 1.5px solid CanvasText;
+  }
+}

@@ -1,3 +1,4 @@
+import { listPageHeadings } from '@stevekinney/markdown/page-headings';
 import { error } from '@sveltejs/kit';
 
 import type { RepositoryPath } from '$lib/repository-path';
@@ -15,6 +16,8 @@ export const load: PageServerLoad = async ({ params }) => {
     throw error(404, 'Post not found');
   }
 
+  const contentHtml = await renderWritingDocument(route.sourcePath);
+
   return {
     slug: route.slug,
     sourcePath: route.sourcePath as RepositoryPath,
@@ -24,7 +27,8 @@ export const load: PageServerLoad = async ({ params }) => {
       date: route.date,
       modified: route.modified,
     },
-    contentHtml: await renderWritingDocument(route.sourcePath),
+    headings: listPageHeadings(contentHtml),
+    contentHtml,
   };
 };
 

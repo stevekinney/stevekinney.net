@@ -16,4 +16,4 @@ I'm also an **instructor** at [Frontend Masters](https://frontendmasters.com/?ut
 
 I actually started my career in public education. I was an NYC public school teacher in high-need schools across Manhattan, Brooklyn, and Queens. I technically had my principal's license, but I never ended up using it.
 
-I've co-founded [DinosaurJS](https://dinosaurjs.org), a JavaScript conference in Denver, spoken at events like JSConf and RailsConf, and authored "[Electron in Action](https://bit.ly/electronjs)"—though technology moves faster than books, so consider that a historical artifact at this point.
+I've co-founded [DinosaurJS](https://dinosaurjs.org), a JavaScript conference in Denver, spoken at events like JSConf and RailsConf, and authored “[Electron in Action](https://bit.ly/electronjs)”—though technology moves faster than books, so consider that a historical artifact at this point.

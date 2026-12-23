@@ -17,7 +17,7 @@
   const { model, destination, rates, switchRates, ttl, updated }: Props = $props();
 
   const ttlName = $derived(ttl === '1h' ? '1-hour' : '5-minute');
-  const headingClasses = 'text-lg font-bold text-slate-900 dark:text-white';
+  const headingClasses = 'title text-(length:--title-plate)';
   const bodyClasses = 'text-slate-700 dark:text-slate-200';
 </script>
 

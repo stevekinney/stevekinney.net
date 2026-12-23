@@ -1,4 +1,7 @@
-import type { CourseContentsData } from '@stevekinney/utilities/content-types';
+import type {
+  CourseContentsData,
+  CourseContentsSection,
+} from '@stevekinney/utilities/content-types';
 
 /** A single navigable lesson, identified by its slug and display title. */
 export type LessonNavigationItem = {
@@ -72,4 +75,23 @@ export const getLessonNavigation = (
     previous: currentIndex > 0 ? lessons[currentIndex - 1] : null,
     next: currentIndex < lessons.length - 1 ? lessons[currentIndex + 1] : null,
   };
+};
+
+/** The address of an item in a course's contents, which may be a lesson's file or another site. */
+export const lessonHref = (courseSlug: string, href: string): string =>
+  isExternalHref(href) ? href : `/courses/${courseSlug}/${href.replace(/\.md$/i, '')}`;
+
+/** The part of the course that holds a lesson, counting its labs and solutions. */
+export const findCourseSection = (
+  contents: CourseContentsData | undefined,
+  lessonSlug: string | undefined,
+): CourseContentsSection | null => {
+  const file = `${lessonSlug}.md`;
+  return (
+    contents?.section.find((section) =>
+      section.item.some(
+        (item) => item.href === file || item.related?.some((related) => related.href === file),
+      ),
+    ) ?? null
+  );
 };

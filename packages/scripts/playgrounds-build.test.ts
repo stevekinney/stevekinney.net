@@ -91,7 +91,7 @@ describe('playground artifact build', () => {
     );
     const css = await readFile(cssPath, 'utf8');
     expect(css).toContain('.bg-blue-500');
-    expect(css).not.toContain('black-pearl');
+    expect(css).not.toContain('--color-primary');
     const timestamp = (await stat(cssPath)).mtimeMs;
     const warm = await buildPlaygrounds([example(), example({ ordinal: 1 })], options);
     expect(warm.metrics.writes).toBe(0);

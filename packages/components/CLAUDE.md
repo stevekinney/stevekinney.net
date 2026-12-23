@@ -13,7 +13,9 @@ Shared Svelte 5 components used across the website. The package has no build ste
 
 - `open-in-obsidian.svelte` and `pull-request.svelte` accept a `repositoryPath` prop. Its type is the `RepositoryPath` template literal defined in the website's `src/lib/repository-path.ts` — keep the shape matched on both sides.
 - `seo.svelte` builds the JSON-LD graph. It expects an array of entities (`buildCourseSchema`, `buildBreadcrumbSchema`), not a single object, and emits them as one `<script type="application/ld+json">`.
-- `navigation.svelte` treats the active link via `$page.url.pathname` normalization. Don't compare against raw `href` values.
+- `navigation.svelte` marks the current item with `aria-current` and names its picture in `data-picture`. The band's script reads both.
+- `masthead.svelte` renders each page's one `h1`, and every page renders it first inside `main`. Its `[data-band-screen]` stays empty in the server's HTML, so nothing from the band reaches the Markdown twins.
+- Several components stand in for Cinder until its next release covers them: `masthead.svelte`'s large titles, `writing-post-list.svelte`, `more-writing.svelte`, `project-links.svelte`, `site-footer.svelte`'s form and `pagination/`. Keep each in its one file.
 
 ## Things that look wrong but aren't
 

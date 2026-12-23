@@ -1,9 +1,12 @@
-const formatDate = (date: Date | string, locale = 'en-US'): string => {
+const formatDate = (
+  date: Date | string,
+  { locale = 'en-US', short = false }: { locale?: string; short?: boolean } = {},
+): string => {
   const isCalendarDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
   if (typeof date === 'string') date = new Date(date);
   const options: Intl.DateTimeFormatOptions = {
     year: 'numeric',
-    month: 'long',
+    month: short ? 'short' : 'long',
     day: 'numeric',
     ...(isCalendarDate ? { timeZone: 'UTC' } : {}),
   };

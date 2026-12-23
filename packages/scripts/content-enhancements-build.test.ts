@@ -25,6 +25,7 @@ test('enhancements reuse verified outputs and repair missing or corrupt files', 
     path.join(packageRoot, 'src/content-enhancements.ts'),
     'import { value } from "../../utilities/example.ts"; document.body.dataset.example = value;',
   );
+  await writeFile(path.join(packageRoot, 'src/screensaver.ts'), 'export {};');
   const options = { workspaceRoot, packageRoot, outputDirectory };
   expect((await buildContentEnhancements(options)).bundles).toBe(1);
   const entryPath = path.join(outputDirectory, 'content-enhancements.js');
@@ -57,6 +58,7 @@ test('enhancement rebuild prunes obsolete chunk files before adapter sync can co
   await mkdir(path.join(packageRoot, 'src'), { recursive: true });
   await mkdir(outputDirectory, { recursive: true });
   await writeFile(path.join(packageRoot, 'src/content-enhancements.ts'), 'export const value = 1;');
+  await writeFile(path.join(packageRoot, 'src/screensaver.ts'), 'export const value = 2;');
   await Promise.all(
     ['stale-chunk.js', 'another-stale-chunk.js', 'unused.css'].map((filename) =>
       writeFile(path.join(outputDirectory, filename), 'old'),
@@ -66,8 +68,8 @@ test('enhancement rebuild prunes obsolete chunk files before adapter sync can co
   const result = await buildContentEnhancements({ workspaceRoot, packageRoot, outputDirectory });
 
   expect(result.bundles).toBe(1);
-  // Two new output/metadata files and three stale-file removals.
-  expect(result.writes).toBe(5);
+  // Three new output/metadata files and three stale-file removals.
+  expect(result.writes).toBe(6);
   for (const filename of ['stale-chunk.js', 'another-stale-chunk.js', 'unused.css']) {
     await expect(readFile(path.join(outputDirectory, filename))).rejects.toThrow();
   }

@@ -1,0 +1,190 @@
+/*
+ * The site is black and white with one purple. Titles and introductions are set in EB Garamond, and
+ * everything you read or operate is set in Schibsted Grotesk.
+ */
+:root {
+  --ink: #0d0d0d;
+  --paper: #fff;
+  --soft: #5c5c5c;
+  --accent: oklch(0.52 0.19 302.8);
+  --on-accent: #fff;
+
+  /* The band across the top of every page is dark in both themes. */
+  --band: #070707;
+  --band-accent: oklch(0.68 0.19 303);
+
+  /* The page's side margin. Anything that runs edge to edge undoes it. */
+  --side: max(40px, calc(50vw - 640px));
+  /* The narrow column on the left that holds dates and contents, and the gap beside it. */
+  --aside: 250px;
+  --aside-gap: 80px;
+  --reading: 790px;
+
+  /* What light does to a title you point at. */
+  --bend: -2px 0 rgb(255 70 0 / 0.6), 2px 0 rgb(0 90 255 / 0.6);
+
+  --title-page: 104px;
+  --title-page-medium: 128px;
+  --title-page-large: 164px;
+  --title-section: 76px;
+  --title-next: 54px;
+  --title-heading: 52px;
+  --title-plate: 41px;
+  --title-story: 37px;
+  --title-small: 32px;
+  --title-list: 27px;
+  --introduction: 31px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f3f3f3;
+    --paper: #121212;
+    --soft: #a6a6a6;
+    --accent: oklch(0.76 0.13 303.5);
+    --on-accent: #121212;
+  }
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --aside: 200px;
+    --aside-gap: 48px;
+    --title-page: 84px;
+    --title-page-medium: 98px;
+    --title-page-large: 124px;
+  }
+}
+
+@media (max-width: 899px) {
+  :root {
+    --side: 20px;
+    --title-page: clamp(38px, 13vw, 76px);
+    --title-page-medium: clamp(36px, 14vw, 98px);
+    --title-page-large: clamp(40px, 17vw, 130px);
+    --title-section: min(50px, 17vw);
+    --title-next: 40px;
+    --title-heading: min(39px, 12vw);
+    --title-plate: min(34px, 11vw);
+    --title-story: min(30px, 10vw);
+    --title-small: 30px;
+    --introduction: 25px;
+  }
+}
+
+/*
+ * Tailwind's scales, pointed at the same palette, so a utility class can't bring back the old
+ * blue-gray, round corners or shadows.
+ */
+@theme {
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-serif: 'EB Garamond Variable', Georgia, serif;
+
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f2f2f2;
+  --color-slate-200: #e2e2e2;
+  --color-slate-300: #c9c9c9;
+  --color-slate-400: #a6a6a6;
+  --color-slate-500: #707070;
+  --color-slate-600: #5c5c5c;
+  --color-slate-700: #404040;
+  --color-slate-800: #2a2a2a;
+  --color-slate-900: #1b1b1b;
+  --color-slate-950: #0d0d0d;
+
+  --color-gray-300: var(--color-slate-300);
+  --color-gray-400: var(--color-slate-400);
+  --color-gray-500: var(--color-slate-500);
+  --color-gray-600: var(--color-slate-600);
+  --color-gray-800: var(--color-slate-800);
+  --color-gray-900: var(--color-slate-900);
+
+  --color-primary-50: oklch(0.98 0.01 303);
+  --color-primary-100: oklch(0.95 0.025 303);
+  --color-primary-200: oklch(0.91 0.05 303);
+  --color-primary-300: oklch(0.84 0.09 303.5);
+  --color-primary-400: oklch(0.76 0.13 303.5);
+  --color-primary-500: oklch(0.68 0.17 303);
+  --color-primary-600: oklch(0.52 0.19 302.8);
+  --color-primary-700: oklch(0.46 0.18 302.8);
+  --color-primary-800: oklch(0.4 0.16 302.8);
+  --color-primary-900: oklch(0.33 0.13 302.8);
+  --color-primary-950: oklch(0.25 0.1 302.8);
+
+  --radius: 0;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+}
+
+body {
+  color: var(--ink);
+  font: 400 1rem / 1.55 var(--font-sans);
+  background: var(--paper);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* A title: the serif, its lining figures, and lines that break evenly. */
+@utility title {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* The heading over a whole section of a page. */
+@utility title-section {
+  font-family: var(--font-serif);
+  font-size: var(--title-section);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* The words that introduce a page, right under its title. */
+@utility introduction {
+  max-width: 900px;
+  font-family: var(--font-serif);
+  font-size: var(--introduction);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1.26;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+
+  & code {
+    font-size: 0.78em;
+    letter-spacing: 0;
+  }
+}
+
+/* A link in running text or a list of links. */
+@utility underlined {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: var(--accent);
+  }
+}

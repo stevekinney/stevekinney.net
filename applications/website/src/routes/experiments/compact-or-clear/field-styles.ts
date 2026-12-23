@@ -8,7 +8,7 @@ export const hintClasses = 'text-sm text-slate-500 dark:text-slate-400';
 
 export const panelClasses = 'space-y-4';
 
-export const headingClasses = 'text-xl font-bold text-balance text-slate-900 dark:text-white';
+export const headingClasses = 'title text-(length:--title-plate)';
 
 export const bodyClasses = 'text-base text-slate-600 dark:text-slate-300';
 

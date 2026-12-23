@@ -6,11 +6,13 @@ import { z } from 'zod';
 import { hashArtifact, readCache, verifyArtifact, writeArtifact } from './build-artifacts.ts';
 import { computeContentEnhancementBuildHash } from './content-enhancement-build-hash.ts';
 import {
-  contentEnhancementsEntryPath,
   contentEnhancementsPackageRoot,
   generatedContentEnhancementsDirectory,
   repositoryRoot,
 } from './content-paths.ts';
+
+/** The files a page loads: the enhancements for rendered Markdown, and the band every page has. */
+const browserEntryFiles = ['content-enhancements.ts', 'screensaver.ts'];
 
 const metadataSchema = z.object({ hash: z.string(), files: z.record(z.string(), z.string()) });
 
@@ -48,9 +50,6 @@ export const buildContentEnhancements = async (
   const packageRoot = options.packageRoot ?? contentEnhancementsPackageRoot;
   const workspaceRoot = options.workspaceRoot ?? repositoryRoot;
   const outputDirectory = options.outputDirectory ?? generatedContentEnhancementsDirectory;
-  const entryPath = options.packageRoot
-    ? path.join(packageRoot, 'src/content-enhancements.ts')
-    : contentEnhancementsEntryPath;
   const hash = await computeContentEnhancementBuildHash(packageRoot, workspaceRoot);
   const metadataPath = path.join(outputDirectory, '.build-metadata.json');
   const cached = metadataSchema.safeParse(await readCache(metadataPath));
@@ -64,7 +63,7 @@ export const buildContentEnhancements = async (
     if (complete.every(Boolean)) return { bundles: 0, writes: 0 };
   }
   const result = await Bun.build({
-    entrypoints: [entryPath],
+    entrypoints: browserEntryFiles.map((file) => path.join(packageRoot, 'src', file)),
     target: 'browser',
     format: 'esm',
     splitting: true,

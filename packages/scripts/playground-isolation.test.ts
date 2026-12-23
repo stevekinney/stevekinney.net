@@ -106,15 +106,15 @@ describe('Tailwind playground compiler isolation', () => {
       path.join(repositoryRoot, 'applications/website/src/app.css'),
     );
 
-    expect(siteCss).toContain('--color-black-pearl-50');
-    expect(siteCss).toContain('dark\\:bg-black-pearl-950');
+    expect(siteCss).toContain('--color-primary-50');
+    expect(siteCss).toContain('dark\\:bg-primary-950');
     expect(siteCss).not.toContain('rgb(13 37 99)');
 
     const result = await buildPlaygrounds(
       [
         playground({
-          html: `<div class="bg-black-pearl-500 ${arbitraryPlaygroundSentinel} p-4">Example</div>`,
-          candidates: ['bg-black-pearl-500', arbitraryPlaygroundSentinel, 'p-4'],
+          html: `<div class="bg-primary-500 ${arbitraryPlaygroundSentinel} p-4">Example</div>`,
+          candidates: ['bg-primary-500', arbitraryPlaygroundSentinel, 'p-4'],
         }),
       ],
       {
@@ -126,8 +126,8 @@ describe('Tailwind playground compiler isolation', () => {
       'utf8',
     );
 
-    expect(playgroundCss).not.toContain('.bg-black-pearl-500');
-    expect(playgroundCss).not.toContain('black-pearl');
+    expect(playgroundCss).not.toContain('.bg-primary-500');
+    expect(playgroundCss).not.toContain('--color-primary');
     expect(playgroundCss).toContain('#0d2563');
   });
 
@@ -196,7 +196,7 @@ describe('Tailwind playground compiler isolation', () => {
         'modified: 2026-01-01',
         '---',
         '',
-        `<div class="bg-black-pearl-500 ${arbitraryPlaygroundSentinel} bg-black-pearl-500">Site HTML</div>`,
+        `<div class="bg-primary-500 ${arbitraryPlaygroundSentinel} bg-primary-500">Site HTML</div>`,
         'A prose class="text-red-500" token is not HTML.',
         '',
         '```css playground=isolated',
@@ -213,7 +213,7 @@ describe('Tailwind playground compiler isolation', () => {
     const source = await loadMarkdownSource(markdownPath);
 
     expect(source.siteTailwindCandidates).toEqual(
-      expect.arrayContaining(['bg-black-pearl-500', arbitraryPlaygroundSentinel]),
+      expect.arrayContaining(['bg-primary-500', arbitraryPlaygroundSentinel]),
     );
     expect(source.tailwindPlaygrounds).toHaveLength(1);
     expect(source.tailwindPlaygrounds[0]!.candidates).toContain('bg-pink-500');
@@ -221,7 +221,7 @@ describe('Tailwind playground compiler isolation', () => {
     expect(source.siteTailwindCandidates).not.toContain('bg-pink-500');
     expect(source.siteTailwindCandidates).not.toContain('text-red-500');
     expect(
-      source.siteTailwindCandidates.filter((candidate) => candidate === 'bg-black-pearl-500'),
+      source.siteTailwindCandidates.filter((candidate) => candidate === 'bg-primary-500'),
     ).toHaveLength(1);
 
     const built = await buildPlaygrounds(source.tailwindPlaygrounds, {

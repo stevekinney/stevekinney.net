@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
@@ -173,12 +174,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Is it the model, or your machine?
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Is it the model, or your machine?" />
+
+<div class="space-y-12 pt-11">
+  <header class="space-y-3">
+    <p class="introduction">
       When an agent session goes badly, it’s tempting to blame the model. Often it’s the floor: a
       missing command, a shell option, a type definition that isn’t installed. A smarter model won’t
       fix any of those. This page reads your session transcripts and finds the failures that keep
