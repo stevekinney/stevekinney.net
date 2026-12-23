@@ -260,7 +260,7 @@
 
 <Masthead title="Design Token Generator" />
 
-<div class="space-y-8 pt-11 sm:space-y-12">
+<div class="space-y-8 pt-6 min-[900px]:pt-11 sm:space-y-12">
   <header class="space-y-3">
     <p class="introduction">
       Pick a brand color to generate light and dark themes. Preview <code>shadcn/ui</code>’s Nova

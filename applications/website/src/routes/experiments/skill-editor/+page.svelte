@@ -473,7 +473,7 @@
 
 <Masthead title="Skill Editor" />
 
-<div class="max-w-3xl space-y-6 pt-11 sm:space-y-10">
+<div class="max-w-3xl space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
   <header class="space-y-3">
     <p class="introduction">
       Edit a <code>SKILL.md</code> and export the files for Claude Code or Codex.

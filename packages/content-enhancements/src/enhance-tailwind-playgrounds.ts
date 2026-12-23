@@ -1,6 +1,3 @@
-/** Space kept between a widened example and the window's edge, at most. */
-const WINDOW_GUTTER = 32;
-
 type Playground = {
   figure: HTMLElement;
   viewport: HTMLElement;
@@ -93,10 +90,8 @@ export function enhanceTailwindPlaygrounds(root: HTMLElement): { destroy: () => 
     const windowWidth = document.documentElement.clientWidth;
     for (const { figure, viewport } of playgrounds) {
       const { left } = figure.getBoundingClientRect();
-      const limit = Math.max(
-        figure.clientWidth,
-        Math.floor(windowWidth - left - Math.min(left, WINDOW_GUTTER)),
-      );
+      // All the way to the window's edge, which is what a 1440 pixel window needs to show `lg`.
+      const limit = Math.max(figure.clientWidth, Math.floor(windowWidth - left));
       viewport.style.setProperty('--tailwind-playground-max-width', `${limit}px`);
     }
   };

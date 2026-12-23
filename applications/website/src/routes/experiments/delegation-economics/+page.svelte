@@ -152,7 +152,7 @@
 
 <Masthead title="How much faster is fanning out?" />
 
-<div class="space-y-12 pt-11">
+<div class="space-y-12 pt-6 min-[900px]:pt-11">
   <header class="space-y-3">
     <p class="introduction">
       Splitting a task across subagents feels like it should make it proportionally faster at about

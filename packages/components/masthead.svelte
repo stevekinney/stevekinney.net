@@ -175,7 +175,7 @@
 
   @media (max-width: 899px) {
     .band {
-      padding: 135px var(--side) 24px;
+      padding: 120px var(--side) 24px;
     }
 
     .band[data-band='home'] {

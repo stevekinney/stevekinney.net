@@ -622,7 +622,7 @@
 
 <Masthead title="Agent Editor" />
 
-<div class="space-y-6 pt-11 sm:space-y-10">
+<div class="space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
   <header class="space-y-3">
     <p class="introduction">Edit a subagent definition and export it for Claude Code or Codex.</p>
   </header>

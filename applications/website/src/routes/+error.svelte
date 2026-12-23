@@ -6,4 +6,4 @@
 
 <Masthead title={String(page.status)} />
 
-<p class="introduction pt-11">{page.error?.message}.</p>
+<p class="introduction pt-6 min-[900px]:pt-11">{page.error?.message}.</p>

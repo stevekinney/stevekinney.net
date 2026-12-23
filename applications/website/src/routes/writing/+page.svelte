@@ -16,7 +16,7 @@
 
 <Masthead title="Writing" />
 
-<div class="pt-11">
+<div class="pt-6 min-[900px]:pt-11">
   <WritingPostList posts={data.posts} leading />
   <Pagination
     currentPage={data.currentPage}

@@ -49,6 +49,8 @@
   form {
     display: grid;
     flex: 1 1 380px;
+    /* A browser gives an email field a width of its own, and the track must still be able to shrink. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     min-width: 0;
   }

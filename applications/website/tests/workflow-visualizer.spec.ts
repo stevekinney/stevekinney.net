@@ -85,7 +85,7 @@ test('says it starts with a sample and offers the sample, a blank start, and a f
   await openExperiment(page, path);
   await scriptEditor(page);
 
-  const intro = page.getByRole('heading', { level: 1, name: 'Workflow Visualizer' }).locator('..');
+  const intro = page.locator('main header').first();
   await expect(intro).toContainText('sample workflow');
   await expect(intro.getByRole('group', { name: 'Starting point for the workflow' })).toBeVisible();
   await expect(intro.getByRole('button', { name: 'Load the sample' })).toBeEnabled();

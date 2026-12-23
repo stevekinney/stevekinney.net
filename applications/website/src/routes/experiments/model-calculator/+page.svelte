@@ -246,7 +246,7 @@
 
 <Masthead title="Model Pricing Calculator" />
 
-<div class="space-y-10 pt-11">
+<div class="space-y-10 pt-6 min-[900px]:pt-11">
   <header class="space-y-3">
     <p class="introduction">
       What would the same work cost on a different model? Enter token counts, or drop in a Claude

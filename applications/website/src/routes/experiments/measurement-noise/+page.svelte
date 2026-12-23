@@ -141,7 +141,7 @@
 
 <Masthead title="Is the difference real, or just noise?" />
 
-<div class="space-y-12 pt-11">
+<div class="space-y-12 pt-6 min-[900px]:pt-11">
   <header class="space-y-3">
     <p class="introduction">
       You tried a new way of working and it felt faster. Whether five timings can prove it depends

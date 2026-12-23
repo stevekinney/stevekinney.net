@@ -276,7 +276,7 @@
 
 <Masthead title="Workflow Visualizer" />
 
-<div class="space-y-10 pt-11">
+<div class="space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
   <header class="space-y-3">
     <p class="introduction">
       Inspect the agents, fan-outs, and phases visible in a Claude Code workflow. Edit the script to

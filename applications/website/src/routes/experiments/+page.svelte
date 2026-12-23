@@ -14,7 +14,7 @@
 
 <Masthead title="Experiments" />
 
-<div class="pt-11">
+<div class="pt-6 min-[900px]:pt-11">
   <p class="introduction pb-12">{data.description}</p>
   <Plates items={data.experiments} />
 </div>

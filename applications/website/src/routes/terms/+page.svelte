@@ -14,7 +14,7 @@
 
 <Masthead title={data.title} />
 
-<article class="prose dark:prose-invert max-w-3xl pt-11">
+<article class="prose dark:prose-invert max-w-3xl pt-6 min-[900px]:pt-11">
   <p><em>Last updated December 14, 2026.</em></p>
 
   <p>

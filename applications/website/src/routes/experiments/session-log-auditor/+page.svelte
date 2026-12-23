@@ -176,7 +176,7 @@
 
 <Masthead title="Is it the model, or your machine?" />
 
-<div class="space-y-12 pt-11">
+<div class="space-y-12 pt-6 min-[900px]:pt-11">
   <header class="space-y-3">
     <p class="introduction">
       When an agent session goes badly, it’s tempting to blame the model. Often it’s the floor: a

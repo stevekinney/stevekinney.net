@@ -179,7 +179,7 @@
 
 <Masthead title="Keep going, compact, or switch models?" />
 
-<div class="space-y-12 pt-11">
+<div class="space-y-12 pt-6 min-[900px]:pt-11">
   <header class="space-y-3">
     <p class="introduction">
       Every request re-reads your whole conversation, so a big context gets expensive. Compacting

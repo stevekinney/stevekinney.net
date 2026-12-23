@@ -25,7 +25,7 @@
 
 <Masthead title="Courses" />
 
-<section class="pt-11" aria-labelledby="walkthroughs-heading">
+<section class="pt-6 min-[900px]:pt-11" aria-labelledby="walkthroughs-heading">
   <h2 id="walkthroughs-heading" class="title-section pb-[26px]">Full Course Walkthroughs</h2>
   <Plates items={walkthroughs} columns={3} level={3} />
 </section>

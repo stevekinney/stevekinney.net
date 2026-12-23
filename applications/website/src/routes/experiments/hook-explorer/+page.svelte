@@ -370,7 +370,7 @@
 
 <Masthead title="Hook Explorer" />
 
-<div class="space-y-6 pt-11 sm:space-y-10">
+<div class="space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
   <header class="space-y-3">
     <p class="introduction">
       Pick a Claude Code or Codex hook event to see what it receives on <code>stdin</code> and check
