@@ -71,7 +71,6 @@
     grid-template-rows: repeat(8, auto) 1fr;
     grid-template-columns: minmax(0, 1fr);
     min-height: 100vh;
-    overflow: clip;
   }
 
   main {

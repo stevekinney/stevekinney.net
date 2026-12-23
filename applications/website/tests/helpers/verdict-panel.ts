@@ -26,7 +26,7 @@ export const expectAlignedVerdictPanel = async (page: Page, label: string): Prom
 
     return {
       panel: right(document.querySelector(`section[aria-label="${name}"]`)),
-      introduction: right(document.querySelector('main header')),
+      introduction: right(document.querySelector('main .introduction')),
     };
   }, label);
   expect(edges.panel).toBeLessThanOrEqual(edges.introduction);

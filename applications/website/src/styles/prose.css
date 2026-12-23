@@ -118,8 +118,8 @@
   line-height: 1.5;
 }
 
-/* The page cuts off what runs past its edge, so a table too wide for a phone scrolls by itself. */
-@media (max-width: 899px) {
+/* A table too wide for a narrow column scrolls by itself, so the page never scrolls sideways. */
+@media (max-width: 1199px) {
   .prose :where(table):not(:where(.not-prose, .not-prose *)) {
     display: block;
     overflow-x: auto;

@@ -46,7 +46,7 @@
 <section
   aria-label={label}
   data-verdict-tone={tone}
-  class={merge('verdict max-w-[1000px]', className)}
+  class={merge('verdict max-w-[900px]', className)}
 >
   <span class="verdict-icon">
     {#if tone === 'good'}
@@ -86,13 +86,14 @@
         <p id="{id}-steps" class="text-base font-semibold text-slate-900 dark:text-white">
           {VERDICT_STEPS_LABEL}
         </p>
-        <!-- One step reads as a sentence. Several are a list. -->
+        <!-- One step reads as a sentence. Several are a list whose markers hang in the margin, so
+             their text keeps the panel's one left edge. -->
         <ul
           aria-labelledby="{id}-steps"
           data-testid="{testId}-steps"
           class={merge(
             'space-y-1 text-base leading-relaxed text-slate-800 dark:text-slate-200',
-            steps.length > 1 ? 'list-outside list-disc pl-5' : 'list-none',
+            steps.length > 1 ? 'list-outside list-disc' : 'list-none',
           )}
         >
           {#each steps as step, index (index)}
