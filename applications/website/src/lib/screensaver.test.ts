@@ -3,6 +3,7 @@ import {
   moveBat,
   stepBallGame,
 } from '@stevekinney/content-enhancements/screensaver/ball-game';
+import { isSoftwareRenderer } from '@stevekinney/content-enhancements/screensaver/band-shader';
 import {
   arrangeCrowd,
   deck,
@@ -22,6 +23,29 @@ const wide: BandLayout = {
   dot: { x: 450, y: 90, size: 20 },
 };
 const phone: BandLayout = { ...wide, width: 390, height: 290, small: true, edge: 370, top: 190 };
+
+describe('isSoftwareRenderer', () => {
+  test('recognizes the renderers browsers use without a graphics card', () => {
+    for (const name of [
+      'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)',
+      'llvmpipe (LLVM 15.0.7, 256 bits)',
+      'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0)',
+      'Apple Software Renderer',
+    ]) {
+      expect(isSoftwareRenderer(name), name).toBe(true);
+    }
+  });
+
+  test('leaves graphics cards alone', () => {
+    for (const name of [
+      'ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)',
+      'WebKit WebGL',
+      'Mali-G78',
+    ]) {
+      expect(isSoftwareRenderer(name), name).toBe(false);
+    }
+  });
+});
 
 describe('arrangeCrowd', () => {
   test('never flies behind the name on a wide screen', () => {

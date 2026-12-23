@@ -119,6 +119,8 @@ export type Frame = {
 };
 
 export type BandRenderer = {
+  /** True when the browser has no graphics card to draw with and does every pixel on the processor. */
+  software: boolean;
   setPicture: (source: HTMLCanvasElement) => void;
   setWords: (source: HTMLCanvasElement) => void;
   draw: (frame: Frame) => void;
@@ -134,6 +136,15 @@ const compile = (gl: WebGLRenderingContext, type: number, source: string): WebGL
   // A lost context fails every call too, and that is not a mistake in the shader.
   if (!gl.isContextLost()) console.error(gl.getShaderInfoLog(shader));
   return null;
+};
+
+/** Whether a WebGL renderer's name is one of the browsers' fallbacks for a missing graphics card. */
+export const isSoftwareRenderer = (name: string): boolean =>
+  /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+
+const rendererName = (gl: WebGLRenderingContext): string => {
+  const details = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(details ? details.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 };
 
 /** Returns null where WebGL is missing or refuses the shader, and the page keeps its plain title. */
@@ -185,6 +196,7 @@ export const createBandRenderer = (canvas: HTMLCanvasElement, look: Look): BandR
   };
 
   return {
+    software: isSoftwareRenderer(rendererName(gl)),
     setPicture: (source) => upload(0, source),
     setWords: (source) => upload(1, source),
     draw(frame) {

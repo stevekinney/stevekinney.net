@@ -16,10 +16,10 @@ const WORDMARK = { left: 2, top: 26, width: 333 };
 const DOT = { x: 200, y: 1, size: 10 };
 const PHONE = 900;
 /**
- * How far slow frames may outnumber fast ones before the band gives up on moving. It takes about two
- * seconds of nothing but slow frames, so a page that stutters while it loads keeps its crowd.
+ * How many milliseconds of slow frames, less the fast ones since, the band puts up with before it
+ * stops moving. A page that stutters for a moment while it loads keeps its crowd.
  */
-const TOO_SLOW = 20;
+const TOO_SLOW = 2000;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -66,7 +66,7 @@ export class Band {
   private quiet = false;
   private hovering = false;
   private visible = true;
-  private slowFrames = 0;
+  private slowness = 0;
 
   /** How badly the picture is tracking, from 0 to 1. It fades on its own. */
   private trouble = 0;
@@ -132,7 +132,7 @@ export class Band {
 
   /** True when the band should hold still: the person asked for that, or the machine can't keep up. */
   private get still(): boolean {
-    return reducedMotion.matches || this.slowFrames > TOO_SLOW;
+    return reducedMotion.matches || this.renderer.software || this.slowness > TOO_SLOW;
   }
 
   private build(): void {
@@ -159,7 +159,7 @@ export class Band {
     const wordmark = document.querySelector<SVGElement>('[data-wordmark]');
     if (!width || !wordmark) return;
     if (this.game) this.stopGame();
-    this.slowFrames = 0;
+    this.slowness = 0;
 
     const mark = wordmark.getBoundingClientRect();
     const unit = mark.width / WORDMARK.width;
@@ -631,9 +631,12 @@ export class Band {
 
   /** Moves everything on by one frame, and says whether there is more to do. */
   private advance(now: number, elapsed: number): boolean {
-    if (elapsed > 90 && elapsed < 1000) this.slowFrames += 1;
-    else if (this.slowFrames <= TOO_SLOW) this.slowFrames = Math.max(0, this.slowFrames - 1);
-    const slow = this.slowFrames > TOO_SLOW;
+    // A gap of a second or more is a page that was asleep, which says nothing about the machine.
+    if (elapsed > 90 && elapsed < 1000) this.slowness += elapsed;
+    else if (elapsed <= 90 && this.slowness <= TOO_SLOW) {
+      this.slowness = Math.max(0, this.slowness - elapsed);
+    }
+    const slow = this.renderer.software || this.slowness > TOO_SLOW;
     const seconds = Math.min(0.05, Math.max(0, elapsed) / 1000);
 
     if (slow && !this.game) this.flyingSince = null;
