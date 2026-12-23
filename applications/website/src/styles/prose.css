@@ -88,7 +88,7 @@
 .prose :where(code):not(:where(pre *, .not-prose, .not-prose *)) {
   font-size: 0.88em;
   font-weight: 400;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .prose :where(h2 code):not(:where(.not-prose, .not-prose *)) {
@@ -135,7 +135,7 @@
  * article, so only a phone shows this one.
  */
 @media (min-width: 900px) {
-  .prose > nav[aria-label='On this page'] {
+  .prose nav[aria-label='On this page'] {
     display: none;
   }
 }

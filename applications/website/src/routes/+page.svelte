@@ -217,7 +217,7 @@
     }
   }
 
-  /* A phone gets the first two paragraphs, then the lists, then the rest of the biography. */
+  /* A phone gets the first two paragraphs, then every list, the rest of the biography and the footer. */
   @media (max-width: 899px) {
     .home {
       display: flex;
@@ -235,17 +235,34 @@
     }
 
     .lists {
-      order: 1;
-      padding: 16px 0 36px;
+      display: contents;
     }
 
-    .home :global(.biography p:nth-child(n + 3)) {
-      order: 2;
+    .lists section {
+      order: 1;
+      padding-top: 16px;
+    }
+
+    .lists section + section,
+    .wide {
+      padding-top: 48px;
     }
 
     .wide {
+      order: 2;
+    }
+
+    .home :global(.biography p:nth-child(n + 3)) {
       order: 3;
-      padding-top: 48px;
+    }
+
+    .home :global(.biography p:nth-child(3)) {
+      padding-top: 36px;
+    }
+
+    .lists :global(footer) {
+      order: 4;
+      padding-top: 32px;
     }
 
     h2 {

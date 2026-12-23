@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import Abstract from '$lib/components/abstract.svelte';
+  import AsideLinks from '$lib/components/aside-links.svelte';
   import ContentEnhancements from '$lib/components/content-enhancements.svelte';
   import Masthead from '$lib/components/masthead.svelte';
   import OpenInObsidian from '$lib/components/open-in-obsidian.svelte';
@@ -17,6 +18,8 @@
   const partCount = $derived(data.contents?.section.length ?? 0);
   const count = (total: number, noun: string): string =>
     `${total} ${total === 1 ? noun : `${noun}s`}`;
+
+  const contents = $derived(data.headings.map(({ id, text }) => ({ href: `#${id}`, label: text })));
 
   const courseJsonLd = $derived([
     buildCourseSchema({
@@ -53,6 +56,7 @@
         <p><a class="underlined font-bold" href="#lessons">See them all</a></p>
       </div>
     {/if}
+    <AsideLinks title="On this page" links={contents} />
   {/snippet}
 
   <OpenInObsidian repositoryPath={data.sourcePath} />
