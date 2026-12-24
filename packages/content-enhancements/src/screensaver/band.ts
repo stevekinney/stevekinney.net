@@ -324,6 +324,7 @@ export class Band {
     window.addEventListener('keydown', (event) => this.onKey(event), { signal });
     window.addEventListener('keyup', (event) => this.onKey(event), { signal });
     document.addEventListener('visibilitychange', () => this.rest(400), { signal });
+    reducedMotion.addEventListener('change', () => this.rest(400), { signal });
     document.documentElement.addEventListener('pointerleave', () => this.onLeaveMenu(), { signal });
 
     this.hit.addEventListener('pointerdown', (event) => this.onGrab(event), { signal });
@@ -636,14 +637,19 @@ export class Band {
     else if (elapsed <= 90 && this.slowness <= TOO_SLOW) {
       this.slowness = Math.max(0, this.slowness - elapsed);
     }
-    const slow = this.renderer.software || this.slowness > TOO_SLOW;
     const seconds = Math.min(0.05, Math.max(0, elapsed) / 1000);
 
-    if (slow && !this.game) this.flyingSince = null;
+    // The answer can change while the page is open, so whatever is moving by itself stops here.
+    const { still } = this;
+    if (still && !this.game) this.flyingSince = null;
+    if (still && this.performance) {
+      this.picture = this.performance.next;
+      this.performance = null;
+    }
     this.trouble *= Math.exp(-seconds * 4.6);
-    if (this.trouble < 0.015 || slow) this.trouble = 0;
+    if (this.trouble < 0.015 || still) this.trouble = 0;
     this.hand[2] *= Math.exp(-seconds * 2.2);
-    if (this.hand[2] < 0.02 || slow) this.hand[2] = 0;
+    if (this.hand[2] < 0.02 || still) this.hand[2] = 0;
 
     this.advancePerformance(now);
     if (!this.held) this.springBack(seconds);
