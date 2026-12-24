@@ -306,6 +306,54 @@ test('loads a workflow file and draws it', async ({ page }) => {
   await expect(agentNode(page, 'List changed files')).toHaveCount(0);
 });
 
+/**
+ * The lowest contrast between any text in the editor and the selection color behind it. The page's
+ * colors are `oklch`, so a canvas turns each one into the red, green and blue the ratio needs.
+ */
+const lowestSelectionContrast = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const selection = document.querySelector('.cm-selectionBackground');
+    if (!context || !selection) return 0;
+
+    const luminance = (color: string): number => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [red = 0, green = 0, blue = 0] = [...context.getImageData(0, 0, 1, 1).data].map(
+        (channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        },
+      );
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+
+    const background = luminance(getComputedStyle(selection).backgroundColor);
+    const ratios = [...document.querySelectorAll('.cm-line, .cm-line span')].map((element) => {
+      const text = luminance(getComputedStyle(element).color);
+      return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+    });
+
+    return ratios.length > 0 ? Math.min(...ratios) : 0;
+  });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`keeps the line selected from the diagram readable in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(path);
+    await scriptEditor(page);
+
+    await agentNode(page, 'Write the summary').click();
+    await expect(page.locator('.cm-editor.cm-focused')).toBeVisible();
+    await expect(page.locator('.cm-selectionBackground').first()).toBeVisible();
+
+    expect(await lowestSelectionContrast(page)).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 test('asks which workflow to load when several arrive together', async ({ page }) => {
   await openExperiment(page, path);
   await scriptEditor(page);
