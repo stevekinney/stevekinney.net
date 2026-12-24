@@ -222,6 +222,61 @@ test('selects an agent’s line in the script when its node is clicked', async (
     .toContain('agent(`Review ${file} for correctness bugs.');
 });
 
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 700 },
+]) {
+  test(`keeps the script in view while the diagram scrolls at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openExperiment(page, path);
+    await scriptEditor(page);
+
+    const editor = page.locator('.cm-editor');
+    const lastAgent = agentNode(page, 'Write the summary');
+
+    for (const step of [page.getByTestId('pipeline'), lastAgent]) {
+      await step.evaluate((node) => node.scrollIntoView({ block: 'end' }));
+      await expect(editor).toBeInViewport({ ratio: 1 });
+      await expect(step).toBeInViewport();
+    }
+
+    // Opening the agent's line scrolls the editor, not the page, so both stay on screen.
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await lastAgent.click();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await expect(
+      page.locator('.cm-line').filter({ hasText: 'const summary = await agent(' }),
+    ).toBeInViewport();
+    await expect(editor).toBeInViewport({ ratio: 1 });
+    await expect(lastAgent).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  });
+}
+
+test('explains a repeated step once, and still names each result', async ({ page }) => {
+  await openExperiment(page, path);
+
+  await replaceScript(
+    page,
+    `export const meta = { name: 'audit', description: 'Audit each package' };
+
+const read = await parallel(args.map((name) => () => agent(name, { label: 'Read' })));
+const checked = await parallel(args.map((name) => () => agent(name, { label: 'Check' })));
+await agent('List the failures', { label: 'List the failures' });
+`,
+  );
+
+  await expect(page.getByTestId('fan-out')).toHaveCount(2);
+  await expect(diagram(page).getByText('Runs one copy per item')).toHaveCount(1);
+  await expect(page.getByTestId('fan-out').first()).toContainText('Runs one copy per item');
+  await expect(page.getByTestId('fan-out').first()).toContainText('Saved as read');
+  await expect(page.getByTestId('fan-out').last()).toContainText('Saved as checked');
+  // A label that repeats its prompt is shown once.
+  await expect(diagram(page).getByText('List the failures')).toHaveCount(1);
+});
+
 test('loads a workflow file and draws it', async ({ page }) => {
   await openExperiment(page, path);
   await scriptEditor(page);

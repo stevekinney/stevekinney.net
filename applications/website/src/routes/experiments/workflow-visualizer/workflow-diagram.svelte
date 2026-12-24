@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Play } from '@lucide/svelte';
 
+  import { explainedSteps } from './explained-steps';
   import FlowSteps from './flow-steps.svelte';
   import type { WorkflowDiagram } from './workflow-model';
 
@@ -11,6 +12,8 @@
   };
 
   const { diagram, selectedLine, onReveal }: Props = $props();
+
+  const explained = $derived(explainedSteps(diagram.steps));
 </script>
 
 <div class="space-y-0">
@@ -68,6 +71,7 @@
   <FlowSteps
     steps={diagram.steps}
     {selectedLine}
+    {explained}
     {onReveal}
     empty="The script doesn’t do anything yet. Add an agent() call to see it here."
   />

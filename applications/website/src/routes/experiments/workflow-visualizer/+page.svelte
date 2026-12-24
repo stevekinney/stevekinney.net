@@ -305,82 +305,87 @@
   </header>
 
   <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
-    <div class="min-w-0 space-y-6">
-      <section aria-labelledby="script-heading" class="min-w-0 space-y-3">
-        <div class="space-y-1">
-          <h2 id="script-heading" class="title text-(length:--title-plate)">Script</h2>
-          <p id="script-hint" class="text-base text-slate-600 dark:text-slate-300">
-            A workflow starts with <code>export const meta = {'{…}'}</code>, then calls
-            <code>agent()</code>, <code>parallel()</code>, <code>pipeline()</code>, and
-            <code>phase()</code> with top-level <code>await</code>.
-          </p>
-        </div>
-        <div class="script-editor">
-          <CodeEditor
-            bind:this={editor}
-            bind:value={script}
-            language="javascript"
-            labelledBy="script-heading"
-            describedBy="script-hint"
-            rows={18}
-          />
-        </div>
-        <!-- Typing through a half-written script is normal, so the error is announced politely. It
-             is plain text under the editor, like every other error on these pages. -->
-        <div role="status" class="space-y-2">
-          {#if parseError}
-            <p
-              data-testid="parse-error"
-              class="text-base [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
-            >
-              <span class="font-semibold">
-                {parseError.line === null
-                  ? 'The script doesn’t parse:'
-                  : `Line ${parseError.line}:`}
-              </span>
-              {closeSentence(parseError.message)}
-            </p>
-            {#if unfenced !== null}
-              <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
-                Remove the code fence
-              </Button>
-            {/if}
-          {/if}
-        </div>
-      </section>
-      <ChecksVerdict {checks} {checking} hasSteps={diagram.steps.length > 0} onReveal={reveal} />
-    </div>
-
-    <section aria-labelledby="diagram-heading" class="min-w-0 space-y-4">
+    <section aria-labelledby="script-heading" class="script min-w-0 space-y-3">
       <div class="space-y-1">
-        <h2 id="diagram-heading" class="title text-(length:--title-plate)">Diagram</h2>
-        {#if !stale && diagram.summary.agentCalls > 0}
-          <p class="text-base text-slate-600 dark:text-slate-300">
-            Follow the script from top to bottom. Select an agent to open its line.
-          </p>
-        {/if}
-        <p role="status" class={stale ? 'text-base text-slate-600 dark:text-slate-300' : 'sr-only'}>
-          {stale ? 'The diagram is out of date until the script parses again.' : ''}
+        <h2 id="script-heading" class="title text-(length:--title-plate)">Script</h2>
+        <p id="script-hint" class="text-base text-slate-600 dark:text-slate-300">
+          A workflow starts with <code>export const meta = {'{…}'}</code>, then calls
+          <code>agent()</code>, <code>parallel()</code>, <code>pipeline()</code>, and
+          <code>phase()</code> with top-level <code>await</code>.
         </p>
       </div>
-
-      <WorkflowSummary summary={diagram.summary} {stale} />
-
-      {#if toolsFailed}
-        <p role="alert" class="text-base text-red-700 dark:text-red-400">
-          The diagram can’t follow your edits because part of the page didn’t load. Reload the page
-          to try again.
-        </p>
-      {/if}
-
-      <div
-        data-testid="diagram"
-        data-stale={stale ? 'true' : 'false'}
-        class={stale ? 'opacity-50 grayscale' : 'opacity-100'}
-      >
-        <WorkflowDiagram {diagram} {selectedLine} onReveal={reveal} />
+      <div class="script-editor">
+        <CodeEditor
+          bind:this={editor}
+          bind:value={script}
+          language="javascript"
+          labelledBy="script-heading"
+          describedBy="script-hint"
+          rows={18}
+        />
+      </div>
+      <!-- Typing through a half-written script is normal, so the error is announced politely. It
+           is plain text under the editor, like every other error on these pages. -->
+      <div role="status" class="space-y-2">
+        {#if parseError}
+          <p
+            data-testid="parse-error"
+            class="text-base [overflow-wrap:anywhere] text-red-700 dark:text-red-400"
+          >
+            <span class="font-semibold">
+              {parseError.line === null ? 'The script doesn’t parse:' : `Line ${parseError.line}:`}
+            </span>
+            {closeSentence(parseError.message)}
+          </p>
+          {#if unfenced !== null}
+            <Button variant="secondary" disabled={!mounted} onclick={removeCodeFence}>
+              Remove the code fence
+            </Button>
+          {/if}
+        {/if}
       </div>
     </section>
+
+    <!-- The checks sit beside the script, so what they say about an edit is in view with it.
+         The margin takes back the verdict's own top padding, which lines its headline up with
+         the script's heading. -->
+    <div class="min-w-0 space-y-6 lg:-mt-3.5">
+      <ChecksVerdict {checks} {checking} hasSteps={diagram.steps.length > 0} onReveal={reveal} />
+
+      <section aria-labelledby="diagram-heading" class="min-w-0 space-y-4">
+        <div class="space-y-1">
+          <h2 id="diagram-heading" class="title text-(length:--title-plate)">Diagram</h2>
+          {#if !stale && diagram.summary.agentCalls > 0}
+            <p class="text-base text-slate-600 dark:text-slate-300">
+              Follow the script from top to bottom. Select an agent to open its line.
+            </p>
+          {/if}
+          <p
+            role="status"
+            class={stale ? 'text-base text-slate-600 dark:text-slate-300' : 'sr-only'}
+          >
+            {stale ? 'The diagram is out of date until the script parses again.' : ''}
+          </p>
+        </div>
+
+        <WorkflowSummary summary={diagram.summary} {stale} />
+
+        {#if toolsFailed}
+          <p role="alert" class="text-base text-red-700 dark:text-red-400">
+            The diagram can’t follow your edits because part of the page didn’t load. Reload the
+            page to try again.
+          </p>
+        {/if}
+
+        <div
+          data-testid="diagram"
+          data-stale={stale ? 'true' : 'false'}
+          class={stale ? 'opacity-50 grayscale' : 'opacity-100'}
+        >
+          <WorkflowDiagram {diagram} {selectedLine} onReveal={reveal} />
+        </div>
+      </section>
+    </div>
   </div>
 
   <section aria-labelledby="codex-export-heading" class="max-w-3xl min-w-0 space-y-6">
@@ -523,5 +528,34 @@
 
   .script-editor :global(.cm-scroller) {
     overflow-y: auto;
+  }
+
+  /*
+   * Beside the diagram, the script stays put while the diagram scrolls past it. The section is as
+   * tall as the window at most, and the editor gives up height to whatever else is in it, so the
+   * heading, the editor's last line and a parse error are all on screen together.
+   */
+  @media (min-width: 1024px) {
+    .script {
+      position: sticky;
+      top: 28px;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100svh - 56px);
+    }
+
+    .script-editor,
+    .script-editor :global(.code-editor),
+    .script-editor :global(.code-editor > div:not(.hidden)) {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .script-editor :global(.cm-editor),
+    .script-editor :global(textarea) {
+      min-height: 0;
+      max-height: none;
+    }
   }
 </style>

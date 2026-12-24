@@ -29,9 +29,7 @@
   <div class={entry}>
     <dt class={term}>Agent call sites</dt>
     <dd class={value} data-testid="summary-agents">{summary.agentCalls.toLocaleString('en-US')}</dd>
-    <dd class={note}>
-      <code class="font-mono">agent()</code> call sites. A loop or fan-out runs one many times.
-    </dd>
+    <dd class={note}>A loop or fan-out runs one many times.</dd>
   </div>
   <div class={entry}>
     <dt class={term}>Fan-outs</dt>

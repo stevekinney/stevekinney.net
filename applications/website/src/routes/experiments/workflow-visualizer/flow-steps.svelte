@@ -26,12 +26,20 @@
     steps: readonly Step[];
     /** The script line selected from the diagram, so its agents stand out. */
     selectedLine: number | null;
+    /** The steps that show their explanation, so each one is said once. */
+    explained: ReadonlySet<string>;
     onReveal: (line: number) => void;
     /** What to say when a branch, stage, or block has nothing in it. */
     empty?: string;
   };
 
-  const { steps, selectedLine, onReveal, empty = 'Nothing runs here.' }: Props = $props();
+  const {
+    steps,
+    selectedLine,
+    explained,
+    onReveal,
+    empty = 'Nothing runs here.',
+  }: Props = $props();
 
   const armTitle = (arm: BranchArm): string => {
     switch (arm.kind) {
@@ -62,6 +70,14 @@
   const lineText = 'flex-none text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400';
   const inlineCode = 'font-mono text-[0.9em] [overflow-wrap:anywhere]';
 </script>
+
+{#snippet savedAs(result: string | null)}
+  {#if result}
+    <p class="text-xs text-slate-500 dark:text-slate-400">
+      Saved as <code class={inlineCode}>{result}</code>
+    </p>
+  {/if}
+{/snippet}
 
 {#if steps.length === 0}
   <p class="text-base text-slate-500 italic dark:text-slate-400">{empty}</p>
@@ -111,6 +127,7 @@
             <FlowSteps
               steps={step.steps}
               {selectedLine}
+              {explained}
               {onReveal}
               empty="Nothing runs in this phase."
             />
@@ -139,7 +156,7 @@
                   <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     Branch {branchIndex + 1}
                   </p>
-                  <FlowSteps steps={branch.steps} {selectedLine} {onReveal} />
+                  <FlowSteps steps={branch.steps} {selectedLine} {explained} {onReveal} />
                 </li>
               {/each}
             </ul>
@@ -157,15 +174,17 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <p class="text-base text-slate-600 dark:text-slate-300">
-              {step.via === 'parallel'
-                ? 'Runs one copy per item within the concurrency limit, then waits for all results. An item that throws comes back as '
-                : 'One copy per item, all started together. How many is known only when it runs. '}
-              {#if step.via === 'parallel'}<code class={inlineCode}>null</code>.{/if}
-              {#if step.result}
-                Saved as <code class={inlineCode}>{step.result}</code>.
-              {/if}
-            </p>
+            {#if explained.has(step.id)}
+              <p class="text-base text-slate-600 dark:text-slate-300">
+                {#if step.via === 'parallel'}
+                  Runs one copy per item within the concurrency limit, then waits for all results.
+                  An item that throws comes back as <code class={inlineCode}>null</code>.
+                {:else}
+                  One copy per item, all started together.
+                {/if}
+              </p>
+            {/if}
+            {@render savedAs(step.result)}
             {#if step.item}
               <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 For each <code class={inlineCode}>{step.item}</code>
@@ -174,6 +193,7 @@
             <FlowSteps
               steps={step.branch}
               {selectedLine}
+              {explained}
               {onReveal}
               empty="The work for each item is built elsewhere in the script."
             />
@@ -192,13 +212,13 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <p class="text-base text-slate-600 dark:text-slate-300">
-              An item moves to the next stage as soon as it’s through this one. A stage that throws
-              drops that item to <code class={inlineCode}>null</code>.
-              {#if step.result}
-                Saved as <code class={inlineCode}>{step.result}</code>.
-              {/if}
-            </p>
+            {#if explained.has(step.id)}
+              <p class="text-base text-slate-600 dark:text-slate-300">
+                An item moves to the next stage as soon as it’s through this one. A stage that
+                throws drops that item to <code class={inlineCode}>null</code>.
+              </p>
+            {/if}
+            {@render savedAs(step.result)}
             <ol class="flex flex-col gap-2 @lg:flex-row @lg:flex-wrap">
               {#each step.stages as stage, stageIndex (stage.id)}
                 <li class="flex min-w-0 flex-col gap-2 @lg:min-w-52 @lg:flex-1 @lg:flex-row">
@@ -222,6 +242,7 @@
                     <FlowSteps
                       steps={stage.steps}
                       {selectedLine}
+                      {explained}
                       {onReveal}
                       empty="Plain code, no agents."
                     />
@@ -252,11 +273,11 @@
                     {armTitle(arm)}
                     {#if arm.test}<code class="{inlineCode} font-normal">{arm.test}</code>{/if}
                   </p>
-                  <FlowSteps steps={arm.steps} {selectedLine} {onReveal} />
+                  <FlowSteps steps={arm.steps} {selectedLine} {explained} {onReveal} />
                 </li>
               {/each}
             </ul>
-            {#if !step.arms.some((arm) => arm.kind === 'else' || arm.kind === 'default')}
+            {#if explained.has(step.id)}
               <p class="text-base text-slate-600 dark:text-slate-300">
                 Otherwise, it carries on below.
               </p>
@@ -273,7 +294,7 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <FlowSteps steps={step.steps} {selectedLine} {onReveal} />
+            <FlowSteps steps={step.steps} {selectedLine} {explained} {onReveal} />
           </div>
         {:else if step.kind === 'try'}
           <div class={group}>
@@ -284,17 +305,17 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <FlowSteps steps={step.steps} {selectedLine} {onReveal} />
+            <FlowSteps steps={step.steps} {selectedLine} {explained} {onReveal} />
             {#if step.handler}
               <p class="text-xs font-semibold {plainTitle}">
                 If it throws{#if step.handler.parameter}
                   (<code class="{inlineCode} font-normal">{step.handler.parameter}</code>){/if}
               </p>
-              <FlowSteps steps={step.handler.steps} {selectedLine} {onReveal} />
+              <FlowSteps steps={step.handler.steps} {selectedLine} {explained} {onReveal} />
             {/if}
             {#if step.finalizer}
               <p class="text-xs font-semibold {plainTitle}">Finally</p>
-              <FlowSteps steps={step.finalizer} {selectedLine} {onReveal} />
+              <FlowSteps steps={step.finalizer} {selectedLine} {explained} {onReveal} />
             {/if}
           </div>
         {:else if step.kind === 'helper'}
@@ -310,11 +331,7 @@
               </span>
               <span class={lineText}>Line {step.line}, defined on line {step.definedOn}</span>
             </p>
-            {#if step.result}
-              <p class="text-xs text-slate-500 dark:text-slate-400">
-                Saved as <code class={inlineCode}>{step.result}</code>
-              </p>
-            {/if}
+            {@render savedAs(step.result)}
             {#if step.status === 'recursive'}
               <p class="text-base text-slate-600 dark:text-slate-300">
                 It calls itself here. Its steps are shown once, above.
@@ -324,7 +341,7 @@
                 Not expanded: the diagram has already drawn as many helper calls as it will.
               </p>
             {:else}
-              <FlowSteps steps={step.steps} {selectedLine} {onReveal} />
+              <FlowSteps steps={step.steps} {selectedLine} {explained} {onReveal} />
             {/if}
           </div>
         {:else if step.kind === 'workflow'}
@@ -340,12 +357,12 @@
               </span>
               <span class={lineText}>Line {step.line}</span>
             </p>
-            <p class="mt-1 text-base text-slate-600 dark:text-slate-300">
-              Its own agents run inside this one, one level deep.
-              {#if step.result}
-                Saved as <code class={inlineCode}>{step.result}</code>.
-              {/if}
-            </p>
+            {#if explained.has(step.id)}
+              <p class="text-base text-slate-600 dark:text-slate-300">
+                Its own agents run inside this one, one level deep.
+              </p>
+            {/if}
+            {@render savedAs(step.result)}
           </div>
         {:else if step.kind === 'log'}
           <p
