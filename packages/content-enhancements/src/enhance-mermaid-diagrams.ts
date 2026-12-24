@@ -1,3 +1,5 @@
+import { FLOATING_CLASSES, ROW_CLASSES } from './copy-button-placement';
+
 const CAMERA_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
 const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 const ERROR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
@@ -18,18 +20,7 @@ const BUTTON_CLASSES = [
   'cursor-pointer',
 ].join(' ');
 
-const CONTAINER_CLASSES = [
-  'absolute',
-  'top-2',
-  'right-2',
-  'z-10',
-  'flex',
-  'gap-1',
-  'opacity-0',
-  'group-hover:opacity-100',
-  'focus-within:opacity-100',
-  'transition-opacity',
-].join(' ');
+const CONTAINER_CLASSES = [...ROW_CLASSES, ...FLOATING_CLASSES].join(' ');
 
 function showFeedback(button: HTMLButtonElement, success: boolean, originalSvg: string): void {
   button.innerHTML = success ? CHECK_SVG : ERROR_SVG;

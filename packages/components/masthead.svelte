@@ -195,6 +195,8 @@
 
       max-width: none;
       font-size: min(var(--title-page), var(--fit));
+      /* Enlarged text can still outgrow the screen, and the band would cut it off. */
+      overflow-wrap: anywhere;
       line-height: 1;
     }
 

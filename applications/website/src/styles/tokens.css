@@ -137,7 +137,13 @@ body {
 
 :focus-visible {
   outline: 3px solid var(--accent);
-  outline-offset: 3px;
+}
+
+/* In a layer so a component inside a clipping box can draw its ring inwards. */
+@layer base {
+  :focus-visible {
+    outline-offset: 3px;
+  }
 }
 
 /* A title: the serif, its lining figures, and lines that break evenly. */

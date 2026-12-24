@@ -102,36 +102,14 @@
 
 /*
  * Code too wide for its block has a light band along the right edge until you scroll to the end, so
- * a cut line reads as one that continues. The band follows the block's scroll position; code that
- * fits has no scroll position, so it has no band.
+ * a cut line reads as one that continues. The first layer moves with the code and covers the band
+ * once the end is in view, or from the start when the code fits.
  */
-@property --more-code {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0;
-}
-
-@keyframes more-code {
-  0%,
-  85% {
-    --more-code: 44px;
-  }
-
-  100% {
-    --more-code: 0;
-  }
-}
-
 :is([data-language][tabindex], [data-language] > [tabindex]) {
-  background-image: linear-gradient(to left, rgb(255 255 255 / 0.3), transparent var(--more-code));
-  animation: more-code linear both;
-  animation-timeline: scroll(self inline);
-}
-
-@supports not (animation-timeline: scroll()) {
-  :is([data-language][tabindex], [data-language] > [tabindex]) {
-    animation: none;
-  }
+  background:
+    linear-gradient(to left, #0d0d0d 44px, transparent) right / 88px 100% no-repeat local,
+    linear-gradient(to left, rgb(255 255 255 / 0.3), transparent) right / 44px 100% no-repeat scroll
+      #0d0d0d;
 }
 
 .prose :where(code):not(:where(.not-prose, .not-prose *))::before,
@@ -223,6 +201,12 @@
 .callout-title-icon svg {
   width: 1.4rem;
   height: 1.4rem;
+}
+
+/* It scrolls when something wide is in it, so it needs room inside for a link's focus ring. */
+.callout-content {
+  padding: 6px;
+  margin: -6px;
 }
 
 .callout-content > * {

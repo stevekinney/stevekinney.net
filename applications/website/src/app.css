@@ -110,6 +110,7 @@
   resize: horizontal;
   background: var(--color-slate-50);
   border: 1px solid var(--color-slate-200);
+  border-top: 0;
 }
 
 /* A frame wider than the column lies over the sidebar, so it is lifted off the page. */
@@ -356,13 +357,14 @@
 .code-block-header {
   display: flex;
   align-items: center;
+  gap: 0.75rem;
   justify-content: space-between;
   padding: 0.5rem 0.5rem 0.5rem 1rem;
+  overflow-wrap: anywhere;
   font-size: 0.8125rem;
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-  color: #7e8fa3;
-  background-color: #0b2942;
-  border-bottom: 1px solid #1d3b53;
+  color: #b5b5b5;
+  background-color: #262626;
   user-select: none;
 }
 

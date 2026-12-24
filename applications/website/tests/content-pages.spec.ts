@@ -143,6 +143,25 @@ test('code controls, tables, and Mermaid initialize without the image-copy chunk
   expect(uncaughtErrors).toEqual([]);
 });
 
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test('copy buttons show without a hover and stay off the code', async ({ page }) => {
+    await page.goto('/courses/aws/what-is-cloudwatch');
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeAttached();
+
+    const codeBlock = page.locator('[data-language]').first();
+    const buttons = codeBlock.getByRole('button', { name: 'Copy code' }).locator('..');
+    await expect(buttons).toHaveCSS('opacity', '1');
+
+    const code = await codeBlock.locator('pre').boundingBox();
+    const row = await buttons.boundingBox();
+    expect(row!.y).toBeGreaterThanOrEqual(code!.y + code!.height);
+  });
+});
+
 test('folded callouts use native details state on content pages', async ({ page }) => {
   await page.goto('/courses/figma/number-variable-tokens');
 
