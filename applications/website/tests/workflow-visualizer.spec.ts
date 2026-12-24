@@ -333,10 +333,36 @@ test('draws a stack only for agents that run at the same time', async ({ page })
   expect(await stacked('Verify file:finding.line')).toEqual([true]);
   expect(await stacked('List changed files')).toEqual([false]);
 
-  // The loop runs its agent many times, but one at a time.
+  // A loop isn't a stack: the diagram can't tell whether its agents overlap.
   await fileInput(page).setInputFiles(triageFixture);
   await expect(page.getByTestId('loop')).toBeVisible();
   expect(await stacked('Classify issue')).toEqual([false, false]);
+});
+
+test('wraps a placeholder that is wider than its box on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openExperiment(page, path);
+
+  await replaceScript(
+    page,
+    `export const meta = { name: 'nested', description: 'Nested conditions' };
+if (args.a) { if (args.b) { if (args.c) {
+await agent(\`Check \${finding.location.column} and \${args?.base ?? 'mainline'}\`, { label: 'Deep' });
+} } }
+`,
+  );
+
+  const agent = agentNode(page, 'Deep');
+  await expect(agent).toBeVisible();
+  expect(
+    await agent.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return [...node.querySelectorAll('code')].every(
+        (code) => code.getBoundingClientRect().right <= box.right,
+      );
+    }),
+  ).toBe(true);
+  expect(await horizontalOverflow(page)).toBe(0);
 });
 
 test('keeps the out-of-date diagram at full strength, and its notice opens the line', async ({
@@ -379,7 +405,7 @@ test('loads a workflow file and draws it', async ({ page }) => {
   // The helper is drawn at both of its call sites.
   await expect(page.getByTestId('helper')).toHaveCount(2);
   await expect(agentNode(page, 'Classify issue')).toHaveCount(2);
-  await expect(diagram(page)).toContainText('One at a time, for each issue in open?.issues ?? []');
+  await expect(diagram(page)).toContainText('Repeat for each issue in open?.issues ?? []');
   await expect(diagram(page)).toContainText('Runs the workflow draft-replies');
   await expect(page.getByTestId('summary-agents')).toHaveText('4');
   await expect(verdict(page)).toHaveText('No errors found');

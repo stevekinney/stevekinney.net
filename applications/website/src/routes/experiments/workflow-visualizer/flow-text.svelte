@@ -15,8 +15,8 @@
   );
 </script>
 
-{#each parts as part, index (index)}{#if part.placeholder}<code class:short={part.text.length < 24}
-      >{part.text}</code
+{#each parts as part, index (index)}{#if part.placeholder}<code
+      class:short={part.text.length < 24 && part.text.includes(' ')}>{part.text}</code
     >{:else}{part.text}{/if}{/each}
 
 <style>
@@ -30,9 +30,12 @@
     box-decoration-break: clone;
   }
 
-  /* A short name stays on one line; anything longer breaks where it can. */
+  /* A short expression moves to the next line whole, and breaks only when its box is narrower. */
   .short {
-    white-space: nowrap;
+    display: inline-block;
+    max-width: 100%;
+    padding-block: 0;
+    line-height: 1.5;
   }
 
   @media (prefers-color-scheme: dark) {

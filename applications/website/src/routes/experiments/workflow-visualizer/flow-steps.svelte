@@ -234,7 +234,7 @@
             <FlowRow icon={Repeat} line={step.line}>
               {#snippet title()}
                 {#if each}
-                  <strong>One at a time, for each {each.item} in</strong> <code>{each.list}</code>
+                  <strong>Repeat for each {each.item} in</strong> <code>{each.list}</code>
                 {:else}
                   <strong>Repeat</strong> <code>{step.header}</code>
                 {/if}
