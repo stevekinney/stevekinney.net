@@ -109,8 +109,8 @@
     --code-editor-string: var(--color-rose-800);
     --code-editor-number: var(--color-amber-800);
     --code-editor-function: var(--color-blue-700);
-    --code-editor-property: var(--color-teal-700);
-    --code-editor-selection: var(--color-blue-200);
+    --code-editor-property: var(--color-teal-800);
+    --code-editor-selection: var(--color-primary-200);
   }
 
   .code-editor:focus-within {
@@ -122,7 +122,7 @@
     .code-editor {
       --code-editor-background: var(--color-slate-800);
       --code-editor-text: var(--color-slate-100);
-      --code-editor-muted: var(--color-slate-400);
+      --code-editor-muted: var(--color-slate-300);
       --code-editor-heading: var(--color-white);
       --code-editor-link: var(--color-blue-300);
       --code-editor-keyword: var(--color-sky-300);
@@ -130,7 +130,7 @@
       --code-editor-number: var(--color-amber-300);
       --code-editor-function: var(--color-blue-300);
       --code-editor-property: var(--color-teal-300);
-      --code-editor-selection: var(--color-blue-800);
+      --code-editor-selection: var(--color-primary-800);
     }
   }
 </style>

@@ -27,9 +27,12 @@ const theme = EditorView.theme({
   '.cm-content': { padding: '0.75rem 0', caretColor: 'var(--code-editor-text)' },
   '.cm-line': { padding: '0 0.75rem' },
   '.cm-cursor': { borderLeftColor: 'var(--code-editor-text)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-    backgroundColor: 'var(--code-editor-selection)',
-  },
+  // CodeMirror colors a focused selection through this whole path, so a shorter selector loses to it
+  // and leaves its pale lavender behind the dark theme's light text.
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
+    {
+      backgroundColor: 'var(--code-editor-selection)',
+    },
   '.cm-placeholder': { color: 'var(--code-editor-muted)' },
 });
 
