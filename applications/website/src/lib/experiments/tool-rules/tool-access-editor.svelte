@@ -231,7 +231,7 @@
     </p>
     {#each commonGroups as group (group.title)}
       <div class="space-y-1">
-        <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">
           {group.title}
         </p>
         <div class="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">

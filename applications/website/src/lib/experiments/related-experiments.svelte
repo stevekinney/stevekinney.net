@@ -31,7 +31,7 @@
     <ul class={['grid gap-x-5 gap-y-4', links.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3']}>
       {#each links as link (link.slug)}
         <li class="row-span-2 grid grid-rows-subgrid gap-y-1">
-          <a href={link.path} class="text-lg font-semibold hover:text-(--accent) hover:underline">
+          <a href={link.path} class="title text-(length:--title-list) hover:text-shadow-(--bend)">
             {link.title}
           </a>
           <p class="text-base text-slate-700 dark:text-slate-300">{link.reason}</p>

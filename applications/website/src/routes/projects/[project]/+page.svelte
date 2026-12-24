@@ -27,8 +27,8 @@
 
 <ReadingLayout asideLabel="About this project">
   {#snippet aside()}
-    <div>
-      <p class="font-bold">Project</p>
+    <div class="max-[899px]:pb-4">
+      <p class="font-bold">Links</p>
       <ProjectLinks project={data.project} stacked />
     </div>
   {/snippet}

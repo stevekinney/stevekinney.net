@@ -18,9 +18,7 @@
     data-testid="workflow-start"
     class="rounded-lg border-2 border-slate-700 bg-white p-3 dark:border-slate-300 dark:bg-slate-900"
   >
-    <p
-      class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300"
-    >
+    <p class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
       <Play aria-hidden="true" class="size-3.5 flex-none" />
       Workflow
     </p>

@@ -182,9 +182,7 @@
         <table bind:this={table} class="w-full text-left text-sm">
           <caption class="sr-only">Minutes per task</caption>
           <thead>
-            <tr
-              class="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
-            >
+            <tr class="text-slate-600 dark:text-slate-300">
               <th scope="col" class="py-2 pr-2 font-semibold">Task</th>
               <th scope="col" class="px-2 py-2 font-semibold">A (usual) minutes</th>
               <th scope="col" class="px-2 py-2 font-semibold">B (new) minutes</th>
@@ -192,11 +190,7 @@
           </thead>
           <tbody>
             {#each rows as row, index (index)}
-              <!-- A row with a note keeps its divider under the note, so the note reads as part of
-                   the row above it and not as the start of the next one. -->
-              <tr
-                class={report.notes[index] ? '' : 'border-b border-slate-100 dark:border-slate-800'}
-              >
+              <tr>
                 <th
                   scope="row"
                   class="py-1.5 pr-2 font-normal text-slate-600 tabular-nums dark:text-slate-300"
@@ -219,7 +213,7 @@
                 {/each}
               </tr>
               {#if report.notes[index]}
-                <tr class="border-b border-slate-100 dark:border-slate-800">
+                <tr>
                   <td
                     id="row-note-{index}"
                     colspan="3"
@@ -292,10 +286,7 @@
     <PerceptionGap />
   </section>
 
-  <section
-    aria-labelledby="notes-heading"
-    class="max-w-3xl space-y-3 border-t border-slate-200 pt-8 dark:border-slate-700"
-  >
+  <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3 pt-8">
     <h2 id="notes-heading" class={headingClasses}>What to measure, and how this works</h2>
     <p class={bodyClasses}>
       Measure the time to an accepted result, not to a first draft. Count rework (how often someone

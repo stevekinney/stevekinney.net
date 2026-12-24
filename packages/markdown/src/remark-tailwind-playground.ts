@@ -235,19 +235,12 @@ const OPEN_EXAMPLE_ICON =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 
 /**
- * A generated title ends in its example number. That part stays whole while the heading before it
- * is shortened, so a narrow caption still says which example it is.
+ * A generated title is the heading an example sits under and its number. The page already shows that
+ * heading, so the caption shows only the number. The frame's own title keeps both.
  */
 const captionTitle = (title: string): string => {
-  const numbered = /^(.+) (— Example \d+)$/.exec(title);
-  if (!numbered) return `<span class="tailwind-playground__title">${escapeAttribute(title)}</span>`;
-  const [, heading, number] = numbered;
-  return [
-    `<span class="tailwind-playground__title" title="${escapeAttribute(title)}">`,
-    `<span class="tailwind-playground__heading">${escapeAttribute(heading)}</span>`,
-    `<span class="tailwind-playground__number">${escapeAttribute(number)}</span>`,
-    `</span>`,
-  ].join('');
+  const caption = /^.+ — (Example \d+)$/.exec(title)?.[1] ?? title;
+  return `<span class="tailwind-playground__title">${escapeAttribute(caption)}</span>`;
 };
 
 const buildOpeningFigure = (

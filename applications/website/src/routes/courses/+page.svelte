@@ -32,7 +32,7 @@
 
 <section class="pt-19" aria-labelledby="recordings-heading">
   <h2 id="recordings-heading" class="title-section pb-[26px]">Recordings</h2>
-  <p class="max-w-[820px] pb-[34px] text-[19px] leading-[30px]">
+  <p class="max-w-[820px] pb-[34px] text-[17px] leading-[27px]">
     I am lucky enough to teach a bunch of courses with my friends at <a
       class="underlined"
       href={addAffiliateParameters('https://master.dev/')}>Master.dev</a

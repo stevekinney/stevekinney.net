@@ -53,12 +53,13 @@
       class="text-primary-600 dark:text-primary-400 mt-0.5 size-5 flex-none"
     />
     <span class="min-w-0 flex-1 space-y-1.5">
-      <span class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+      <span class="flex items-baseline justify-between gap-x-3">
         <span class="font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-white">
           <span class="sr-only">Agent:</span>
           <FlowText text={step.title} />
         </span>
-        <span class="text-xs text-slate-500 tabular-nums dark:text-slate-400">Line {step.line}</span
+        <span class="flex-none text-xs text-slate-500 tabular-nums dark:text-slate-400"
+          >Line {step.line}</span
         >
       </span>
       {#if step.hasLabel && step.prompt}

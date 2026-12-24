@@ -124,9 +124,7 @@
       Select a column heading to sort by it.
     </caption>
     <thead>
-      <tr
-        class="border-b border-slate-300 text-slate-600 dark:border-slate-600 dark:text-slate-300"
-      >
+      <tr class="text-slate-600 dark:text-slate-300">
         {@render sortableHeader('name', 'Model', 'left')}
         {@render sortableHeader('cost', 'Cost', 'right')}
         {@render sortableHeader('input', 'Uncached input', 'right')}
@@ -144,11 +142,11 @@
         {@const used = usedModelIds.has(row.model.id)}
         {@const tier = row.model.longPrompt}
         <tr
-          class="border-b border-slate-200 dark:border-slate-800 {used
+          class={used
             ? 'bg-primary-50 dark:bg-primary-950/40'
-            : ''}"
+            : 'even:bg-slate-50 dark:even:bg-slate-800/40'}
         >
-          <th scope="row" class="px-3 py-3 text-left align-top font-normal">
+          <th scope="row" class="min-w-52 px-3 py-3 text-left align-top font-normal">
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span class="font-semibold text-slate-900 dark:text-white">{row.model.name}</span>
               {#if row.model.variant}
@@ -156,6 +154,13 @@
                   class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                 >
                   {row.model.variant}
+                </span>
+              {/if}
+              {#if tier}
+                <span
+                  class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                >
+                  ≤{formatCompactTokenCount(tier.above)}
                 </span>
               {/if}
               {#if used}
@@ -185,26 +190,25 @@
                 </span>
               {/if}
             </span>
-            <span class="block text-xs text-slate-500 dark:text-slate-400">
-              {row.model.provider}
-            </span>
+            <!-- The second line of every price in the row is its long-prompt rate, so its label is
+                 the second line here. -->
             {#if tier}
-              <span class="block text-xs text-slate-600 dark:text-slate-300">
-                Up to {formatCompactTokenCount(tier.above)} input tokens
-              </span>
               <span class="block text-xs text-slate-600 dark:text-slate-300">
                 Over {formatCompactTokenCount(tier.above)} input tokens
               </span>
             {/if}
+            <span class="block text-xs text-slate-500 dark:text-slate-400">
+              {row.model.provider}
+            </span>
           </th>
-          <td class="{numericCell} w-40 align-top">
+          <td class="{numericCell} align-top md:w-40">
             <span class="font-semibold text-slate-900 dark:text-white">{formatCost(row.cost)}</span>
             {#if !session && mayNeedLongPromptRates(usage, row.model)}
               <span class="block text-xs text-slate-600 dark:text-slate-300">Short prompts</span>
             {/if}
             <span
               aria-hidden="true"
-              class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+              class="mt-1.5 hidden h-1.5 overflow-hidden rounded-full bg-slate-100 md:block dark:bg-slate-800"
             >
               <span
                 class="bg-primary-500 dark:bg-primary-400 block h-full rounded-full"

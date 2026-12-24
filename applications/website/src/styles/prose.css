@@ -100,6 +100,40 @@
   background: none !important;
 }
 
+/*
+ * Code too wide for its block has a light band along the right edge until you scroll to the end, so
+ * a cut line reads as one that continues. The band follows the block's scroll position; code that
+ * fits has no scroll position, so it has no band.
+ */
+@property --more-code {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes more-code {
+  0%,
+  85% {
+    --more-code: 44px;
+  }
+
+  100% {
+    --more-code: 0;
+  }
+}
+
+:is([data-language][tabindex], [data-language] > [tabindex]) {
+  background-image: linear-gradient(to left, rgb(255 255 255 / 0.3), transparent var(--more-code));
+  animation: more-code linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@supports not (animation-timeline: scroll()) {
+  :is([data-language][tabindex], [data-language] > [tabindex]) {
+    animation: none;
+  }
+}
+
 .prose :where(code):not(:where(.not-prose, .not-prose *))::before,
 .prose :where(code):not(:where(.not-prose, .not-prose *))::after {
   content: none;

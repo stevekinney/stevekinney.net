@@ -25,7 +25,7 @@
   ul {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 40px;
+    gap: 40px 56px;
   }
 
   a {
@@ -57,13 +57,15 @@
   }
 
   p {
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 16px;
+    line-height: 24px;
     color: var(--soft);
   }
 
   .duration {
-    padding-top: 2px;
+    padding-top: 6px;
+    font-weight: 600;
+    color: var(--ink);
   }
 
   @media (max-width: 1099px) {

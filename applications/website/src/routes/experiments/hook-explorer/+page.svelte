@@ -451,7 +451,7 @@
           <div class="space-y-1.5">
             <p
               id="group-{group.id}"
-              class="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+              class="text-xs font-semibold text-slate-500 dark:text-slate-400"
             >
               {group.title}
             </p>

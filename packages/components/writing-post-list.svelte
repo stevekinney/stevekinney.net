@@ -38,6 +38,7 @@
 
   .title {
     font-size: var(--title-story);
+    text-wrap: pretty;
   }
 
   a:hover .title {
@@ -64,6 +65,7 @@
 
   .leading li:first-child .title {
     font-size: var(--title-section);
+    text-wrap: balance;
     line-height: 1;
     letter-spacing: -0.02em;
   }

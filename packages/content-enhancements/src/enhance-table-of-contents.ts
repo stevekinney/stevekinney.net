@@ -3,14 +3,10 @@
 const NAV_CLASSES = [
   'not-prose',
   'mb-6',
-  'rounded-lg',
-  'border',
-  'border-slate-200',
   'bg-slate-50',
   'p-4',
   'text-sm',
   'leading-normal',
-  'dark:border-slate-700',
   'dark:bg-slate-800/50',
 ].join(' ');
 
@@ -23,14 +19,7 @@ const SUMMARY_CLASSES = [
   'items-center',
   'gap-1.5',
   'select-none',
-  'text-xs',
-  'font-semibold',
-  'tracking-wider',
-  'uppercase',
-  'text-slate-500',
-  'hover:text-slate-700',
-  'dark:text-slate-400',
-  'dark:hover:text-slate-200',
+  'font-bold',
   '[&::-webkit-details-marker]:hidden',
 ].join(' ');
 

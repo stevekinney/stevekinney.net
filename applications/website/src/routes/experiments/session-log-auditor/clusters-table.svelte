@@ -184,10 +184,7 @@
                     </div>
 
                     {#if explainer}
-                      <div
-                        class="border-t border-slate-200 pt-3 dark:border-slate-700"
-                        data-testid="floor-explainer"
-                      >
+                      <div class="pt-3" data-testid="floor-explainer">
                         <h3 class="text-sm font-semibold text-slate-900 dark:text-white">
                           Why this might be the floor
                         </h3>

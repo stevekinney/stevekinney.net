@@ -12,7 +12,7 @@
   const plural = (count: number, noun: string): string =>
     `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
 
-  // Plain labelled values between two hairlines. The page's one tinted box is the answer above.
+  // Plain labelled values, set apart by space alone. The page's one tinted box is the answer above.
   const entry = 'min-w-0 space-y-1';
   const term = 'text-sm text-slate-600 dark:text-slate-300';
   const value = 'text-2xl font-bold text-slate-900 tabular-nums dark:text-white';
@@ -22,7 +22,7 @@
 <dl
   data-testid="summary"
   class={[
-    'grid grid-cols-2 gap-x-6 gap-y-5 border-y border-slate-200 py-4 sm:grid-cols-3 dark:border-slate-700',
+    'grid grid-cols-2 gap-x-6 gap-y-5 py-2 sm:grid-cols-3',
     stale ? 'opacity-60' : 'opacity-100',
   ]}
 >

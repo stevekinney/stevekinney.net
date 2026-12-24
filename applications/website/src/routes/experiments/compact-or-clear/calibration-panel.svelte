@@ -116,7 +116,7 @@
   {#if calibration}
     <section
       aria-labelledby="calibration-heading"
-      class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700"
+      class="space-y-4 pt-5"
       data-testid="calibration-summary"
     >
       <SessionSummaryHeading

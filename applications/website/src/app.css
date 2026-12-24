@@ -58,30 +58,14 @@
   }
 }
 
-/*
- * The controls are icons, so the title keeps nearly the whole line, even on a phone. When it still
- * does not fit, only the heading is shortened; the example number stays.
- */
+/* The controls are icons, so the title keeps nearly the whole line, even on a phone. */
 .tailwind-playground__title {
-  display: flex;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tailwind-playground__heading {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Svelte drops a space at the start of an element, so the gap before the number is a margin. */
-.tailwind-playground__number {
-  flex: none;
-  margin-left: 0.3em;
 }
 
 .tailwind-playground__links {

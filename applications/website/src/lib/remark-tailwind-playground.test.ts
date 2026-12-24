@@ -152,7 +152,7 @@ describe('remarkTailwindPlayground', () => {
     expect(closing.value).toBe('</figure>');
   });
 
-  it('keeps the example number apart from the heading in the caption', async () => {
+  it('shows only the example number of a generated title', async () => {
     const code = '<button>Save</button>';
     const title = 'Stacking <Variants> — Example 3';
     const meta = `tailwind height=192 title="${title}"`;
@@ -160,11 +160,8 @@ describe('remarkTailwindPlayground', () => {
     const tree = run(makeTree('html', meta, code));
 
     const [opening] = htmlNodes(tree);
-    expect(opening.value).toContain(
-      '<span class="tailwind-playground__title" title="Stacking &lt;Variants&gt; — Example 3">' +
-        '<span class="tailwind-playground__heading">Stacking &lt;Variants&gt;</span>' +
-        '<span class="tailwind-playground__number">— Example 3</span></span>',
-    );
+    expect(opening.value).toContain('<span class="tailwind-playground__title">Example 3</span>');
+    expect(opening.value).toContain('title="Stacking &lt;Variants&gt; — Example 3"');
   });
 
   it('marks a figure whose example has dark styles', async () => {

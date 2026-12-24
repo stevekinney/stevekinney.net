@@ -58,8 +58,8 @@
   const group = 'space-y-2 border-l border-slate-300 pl-2 dark:border-slate-600';
   const plainBorder = 'border-slate-300 dark:border-slate-600';
   const plainTitle = 'text-slate-900 dark:text-slate-100';
-  const heading = 'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm';
-  const lineText = 'text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400';
+  const heading = 'flex items-baseline justify-between gap-x-3 text-sm';
+  const lineText = 'flex-none text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400';
   const inlineCode = 'font-mono text-[0.9em] [overflow-wrap:anywhere]';
 </script>
 
@@ -89,14 +89,10 @@
         {#if step.kind === 'agent'}
           <FlowAgent {step} selected={selectedLine === step.line} {onReveal} />
         {:else if step.kind === 'phase'}
-          <section
-            data-testid="phase"
-            aria-labelledby="{step.id}-title"
-            class="space-y-3 border-t-2 border-slate-400 pt-3 dark:border-slate-500"
-          >
+          <section data-testid="phase" aria-labelledby="{step.id}-title" class="space-y-3 pt-2">
             <header class="space-y-0.5">
               <p class="{heading} text-slate-700 dark:text-slate-200">
-                <span class="text-xs font-semibold tracking-wide uppercase">Phase</span>
+                <span class="text-xs font-semibold">Phase</span>
                 <span class={lineText}>Line {step.line}</span>
               </p>
               <h3
@@ -152,9 +148,9 @@
           <div data-testid="fan-out" class={group}>
             <p class={heading}>
               <span
-                class="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
+                class="flex min-w-0 items-baseline gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
               >
-                <Layers aria-hidden="true" class="size-4 flex-none" />
+                <Layers aria-hidden="true" class="size-4 flex-none translate-y-0.5" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">
                   × each item in <code class={inlineCode}>{step.over || '…'}</code>
                 </span>
@@ -186,9 +182,9 @@
           <div data-testid="pipeline" class="{group} @container">
             <p class={heading}>
               <span
-                class="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
+                class="flex min-w-0 items-baseline gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
               >
-                <Rows3 aria-hidden="true" class="size-4 flex-none" />
+                <Rows3 aria-hidden="true" class="size-4 flex-none translate-y-0.5" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">
                   Each item in <code class={inlineCode}>{step.over || '…'}</code>, no barrier
                   between stages

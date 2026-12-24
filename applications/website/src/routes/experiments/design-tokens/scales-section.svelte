@@ -95,7 +95,7 @@
                 {scale.name}
               </caption>
               <thead>
-                <tr class="border-b border-slate-300 dark:border-slate-600">
+                <tr>
                   <th scope="col" class="py-1 pr-4 font-semibold">Step</th>
                   <th scope="col" class="py-1 pr-4 font-semibold">Hex</th>
                   <th scope="col" class="py-1 font-semibold">OKLCH</th>
@@ -103,7 +103,7 @@
               </thead>
               <tbody class="text-slate-700 dark:text-slate-200">
                 {#each scaleEntries(scale) as { step, color } (step)}
-                  <tr class="border-b border-slate-200 dark:border-slate-700">
+                  <tr class="even:bg-slate-50 dark:even:bg-slate-800/40">
                     <th scope="row" class="py-1 pr-4 font-semibold">{step}</th>
                     <td class="py-1 pr-4 font-mono">{colorToHex(color)}</td>
                     <td class="py-1 font-mono">{formatOklch(color)}</td>

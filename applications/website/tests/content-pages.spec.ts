@@ -239,18 +239,19 @@ test('writing post page has no accessibility violations', async ({ page }) => {
 test('project pages link package-backed projects to npm', async ({ page }) => {
   await page.goto('/projects');
 
-  await expect(page.getByRole('link', { name: 'npm: prose-writer' })).toHaveAttribute(
+  const proseWriter = page.locator('.plates > li').filter({ hasText: 'Prose Writer' });
+  await expect(proseWriter.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute(
     'href',
     'https://www.npmjs.com/package/prose-writer',
   );
 
   await page.goto('/projects/cinder');
 
-  await expect(page.getByRole('link', { name: 'npm: @lostgradient/cinder' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute(
     'href',
     'https://www.npmjs.com/package/@lostgradient/cinder',
   );
-  await expect(page.getByRole('link', { name: 'npm: @lostgradient/chat' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'npm: chat', exact: true })).toHaveAttribute(
     'href',
     'https://www.npmjs.com/package/@lostgradient/chat',
   );

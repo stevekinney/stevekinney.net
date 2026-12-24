@@ -1,5 +1,6 @@
 <script lang="ts">
   type Project = {
+    slug: string;
     githubUrl: string;
     npmPackages?: string[];
     productionUrl?: string;
@@ -15,14 +16,21 @@
 
   const { project, stacked = false }: Props = $props();
 
+  /** A package named after its project needs no name of its own. Any other says which it is. */
+  const packageLabel = (name: string): string => {
+    const unscoped = name.replace(/^@[^/]+\//, '');
+
+    return unscoped === project.slug ? 'npm' : `npm: ${unscoped}`;
+  };
+
   const links = $derived([
     { href: project.githubUrl, label: 'GitHub' },
     ...(project.npmPackages ?? []).map((name) => ({
       href: `https://www.npmjs.com/package/${name}`,
-      label: `npm: ${name}`,
+      label: packageLabel(name),
     })),
-    ...(project.productionUrl ? [{ href: project.productionUrl, label: 'Production' }] : []),
-    ...(project.writingPath ? [{ href: project.writingPath, label: 'Writing' }] : []),
+    ...(project.productionUrl ? [{ href: project.productionUrl, label: 'Website' }] : []),
+    ...(project.writingPath ? [{ href: project.writingPath, label: 'Article' }] : []),
     ...(project.youtubeUrl ? [{ href: project.youtubeUrl, label: 'YouTube' }] : []),
   ]);
 </script>

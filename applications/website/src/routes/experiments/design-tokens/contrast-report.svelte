@@ -70,7 +70,7 @@
       {:else}
         <table class="w-full text-left text-sm" data-testid="contrast-table">
           <thead>
-            <tr class="border-b border-slate-300 dark:border-slate-600">
+            <tr>
               <th scope="col" class="py-2 pr-3 font-semibold">Pair</th>
               <th scope="col" class="py-2 pr-3 font-semibold">Ratio</th>
               <th scope="col" class="py-2 font-semibold">Result</th>
@@ -79,7 +79,7 @@
           <tbody class="text-slate-700 dark:text-slate-200">
             {#each rows as entry (rowKey(entry))}
               {@const detail = contrastRowDetail(entry)}
-              <tr class="border-b border-slate-200 dark:border-slate-700">
+              <tr class="even:bg-slate-50 dark:even:bg-slate-800/40">
                 <th scope="row" class="py-2 pr-3 align-top font-semibold">
                   <span class="flex items-start gap-3">
                     <!-- Text pairs show letters. A non-text pair shows the thing itself, a line or a

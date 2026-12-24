@@ -171,7 +171,7 @@
           </thead>
           <tbody>
             {#each rows as row, index (row.key)}
-              <tr class="border-t border-slate-200 dark:border-slate-700">
+              <tr>
                 <th scope="row" class="py-2 pr-3 text-left align-middle font-normal">
                   <label
                     for="codex-model-{index}"

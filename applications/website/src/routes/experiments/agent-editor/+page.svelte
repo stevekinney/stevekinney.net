@@ -771,7 +771,7 @@
               <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{summary}</span>
             {/if}
           </summary>
-          <div class="space-y-4 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+          <div class="space-y-4 px-4 pt-1 pb-4">
             {#if group.note}
               <p class="text-base text-slate-600 dark:text-slate-300">
                 <CodeText text={group.note} />
@@ -852,7 +852,7 @@
         >{bodyLines.toLocaleString('en-US')} {bodyLines === 1 ? 'line' : 'lines'}</span
       >
     </summary>
-    <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+    <div class="space-y-3 px-4 pt-1 pb-4">
       <p id="body-hint" class="text-base text-slate-600 dark:text-slate-300">
         The agent starts with this and the task it’s handed, never your conversation. Say what it
         does and doesn’t do, and the exact shape of its report. Leave out facts that change, such as

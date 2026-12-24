@@ -568,7 +568,7 @@
               <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{summary}</span>
             {/if}
           </summary>
-          <div class="space-y-5 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+          <div class="space-y-5 px-4 pt-1 pb-4">
             {#if description}
               <p class="text-base text-slate-600 dark:text-slate-300">
                 <CodeText text={description} />
@@ -606,7 +606,7 @@
         >{bodyLineCount.toLocaleString('en-US')} {bodyLineCount === 1 ? 'line' : 'lines'}</span
       >
     </summary>
-    <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+    <div class="space-y-3 px-4 pt-1 pb-4">
       <p id="body-hint" class="text-base text-slate-600 dark:text-slate-300">
         The procedure the agent follows once the skill loads: the steps and decisions, what it must
         not touch, and how to show the work is done. Every line should change a decision. Move long

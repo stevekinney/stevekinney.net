@@ -117,6 +117,7 @@
   .closing {
     grid-row: 9;
     grid-column: 1;
+    align-self: end;
     padding: 72px var(--side) 56px;
   }
 
