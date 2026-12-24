@@ -1,3 +1,4 @@
+import { listPageHeadings } from '@stevekinney/markdown/page-headings';
 import { error } from '@sveltejs/kit';
 
 import type { RepositoryPath } from '$lib/repository-path';
@@ -15,13 +16,16 @@ export const load: PageServerLoad = async ({ params }) => {
     throw error(404, 'Course not found');
   }
 
+  const contentHtml = await renderCourseDocument(course.sourcePath);
+
   return {
     title: course.title,
     description: course.description,
     date: course.date,
     modified: course.modified,
     sourcePath: course.sourcePath as RepositoryPath,
-    contentHtml: await renderCourseDocument(course.sourcePath),
+    headings: listPageHeadings(contentHtml),
+    contentHtml,
   };
 };
 

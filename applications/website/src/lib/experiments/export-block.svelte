@@ -49,7 +49,8 @@
       {disabled}
       onclick={onDownload}
     >
-      <span>Download <code>{fileName}</code></span>
+      <!-- A long name would wrap the button on a phone, and the file's own heading shows it below. -->
+      <span>Download <code class="max-sm:sr-only">{fileName}</code></span>
     </Button>
     <Button variant="secondary" icon={Copy} {disabled} onclick={copy}>Copy</Button>
     <p
@@ -72,7 +73,7 @@
   {#if text !== null}
     <div class="overflow-hidden rounded-md border border-slate-500 bg-slate-50 dark:bg-slate-900">
       <p
-        class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-slate-500 bg-slate-100 px-4 py-2 text-base dark:bg-slate-800"
+        class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 bg-slate-200 px-4 py-2 text-base dark:bg-slate-800"
       >
         <span
           class="font-mono font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-white"

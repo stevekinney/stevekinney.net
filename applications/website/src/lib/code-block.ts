@@ -192,12 +192,13 @@ const escapeAttribute = (text: string): string =>
   escapeHtml(text).replace(/"/g, '&quot;').replace(/\{/g, '&#123;').replace(/\}/g, '&#125;');
 
 const WRAPPER_CLASSES = [
-  'bg-[#011627]',
+  'bg-[#0d0d0d]',
   'not-prose',
-  'rounded-md',
-  'border-2',
-  'border-slate-800',
-  'not-last:mb-4',
+  'mt-2.5',
+  'mb-8',
+  'text-sm/[22px]',
+  'dark:border',
+  'dark:border-slate-700',
 ];
 
 // A horizontally scrolling region has to be reachable by keyboard, or the code that overflows it
@@ -215,7 +216,7 @@ const SCROLL_FOCUS_CLASSES = [
 // — silenced per element rather than globally.
 const SCROLL_IGNORE_COMMENT = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
-const MERMAID_WRAPPER = `${SCROLL_IGNORE_COMMENT}<div data-mermaid tabindex="0" class="not-prose overflow-x-auto rounded-md border-2 border-slate-800 bg-[#011627] p-4 not-last:mb-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500">`;
+const MERMAID_WRAPPER = `${SCROLL_IGNORE_COMMENT}<div data-mermaid tabindex="0" class="not-prose mt-2.5 mb-8 overflow-x-auto bg-[#0d0d0d] p-4 dark:border dark:border-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500">`;
 
 /**
  * Wrap rendered code in the block chrome. With a title the header sits above a scrolling region;
@@ -226,10 +227,18 @@ const wrapCodeBlock = (language: string, title: string | null, content: string):
   const attributeLanguage = escapeAttribute(language);
 
   if (title) {
-    return `<div class="${WRAPPER_CLASSES.join(' ')}" data-language="${attributeLanguage}">${header}${SCROLL_IGNORE_COMMENT}<div class="overflow-x-auto p-4 ${SCROLL_FOCUS_CLASSES.join(' ')}" tabindex="0">${content}</div></div>`;
+    return `<div class="${WRAPPER_CLASSES.join(' ')}" data-language="${attributeLanguage}">${header}${SCROLL_IGNORE_COMMENT}<div class="overflow-x-auto px-5 py-5 sm:px-7.5 sm:py-7 ${SCROLL_FOCUS_CLASSES.join(' ')}" tabindex="0">${content}</div></div>`;
   }
 
-  const classes = [...WRAPPER_CLASSES, 'overflow-x-scroll', 'p-4', ...SCROLL_FOCUS_CLASSES];
+  const classes = [
+    ...WRAPPER_CLASSES,
+    'overflow-x-auto',
+    'px-5',
+    'py-5',
+    'sm:px-7.5',
+    'sm:py-7',
+    ...SCROLL_FOCUS_CLASSES,
+  ];
   return `${SCROLL_IGNORE_COMMENT}<div class="${classes.join(' ')}" data-language="${attributeLanguage}" tabindex="0">${content}</div>`;
 };
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import { url } from '@stevekinney/utilities/metadata';
   import { termsIndex } from '@stevekinney/utilities/index-pages';
@@ -11,8 +12,9 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<article class="prose dark:prose-invert max-w-3xl">
-  <h1>{data.title}</h1>
+<Masthead title={data.title} />
+
+<article class="prose dark:prose-invert max-w-3xl pt-6 min-[900px]:pt-11">
   <p><em>Last updated December 14, 2026.</em></p>
 
   <p>

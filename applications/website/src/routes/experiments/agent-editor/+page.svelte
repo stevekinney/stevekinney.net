@@ -2,6 +2,7 @@
   import { ChevronRight } from '@lucide/svelte';
   import { onMount, tick, untrack } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
@@ -619,14 +620,11 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="space-y-6 sm:space-y-10">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Agent Editor
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
-      Edit a subagent definition and export it for Claude Code or Codex.
-    </p>
+<Masthead title="Agent Editor" />
+
+<div class="space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
+  <header class="space-y-3">
+    <p class="introduction">Edit a subagent definition and export it for Claude Code or Codex.</p>
   </header>
 
   <section aria-label="Starting point" class="max-w-3xl space-y-3">
@@ -773,7 +771,7 @@
               <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{summary}</span>
             {/if}
           </summary>
-          <div class="space-y-4 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+          <div class="space-y-4 px-4 pt-1 pb-4">
             {#if group.note}
               <p class="text-base text-slate-600 dark:text-slate-300">
                 <CodeText text={group.note} />
@@ -854,7 +852,7 @@
         >{bodyLines.toLocaleString('en-US')} {bodyLines === 1 ? 'line' : 'lines'}</span
       >
     </summary>
-    <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+    <div class="space-y-3 px-4 pt-1 pb-4">
       <p id="body-hint" class="text-base text-slate-600 dark:text-slate-300">
         The agent starts with this and the task it’s handed, never your conversation. Say what it
         does and doesn’t do, and the exact shape of its report. Leave out facts that change, such as
@@ -919,9 +917,7 @@
 
   <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
-      <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
-        Load an agent
-      </h2>
+      <h2 id="load-heading" class="title text-(length:--title-plate)">Load an agent</h2>
       <p class="text-base text-slate-600 dark:text-slate-300">
         A <code>.md</code> file loads as a Claude Code agent and a <code>.toml</code> file as a Codex
         agent. Drop a whole agents folder to pick one from it.
@@ -1004,9 +1000,7 @@
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">
-    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
-      Notes
-    </h2>
+    <h2 id="notes-heading" class="title text-(length:--title-plate)">Notes</h2>
     <ul class="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         For Claude Code, the verdict checks the subagent schema, the naming rules, MCP server items

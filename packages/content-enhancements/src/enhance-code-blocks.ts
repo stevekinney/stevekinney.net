@@ -1,3 +1,5 @@
+import { FLOATING_CLASSES, ROW_CLASSES } from './copy-button-placement';
+
 const CLIPBOARD_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>`;
 const CAMERA_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
 const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -18,16 +20,6 @@ const BUTTON_CLASSES = [
   'hover:text-white',
   'cursor-pointer',
 ].join(' ');
-
-const CONTAINER_BASE_CLASSES = [
-  'flex',
-  'gap-1',
-  'opacity-0',
-  'group-hover:opacity-100',
-  'focus-within:opacity-100',
-  'transition-opacity',
-];
-const CONTAINER_FLOATING_CLASSES = ['absolute', 'right-2', 'top-2', 'z-10'];
 
 function showFeedback(button: HTMLButtonElement, success: boolean, originalSvg: string): void {
   button.innerHTML = success ? CHECK_SVG : ERROR_SVG;
@@ -114,10 +106,10 @@ export function enhanceCodeBlocks(node: HTMLElement): { destroy: () => void } {
     }
 
     if (header) {
-      container.className = CONTAINER_BASE_CLASSES.join(' ');
+      container.className = ROW_CLASSES.join(' ');
       header.appendChild(container);
     } else {
-      container.className = [...CONTAINER_BASE_CLASSES, ...CONTAINER_FLOATING_CLASSES].join(' ');
+      container.className = [...ROW_CLASSES, ...FLOATING_CLASSES].join(' ');
       codeBlock.appendChild(container);
     }
 

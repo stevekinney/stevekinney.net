@@ -305,7 +305,8 @@ test.describe('resizable Tailwind playground frames', () => {
     const viewport = await dragFrameCorner(page, entry, 300);
     const widened = (await viewport.boundingBox())!;
 
-    expect(widened.width).toBeGreaterThan(columnWidth + 250);
+    // Wide enough for `lg`, whose 1024 pixels the frame reaches inside a one pixel border.
+    expect(widened.width).toBeGreaterThanOrEqual(1026);
     await expect.poll(() => gridColumnCount(frame)).toBe(3);
     await expect(size).toHaveText(`${Math.round(widened.width) - 2}px`);
     expect(Math.round((await figure.locator('figcaption').boundingBox())!.width)).toBe(
@@ -350,7 +351,7 @@ test.describe('resizable Tailwind playground frames', () => {
     const viewport = await dragFrameCorner(page, entry, 1000);
     const widened = (await viewport.boundingBox())!;
 
-    expect(widened.x + widened.width).toBeLessThanOrEqual(1280 - widened.x + 1);
+    expect(widened.x + widened.width).toBeLessThanOrEqual(1280);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

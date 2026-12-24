@@ -294,7 +294,7 @@ test('no long paragraph is wider than the page’s introduction', async ({ page 
   // Every experiment holds its prose to the introduction's width. A paragraph that ran the full
   // 1,376 pixels of this page was the defect; one that stopped at 460 beside it was the next.
   const tooWide = await page.locator('main').evaluate((main) => {
-    const measure = main.querySelector('header')?.getBoundingClientRect().width ?? 0;
+    const measure = main.querySelector('.introduction')?.getBoundingClientRect().width ?? 0;
 
     return [...main.querySelectorAll('p, li')]
       .filter(

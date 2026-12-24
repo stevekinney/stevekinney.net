@@ -121,7 +121,7 @@ describe('server rendering', () => {
       },
     });
 
-    expect(body).toContain('Download <code>theme.resolver.json</code>');
+    expect(body).toMatch(/Download <code[^>]*>theme\.resolver\.json<\/code>/);
     expect(body).not.toContain('--color-brand-500');
   });
 });

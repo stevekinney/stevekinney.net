@@ -156,7 +156,7 @@ test.describe('undo and redo', () => {
     await openExperiment(page, path);
     await page.locator('#skill-name').fill('changelog-entry');
 
-    await page.getByRole('heading', { level: 1, name: 'Skill Editor' }).click();
+    await page.locator('main .introduction').click();
     await page.keyboard.press('ControlOrMeta+z');
     await expect(page.locator('#skill-name')).toHaveValue('release-notes');
 

@@ -406,12 +406,12 @@
             <th scope="col" class="px-3 py-2 text-right">Cost</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+        <tbody>
           {#each curve as point (point.workers)}
             <tr
               class={point.workers === workers
                 ? 'bg-primary-50 dark:bg-primary-950/40 font-semibold'
-                : 'bg-white dark:bg-slate-900'}
+                : 'bg-white even:bg-slate-50 dark:bg-slate-900 dark:even:bg-slate-800/40'}
             >
               <th scope="row" class="px-3 py-1.5 text-left font-normal">
                 {point.workers}{point.workers === workers ? ' (current)' : ''}{point.workers ===

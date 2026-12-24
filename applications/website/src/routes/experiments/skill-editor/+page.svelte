@@ -2,6 +2,7 @@
   import { ChevronRight } from '@lucide/svelte';
   import { onMount, tick, untrack } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import { readEditorFile } from '$lib/experiments/dropped-files';
   import type { SourceFile } from '$lib/experiments/dropped-files';
@@ -470,12 +471,11 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="max-w-3xl space-y-6 sm:space-y-10">
+<Masthead title="Skill Editor" />
+
+<div class="max-w-3xl space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
   <header class="space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Skill Editor
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+    <p class="introduction">
       Edit a <code>SKILL.md</code> and export the files for Claude Code or Codex.
     </p>
   </header>
@@ -568,7 +568,7 @@
               <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{summary}</span>
             {/if}
           </summary>
-          <div class="space-y-5 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+          <div class="space-y-5 px-4 pt-1 pb-4">
             {#if description}
               <p class="text-base text-slate-600 dark:text-slate-300">
                 <CodeText text={description} />
@@ -606,7 +606,7 @@
         >{bodyLineCount.toLocaleString('en-US')} {bodyLineCount === 1 ? 'line' : 'lines'}</span
       >
     </summary>
-    <div class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-slate-700">
+    <div class="space-y-3 px-4 pt-1 pb-4">
       <p id="body-hint" class="text-base text-slate-600 dark:text-slate-300">
         The procedure the agent follows once the skill loads: the steps and decisions, what it must
         not touch, and how to show the work is done. Every line should change a decision. Move long
@@ -643,7 +643,7 @@
 
   <section aria-labelledby="export-heading" class="space-y-4">
     <div class="space-y-1">
-      <h2 id="export-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
+      <h2 id="export-heading" class="title text-(length:--title-plate)">
         Export for {targetNames[target]}
       </h2>
       <p class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
@@ -673,9 +673,7 @@
   </section>
 
   <section aria-labelledby="load-heading" class="space-y-4">
-    <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
-      Load a skill
-    </h2>
+    <h2 id="load-heading" class="title text-(length:--title-plate)">Load a skill</h2>
     <FileDropZone
       title="Drop a skill file or folder here"
       draggingTitle="Drop to load this skill"
@@ -728,9 +726,7 @@
   </section>
 
   <section aria-labelledby="notes-heading" class="space-y-2">
-    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
-      Notes
-    </h2>
+    <h2 id="notes-heading" class="title text-(length:--title-plate)">Notes</h2>
     <ul class="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
       <li>
         The verdict checks the file the export would write: the frontmatter schema for the target,

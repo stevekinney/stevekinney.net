@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import WritingPostList from '$lib/components/writing-post-list.svelte';
   import Pagination from '$lib/components/pagination';
@@ -9,13 +10,13 @@
 
 <SEO title={data.title} description={data.description} />
 
-<h1 class="sr-only">{data.title}</h1>
+<Masthead title={data.title} />
 
-<WritingPostList posts={data.posts} />
-
-<Pagination
-  currentPage={data.currentPage}
-  totalPages={data.totalPages}
-  buildHref={buildWritingPageHref}
-  class="mt-8"
-/>
+<div class="pt-6 min-[900px]:pt-11">
+  <WritingPostList posts={data.posts} />
+  <Pagination
+    currentPage={data.currentPage}
+    totalPages={data.totalPages}
+    buildHref={buildWritingPageHref}
+  />
+</div>

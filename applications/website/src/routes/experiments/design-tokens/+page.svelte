@@ -3,6 +3,7 @@
 
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import { copyText } from '$lib/experiments/copy-text';
   import { downloadText } from '$lib/experiments/download-text';
@@ -257,12 +258,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-8 sm:space-y-12">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Design Token Generator
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Design Token Generator" />
+
+<div class="space-y-8 pt-6 min-[900px]:pt-11 sm:space-y-12">
+  <header class="space-y-3">
+    <p class="introduction">
       Pick a brand color to generate light and dark themes. Preview <code>shadcn/ui</code>’s Nova
       components and check their contrast. The
       <a

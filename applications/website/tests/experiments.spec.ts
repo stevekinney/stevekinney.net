@@ -73,10 +73,7 @@ test('experiment cards render package names and code references in monospace', a
   await page.goto('/experiments');
 
   for (const reference of ['shadcn/ui', 'stdin', 'stdout', 'SKILL.md']) {
-    const code = page
-      .getByRole('main')
-      .locator('article code')
-      .getByText(reference, { exact: true });
+    const code = page.getByRole('main').locator('li code').getByText(reference, { exact: true });
     await expect(code).toBeVisible();
     await expect(code).toHaveCSS('font-family', /monospace/);
   }

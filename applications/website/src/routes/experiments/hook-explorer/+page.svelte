@@ -3,6 +3,7 @@
   import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import { toggleOption, toggleTrack } from '$lib/experiments/toggle-styles';
@@ -367,12 +368,11 @@
   </li>
 {/snippet}
 
-<div class="space-y-6 sm:space-y-10">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Hook Explorer
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Hook Explorer" />
+
+<div class="space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
+  <header class="space-y-3">
+    <p class="introduction">
       Pick a Claude Code or Codex hook event to see what it receives on <code>stdin</code> and check
       what it can send on <code>stdout</code>.
     </p>
@@ -451,7 +451,7 @@
           <div class="space-y-1.5">
             <p
               id="group-{group.id}"
-              class="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+              class="text-xs font-semibold text-slate-500 dark:text-slate-400"
             >
               {group.title}
             </p>
@@ -822,12 +822,7 @@
   </div>
 
   <section aria-labelledby="exit-codes-heading" class="max-w-3xl space-y-4">
-    <h2
-      id="exit-codes-heading"
-      class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-    >
-      Exit codes
-    </h2>
+    <h2 id="exit-codes-heading" class="title text-(length:--title-plate)">Exit codes</h2>
     <p
       class="max-w-3xl text-base text-slate-600 dark:text-slate-300"
       data-testid="verified-versions"

@@ -51,7 +51,7 @@
       <span class="text-sm text-slate-600 tabular-nums dark:text-slate-300">{detail}</span>
     {/if}
   </summary>
-  <div class={merge('border-t border-slate-200 dark:border-slate-700', flush ? '' : 'px-4 py-4')}>
+  <div class={flush ? '' : 'px-4 pt-1 pb-4'}>
     {@render children()}
   </div>
 </details>

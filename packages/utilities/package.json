@@ -17,6 +17,7 @@
     "./pagination": "./pagination.ts",
     "./path-containment": "./path-containment.ts",
     "./response-headers": "./response-headers.ts",
+    "./pictures": "./pictures.ts",
     "./routes": "./routes.ts",
     "./tailwind-playground": "./tailwind-playground.ts",
     "./write-formatted-json": "./write-formatted-json.ts",

@@ -401,7 +401,7 @@ test('undoes with the keyboard outside a text field only', async ({ page }) => {
   await openExperiment(page, editorPath);
 
   await page.locator('#agent-name').fill('first-name');
-  await page.getByRole('heading', { level: 1, name: 'Agent Editor' }).click();
+  await page.locator('main .introduction').click();
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('#agent-name')).toHaveValue('code-reviewer');
 

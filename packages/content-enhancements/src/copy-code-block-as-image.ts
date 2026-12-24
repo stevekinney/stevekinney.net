@@ -37,5 +37,5 @@ export async function renderElementAsPng(
  * Renders with the same background as the site's code blocks.
  */
 export function renderCodeBlockAsPng(element: HTMLElement): Promise<Blob> {
-  return renderElementAsPng(element, { backgroundColor: '#011627' });
+  return renderElementAsPng(element, { backgroundColor: '#0d0d0d' });
 }

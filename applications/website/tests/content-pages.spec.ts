@@ -143,6 +143,25 @@ test('code controls, tables, and Mermaid initialize without the image-copy chunk
   expect(uncaughtErrors).toEqual([]);
 });
 
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test('copy buttons show without a hover and stay off the code', async ({ page }) => {
+    await page.goto('/courses/aws/what-is-cloudwatch');
+    await expect(
+      page.locator('[data-content-document][data-content-enhanced="true"]'),
+    ).toBeAttached();
+
+    const codeBlock = page.locator('[data-language]').first();
+    const buttons = codeBlock.getByRole('button', { name: 'Copy code' }).locator('..');
+    await expect(buttons).toHaveCSS('opacity', '1');
+
+    const code = await codeBlock.locator('pre').boundingBox();
+    const row = await buttons.boundingBox();
+    expect(row!.y).toBeGreaterThanOrEqual(code!.y + code!.height);
+  });
+});
+
 test('folded callouts use native details state on content pages', async ({ page }) => {
   await page.goto('/courses/figma/number-variable-tokens');
 
@@ -239,18 +258,19 @@ test('writing post page has no accessibility violations', async ({ page }) => {
 test('project pages link package-backed projects to npm', async ({ page }) => {
   await page.goto('/projects');
 
-  await expect(page.getByRole('link', { name: 'npm: prose-writer' })).toHaveAttribute(
+  const proseWriter = page.locator('.plates > li').filter({ hasText: 'Prose Writer' });
+  await expect(proseWriter.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute(
     'href',
     'https://www.npmjs.com/package/prose-writer',
   );
 
   await page.goto('/projects/cinder');
 
-  await expect(page.getByRole('link', { name: 'npm: @lostgradient/cinder' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute(
     'href',
     'https://www.npmjs.com/package/@lostgradient/cinder',
   );
-  await expect(page.getByRole('link', { name: 'npm: @lostgradient/chat' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'npm: chat', exact: true })).toHaveAttribute(
     'href',
     'https://www.npmjs.com/package/@lostgradient/chat',
   );
@@ -313,7 +333,7 @@ test.describe('exactly one content document wrapper per content page', () => {
   for (const courseSlug of courseLandingPages) {
     test(`/courses/${courseSlug} exposes one owned H1 and prose document`, async ({ page }) => {
       await page.goto(`/courses/${courseSlug}`);
-      const title = page.locator('[data-content-document] > h1');
+      const title = page.locator('main h1');
       await expect(title).toHaveCount(1);
       await expect(title).toBeVisible();
       await expect(

@@ -42,6 +42,7 @@
     "./remark-fix-urls": "./src/remark-fix-urls.ts",
     "./remark-tailwind-playground": "./src/remark-tailwind-playground.ts",
     "./rehype-enhance-images": "./src/rehype-enhance-images.ts",
-    "./rehype-obsidian-identifiers": "./src/rehype-obsidian-identifiers.ts"
+    "./rehype-obsidian-identifiers": "./src/rehype-obsidian-identifiers.ts",
+    "./page-headings": "./src/page-headings.ts"
   }
 }

@@ -1,7 +1,12 @@
 import type { CourseContentsData } from '@stevekinney/utilities/content-types';
 import { describe, expect, test } from 'vitest';
 
-import { collectLessonItems, getLessonNavigation } from './lesson-navigation';
+import {
+  collectLessonItems,
+  findCourseSection,
+  getLessonNavigation,
+  lessonHref,
+} from './lesson-navigation';
 
 const contents: CourseContentsData = {
   section: [
@@ -132,5 +137,40 @@ describe('getLessonNavigation', () => {
       title: 'Advanced',
       slug: 'advanced',
     });
+  });
+});
+
+describe('lessonHref', () => {
+  test('links a lesson inside its course and leaves another site alone', () => {
+    expect(lessonHref('testing', 'intro.md')).toBe('/courses/testing/intro');
+    expect(lessonHref('testing', 'https://example.com/guide')).toBe('https://example.com/guide');
+  });
+});
+
+describe('findCourseSection', () => {
+  const withLab: CourseContentsData = {
+    section: [
+      ...contents.section,
+      {
+        title: 'Practice',
+        item: [
+          {
+            title: 'Exercise',
+            href: 'exercise.md',
+            related: [{ title: 'Solution', href: 'exercise-solution.md' }],
+          },
+        ],
+      },
+    ],
+  };
+
+  test('finds the part that holds a lesson or its solution', () => {
+    expect(findCourseSection(withLab, 'advanced')?.title).toBe('Going Deeper');
+    expect(findCourseSection(withLab, 'exercise-solution')?.title).toBe('Practice');
+  });
+
+  test('returns null for a lesson the contents leave out', () => {
+    expect(findCourseSection(withLab, 'missing')).toBeNull();
+    expect(findCourseSection(undefined, 'intro')).toBeNull();
   });
 });

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { merge } from '$merge';
   import type { ExtendElement } from './component.types';
 
   import formatDate, { toISODate } from '$lib/format-date';
@@ -8,16 +7,14 @@
     'time',
     {
       date: Date | string;
+      /** Shortens the month's name, for a list with little room. */
+      short?: boolean;
     }
   >;
 
-  const { date, class: className = '', ...props }: Props = $props();
+  const { date, short = false, class: className = '', ...props }: Props = $props();
 </script>
 
-<time
-  datetime={toISODate(date)}
-  class={merge('text-primary-600 dark:text-primary-400', className)}
-  {...props}
->
-  {formatDate(date)}
+<time datetime={toISODate(date)} class={className} {...props}>
+  {formatDate(date, { short })}
 </time>

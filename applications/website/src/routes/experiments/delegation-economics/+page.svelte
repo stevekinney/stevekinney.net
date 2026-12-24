@@ -2,6 +2,7 @@
   import SessionSummaryHeading from '$lib/experiments/session-summary-heading.svelte';
   import { onMount, tick } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import FileDropZone from '$lib/experiments/file-drop-zone.svelte';
@@ -149,12 +150,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      How much faster is fanning out?
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="How much faster is fanning out?" />
+
+<div class="space-y-12 pt-6 min-[900px]:pt-11">
+  <header class="space-y-3">
+    <p class="introduction">
       Splitting a task across subagents feels like it should make it proportionally faster at about
       the same cost. It doesn’t. Serial work caps the speedup, integrating each worker’s report is
       serial too, and every worker reads the shared context for itself.

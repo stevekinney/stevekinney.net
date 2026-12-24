@@ -54,7 +54,7 @@
 {#if readout?.rows?.length}
   <div class="max-w-3xl space-y-2">
     <h3 class="font-semibold text-slate-900 dark:text-white">Where your context goes</h3>
-    <dl class="divide-y divide-slate-200 dark:divide-slate-700">
+    <dl>
       {#each readout.rows as row, index (`${row.label}-${index}`)}
         <div class="flex flex-wrap justify-between gap-x-4 py-1">
           <dt class="capitalize">{row.label}{row.deferred ? ' (deferred)' : ''}</dt>

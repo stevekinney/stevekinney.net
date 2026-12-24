@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
   import { formatCalendarDate } from '$lib/experiments/format';
@@ -243,12 +244,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-10">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Model Pricing Calculator
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Model Pricing Calculator" />
+
+<div class="space-y-10 pt-6 min-[900px]:pt-11">
+  <header class="space-y-3">
+    <p class="introduction">
       What would the same work cost on a different model? Enter token counts, or drop in a Claude
       Code or Codex session to price its real usage on every model below.
     </p>
@@ -257,12 +257,7 @@
   <div class="grid gap-x-10 gap-y-10 lg:grid-cols-2">
     <section aria-labelledby="token-counts-heading" class="space-y-4">
       <div class="space-y-1">
-        <h2
-          id="token-counts-heading"
-          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-        >
-          Token counts
-        </h2>
+        <h2 id="token-counts-heading" class="title text-(length:--title-plate)">Token counts</h2>
         <p class="text-base text-slate-600 dark:text-slate-300">
           {#if showingExample}
             Example: 1M tokens in, 1M out. Type your own, such as 250k or 1.5M, or drop in a
@@ -332,10 +327,7 @@
 
     <section aria-labelledby="session-heading" class="flex flex-col gap-4">
       <div class="space-y-1">
-        <h2
-          id="session-heading"
-          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-        >
+        <h2 id="session-heading" class="title text-(length:--title-plate)">
           Or price a real session
         </h2>
         <p class="text-base text-slate-600 dark:text-slate-300">
@@ -366,12 +358,7 @@
 
   <section aria-labelledby="comparison-heading" class="space-y-4">
     <div class="space-y-1">
-      <h2
-        id="comparison-heading"
-        class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-      >
-        Comparison
-      </h2>
+      <h2 id="comparison-heading" class="title text-(length:--title-plate)">Comparison</h2>
       <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300">
         Prices are US dollars per million tokens, last updated {formatCalendarDate(
           data.catalog.updated,

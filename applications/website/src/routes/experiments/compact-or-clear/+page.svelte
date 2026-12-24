@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
 
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import LazySection from '$lib/experiments/lazy-section.svelte';
   import StartingPoint from '$lib/experiments/starting-point.svelte';
@@ -176,12 +177,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-12">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Keep going, compact, or switch models?
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Keep going, compact, or switch models?" />
+
+<div class="space-y-12 pt-6 min-[900px]:pt-11">
+  <header class="space-y-3">
+    <p class="introduction">
       Every request re-reads your whole conversation, so a big context gets expensive. Compacting
       shrinks it and switching to a cheaper model lowers the price of each request, but each costs
       something once. Here is when that pays off.

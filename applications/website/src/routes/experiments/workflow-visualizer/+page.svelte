@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
 
   import Button from '$lib/components/button';
+  import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
   import CodeEditor from '$lib/experiments/code-editor.svelte';
   import type { SourceFile } from '$lib/experiments/dropped-files';
@@ -273,12 +274,11 @@
 
 <SEO title={data.title} description={data.description} {jsonLd} />
 
-<div class="space-y-10">
-  <header class="max-w-3xl space-y-3">
-    <h1 class="text-3xl font-bold tracking-tight text-balance text-slate-900 dark:text-white">
-      Workflow Visualizer
-    </h1>
-    <p class="text-lg text-slate-600 dark:text-slate-300">
+<Masthead title="Workflow Visualizer" />
+
+<div class="space-y-6 pt-6 min-[900px]:pt-11 sm:space-y-10">
+  <header class="space-y-3">
+    <p class="introduction">
       Inspect the agents, fan-outs, and phases visible in a Claude Code workflow. Edit the script to
       update the diagram or export it for Codex.
     </p>
@@ -308,12 +308,7 @@
     <div class="min-w-0 space-y-6">
       <section aria-labelledby="script-heading" class="min-w-0 space-y-3">
         <div class="space-y-1">
-          <h2
-            id="script-heading"
-            class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-          >
-            Script
-          </h2>
+          <h2 id="script-heading" class="title text-(length:--title-plate)">Script</h2>
           <p id="script-hint" class="text-base text-slate-600 dark:text-slate-300">
             A workflow starts with <code>export const meta = {'{…}'}</code>, then calls
             <code>agent()</code>, <code>parallel()</code>, <code>pipeline()</code>, and
@@ -358,12 +353,7 @@
 
     <section aria-labelledby="diagram-heading" class="min-w-0 space-y-4">
       <div class="space-y-1">
-        <h2
-          id="diagram-heading"
-          class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-        >
-          Diagram
-        </h2>
+        <h2 id="diagram-heading" class="title text-(length:--title-plate)">Diagram</h2>
         {#if !stale && diagram.summary.agentCalls > 0}
           <p class="text-base text-slate-600 dark:text-slate-300">
             Follow the script from top to bottom. Select an agent to open its line.
@@ -395,12 +385,7 @@
 
   <section aria-labelledby="codex-export-heading" class="max-w-3xl min-w-0 space-y-6">
     <div class="space-y-1">
-      <h2
-        id="codex-export-heading"
-        class="text-xl font-bold text-balance text-slate-900 dark:text-white"
-      >
-        Run it on Codex
-      </h2>
+      <h2 id="codex-export-heading" class="title text-(length:--title-plate)">Run it on Codex</h2>
       <p class="text-base text-slate-600 dark:text-slate-300">
         Export a JavaScript file that runs the workflow with <code>@openai/codex-sdk</code>. Its
         header explains how to install the dependencies and pass workflow arguments as JSON. The SDK
@@ -430,9 +415,7 @@
 
   <section aria-labelledby="load-heading" class="max-w-3xl space-y-4">
     <div class="space-y-1">
-      <h2 id="load-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
-        Load a workflow
-      </h2>
+      <h2 id="load-heading" class="title text-(length:--title-plate)">Load a workflow</h2>
       <p class="text-base text-slate-600 dark:text-slate-300">
         Load a script or choose one from a workflows folder. For an unsaved script, select
         <strong>View raw script</strong> in the
@@ -505,9 +488,7 @@
   </section>
 
   <section aria-labelledby="notes-heading" class="max-w-3xl space-y-3">
-    <h2 id="notes-heading" class="text-xl font-bold text-balance text-slate-900 dark:text-white">
-      Notes
-    </h2>
+    <h2 id="notes-heading" class="title text-(length:--title-plate)">Notes</h2>
     <ul class="list-disc space-y-2 pl-5 text-base text-slate-600 dark:text-slate-300">
       <li>
         The diagram reads the script without running it. How many items a fan-out gets, which way a
