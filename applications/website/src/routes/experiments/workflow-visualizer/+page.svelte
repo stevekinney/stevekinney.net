@@ -355,20 +355,24 @@
       <section aria-labelledby="diagram-heading" class="min-w-0 space-y-4">
         <div class="space-y-1">
           <h2 id="diagram-heading" class="title text-(length:--title-plate)">Diagram</h2>
-          {#if !stale && diagram.summary.agentCalls > 0}
-            <p class="text-base text-slate-600 dark:text-slate-300">
-              Follow the script from top to bottom. Select an agent to open its line.
-            </p>
-          {/if}
-          <p
-            role="status"
-            class={stale ? 'text-base text-slate-600 dark:text-slate-300' : 'sr-only'}
-          >
-            {stale ? 'The diagram is out of date until the script parses again.' : ''}
-          </p>
+          <!-- The diagram stays at full strength while it's out of date, so this band says so. -->
+          <div role="status">
+            {#if parseError}
+              <p data-testid="stale-notice" class="stale">
+                This is the last version that worked.
+                {#if parseError.line === null}
+                  Fix the script to update it.
+                {:else}
+                  {@const { line } = parseError}
+                  Fix <button type="button" onclick={() => reveal(line)}>line {line}</button> to update
+                  it.
+                {/if}
+              </p>
+            {/if}
+          </div>
         </div>
 
-        <WorkflowSummary summary={diagram.summary} {stale} />
+        <WorkflowSummary summary={diagram.summary} />
 
         {#if toolsFailed}
           <p role="alert" class="text-base text-red-700 dark:text-red-400">
@@ -377,11 +381,7 @@
           </p>
         {/if}
 
-        <div
-          data-testid="diagram"
-          data-stale={stale ? 'true' : 'false'}
-          class={stale ? 'opacity-50 grayscale' : 'opacity-100'}
-        >
+        <div data-testid="diagram" data-stale={stale ? 'true' : 'false'}>
           <WorkflowDiagram {diagram} {selectedLine} onReveal={reveal} />
         </div>
       </section>
@@ -521,6 +521,20 @@
 </div>
 
 <style>
+  .stale {
+    padding: 10px 14px;
+    margin-top: 12px;
+    color: var(--paper);
+    background: var(--ink);
+  }
+
+  .stale button {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
   .script-editor :global(.cm-editor),
   .script-editor :global(textarea) {
     max-height: min(55svh, 36rem);

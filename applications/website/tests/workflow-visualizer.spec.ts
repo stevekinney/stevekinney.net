@@ -69,12 +69,10 @@ test.describe('without JavaScript', () => {
       'Summarize',
     ]);
     await expect(agentNode(page, 'List changed files')).toBeVisible();
-    await expect(agentNode(page, 'Review ${file}')).toBeVisible();
-    await expect(page.getByTestId('pipeline')).toContainText(
-      'Each item in changed.files, no barrier between stages',
-    );
+    await expect(agentNode(page, 'Review file')).toBeVisible();
+    await expect(page.getByTestId('pipeline')).toContainText('Once for each file in changed.files');
     await expect(page.getByTestId('fan-out')).toContainText(
-      '× each item in review?.findings ?? []',
+      'Once for each finding in review?.findings ?? []',
     );
   });
 });
@@ -199,6 +197,9 @@ test('follows edits to the script, and keeps the last diagram while it doesn’t
   await expect(page.getByRole('status').filter({ hasText: 'Line 5:' })).toHaveCount(1);
   await expect(page.getByRole('alert').filter({ hasText: 'Line 5:' })).toHaveCount(0);
   await expect(diagram(page)).toHaveAttribute('data-stale', 'true');
+  await expect(page.getByTestId('stale-notice')).toHaveText(
+    'This is the last version that worked. Fix line 5 to update it.',
+  );
   await expect(agentNode(page, 'Count TODOs')).toBeVisible();
   await expect(verdict(page)).toHaveText('1 error to fix');
 
@@ -212,7 +213,7 @@ test('selects an agent’s line in the script when its node is clicked', async (
   await openExperiment(page, path);
   const editor = await scriptEditor(page);
 
-  const reviewer = agentNode(page, 'Review ${file}');
+  const reviewer = agentNode(page, 'Review file');
   await reviewer.click();
 
   await expect(reviewer).toHaveAttribute('aria-current', 'true');
@@ -269,12 +270,125 @@ await agent('List the failures', { label: 'List the failures' });
   );
 
   await expect(page.getByTestId('fan-out')).toHaveCount(2);
-  await expect(diagram(page).getByText('Runs one copy per item')).toHaveCount(1);
-  await expect(page.getByTestId('fan-out').first()).toContainText('Runs one copy per item');
+  await expect(diagram(page).getByText('Runs them together')).toHaveCount(1);
+  await expect(page.getByTestId('fan-out').first()).toContainText('Runs them together');
   await expect(page.getByTestId('fan-out').first()).toContainText('Saved as read');
   await expect(page.getByTestId('fan-out').last()).toContainText('Saved as checked');
   // A label that repeats its prompt is shown once.
   await expect(diagram(page).getByText('List the failures')).toHaveCount(1);
+});
+
+for (const { name, viewport } of [
+  { name: 'a computer', viewport: { width: 1280, height: 900 } },
+  { name: 'a phone', viewport: { width: 375, height: 812 } },
+]) {
+  test(`keeps every line number in one column, clear of the steps, on ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openExperiment(page, path);
+    await scriptEditor(page);
+
+    for (const fixture of [null, triageFixture]) {
+      if (fixture) {
+        await fileInput(page).setInputFiles(fixture);
+        await expect(agentNode(page, 'List open issues')).toBeVisible();
+      }
+
+      const measured = await diagram(page).evaluate((node) => {
+        const numbers = [...node.querySelectorAll('.line-number')].map((element) =>
+          element.getBoundingClientRect(),
+        );
+        const agents = [...node.querySelectorAll('[data-testid="agent-node"]')];
+
+        return {
+          lefts: [...new Set(numbers.map(({ left }) => Math.round(left)))],
+          right: Math.max(...numbers.map(({ right }) => right)),
+          firstEdge: Math.min(...agents.map((agent) => agent.getBoundingClientRect().left)),
+          besideTheirStep: agents.every((agent) => {
+            const number = agent.querySelector('.line-number')!.getBoundingClientRect();
+            const box = agent.getBoundingClientRect();
+            return number.top >= box.top && number.bottom <= box.bottom;
+          }),
+        };
+      });
+
+      expect(measured.lefts).toHaveLength(1);
+      expect(measured.right).toBeLessThan(measured.firstEdge);
+      expect(measured.besideTheirStep).toBe(true);
+      expect(await horizontalOverflow(page)).toBe(0);
+    }
+  });
+}
+
+test('draws a stack only for agents that run at the same time', async ({ page }) => {
+  await openExperiment(page, path);
+
+  const stacked = (text: string) =>
+    agentNode(page, text).evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).boxShadow !== 'none'),
+    );
+
+  expect(await stacked('Review file')).toEqual([true]);
+  expect(await stacked('Verify file:finding.line')).toEqual([true]);
+  expect(await stacked('List changed files')).toEqual([false]);
+
+  // A loop isn't a stack: the diagram can't tell whether its agents overlap.
+  await fileInput(page).setInputFiles(triageFixture);
+  await expect(page.getByTestId('loop')).toBeVisible();
+  expect(await stacked('Classify issue')).toEqual([false, false]);
+});
+
+test('wraps a placeholder that is wider than its box on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openExperiment(page, path);
+
+  await replaceScript(
+    page,
+    `export const meta = { name: 'nested', description: 'Nested conditions' };
+if (args.a) { if (args.b) { if (args.c) {
+await agent(\`Check \${finding.location.column} and \${args?.base ?? 'mainline'}\`, { label: 'Deep' });
+} } }
+`,
+  );
+
+  const agent = agentNode(page, 'Deep');
+  await expect(agent).toBeVisible();
+  expect(
+    await agent.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return [...node.querySelectorAll('code')].every(
+        (code) => code.getBoundingClientRect().right <= box.right,
+      );
+    }),
+  ).toBe(true);
+  expect(await horizontalOverflow(page)).toBe(0);
+});
+
+test('keeps the out-of-date diagram at full strength, and its notice opens the line', async ({
+  page,
+}) => {
+  await openExperiment(page, path);
+  const editor = await scriptEditor(page);
+
+  await replaceScript(page, `${smallWorkflow}const broken = ;\n`);
+  const notice = page.getByTestId('stale-notice');
+  await expect(notice).toBeVisible();
+  expect(
+    await agentNode(page, 'List changed files').evaluate((node) => {
+      for (let element: Element | null = node; element; element = element.parentElement) {
+        const { opacity, filter } = getComputedStyle(element);
+        if (opacity !== '1' || filter !== 'none') return false;
+      }
+      return true;
+    }),
+  ).toBe(true);
+
+  await notice.getByRole('button', { name: 'line 5' }).click();
+  await expect(editor).toBeFocused();
+  await expect
+    .poll(() => page.evaluate(() => document.getSelection()?.toString() ?? ''))
+    .toContain('const broken = ;');
 });
 
 test('loads a workflow file and draws it', async ({ page }) => {
@@ -290,8 +404,8 @@ test('loads a workflow file and draws it', async ({ page }) => {
   await expect(agentNode(page, 'List stale issues')).toBeVisible();
   // The helper is drawn at both of its call sites.
   await expect(page.getByTestId('helper')).toHaveCount(2);
-  await expect(agentNode(page, 'Classify ${issue}')).toHaveCount(2);
-  await expect(diagram(page)).toContainText('Repeat for (const issue of open?.issues ?? [])');
+  await expect(agentNode(page, 'Classify issue')).toHaveCount(2);
+  await expect(diagram(page)).toContainText('Repeat for each issue in open?.issues ?? []');
   await expect(diagram(page)).toContainText('Runs the workflow draft-replies');
   await expect(page.getByTestId('summary-agents')).toHaveText('4');
   await expect(verdict(page)).toHaveText('No errors found');

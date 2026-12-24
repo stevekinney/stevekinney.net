@@ -3,64 +3,77 @@
 
   type Props = {
     summary: WorkflowSummary;
-    /** True while the counts describe the last version that parsed, not the current one. */
-    stale: boolean;
   };
 
-  const { summary, stale }: Props = $props();
+  const { summary }: Props = $props();
 
-  const plural = (count: number, noun: string): string =>
-    `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
+  const counts = $derived([
+    { name: 'agent call', count: summary.agentCalls, testId: 'summary-agents' },
+    { name: 'fan-out', count: summary.fanOuts, testId: 'summary-fan-outs' },
+    { name: 'phase', count: summary.phases, testId: 'summary-phases' },
+  ]);
 
-  // Plain labelled values, set apart by space alone. The page's one tinted box is the answer above.
-  const entry = 'min-w-0 space-y-1';
-  const term = 'text-sm text-slate-600 dark:text-slate-300';
-  const value = 'text-2xl font-bold text-slate-900 tabular-nums dark:text-white';
-  const note = 'text-xs text-slate-500 dark:text-slate-400';
+  const models = $derived(
+    new Intl.ListFormat('en-US', { type: 'conjunction' }).formatToParts(summary.models),
+  );
+
+  const calls = (count: number, one: string, many: string): string =>
+    `${count.toLocaleString('en-US')} ${count === 1 ? `call ${one}` : `calls ${many}`}`;
 </script>
 
-<dl
-  data-testid="summary"
-  class={[
-    'grid grid-cols-2 gap-x-6 gap-y-5 py-2 sm:grid-cols-3',
-    stale ? 'opacity-60' : 'opacity-100',
-  ]}
->
-  <div class={entry}>
-    <dt class={term}>Agent call sites</dt>
-    <dd class={value} data-testid="summary-agents">{summary.agentCalls.toLocaleString('en-US')}</dd>
-    <dd class={note}>A loop or fan-out runs one many times.</dd>
-  </div>
-  <div class={entry}>
-    <dt class={term}>Fan-outs</dt>
-    <dd class={value} data-testid="summary-fan-outs">{summary.fanOuts.toLocaleString('en-US')}</dd>
-    <dd class={note}>How many items each one runs is known only when it runs.</dd>
-  </div>
-  <div class={entry}>
-    <dt class={term}>Phases</dt>
-    <dd class={value}>{summary.phases.toLocaleString('en-US')}</dd>
-    <dd class={note}>Progress groups in Claude Code.</dd>
-  </div>
-  <div class={entry}>
-    <dt class={term}>Models named</dt>
-    <dd class="flex flex-wrap gap-x-2 gap-y-1 text-sm font-semibold text-slate-900 dark:text-white">
-      {#each summary.models as model (model)}
-        <code class="font-mono [overflow-wrap:anywhere]">{model}</code>
-      {:else}
-        <span>None</span>
-      {/each}
-    </dd>
-    <dd class={note}>
-      {plural(summary.sessionModelAgents, 'call')} without a model set in the script.
-    </dd>
-  </div>
-  <div class="{entry} max-sm:col-span-2">
-    <dt class={term}>Unreadable options</dt>
-    <dd class={value} data-testid="summary-unread">
-      {summary.unreadOptions.toLocaleString('en-US')}
-    </dd>
-    <dd class={note}>
-      Calls whose options are set only when it runs, so the diagram can’t show them.
-    </dd>
-  </div>
-</dl>
+<div data-testid="summary" class="space-y-1">
+  <dl>
+    {#each counts as { name, count, testId } (name)}
+      <div>
+        <dt>{name}{count === 1 ? '' : 's'}</dt>
+        <dd data-testid={testId}>{count.toLocaleString('en-US')}</dd>
+      </div>
+    {/each}
+  </dl>
+  {#if summary.agentCalls > 0}
+    <p>
+      {#if summary.models.length > 0}
+        Runs on
+        {#each models as part, index (index)}{#if part.type === 'element'}<code>{part.value}</code
+            >{:else}{part.value}{/if}{/each}.
+      {/if}
+      {#if summary.sessionModelAgents > 0}
+        {calls(summary.sessionModelAgents, 'uses', 'use')} your session’s model.
+      {/if}
+      {#if summary.unreadOptions > 0}
+        {calls(summary.unreadOptions, 'has', 'have')} options that are set only when it runs.
+      {/if}
+    </p>
+  {/if}
+</div>
+
+<style>
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+  }
+
+  dl > div {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 7px;
+    align-items: baseline;
+  }
+
+  dd {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  p {
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    font-size: 0.875em;
+  }
+</style>

@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     ArrowDown,
-    ArrowRight,
     Braces,
     Flag,
     GitFork,
@@ -18,9 +17,11 @@
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
 
   import FlowAgent from './flow-agent.svelte';
+  import FlowRow from './flow-row.svelte';
   import FlowSteps from './flow-steps.svelte';
   import FlowText from './flow-text.svelte';
-  import type { BranchArm, Step } from './workflow-model';
+  import { codeLines, forOfParts, itemName } from './step-wording';
+  import type { BranchArm, ParallelStep, Step } from './workflow-model';
 
   type Props = {
     steps: readonly Step[];
@@ -31,6 +32,10 @@
     onReveal: (line: number) => void;
     /** What to say when a branch, stage, or block has nothing in it. */
     empty?: string;
+    /** How many panels these steps are inside. Each panel is a different shade from its own. */
+    depth?: number;
+    /** True when these steps run for several items at the same time. */
+    many?: boolean;
   };
 
   const {
@@ -39,389 +44,300 @@
     explained,
     onReveal,
     empty = 'Nothing runs here.',
+    depth = 0,
+    many = false,
   }: Props = $props();
+
+  const shared = $derived({ selectedLine, explained, onReveal });
+  const panel = $derived(['panel', depth % 2 === 0 ? 'light-panel' : 'dark-panel']);
 
   const armTitle = (arm: BranchArm): string => {
     switch (arm.kind) {
       case 'if':
         return 'If';
       case 'else if':
-        return 'Else if';
-      case 'else':
-        return 'Else';
+        return 'Otherwise, if';
       case 'case':
         return 'Case';
+      case 'else':
       case 'default':
-        return 'Default';
+        return 'Otherwise';
     }
   };
 
   const plural = (count: number, noun: string, nouns = `${noun}s`): string =>
     `${count.toLocaleString('en-US')} ${count === 1 ? noun : nouns}`;
 
-  const lineRange = (start: number, end: number): string =>
-    start === end ? `Line ${start}` : `Lines ${start}–${end}`;
+  const parallelTitle = (step: ParallelStep): string => {
+    const count = step.branches.length;
+    if (step.via === 'Promise.all') return `Wait for ${plural(count, 'promise')} started together`;
+    if (count < 2) return `Run ${plural(count, 'branch', 'branches')}, then wait for it`;
 
-  const box = 'rounded-lg border p-3 dark:bg-slate-950/40';
-  const group = 'space-y-2 border-l border-slate-300 pl-2 dark:border-slate-600';
-  const plainBorder = 'border-slate-300 dark:border-slate-600';
-  const plainTitle = 'text-slate-900 dark:text-slate-100';
-  const heading = 'flex items-baseline justify-between gap-x-3 text-sm';
-  const lineText = 'flex-none text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400';
-  const inlineCode = 'font-mono text-[0.9em] [overflow-wrap:anywhere]';
+    return `Run ${plural(count, 'branch', 'branches')} at once, then wait for ${count === 2 ? 'both' : 'all'}`;
+  };
+
+  /** Splits code before each `.method(`, where a line that doesn't fit can break. */
+  const beforeCalls = (code: string): string[] => code.split(/(?=\??\.[\w$]+\()/);
+
+  /** Branches that are one agent each speak for themselves. Longer ones need a name. */
+  const nameBranches = (step: ParallelStep): boolean =>
+    step.branches.some(({ steps: [first, ...rest] }) => first?.kind !== 'agent' || rest.length > 0);
 </script>
 
 {#snippet savedAs(result: string | null)}
   {#if result}
-    <p class="text-xs text-slate-500 dark:text-slate-400">
-      Saved as <code class={inlineCode}>{result}</code>
-    </p>
+    <span class="note">Saved as <code>{result}</code></span>
   {/if}
 {/snippet}
 
+{#snippet arrow()}
+  <ArrowDown aria-hidden="true" class="flow-arrow" />
+{/snippet}
+
 {#if steps.length === 0}
-  <p class="text-base text-slate-500 italic dark:text-slate-400">{empty}</p>
+  <p class="note" class:loose={depth === 0}>{empty}</p>
 {:else}
-  <ol class="flex min-w-0 flex-col">
+  <ol>
     {#each steps as step, index (step.id)}
-      <li class="flex min-w-0 flex-col">
-        {#if index > 0}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 12 18"
-            class="mx-auto h-[18px] w-3 flex-none text-slate-400 dark:text-slate-500"
-          >
-            <path
-              d="M6 1v15M2.5 12.5 6 16l3.5-3.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        {/if}
+      <li class:loose={depth === 0}>
+        {#if index > 0 && step.kind !== 'phase'}{@render arrow()}{/if}
 
         {#if step.kind === 'agent'}
-          <FlowAgent {step} selected={selectedLine === step.line} {onReveal} />
+          <FlowAgent {step} {many} selected={selectedLine === step.line} {onReveal} />
         {:else if step.kind === 'phase'}
-          <section data-testid="phase" aria-labelledby="{step.id}-title" class="space-y-3 pt-2">
-            <header class="space-y-0.5">
-              <p class="{heading} text-slate-700 dark:text-slate-200">
-                <span class="text-xs font-semibold">Phase</span>
-                <span class={lineText}>Line {step.line}</span>
-              </p>
-              <h3
-                id="{step.id}-title"
-                class="text-lg font-bold [overflow-wrap:anywhere] text-slate-900 dark:text-white"
-              >
-                {#if step.dynamic}<code class={inlineCode}>{step.title}</code
-                  >{:else}{step.title}{/if}
-              </h3>
-              {#if step.detail}
-                <p class="text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
-                  {step.detail}
-                </p>
-              {/if}
-            </header>
-            <FlowSteps
-              steps={step.steps}
-              {selectedLine}
-              {explained}
-              {onReveal}
-              empty="Nothing runs in this phase."
-            />
+          <section data-testid="phase" aria-labelledby="{step.id}-title" class="phase">
+            <span class="line-number"><span class="sr-only">Line </span>{step.line}</span>
+            <h3 id="{step.id}-title" class="title">
+              {#if step.dynamic}<code>{step.title}</code>{:else}{step.title}{/if}
+            </h3>
+            {#if step.detail}<p>{step.detail}</p>{/if}
+            <div class="phase-steps">
+              <FlowSteps
+                steps={step.steps}
+                {...shared}
+                {depth}
+                {many}
+                empty="Nothing runs in this phase."
+              />
+            </div>
           </section>
         {:else if step.kind === 'parallel'}
-          <div class="{group} @container">
-            <p class={heading}>
-              <span
-                class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
-              >
-                <GitFork aria-hidden="true" class="size-4 flex-none" />
-                {step.via === 'parallel'
-                  ? `Run ${plural(step.branches.length, 'branch', 'branches')} concurrently, then wait for all`
-                  : `Wait for ${plural(step.branches.length, 'promise')} started together`}
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            {#if step.result}
-              <p class="text-xs text-slate-500 dark:text-slate-400">
-                Results saved as <code class={inlineCode}>{step.result}</code>, in order
-              </p>
-            {/if}
-            <ul class="grid gap-3 @lg:grid-cols-2">
+          <div class={panel}>
+            <FlowRow icon={GitFork} line={step.line}>
+              {#snippet title()}<strong>{parallelTitle(step)}</strong>{/snippet}
+              {@render savedAs(step.result)}
+            </FlowRow>
+            <ul>
               {#each step.branches as branch, branchIndex (branch.id)}
-                <li class="min-w-0 space-y-2">
-                  <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Branch {branchIndex + 1}
-                  </p>
-                  <FlowSteps steps={branch.steps} {selectedLine} {explained} {onReveal} />
+                <li>
+                  {#if nameBranches(step)}
+                    <p class="part">Branch {branchIndex + 1}</p>
+                  {/if}
+                  <FlowSteps steps={branch.steps} {...shared} depth={depth + 1} {many} />
                 </li>
               {/each}
             </ul>
           </div>
         {:else if step.kind === 'fan-out'}
-          <div data-testid="fan-out" class={group}>
-            <p class={heading}>
-              <span
-                class="flex min-w-0 items-baseline gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
-              >
-                <Layers aria-hidden="true" class="size-4 flex-none translate-y-0.5" />
-                <span class="min-w-0 [overflow-wrap:anywhere]">
-                  × each item in <code class={inlineCode}>{step.over || '…'}</code>
+          <div data-testid="fan-out" class={panel}>
+            <FlowRow icon={Layers} line={step.line}>
+              {#snippet title()}
+                <strong>Once for each {itemName(step.item)} in</strong>
+                <code>{step.over || '…'}</code>
+              {/snippet}
+              {#if explained.has(step.id)}
+                <span class="note">
+                  {#if step.via === 'parallel'}
+                    Runs them together, then waits for all. One that throws comes back as
+                    <code>null</code>.
+                  {:else}
+                    Starts them all together.
+                  {/if}
                 </span>
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            {#if explained.has(step.id)}
-              <p class="text-base text-slate-600 dark:text-slate-300">
-                {#if step.via === 'parallel'}
-                  Runs one copy per item within the concurrency limit, then waits for all results.
-                  An item that throws comes back as <code class={inlineCode}>null</code>.
-                {:else}
-                  One copy per item, all started together.
-                {/if}
-              </p>
-            {/if}
-            {@render savedAs(step.result)}
-            {#if step.item}
-              <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                For each <code class={inlineCode}>{step.item}</code>
-              </p>
-            {/if}
-            <FlowSteps
-              steps={step.branch}
-              {selectedLine}
-              {explained}
-              {onReveal}
-              empty="The work for each item is built elsewhere in the script."
-            />
+              {/if}
+              {@render savedAs(step.result)}
+            </FlowRow>
+            <div class="inside">
+              <FlowSteps
+                steps={step.branch}
+                {...shared}
+                depth={depth + 1}
+                many
+                empty="The work for each item is built elsewhere in the script."
+              />
+            </div>
           </div>
         {:else if step.kind === 'pipeline'}
-          <div data-testid="pipeline" class="{group} @container">
-            <p class={heading}>
-              <span
-                class="flex min-w-0 items-baseline gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
-              >
-                <Rows3 aria-hidden="true" class="size-4 flex-none translate-y-0.5" />
-                <span class="min-w-0 [overflow-wrap:anywhere]">
-                  Each item in <code class={inlineCode}>{step.over || '…'}</code>, no barrier
-                  between stages
+          <div data-testid="pipeline" class={panel}>
+            <FlowRow icon={Rows3} line={step.line}>
+              {#snippet title()}
+                <strong>Once for each {itemName(step.stages[0]?.parameters ?? null)} in</strong>
+                <code>{step.over || '…'}</code>
+              {/snippet}
+              {#if explained.has(step.id)}
+                <span class="note">
+                  Each one moves to the next stage as soon as it’s ready. If a stage throws, that
+                  one becomes <code>null</code>.
                 </span>
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            {#if explained.has(step.id)}
-              <p class="text-base text-slate-600 dark:text-slate-300">
-                An item moves to the next stage as soon as it’s through this one. A stage that
-                throws drops that item to <code class={inlineCode}>null</code>.
-              </p>
-            {/if}
-            {@render savedAs(step.result)}
-            <ol class="flex flex-col gap-2 @lg:flex-row @lg:flex-wrap">
+              {/if}
+              {@render savedAs(step.result)}
+            </FlowRow>
+            <ol class="inside">
               {#each step.stages as stage, stageIndex (stage.id)}
-                <li class="flex min-w-0 flex-col gap-2 @lg:min-w-52 @lg:flex-1 @lg:flex-row">
-                  {#if stageIndex > 0}
-                    <ArrowDown
-                      aria-hidden="true"
-                      class="mx-auto size-4 flex-none text-slate-500 @lg:hidden dark:text-slate-400"
-                    />
-                    <ArrowRight
-                      aria-hidden="true"
-                      class="hidden size-4 flex-none self-center text-slate-500 @lg:block dark:text-slate-400"
-                    />
-                  {/if}
-                  <div class="min-w-0 flex-1 space-y-2">
-                    <p
-                      class="text-xs font-semibold [overflow-wrap:anywhere] text-slate-800 dark:text-slate-200"
-                    >
-                      Stage {stageIndex + 1}
-                      <code class="{inlineCode} font-normal">{stage.parameters}</code>
-                    </p>
-                    <FlowSteps
-                      steps={stage.steps}
-                      {selectedLine}
-                      {explained}
-                      {onReveal}
-                      empty="Plain code, no agents."
-                    />
-                  </div>
+                <li>
+                  {#if stageIndex > 0}{@render arrow()}{/if}
+                  <p class="part">Stage {stageIndex + 1}</p>
+                  <FlowSteps
+                    steps={stage.steps}
+                    {...shared}
+                    depth={depth + 1}
+                    many
+                    empty="Plain code, no agents."
+                  />
                 </li>
               {/each}
             </ol>
           </div>
         {:else if step.kind === 'branch'}
-          <div class="{group} @container">
-            <p class={heading}>
-              <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
-                <Split aria-hidden="true" class="size-4 flex-none" />
-                <span class="min-w-0 [overflow-wrap:anywhere]">
-                  {#if step.subject}
-                    Switch on <code class={inlineCode}>{step.subject}</code>
-                  {:else}
-                    Branch
+          <div class={panel}>
+            <FlowRow icon={Split} line={step.line}>
+              {#snippet title()}
+                {#if step.subject}
+                  <strong>Switch on</strong> <code>{step.subject}</code>
+                {:else}
+                  <strong>If</strong> <code>{step.arms[0]?.test}</code>
+                {/if}
+              {/snippet}
+            </FlowRow>
+            <ul class="arms">
+              {#each step.arms as arm, armIndex (arm.id)}
+                <li>
+                  {#if step.subject || armIndex > 0}
+                    <p class="part">
+                      {armTitle(arm)}
+                      {#if arm.test}<code>{arm.test}</code>{/if}
+                    </p>
                   {/if}
-                </span>
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            <ul class="grid gap-3 @lg:grid-cols-2">
-              {#each step.arms as arm (arm.id)}
-                <li class="min-w-0 space-y-2">
-                  <p class="text-xs font-semibold [overflow-wrap:anywhere] {plainTitle}">
-                    {armTitle(arm)}
-                    {#if arm.test}<code class="{inlineCode} font-normal">{arm.test}</code>{/if}
-                  </p>
-                  <FlowSteps steps={arm.steps} {selectedLine} {explained} {onReveal} />
+                  <div class="arm">
+                    <FlowSteps steps={arm.steps} {...shared} depth={depth + 1} {many} />
+                  </div>
                 </li>
               {/each}
             </ul>
             {#if explained.has(step.id)}
-              <p class="text-base text-slate-600 dark:text-slate-300">
-                Otherwise, it carries on below.
-              </p>
+              <p class="note after">Otherwise, carry on below.</p>
             {/if}
           </div>
         {:else if step.kind === 'loop'}
-          <div class={group}>
-            <p class={heading}>
-              <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
-                <Repeat aria-hidden="true" class="size-4 flex-none" />
-                <span class="min-w-0 [overflow-wrap:anywhere]">
-                  Repeat <code class="{inlineCode} font-normal">{step.header}</code>
-                </span>
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            <FlowSteps steps={step.steps} {selectedLine} {explained} {onReveal} />
+          {@const each = forOfParts(step.header)}
+          <div data-testid="loop" class={panel}>
+            <FlowRow icon={Repeat} line={step.line}>
+              {#snippet title()}
+                {#if each}
+                  <strong>Repeat for each {each.item} in</strong> <code>{each.list}</code>
+                {:else}
+                  <strong>Repeat</strong> <code>{step.header}</code>
+                {/if}
+              {/snippet}
+            </FlowRow>
+            <div class="inside">
+              <FlowSteps steps={step.steps} {...shared} depth={depth + 1} {many} />
+            </div>
           </div>
         {:else if step.kind === 'try'}
-          <div class={group}>
-            <p class={heading}>
-              <span class="flex items-center gap-1.5 font-semibold {plainTitle}">
-                <ShieldAlert aria-hidden="true" class="size-4 flex-none" />
-                Try
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            <FlowSteps steps={step.steps} {selectedLine} {explained} {onReveal} />
-            {#if step.handler}
-              <p class="text-xs font-semibold {plainTitle}">
-                If it throws{#if step.handler.parameter}
-                  (<code class="{inlineCode} font-normal">{step.handler.parameter}</code>){/if}
-              </p>
-              <FlowSteps steps={step.handler.steps} {selectedLine} {explained} {onReveal} />
-            {/if}
-            {#if step.finalizer}
-              <p class="text-xs font-semibold {plainTitle}">Finally</p>
-              <FlowSteps steps={step.finalizer} {selectedLine} {explained} {onReveal} />
-            {/if}
+          <div class={panel}>
+            <FlowRow icon={ShieldAlert} line={step.line}>
+              {#snippet title()}<strong>Try</strong>{/snippet}
+            </FlowRow>
+            <div class="arms">
+              <div class="arm">
+                <FlowSteps steps={step.steps} {...shared} depth={depth + 1} {many} />
+              </div>
+              {#if step.handler}
+                <div>
+                  <p class="part">
+                    If it throws
+                    {#if step.handler.parameter}<code>{step.handler.parameter}</code>{/if}
+                  </p>
+                  <div class="arm">
+                    <FlowSteps steps={step.handler.steps} {...shared} depth={depth + 1} {many} />
+                  </div>
+                </div>
+              {/if}
+              {#if step.finalizer}
+                <div>
+                  <p class="part">Finally</p>
+                  <div class="arm">
+                    <FlowSteps steps={step.finalizer} {...shared} depth={depth + 1} {many} />
+                  </div>
+                </div>
+              {/if}
+            </div>
           </div>
         {:else if step.kind === 'helper'}
-          <div data-testid="helper" class="{group} border-dashed">
-            <p class={heading}>
-              <span
-                class="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"
-              >
-                <SquareFunction aria-hidden="true" class="size-4 flex-none" />
-                <span class="min-w-0 [overflow-wrap:anywhere]">
-                  Calls <code class={inlineCode}>{step.name}()</code>
+          <div data-testid="helper" class={panel}>
+            <FlowRow icon={SquareFunction} line={step.line}>
+              {#snippet title()}<strong>Calls</strong> <code>{step.name}()</code>{/snippet}
+              <span class="note">Defined on line {step.definedOn}</span>
+              {@render savedAs(step.result)}
+              {#if step.status === 'recursive'}
+                <span class="note">It calls itself here. Its steps are shown once, above.</span>
+              {:else if step.status === 'limit'}
+                <span class="note">
+                  Not expanded: the diagram has already drawn as many helper calls as it will.
                 </span>
-              </span>
-              <span class={lineText}>Line {step.line}, defined on line {step.definedOn}</span>
-            </p>
-            {@render savedAs(step.result)}
-            {#if step.status === 'recursive'}
-              <p class="text-base text-slate-600 dark:text-slate-300">
-                It calls itself here. Its steps are shown once, above.
-              </p>
-            {:else if step.status === 'limit'}
-              <p class="text-base text-slate-600 dark:text-slate-300">
-                Not expanded: the diagram has already drawn as many helper calls as it will.
-              </p>
-            {:else}
-              <FlowSteps steps={step.steps} {selectedLine} {explained} {onReveal} />
-            {/if}
-          </div>
-        {:else if step.kind === 'workflow'}
-          <div class={group}>
-            <p class={heading}>
-              <span
-                class="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"
-              >
-                <Workflow aria-hidden="true" class="size-4 flex-none" />
-                <span class="min-w-0 [overflow-wrap:anywhere]">
-                  Runs the workflow <code class={inlineCode}>{step.reference}</code>
-                </span>
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            {#if explained.has(step.id)}
-              <p class="text-base text-slate-600 dark:text-slate-300">
-                Its own agents run inside this one, one level deep.
-              </p>
-            {/if}
-            {@render savedAs(step.result)}
-          </div>
-        {:else if step.kind === 'log'}
-          <p
-            class="flex items-start gap-1.5 px-1 text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
-          >
-            <MessageSquareText aria-hidden="true" class="mt-0.5 size-4 flex-none" />
-            <span class="min-w-0 flex-1">
-              <span class="font-semibold">Log:</span>
-              <FlowText text={step.message} />
-            </span>
-            <span class={lineText}>Line {step.line}</span>
-          </p>
-        {:else if step.kind === 'return'}
-          <div class="{box} {plainBorder}">
-            <p class={heading}>
-              <span class="flex min-w-0 items-center gap-1.5 font-semibold {plainTitle}">
-                <Flag aria-hidden="true" class="size-4 flex-none" />
-                Returns
-              </span>
-              <span class={lineText}>Line {step.line}</span>
-            </p>
-            {#if step.expression}
-              <code
-                class="mt-1 block font-mono text-sm [overflow-wrap:anywhere] text-slate-900 dark:text-slate-100"
-                >{step.expression}</code
-              >
-            {:else}
-              <p class="mt-1 text-base text-slate-600 dark:text-slate-300">Nothing.</p>
-            {/if}
-          </div>
-        {:else if step.kind === 'code'}
-          <div
-            data-testid="code-step"
-            class={[
-              'rounded-md px-2 py-1.5 text-xs',
-              step.muted
-                ? 'bg-slate-100/70 text-slate-500 dark:bg-slate-800/50 dark:text-slate-400'
-                : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200',
-            ]}
-          >
-            <p class="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span class="flex items-center gap-1.5 font-semibold">
-                <Braces aria-hidden="true" class="size-3.5 flex-none" />
-                Code
-              </span>
-              <span class="tabular-nums">{lineRange(step.line, step.endLine)}</span>
-            </p>
-            <ul class="mt-1 space-y-0.5">
-              {#each step.statements.slice(0, 3) as statement, statementIndex (statementIndex)}
-                <li><code class={inlineCode}>{statement}</code></li>
-              {/each}
-              {#if step.statements.length > 3}
-                <li>and {plural(step.statements.length - 3, 'more statement')}</li>
               {/if}
-            </ul>
-            {#if step.note}
-              <p class="mt-1 text-base [overflow-wrap:anywhere] text-amber-800 dark:text-amber-300">
-                <CodeText text={step.note} />
-              </p>
+            </FlowRow>
+            {#if step.status === 'expanded'}
+              <div class="inside">
+                <FlowSteps steps={step.steps} {...shared} depth={depth + 1} {many} />
+              </div>
+            {/if}
+          </div>
+        {:else}
+          <div class="plain">
+            {#if step.kind === 'workflow'}
+              <FlowRow icon={Workflow} line={step.line}>
+                {#snippet title()}
+                  <strong>Runs the workflow</strong> <code>{step.reference}</code>
+                {/snippet}
+                {#if explained.has(step.id)}
+                  <span class="note">Its own agents run inside this one, one level deep.</span>
+                {/if}
+                {@render savedAs(step.result)}
+              </FlowRow>
+            {:else if step.kind === 'log'}
+              <FlowRow icon={MessageSquareText} line={step.line}>
+                {#snippet title()}
+                  <span class="sr-only">Log: </span><FlowText text={step.message} />
+                {/snippet}
+              </FlowRow>
+            {:else if step.kind === 'return'}
+              <FlowRow icon={Flag} line={step.line}>
+                {#snippet title()}<strong>Returns</strong>{/snippet}
+                {#if step.expression}<code>{step.expression}</code>{:else}Nothing.{/if}
+              </FlowRow>
+            {:else}
+              {@const lines = codeLines(step.statements)}
+              <div data-testid="code-step" class="code" class:muted={step.muted}>
+                <FlowRow icon={Braces} line={step.line}>
+                  {#snippet title()}
+                    <span class="sr-only">Code: </span>
+                    {#each lines.slice(0, 3) as text, lineIndex (lineIndex)}
+                      <code class="statement"
+                        >{#each beforeCalls(text) as part, partIndex (partIndex)}<wbr
+                          />{part}{/each}</code
+                      >
+                    {/each}
+                    {#if lines.length > 3}
+                      <span class="note">and {plural(lines.length - 3, 'more statement')}</span>
+                    {/if}
+                  {/snippet}
+                  {#if step.note}
+                    <span class="warning"><CodeText text={step.note} /></span>
+                  {/if}
+                </FlowRow>
+              </div>
             {/if}
           </div>
         {/if}
@@ -429,3 +345,142 @@
     {/each}
   </ol>
 {/if}
+
+<style>
+  .panel {
+    padding: var(--flow-inset);
+  }
+
+  .light-panel {
+    background: var(--flow-panel);
+  }
+
+  .dark-panel {
+    background: var(--flow-panel-inner);
+  }
+
+  .panel > ul,
+  .inside,
+  .arms {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .inside {
+    gap: 0;
+  }
+
+  .arms {
+    gap: 18px;
+  }
+
+  /* What a branch runs sits under its condition's words, not beside its icon. */
+  .arm {
+    padding-left: 34px;
+  }
+
+  li,
+  .arms > * {
+    min-width: 0;
+  }
+
+  /* Outside a panel, plain rows line up with what's inside the boxes around them. */
+  .loose > .plain,
+  p.loose {
+    padding-inline: var(--flow-inset);
+  }
+
+  li > :global(.flow-arrow) {
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: 5px 0 5px 1px;
+    color: var(--color-slate-500);
+  }
+
+  .loose > :global(.flow-arrow) {
+    margin-left: calc(var(--flow-inset) + 1px);
+  }
+
+  .phase {
+    margin-top: 38px;
+  }
+
+  li:first-child > .phase {
+    margin-top: 0;
+  }
+
+  h3 {
+    font-size: 30px;
+    overflow-wrap: anywhere;
+  }
+
+  .phase > .line-number {
+    margin-top: 9px;
+  }
+
+  .phase > p {
+    margin-top: 2px;
+    color: var(--soft);
+  }
+
+  .phase-steps {
+    margin-top: 16px;
+  }
+
+  .part {
+    margin-bottom: 8px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    display: block;
+    margin-top: 4px;
+    color: var(--soft);
+  }
+
+  .after {
+    margin-top: 12px;
+  }
+
+  .warning {
+    display: block;
+    margin-top: 4px;
+    color: var(--color-amber-800);
+  }
+
+  code {
+    font-size: 14px;
+    font-weight: 400;
+    overflow-wrap: break-word;
+  }
+
+  .statement {
+    display: block;
+    padding-left: 1.5em;
+    font-size: 13px;
+    text-indent: -1.5em;
+  }
+
+  .muted .statement {
+    color: var(--soft);
+  }
+
+  @container (max-width: 480px) {
+    .arm {
+      padding-left: 29px;
+    }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .warning {
+      color: var(--color-amber-300);
+    }
+
+    li > :global(.flow-arrow) {
+      color: var(--color-slate-400);
+    }
+  }
+</style>
