@@ -49,7 +49,8 @@
       {disabled}
       onclick={onDownload}
     >
-      <span>Download <code>{fileName}</code></span>
+      <!-- A long name would wrap the button on a phone, and the file's own heading shows it below. -->
+      <span>Download <code class="max-sm:sr-only">{fileName}</code></span>
     </Button>
     <Button variant="secondary" icon={Copy} {disabled} onclick={copy}>Copy</Button>
     <p

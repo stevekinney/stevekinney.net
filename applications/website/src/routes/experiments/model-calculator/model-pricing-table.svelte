@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { merge } from '$merge';
   import ScrollTable from '$lib/experiments/scroll-table.svelte';
   import { ArrowDown, ArrowUp, ArrowUpDown, TriangleAlert } from '@lucide/svelte';
 
@@ -148,7 +149,16 @@
         >
           <th scope="row" class="min-w-52 px-3 py-3 text-left align-top font-normal">
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="font-semibold text-slate-900 dark:text-white">{row.model.name}</span>
+              <!-- On a phone some badges fit beside the name and some don't, so they all go below. A
+                   row with a long-prompt rate keeps its badge, which must stay level with a price. -->
+              <span
+                class={merge(
+                  'font-semibold text-slate-900 dark:text-white',
+                  !tier && 'max-md:basis-full',
+                )}
+              >
+                {row.model.name}
+              </span>
               {#if row.model.variant}
                 <span
                   class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"

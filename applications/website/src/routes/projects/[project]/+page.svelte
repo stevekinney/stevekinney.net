@@ -25,10 +25,9 @@
 
 <Masthead title={data.project.name} />
 
-<ReadingLayout asideLabel="About this project">
+<ReadingLayout asideLabel="Project links">
   {#snippet aside()}
     <div class="max-[899px]:pb-4">
-      <p class="font-bold">Links</p>
       <ProjectLinks project={data.project} stacked />
     </div>
   {/snippet}
