@@ -62,7 +62,7 @@
           >Line {step.line}</span
         >
       </span>
-      {#if step.hasLabel && step.prompt}
+      {#if step.hasLabel && step.prompt && step.prompt !== step.title}
         <span class="block text-base [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
           <FlowText text={step.prompt} />
         </span>
