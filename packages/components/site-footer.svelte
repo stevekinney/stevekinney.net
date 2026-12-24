@@ -16,6 +16,8 @@
         type="email"
         name="email"
         autocomplete="email"
+        autocapitalize="none"
+        spellcheck="false"
         placeholder="you@example.com"
         required
       />
@@ -61,13 +63,14 @@
 
   form div {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
   input {
-    flex: 1;
+    flex: 1 1 12em;
     min-width: 0;
-    height: 46px;
+    min-height: 46px;
     padding: 0 14px;
     background: var(--paper);
     border: 1.5px solid var(--ink);
@@ -79,7 +82,7 @@
   }
 
   button {
-    height: 46px;
+    min-height: 46px;
     padding: 0 20px;
     font-weight: 650;
     color: var(--on-accent);
@@ -98,7 +101,8 @@
   .legal {
     display: flex;
     flex: 1 0 100%;
-    gap: 20px;
+    flex-wrap: wrap;
+    gap: 0 20px;
     font-size: 15px;
     line-height: 32px;
     color: var(--soft);
@@ -112,16 +116,6 @@
   @media (max-width: 420px) {
     button {
       padding: 0 13px;
-    }
-  }
-
-  @media (max-width: 359px) {
-    form div {
-      flex-direction: column;
-    }
-
-    input {
-      flex: none;
     }
   }
 </style>

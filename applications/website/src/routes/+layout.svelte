@@ -136,6 +136,14 @@
     translate: 0 -200%;
   }
 
+  @media print {
+    .menu,
+    .closing,
+    .skip {
+      display: none;
+    }
+  }
+
   @media (max-width: 899px) {
     header {
       width: 124px;

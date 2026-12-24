@@ -199,7 +199,7 @@
                     disabled={!ready}
                     aria-describedby="codex-models-hint"
                     oninput={(event) => setModel(row.key, event.currentTarget.value)}
-                    class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                    class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full min-w-0 rounded-md border border-slate-500 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 sm:text-sm dark:border-slate-500 dark:bg-slate-800 dark:text-white"
                   />
                 </td>
               </tr>
@@ -233,7 +233,7 @@
           onchange={(event) => setSandboxMode(event.currentTarget.value)}
           disabled={!ready}
           aria-describedby="codex-sandbox-hint"
-          class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+          class="focus-visible:ring-primary-600 dark:focus-visible:ring-primary-400 w-full min-w-0 rounded-md border border-slate-500 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus-visible:ring-2 disabled:opacity-60 sm:text-sm dark:border-slate-500 dark:bg-slate-800 dark:text-white"
         >
           {#each codexSandboxModes as mode (mode)}
             <option value={mode}>{mode}</option>

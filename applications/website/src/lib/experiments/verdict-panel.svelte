@@ -126,10 +126,17 @@
     --tone: oklch(0.54 0.2 25);
   }
 
+  /* The icon opens the headline's first line, and every later line starts at the panel's edge. */
   .verdict-icon {
-    display: block;
-    padding-bottom: 10px;
+    float: left;
+    margin: calc((var(--headline-line) - 28px) / 2) 12px 0 0;
     color: var(--tone);
+  }
+
+  .verdict-icon,
+  .headline {
+    --headline-size: clamp(27px, 7cqi, 64px);
+    --headline-line: calc(var(--headline-size) * 1.04);
   }
 
   .verdict-icon :global(svg) {
@@ -138,8 +145,8 @@
   }
 
   .headline {
-    font-size: clamp(27px, 7cqi, 64px);
-    line-height: 1.04;
+    font-size: var(--headline-size);
+    line-height: var(--headline-line);
   }
 
   @media (prefers-color-scheme: dark) {

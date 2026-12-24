@@ -38,7 +38,9 @@
     display: grid;
     gap: 28px;
     max-height: calc(100vh - 56px);
-    padding-top: 7px;
+    /* Room for a focus ring, which this scrolling column would otherwise cut off. */
+    padding: 7px 8px 8px;
+    margin-inline: -8px;
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -54,6 +56,7 @@
       gap: 10px;
       max-height: none;
       padding: 0 0 14px;
+      margin-inline: 0;
       overflow: visible;
     }
   }

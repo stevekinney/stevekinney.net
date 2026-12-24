@@ -3,6 +3,8 @@
  * everything you read or operate is set in Schibsted Grotesk.
  */
 :root {
+  color-scheme: light dark;
+
   --ink: #0d0d0d;
   --paper: #fff;
   --soft: #5c5c5c;
