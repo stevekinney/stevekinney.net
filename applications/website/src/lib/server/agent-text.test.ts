@@ -20,6 +20,7 @@ import {
   renderWritingTwin,
 } from './agent-text';
 import { getGeneratedContent } from './content';
+import { getFeaturedExperiments, getFeaturedProjects } from './featured';
 
 const content = getGeneratedContent();
 const twin = (path: string): string => `${url}${markdownTwinPath(path)}`;
@@ -73,15 +74,17 @@ describe('content twins', () => {
 });
 
 describe('listing twins', () => {
-  it('list the same posts the home page shows, linking twins', () => {
+  it('list the same posts, projects and experiments the home page shows, linking twins', () => {
     const output = renderHomeTwin();
     expect(output).toContain(`Canonical: ${url}/\n`);
     for (const post of content.siteIndex.posts.slice(0, POSTS_PER_PAGE)) {
       expect(output).toContain(`](${twin(post.path)})`);
     }
-    for (const experiment of experiments) {
-      expect(output).toContain(`](${twin(experiment.path)})`);
+    for (const entry of [...getFeaturedProjects(), ...getFeaturedExperiments()]) {
+      expect(output).toContain(`](${twin(entry.path)})`);
     }
+    expect(output).toContain(`](${twin('/projects')})`);
+    expect(output).toContain(`](${twin('/experiments')})`);
   });
 
   it('paginate the writing index and link the neighbouring pages', () => {
