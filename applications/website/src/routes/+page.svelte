@@ -6,7 +6,6 @@
   import DateTime from '$lib/components/date.svelte';
   import Masthead from '$lib/components/masthead.svelte';
   import SEO from '$lib/components/seo.svelte';
-  import SiteFooter from '$lib/components/site-footer.svelte';
   import coursesData from '$lib/courses.toml';
   import CodeText from '$lib/experiments/editor-fields/code-text.svelte';
   import type { Recording } from '$lib/recording-types';
@@ -30,8 +29,9 @@
   name: string,
   index: string,
   items: { href: string; title: string; description: string }[],
+  wide = false,
 )}
-  <section class="wide">
+  <section class={{ wide }}>
     <h2 class="title"><a href={index}>{name}</a></h2>
     <ul class="cards">
       {#each items as item (item.href)}
@@ -43,6 +43,7 @@
         </li>
       {/each}
     </ul>
+    <p class="more"><a href={index}>All {name.toLowerCase()}</a></p>
   </section>
 {/snippet}
 
@@ -78,11 +79,10 @@
       </ul>
     </section>
 
-    <SiteFooter />
+    {@render cards('Projects', '/projects', data.projects)}
   </div>
 
-  {@render cards('Projects', '/projects', data.projects)}
-  {@render cards('Experiments', '/experiments', data.experiments)}
+  {@render cards('Experiments', '/experiments', data.experiments, true)}
 </div>
 
 <style>
@@ -91,7 +91,7 @@
     grid-template-rows: auto 1fr;
     grid-template-columns: 5fr 7fr;
     gap: 0 72px;
-    padding: 28px 0 72px;
+    padding-top: 28px;
   }
 
   h2 {
@@ -122,6 +122,11 @@
     font-variant-numeric: lining-nums;
     line-height: 1.28;
     letter-spacing: -0.01em;
+  }
+
+  /* Only a phone needs it, where the lists come between the two halves of the biography. */
+  .home :global(.biography h2) {
+    display: none;
   }
 
   .home :global(.biography strong) {
@@ -180,9 +185,29 @@
 
   .cards {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 40px;
     padding-top: 4px;
+  }
+
+  .wide .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .more {
+    padding-top: 20px;
+  }
+
+  .more a {
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .more a:hover {
+    color: var(--accent);
   }
 
   .cards a {
@@ -212,17 +237,24 @@
       column-gap: 48px;
     }
 
+    /* One column fills the height of the biography, which runs longer when it is narrow. */
     .cards {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The page's own two columns, so the cards share their edges. */
+    .wide .cards {
+      grid-template-columns: 5fr 7fr;
+      column-gap: 48px;
     }
   }
 
-  /* A phone gets the first two paragraphs, then every list, the rest of the biography and the footer. */
+  /* A phone gets the start of the biography, then every list, then the rest under its own heading. */
   @media (max-width: 899px) {
     .home {
       display: flex;
       flex-direction: column;
-      padding: 20px 0 48px;
+      padding-top: 20px;
     }
 
     .home :global(.biography) {
@@ -252,34 +284,39 @@
       order: 2;
     }
 
-    .home :global(.biography p:nth-child(n + 3)) {
+    .home :global(.biography h2) {
+      display: block;
+      padding: 48px 0 14px;
+      font-family: var(--font-serif);
+      font-size: min(44px, 14vw);
+      font-weight: 500;
+      line-height: 1.04;
+      letter-spacing: -0.015em;
+    }
+
+    .home :global(.biography h2),
+    .home :global(.biography h2 ~ p) {
       order: 3;
-    }
-
-    .home :global(.biography p:nth-child(3)) {
-      padding-top: 36px;
-    }
-
-    .lists :global(footer) {
-      order: 4;
-      padding-top: 32px;
     }
 
     h2 {
       font-size: min(44px, 14vw);
     }
 
-    .rows a {
-      padding: 10px 0;
+    .cards,
+    .wide .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 40px;
     }
 
-    .cards {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .rows a {
+      padding: 10px 0;
     }
   }
 
   @media (max-width: 599px) {
-    .cards {
+    .cards,
+    .wide .cards {
       grid-template-columns: minmax(0, 1fr);
       gap: 0;
     }

@@ -16,7 +16,7 @@
 
   const { children }: { children?: Snippet } = $props();
 
-  // The home page sets the name large in its own band, and the footer beside its lists.
+  // The home page sets the name large in its own band.
   const home = $derived(page.route.id === '/');
 
   const screensaverUrl = `${base}/generated/content-enhancements/screensaver.js?v=${buildHash}`;
@@ -55,9 +55,7 @@
     {@render children?.()}
   </main>
 
-  {#if !home}
-    <div class="closing"><SiteFooter /></div>
-  {/if}
+  <div class="closing"><SiteFooter /></div>
 </div>
 
 <style>

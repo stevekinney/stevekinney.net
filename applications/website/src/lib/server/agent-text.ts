@@ -26,7 +26,7 @@ import type {
   WritingIndexEntry,
 } from '@stevekinney/utilities/content-types';
 
-import { experiments } from '$lib/experiments/registry';
+import { experiments, type Experiment } from '$lib/experiments/registry';
 import {
   getCourseEntry,
   getCourseIndex,
@@ -37,6 +37,7 @@ import {
   getProjectIndex,
   getWritingEntry,
 } from '$lib/server/content';
+import { getFeaturedExperiments, getFeaturedProjects } from '$lib/server/featured';
 import { listCourse } from '$lib/server/llms';
 import {
   loadRawCourseLesson,
@@ -138,10 +139,9 @@ const courseLine = (course: CourseIndexEntry): string =>
   entryLine(course.title, twinUrl(course.path), course.description);
 const projectLine = (project: ProjectIndexEntry): string =>
   entryLine(project.name, twinUrl(project.path), project.description);
-const experimentLines = (): string[] =>
-  experiments.map((experiment) =>
-    entryLine(experiment.title, twinUrl(experiment.path), experiment.description),
-  );
+const experimentLine = (experiment: Experiment): string =>
+  entryLine(experiment.title, twinUrl(experiment.path), experiment.description);
+const experimentLines = (): string[] => experiments.map(experimentLine);
 
 export const renderHomeTwin = (): string =>
   finish([
@@ -158,11 +158,15 @@ export const renderHomeTwin = (): string =>
     '',
     '## Projects',
     '',
-    ...getProjectIndex().map(projectLine),
+    ...getFeaturedProjects().map(projectLine),
+    '',
+    `More: [all projects](${twinUrl('/projects')})`,
     '',
     '## Experiments',
     '',
-    ...experimentLines(),
+    ...getFeaturedExperiments().map(experimentLine),
+    '',
+    `More: [all experiments](${twinUrl('/experiments')})`,
   ]);
 
 /** Page one is `/writing`; later pages are `/writing/page/N`. */

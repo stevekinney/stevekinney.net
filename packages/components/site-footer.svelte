@@ -118,11 +118,4 @@
       padding: 0 13px;
     }
   }
-
-  /* Here and not in the layout, because the home page places its own. */
-  @media print {
-    footer {
-      display: none;
-    }
-  }
 </style>
