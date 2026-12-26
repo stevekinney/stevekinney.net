@@ -26,3 +26,26 @@ for (const viewport of [
     expect(footerTop).toBeGreaterThanOrEqual(contentBottom);
   });
 }
+
+test('a phone puts a heading over the part of the biography that follows the lists', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+
+  const top = (name: string): Promise<number> =>
+    page
+      .getByRole('heading', { level: 2, name })
+      .evaluate((element) => element.getBoundingClientRect().top);
+  const resumed = await page
+    .getByText('Before Redpoint, I joined')
+    .evaluate((element) => element.getBoundingClientRect().top);
+
+  const heading = await top('More about me');
+  expect(heading).toBeGreaterThan(await top('Experiments'));
+  expect(resumed).toBeGreaterThan(heading);
+
+  // Beside the lists the biography is in one piece, so the heading would only interrupt it.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole('heading', { name: 'More about me' })).toBeHidden();
+});

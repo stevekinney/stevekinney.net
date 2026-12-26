@@ -124,6 +124,11 @@
     letter-spacing: -0.01em;
   }
 
+  /* Only a phone needs it, where the lists come between the two halves of the biography. */
+  .home :global(.biography h2) {
+    display: none;
+  }
+
   .home :global(.biography strong) {
     font-weight: 650;
   }
@@ -244,7 +249,7 @@
     }
   }
 
-  /* A phone gets the first two paragraphs, then every list and the rest of the biography. */
+  /* A phone gets the start of the biography, then every list, then the rest under its own heading. */
   @media (max-width: 899px) {
     .home {
       display: flex;
@@ -279,12 +284,19 @@
       order: 2;
     }
 
-    .home :global(.biography p:nth-child(n + 3)) {
-      order: 3;
+    .home :global(.biography h2) {
+      display: block;
+      padding: 48px 0 14px;
+      font-family: var(--font-serif);
+      font-size: min(44px, 14vw);
+      font-weight: 500;
+      line-height: 1.04;
+      letter-spacing: -0.015em;
     }
 
-    .home :global(.biography p:nth-child(3)) {
-      padding-top: 36px;
+    .home :global(.biography h2),
+    .home :global(.biography h2 ~ p) {
+      order: 3;
     }
 
     h2 {

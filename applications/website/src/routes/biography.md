@@ -2,6 +2,8 @@ I'm a **software engineer**, **educator**, and **engineering leader** based in D
 
 Before that, I spent a year as an Entrepreneur in Residence at [Redpoint](https://www.redpoint.com), where I built AI-native developer tools, including an agent runtime embedded in a [Chrome extension](https://developer.chrome.com/docs/extensions). Since then, I've kept building in the open: [Weft](https://github.com/stevekinney/weft), an open-source durable execution platform, and [Cinder](https://cinder.website), a component library for quickly prototyping AI interfaces.
 
+## More about me
+
 Before Redpoint, I joined [Temporal](https://temporal.io) as employee #35 and its founding front-end engineer. I architected the [open source Temporal UI](https://github.com/temporalio/ui), the [Temporal Cloud](https://temporal.io/cloud) product experience, the self-service signup flow, a design system spanning product and marketing, and a [Visual Studio Code](https://code.visualstudio.com) extension. Temporal grew from a Series A startup into a company valued at $5 billion with more than 1,000 cloud customers while I was there, so I got to work across the full arc from "no interface exists yet" to enterprise customers depending on it in production.
 
 My role at Temporal was Head of Engineering for Frontend and Developer Tools. I built and led the team from just me to eight engineers, stayed technical through architecture and design reviews, and made the call to hand major product surfaces to staff engineers instead of becoming the bottleneck. Along the way, I promoted four engineers and mentored my own successor into the role.
