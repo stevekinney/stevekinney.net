@@ -43,6 +43,7 @@
         </li>
       {/each}
     </ul>
+    <p class="more"><a href={index}>All {name.toLowerCase()}</a></p>
   </section>
 {/snippet}
 
@@ -188,6 +189,22 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .more {
+    padding-top: 20px;
+  }
+
+  .more a {
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .more a:hover {
+    color: var(--accent);
+  }
+
   .cards a {
     display: block;
   }
@@ -215,8 +232,15 @@
       column-gap: 48px;
     }
 
+    /* One column fills the height of the biography, which runs longer when it is narrow. */
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The page's own two columns, so the cards share their edges. */
     .wide .cards {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 5fr 7fr;
+      column-gap: 48px;
     }
   }
 
@@ -265,6 +289,12 @@
 
     h2 {
       font-size: min(44px, 14vw);
+    }
+
+    .cards,
+    .wide .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 40px;
     }
 
     .rows a {
