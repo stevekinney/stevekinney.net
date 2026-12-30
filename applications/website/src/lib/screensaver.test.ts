@@ -6,10 +6,14 @@ import {
 import { isSoftwareRenderer } from '@stevekinney/content-enhancements/screensaver/band-shader';
 import {
   arrangeCrowd,
+  chooseLeader,
   deck,
+  pictureFor,
+  TAKEOFF_SECONDS,
+  takeOff,
   type BandLayout,
 } from '@stevekinney/content-enhancements/screensaver/crowd';
-import { pictureNames } from '@stevekinney/utilities/pictures';
+import { pictureNames, type PictureName } from '@stevekinney/utilities/pictures';
 import { describe, expect, test } from 'vitest';
 
 const wide: BandLayout = {
@@ -47,6 +51,14 @@ describe('isSoftwareRenderer', () => {
   });
 });
 
+describe('pictureFor', () => {
+  test("shows the ghost on the home page and each section's own picture elsewhere", () => {
+    expect(pictureFor(true, undefined)).toBe('ghost');
+    expect(pictureFor(false, 'courses')).toBe('courses');
+    expect(pictureFor(false, undefined)).toBe('writing');
+  });
+});
+
 describe('arrangeCrowd', () => {
   test('never flies behind the name on a wide screen', () => {
     for (const home of [true, false]) {
@@ -74,6 +86,59 @@ describe('arrangeCrowd', () => {
     );
     expect(seen).toEqual(new Set(pictureNames));
     expect(new Set(deck).size).toBe(deck.length);
+  });
+});
+
+describe('takeOff', () => {
+  const layouts = [wide, { ...wide, home: false }, phone, { ...phone, home: false }];
+  const crowdAt = (layout: BandLayout, seconds: number, picture: PictureName = 'ghost') => {
+    const { index, start } = chooseLeader(layout, picture);
+    return { index, crowd: takeOff(arrangeCrowd(layout, seconds, start), layout, index, seconds) };
+  };
+
+  test('turns the single picture into a member of the crowd showing the same picture', () => {
+    for (const layout of layouts) {
+      for (const picture of pictureNames) {
+        for (const seconds of [0, TAKEOFF_SECONDS / 2, TAKEOFF_SECONDS]) {
+          const { index, crowd } = crowdAt(layout, seconds, picture);
+          expect(crowd.find((flyer) => flyer.index === index)?.name).toBe(picture);
+        }
+      }
+    }
+  });
+
+  test('begins with only the single picture in view, exactly where it stood', () => {
+    for (const layout of layouts) {
+      const { index, crowd } = crowdAt(layout, 0);
+      for (const flyer of crowd) {
+        if (flyer.index === index) {
+          const { x, y, size } = layout.picture;
+          expect(flyer).toMatchObject({ x, y, scale: size / 48, unfolded: 0 });
+          continue;
+        }
+        const reach = 48 * flyer.scale;
+        const inView =
+          flyer.x < layout.width &&
+          flyer.x + reach > 0 &&
+          flyer.y < layout.height &&
+          flyer.y + reach > 0;
+        expect(inView, JSON.stringify(flyer)).toBe(false);
+      }
+    }
+  });
+
+  test('ends where the crowd already is, so nothing jumps', () => {
+    for (const layout of layouts) {
+      const { index, start } = chooseLeader(layout, 'ghost');
+      const crowd = arrangeCrowd(layout, TAKEOFF_SECONDS, start);
+      const landing = takeOff(crowd, layout, index, TAKEOFF_SECONDS - 0.0001);
+      for (const flyer of landing) {
+        const place = crowd[flyer.index];
+        expect(flyer.x).toBeCloseTo(place.x, 1);
+        expect(flyer.y).toBeCloseTo(place.y, 1);
+        expect(flyer.scale).toBeCloseTo(place.scale, 2);
+      }
+    }
   });
 });
 

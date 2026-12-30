@@ -111,7 +111,8 @@ export type Frame = {
   trouble: number;
   /** In seconds. Hold it still for someone who asked for less motion. */
   time: number;
-  crowded: boolean;
+  /** 0 for one large picture, 1 for a crowd, and in between while one becomes the other. */
+  crowded: number;
   /** The pointer's position from 0 to 1, and how strongly the picture answers it. */
   hand: readonly [number, number, number];
   /** The light's position from 0 to 1, and how tightly it falls off. */
@@ -205,7 +206,7 @@ export const createBandRenderer = (canvas: HTMLCanvasElement, look: Look): BandR
       gl.uniform1f(uniforms.rows, frame.rows);
       gl.uniform1f(uniforms.trouble, frame.trouble);
       gl.uniform1f(uniforms.time, frame.time);
-      gl.uniform1f(uniforms.crowded, frame.crowded ? 1 : 0);
+      gl.uniform1f(uniforms.crowded, frame.crowded);
       gl.uniform3f(uniforms.hand, ...frame.hand);
       gl.uniform3f(uniforms.lamp, ...frame.lamp);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
