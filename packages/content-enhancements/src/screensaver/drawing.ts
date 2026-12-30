@@ -432,17 +432,17 @@ const drawSquidArms = (pen: Pen, { time, index }: Moment): void => {
   for (let arm = 0; arm < 6; arm += 1) {
     const long = arm === 0 || arm === 5;
     const length = long ? 25 : 14;
-    const start = 16.5 + arm * 3;
+    const start = 15.5 + arm * 3.4;
     const across = (down: number): number =>
       start + (arm - 2.5) * down * 0.09 + Math.sin(down * 0.28 - time * 5 + index) * down * 0.1;
-    pen.lineWidth = long ? 1.8 : 2.4;
+    pen.lineWidth = long ? 2.4 : 3;
     pen.beginPath();
     pen.moveTo(start, 31);
     for (let down = 2; down <= length; down += 2) pen.lineTo(across(down), 31 + down);
     pen.stroke();
     if (!long) continue;
     pen.beginPath();
-    pen.ellipse(across(length), 31 + length, 2.4, 3.8, 0, 0, Math.PI * 2);
+    pen.ellipse(across(length), 31 + length, 3.2, 4.4, 0, 0, Math.PI * 2);
     pen.fill();
   }
 };
