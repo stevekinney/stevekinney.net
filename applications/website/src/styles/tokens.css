@@ -136,13 +136,13 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 2px solid var(--accent);
 }
 
 /* In a layer so a component inside a clipping box can draw its ring inwards. */
 @layer base {
   :focus-visible {
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 }
 
