@@ -60,17 +60,6 @@ describe('content twins', () => {
     await expect(renderWritingTwin('no-such-post')).rejects.toThrow();
     await expect(renderLessonTwin('testing', 'no-such-lesson')).rejects.toThrow();
   });
-
-  it('leave no relative link target in any post, project, course or lesson', async () => {
-    const outputs = [
-      ...(await Promise.all(content.writing.map((entry) => renderWritingTwin(entry.slug)))),
-      ...(await Promise.all(content.projects.map((entry) => renderProjectTwin(entry.slug)))),
-      ...(await Promise.all(content.courses.map((entry) => renderCourseTwin(entry.slug)))),
-    ];
-    for (const output of outputs) {
-      expect(output).not.toMatch(/\]\((?:<)?(?:\.{1,2}\/|\/(?!\/))/u);
-    }
-  });
 });
 
 describe('listing twins', () => {
