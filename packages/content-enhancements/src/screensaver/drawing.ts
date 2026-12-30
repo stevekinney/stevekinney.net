@@ -164,9 +164,9 @@ const acts: Record<Performer, (pen: Pen, progress: number) => void> = {
     pen.rotate(-Math.sin(Math.PI * progress) * 0.12 - caw * 0.05);
     pen.translate(-8, -45);
     aside(pen, () => {
-      pen.translate(30, 17);
+      pen.translate(33, 13);
       pen.rotate(caw * 0.42);
-      pen.translate(-30, -17);
+      pen.translate(-33, -13);
       drawShape(pen, beak);
     });
     for (const shape of rest) drawShape(pen, shape);
@@ -176,7 +176,7 @@ const acts: Record<Performer, (pen: Pen, progress: number) => void> = {
     for (let wave = 0; wave < 2; wave += 1) {
       if (caw <= 0.3 + wave * 0.3) continue;
       pen.beginPath();
-      pen.arc(35, 21, 13 + wave * 4.5, 0.3, 0.95);
+      pen.arc(33, 13, 15 + wave * 4, 0.42, 0.9);
       pen.stroke();
     }
   },
@@ -219,24 +219,39 @@ const acts: Record<Performer, (pen: Pen, progress: number) => void> = {
 export const drawPerformance = (pen: Pen, name: Performer, progress: number): void =>
   acts[name](pen, progress);
 
-type Flight = 'wings' | 'balloon' | 'jet' | 'propeller' | 'legs' | 'spin' | 'drift';
+type Flight =
+  'wings' | 'balloon' | 'jet' | 'propeller' | 'legs' | 'spin' | 'drift' | 'rays' | 'stars' | 'glow';
 
 /** Anything not listed here has wings. */
 const flights: Partial<Record<PictureName, Flight>> = {
   cactus: 'balloon',
   mushroom: 'balloon',
+  capacitor: 'balloon',
   duck: 'jet',
   snail: 'jet',
+  triceratops: 'jet',
   dino: 'propeller',
   skull: 'propeller',
+  circuit: 'propeller',
+  stegosaurus: 'propeller',
+  transistor: 'propeller',
   tooth: 'legs',
   floppy: 'legs',
   courses: 'legs',
+  subway: 'legs',
+  amplifier: 'legs',
   banana: 'spin',
   pizza: 'spin',
+  guitar: 'spin',
+  resistor: 'spin',
   ufo: 'drift',
   ghost: 'drift',
   jelly: 'drift',
+  octopus: 'drift',
+  squid: 'drift',
+  sun: 'rays',
+  moon: 'stars',
+  led: 'glow',
 };
 
 const useInk = (pen: Pen, strength = 255): void => {
@@ -328,12 +343,61 @@ const drawLegs = (pen: Pen, { time, index }: Moment): void => {
   }
 };
 
+/** The sun's rays turn around its face. */
+const drawRays = (pen: Pen, { time, index }: Moment): void => {
+  for (let ray = 0; ray < 10; ray += 1) {
+    aside(pen, () => {
+      pen.translate(24, 24);
+      pen.rotate((ray * Math.PI) / 5 + time * 0.5 + index);
+      pen.beginPath();
+      pen.moveTo(16.5, -3.4);
+      pen.lineTo(ray % 2 ? 23 : 26, 0);
+      pen.lineTo(16.5, 3.4);
+      pen.fill();
+    });
+  }
+};
+
+/** Two stars twinkle in the crook of the moon. */
+const drawStars = (pen: Pen, { time, index }: Moment): void => {
+  for (const [x, y, size, offset] of [
+    [36, 17, 8.5, 0],
+    [46, 5, 6.5, 2],
+  ]) {
+    const reach = size * (0.75 + Math.sin(time * 3 + index + offset) * 0.25);
+    pen.beginPath();
+    pen.moveTo(x, y - reach);
+    pen.quadraticCurveTo(x, y, x + reach, y);
+    pen.quadraticCurveTo(x, y, x, y + reach);
+    pen.quadraticCurveTo(x, y, x - reach, y);
+    pen.quadraticCurveTo(x, y, x, y - reach);
+    pen.fill();
+  }
+};
+
+/** The light swells and fades, slowly enough never to flash. */
+const drawGlow = (pen: Pen, { time, index }: Moment): void => {
+  const glow = (1 + Math.sin(time * 2.4 + index)) / 2;
+  pen.lineWidth = 2.6;
+  for (let beam = 0; beam < 5; beam += 1) {
+    const angle = Math.PI + (beam * Math.PI) / 4;
+    const reach = 16 + glow * 7;
+    pen.beginPath();
+    pen.moveTo(24 + Math.cos(angle) * 16, 14.5 + Math.sin(angle) * 16);
+    pen.lineTo(24 + Math.cos(angle) * reach, 14.5 + Math.sin(angle) * reach);
+    pen.stroke();
+  }
+};
+
 const flightDrawings: Partial<Record<Flight, (pen: Pen, moment: Moment) => void>> = {
   wings: drawWings,
   propeller: drawPropeller,
   balloon: drawBalloon,
   jet: drawJet,
   legs: drawLegs,
+  rays: drawRays,
+  stars: drawStars,
+  glow: drawGlow,
 };
 
 const drawTentacles = (pen: Pen, { time }: Moment): void => {
@@ -345,6 +409,41 @@ const drawTentacles = (pen: Pen, { time }: Moment): void => {
       pen.lineTo(10 + tentacle * 7 + Math.sin(y * 0.3 - time * 5 + tentacle) * y * 0.13, 27 + y);
     }
     pen.stroke();
+  }
+};
+
+/** The octopus's arms spread out and curl. */
+const drawArms = (pen: Pen, { time, index }: Moment): void => {
+  pen.lineWidth = 4;
+  for (let arm = 0; arm < 6; arm += 1) {
+    const side = arm - 2.5;
+    pen.beginPath();
+    pen.moveTo(24 + side * 4.4, 28);
+    for (let reach = 0.1; reach <= 1.01; reach += 0.1) {
+      const wave = Math.sin(reach * 5 - time * 3.4 + arm * 1.3 + index) * reach * 3.2;
+      pen.lineTo(24 + side * (4.4 + reach * 5.2) + wave, 28 + reach * (21 - Math.abs(side) * 3.4));
+    }
+    pen.stroke();
+  }
+};
+
+/** The squid trails short arms, and two long ones that end in clubs. */
+const drawSquidArms = (pen: Pen, { time, index }: Moment): void => {
+  for (let arm = 0; arm < 6; arm += 1) {
+    const long = arm === 0 || arm === 5;
+    const length = long ? 25 : 14;
+    const start = 16.5 + arm * 3;
+    const across = (down: number): number =>
+      start + (arm - 2.5) * down * 0.09 + Math.sin(down * 0.28 - time * 5 + index) * down * 0.1;
+    pen.lineWidth = long ? 1.8 : 2.4;
+    pen.beginPath();
+    pen.moveTo(start, 31);
+    for (let down = 2; down <= length; down += 2) pen.lineTo(across(down), 31 + down);
+    pen.stroke();
+    if (!long) continue;
+    pen.beginPath();
+    pen.ellipse(across(length), 31 + length, 2.4, 3.8, 0, 0, Math.PI * 2);
+    pen.fill();
   }
 };
 
@@ -446,7 +545,13 @@ export const drawFlyer = (
       pen.scale(1 + pulse, 1 - pulse);
       pen.translate(-24, -24);
     }
+    if (name === 'octopus') drawArms(pen, moment);
+    if (name === 'squid') drawSquidArms(pen, moment);
     if (name === 'ufo') drawAbduction(pen, moment);
-    drawPicture(pen, name);
+    for (const shape of shapesOf(name)) {
+      // The lines of the raven's folded wing go away as its real wings come out.
+      const folded = name === 'raven' && shape.kind === 'cut' ? 1 - unfolded : 1;
+      if (folded > 0) drawShape(pen, { ...shape, width: shape.width * folded });
+    }
     if (name === 'eye') drawPupil(pen, moment, pointer);
   });
