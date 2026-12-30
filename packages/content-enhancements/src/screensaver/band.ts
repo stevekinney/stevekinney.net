@@ -1,11 +1,18 @@
-import { pictureNames } from '@stevekinney/utilities/pictures';
 import type { PictureName } from '@stevekinney/utilities/pictures';
 
 import { createBallGame, moveBat, stepBallGame } from './ball-game';
 import type { BallGame } from './ball-game';
 import { createBandRenderer, homeLook, pageLook } from './band-shader';
 import type { BandRenderer } from './band-shader';
-import { arrangeCrowd, deck } from './crowd';
+import {
+  arrangeCrowd,
+  chooseLeader,
+  deck,
+  isPictureName,
+  pictureFor,
+  TAKEOFF_SECONDS,
+  takeOff,
+} from './crowd';
 import type { BandLayout, Flyer } from './crowd';
 import { drawFlyer, drawPerformance, drawPicture, performances, performers } from './drawing';
 import type { Performer } from './drawing';
@@ -23,9 +30,6 @@ const TOO_SLOW = 2000;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const isPictureName = (value: string | undefined): value is PictureName =>
-  pictureNames.some((name) => name === value);
-
 const isPerformer = (name: PictureName): name is Performer =>
   performers.some((performer) => performer === name);
 
@@ -38,8 +42,8 @@ type Held = { x: number; y: number; at: number; moved: boolean };
 
 /**
  * The band across the top of a page. It opens on a crowd of creatures flying by. Pointing at a menu
- * item, or clicking the band, swaps the crowd for one large picture, and a moment later the crowd
- * comes back. On the home page the dot on the i is a ball.
+ * item, or clicking the band, swaps the crowd for one large picture, and a moment later that picture
+ * takes off and joins the crowd. On the home page the dot on the i is a ball.
  *
  * The page's own title and wordmark stay in the document; this only draws behind them.
  */
@@ -51,7 +55,8 @@ export class Band {
   private readonly dot = document.createElement('button');
   private readonly ball = document.createElement('i');
   private readonly listeners = new AbortController();
-  private readonly start = startFor(window.location.pathname);
+  /** The picture the page shows on its own, whatever was pointed at last. */
+  private readonly ownPicture: PictureName;
 
   private layout: BandLayout | null = null;
   private frame: number | null = null;
@@ -62,6 +67,10 @@ export class Band {
   private game: BallGame | null = null;
   /** When the crowd took off, or null while a single picture is up. */
   private flyingSince: number | null = null;
+  /** Where in the deck the crowd starts. */
+  private start: number;
+  /** The member of the crowd that the single picture is turning into, or null when none is. */
+  private leader: number | null = null;
   /** Escape sends the crowd away until the next page. */
   private quiet = false;
   private hovering = false;
@@ -98,8 +107,9 @@ export class Band {
     this.home = element.dataset.band === 'home';
 
     const current = document.querySelector<HTMLElement>('[data-picture][aria-current]');
-    const name = current?.dataset.picture;
-    this.picture = isPictureName(name) ? name : 'writing';
+    this.ownPicture = pictureFor(this.home, current?.dataset.picture);
+    this.picture = this.ownPicture;
+    this.start = this.home ? 0 : startFor(window.location.pathname);
 
     this.build();
     this.measure();
@@ -159,6 +169,8 @@ export class Band {
     const wordmark = document.querySelector<SVGElement>('[data-wordmark]');
     if (!width || !wordmark) return;
     if (this.game) this.stopGame();
+    // A new size makes a new crowd, so a takeoff in progress no longer leads to the same place.
+    this.leader = null;
     this.slowness = 0;
 
     const mark = wordmark.getBoundingClientRect();
@@ -208,8 +220,8 @@ export class Band {
     if (this.home) {
       const size = small ? top - 26 : height * 0.84;
       return small
-        ? { size, x: (width - size) / 2, y: 16 }
-        : { size, x: Math.max(edge + 40, width - left - size * 1.28), y: (height - size) / 2 };
+        ? { size, x: (left + edge - size) / 2, y: 16 }
+        : { size, x: Math.max(edge + 40, width - left - size), y: (height - size) / 2 };
     }
     const size = small ? 62 : Math.max(1, Math.min(height * 0.62, width - left - edge - 40));
     return { size, x: width - left - size, y: small ? 12 : (height - size) / 2 };
@@ -305,7 +317,11 @@ export class Band {
     const scrolled = new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
       if (this.visible) this.rest(400);
-      else if (!this.game) this.land();
+      else if (!this.game) {
+        this.land();
+        this.picture = this.ownPicture;
+        this.wake();
+      }
     });
     scrolled.observe(this.element);
     signal.addEventListener('abort', () => scrolled.disconnect());
@@ -489,6 +505,7 @@ export class Band {
   private land(): void {
     if (this.flyingSince === null) return;
     this.flyingSince = null;
+    this.leader = null;
     if (!this.still) this.trouble = 0.6;
     this.rest();
     this.wake();
@@ -505,15 +522,24 @@ export class Band {
         this.rest(400);
         return;
       }
-      this.flyingSince = performance.now();
-      this.trouble = 0.6;
-      this.wake();
+      this.takeOff();
     }, milliseconds);
+  }
+
+  /** Sends the single picture up to join the crowd. */
+  private takeOff(): void {
+    if (!this.layout) return;
+    const { index, start } = chooseLeader(this.layout, this.picture);
+    this.leader = index;
+    this.start = start;
+    this.flyingSince = performance.now();
+    this.wake();
   }
 
   private playGame(): void {
     if (this.game || !this.layout) return;
     this.performance = null;
+    this.leader = null;
     this.offset = { x: 0, y: 0, velocityX: 0, velocityY: 0 };
     if (this.flyingSince === null) {
       this.flyingSince = performance.now();
@@ -539,11 +565,16 @@ export class Band {
 
   private get crowd(): Flyer[] {
     if (!this.layout || this.flyingSince === null) return [];
-    return arrangeCrowd(
-      this.layout,
-      (performance.now() - this.flyingSince) / 1000,
-      this.home ? 0 : this.start,
-    );
+    const seconds = (performance.now() - this.flyingSince) / 1000;
+    const crowd = arrangeCrowd(this.layout, seconds, this.start);
+    return this.leader === null ? crowd : takeOff(crowd, this.layout, this.leader, seconds);
+  }
+
+  /** 0 while a single picture is up, 1 while a crowd is, and in between during a takeoff. */
+  private get crowded(): number {
+    if (this.flyingSince === null) return 0;
+    if (this.leader === null) return 1;
+    return Math.min(1, (performance.now() - this.flyingSince) / 1000 / TAKEOFF_SECONDS);
   }
 
   private paint(): void {
@@ -601,15 +632,17 @@ export class Band {
 
   private draw(): void {
     if (!this.layout) return;
-    const flying = this.flyingSince !== null;
+    const { crowded } = this;
     const falloff = this.layout.width < PHONE ? 1.5 : 5;
+    // The light spreads out from the picture until it covers the whole crowd.
+    const spread = (from: number, to: number): number => from + (to - from) * crowded;
     this.renderer.draw({
       rows: Math.round(this.layout.height / 5),
       trouble: this.trouble,
       time: reducedMotion.matches ? 1 : (performance.now() / 1000) % 600,
-      crowded: flying,
+      crowded,
       hand: this.game ? [0, 0, 0] : this.hand,
-      lamp: flying ? [0.5, 0.5, 0.1] : [...this.lamp, falloff],
+      lamp: [spread(this.lamp[0], 0.5), spread(this.lamp[1], 0.5), spread(falloff, 0.1)],
     });
   }
 
@@ -641,7 +674,7 @@ export class Band {
 
     // The answer can change while the page is open, so whatever is moving by itself stops here.
     const { still } = this;
-    if (still && !this.game) this.flyingSince = null;
+    if (still && !this.game) this.flyingSince = this.leader = null;
     if (still && this.performance) {
       this.picture = this.performance.next;
       this.performance = null;

@@ -71,6 +71,7 @@ export const performances = {
   experiments: 2600,
   raven: 1800,
   mail: 1900,
+  ghost: 2200,
 } as const satisfies Partial<Record<PictureName, number>>;
 
 export type Performer = keyof typeof performances;
@@ -188,6 +189,30 @@ const acts: Record<Performer, (pen: Pen, progress: number) => void> = {
     pen.rotate(-Math.sin(Math.min(1, progress * 2) * Math.PI) * 0.35);
     pen.translate(-24, -24);
     drawPicture(pen, 'mail');
+  },
+
+  // The ghost fades out, then jumps back in with a boo.
+  ghost(pen, progress) {
+    const gone = between((progress - 0.08) / 0.34);
+    const boo = between((progress - 0.55) / 0.12);
+    const calm = between((progress - 0.8) / 0.2);
+    if (boo === 0) {
+      // A fainter red prints as thinner lines, so it goes out like a picture losing its signal.
+      pen.globalAlpha = 1 - gone;
+      pen.translate(Math.sin(progress * 40) * 2.5 * gone, gone * 4);
+      drawPicture(pen, 'ghost');
+      return;
+    }
+    const surprise = Math.sin((boo * Math.PI) / 2) * (1 - calm);
+    pen.translate(24, 24);
+    pen.scale(1 + surprise * 0.16, 1 + surprise * 0.16);
+    pen.translate(-24, -24);
+    const [body, leftEye, rightEye] = shapesOf('ghost');
+    for (const shape of [body, leftEye, rightEye]) drawShape(pen, shape);
+    pen.fillStyle = HOLE;
+    pen.beginPath();
+    pen.ellipse(24, 30 + surprise * 1.5, 3 + surprise * 1.6, 4 + surprise * 2.6, 0, 0, Math.PI * 2);
+    pen.fill();
   },
 };
 
@@ -374,10 +399,21 @@ const drawPupil = (
   pen.stroke();
 };
 
+/** Cuts a dark edge around a picture, so whoever passes behind it doesn't run into its outline. */
+const clearAround = (pen: Pen, name: PictureName, width: number): void => {
+  pen.strokeStyle = HOLE;
+  pen.lineJoin = 'round';
+  for (const shape of shapesOf(name)) {
+    if (shape.kind !== 'on' && shape.kind !== 'line') continue;
+    pen.lineWidth = shape.width + width * 2;
+    pen.stroke(shape.path);
+  }
+};
+
 /** Draws one creature mid-flight. `pointer` is where the person is pointing, in band pixels. */
 export const drawFlyer = (
   pen: Pen,
-  { name, index, x, y, scale }: Flyer,
+  { name, index, x, y, scale, unfolded }: Flyer,
   time: number,
   small: boolean,
   pointer: readonly [number, number] | null,
@@ -390,10 +426,17 @@ export const drawFlyer = (
     pen.translate(x, y);
     pen.scale(scale, scale);
     pen.translate(24, 24);
-    pen.rotate(flight === 'spin' ? time * (index % 2 ? 1.3 : -1.3) : sway);
+    pen.rotate((flight === 'spin' ? time * (index % 2 ? 1.3 : -1.3) : sway) * unfolded);
     pen.translate(-24, -24);
+    if (name === 'ghost') pen.translate(Math.sin(time * 2.3 + index) * 5 * unfolded, 0);
+    if (unfolded < 1) clearAround(pen, name, 9 * (1 - unfolded ** 3));
     useInk(pen);
-    flightDrawings[flight]?.(pen, moment);
+    aside(pen, () => {
+      pen.translate(24, 24);
+      pen.scale(unfolded, unfolded);
+      pen.translate(-24, -24);
+      flightDrawings[flight]?.(pen, moment);
+    });
     useInk(pen);
 
     if (name === 'jelly') {
@@ -404,7 +447,6 @@ export const drawFlyer = (
       pen.translate(-24, -24);
     }
     if (name === 'ufo') drawAbduction(pen, moment);
-    if (name === 'ghost') pen.translate(Math.sin(time * 2.3 + index) * 5, 0);
     drawPicture(pen, name);
     if (name === 'eye') drawPupil(pen, moment, pointer);
   });
