@@ -524,7 +524,9 @@ test.describe('static Tailwind playground native behavior without JavaScript', (
     await expect(
       detailsFrame.getByText('Native details provides the visible and hidden states.'),
     ).toBeVisible();
-    await detailsFrame.getByText('Toggle the displayed content').click();
+    // Enter, not a click: in CI a correctly aimed click right after the scroll to this example has
+    // twice had no effect. The checklist test above covers mouse clicks inside an example.
+    await detailsFrame.getByText('Toggle the displayed content').press('Enter');
     await expect(
       detailsFrame.getByText('Native details provides the visible and hidden states.'),
     ).toBeHidden();
